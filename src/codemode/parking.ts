@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
-import { and, count, eq, lte } from "drizzle-orm";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { approvals } from "../store/schema/approvals.ts";
-import { type ParkedCall, parkedScripts } from "../store/schema/scripts.ts";
+import {
+  type ParkedCall,
+  type ParkOutcome,
+  parkedScriptOf,
+  saveParkedScript,
+} from "../store/parked-scripts.ts";
 import type { StubModule } from "./stubs.ts";
 
 /**
@@ -57,93 +60,30 @@ export interface ParkInput {
   snapshot: string;
 }
 
-/** Deletes every parked script whose approval has expired, whatever agent parked it. */
-export function purgeExpiredParked(db: HeelDb, now: Date): void {
-  db.delete(parkedScripts).where(lte(parkedScripts.expiresAt, now)).run();
-}
-
-export type ParkOutcome =
-  | { ok: true; id: string; expiresAt: Date }
-  | { ok: false; reason: "limit" | "approval_gone" };
-
 /**
- * Saves a parked script. Refused when the agent already has its limit of
- * scripts waiting on undecided approvals (decided ones don't count: they
- * wait only for the agent), or when the approval is gone.
+ * Seals and saves a parked script. Refused when the agent already has its
+ * limit of scripts waiting on undecided approvals, or when the approval is gone.
  */
 export function parkScript(db: HeelDb, sealer: Sealer, input: ParkInput, now: Date): ParkOutcome {
-  return db.transaction((tx): ParkOutcome => {
-    tx.delete(parkedScripts).where(lte(parkedScripts.expiresAt, now)).run();
-    const waiting =
-      tx
-        .select({ n: count() })
-        .from(parkedScripts)
-        .innerJoin(approvals, eq(approvals.id, parkedScripts.approvalId))
-        .where(and(eq(parkedScripts.agentId, input.agentId), eq(approvals.status, "pending")))
-        .get()?.n ?? 0;
-    if (waiting >= MAX_PARKED_PER_AGENT) return { ok: false, reason: "limit" };
-    const approval = tx
-      .select({ expiresAt: approvals.expiresAt })
-      .from(approvals)
-      .where(and(eq(approvals.id, input.approvalId), eq(approvals.agentId, input.agentId)))
-      .get();
-    if (approval === undefined || approval.expiresAt <= now)
-      return { ok: false, reason: "approval_gone" };
-    const id = newId("parkedScript");
-    tx.insert(parkedScripts)
-      .values({
-        id,
-        orgId: input.orgId,
-        agentId: input.agentId,
-        approvalId: input.approvalId,
-        runId: input.runId ?? null,
-        reason: input.reason ?? null,
-        scriptId: input.scriptId,
-        code: input.code,
-        calls: [...input.calls],
-        modulesHash: modulesHash(input.modules),
-        snapshot: sealer.sealBytes(
-          context(id, input.agentId),
-          Buffer.from(input.snapshot, "base64"),
-        ),
-        createdAt: now,
-        expiresAt: approval.expiresAt,
-      })
-      .run();
-    return { ok: true, id, expiresAt: approval.expiresAt };
-  });
-}
-
-export interface ParkedView {
-  id: string;
-  approvalId: string;
-}
-
-/** The agent's parked script, if it's still there; claims nothing, opens nothing. */
-export function findParked(
-  db: HeelDb,
-  agent: { orgId: string; agentId: string },
-  id: string,
-  now: Date,
-): ParkedView | null {
-  const row = db
-    .select({
-      id: parkedScripts.id,
-      approvalId: parkedScripts.approvalId,
-      expiresAt: parkedScripts.expiresAt,
-    })
-    .from(parkedScripts)
-    .where(
-      and(
-        eq(parkedScripts.id, id),
-        eq(parkedScripts.orgId, agent.orgId),
-        eq(parkedScripts.agentId, agent.agentId),
-      ),
-    )
-    .get();
-  return row === undefined || row.expiresAt <= now
-    ? null
-    : { id: row.id, approvalId: row.approvalId };
+  const id = newId("parkedScript");
+  return saveParkedScript(
+    db,
+    {
+      id,
+      orgId: input.orgId,
+      agentId: input.agentId,
+      approvalId: input.approvalId,
+      runId: input.runId ?? null,
+      reason: input.reason ?? null,
+      scriptId: input.scriptId,
+      code: input.code,
+      calls: [...input.calls],
+      modulesHash: modulesHash(input.modules),
+      snapshot: sealer.sealBytes(context(id, input.agentId), Buffer.from(input.snapshot, "base64")),
+    },
+    MAX_PARKED_PER_AGENT,
+    now,
+  );
 }
 
 export interface ClaimedScript {
@@ -173,17 +113,7 @@ export function openParked(
   id: string,
   now: Date,
 ): (ClaimedScript & { id: string }) | null {
-  const row = db
-    .select()
-    .from(parkedScripts)
-    .where(
-      and(
-        eq(parkedScripts.id, id),
-        eq(parkedScripts.orgId, agent.orgId),
-        eq(parkedScripts.agentId, agent.agentId),
-      ),
-    )
-    .get();
+  const row = parkedScriptOf(db, agent, id);
   if (row === undefined || row.expiresAt <= now) return null;
   let snapshot: Buffer;
   try {
@@ -202,45 +132,4 @@ export function openParked(
     modulesHash: row.modulesHash,
     snapshot: snapshot.toString("base64"),
   };
-}
-
-/**
- * Removes a parked script once it's been restored, so it resumes once:
- * false when another resume already took it.
- */
-export function releaseParked(db: HeelDb, agent: { agentId: string }, id: string): boolean {
-  const gone = db
-    .delete(parkedScripts)
-    .where(and(eq(parkedScripts.id, id), eq(parkedScripts.agentId, agent.agentId)))
-    .returning({ id: parkedScripts.id })
-    .get();
-  return gone !== undefined;
-}
-
-/** The parked script waiting on an approval, if any: for the approval page. */
-export function parkedFor(
-  db: HeelDb,
-  orgId: string,
-  approvalId: string,
-  now: Date,
-): { id: string } | null {
-  const row = db
-    .select({ id: parkedScripts.id, expiresAt: parkedScripts.expiresAt })
-    .from(parkedScripts)
-    .where(and(eq(parkedScripts.orgId, orgId), eq(parkedScripts.approvalId, approvalId)))
-    .get();
-  return row === undefined || row.expiresAt <= now ? null : { id: row.id };
-}
-
-/**
- * Stops the script parked on an approval, from the approval page: it's
- * deleted, so the agent can't resume it. It only takes something away, so it
- * needs no passkey. How many it stopped (0 or 1).
- */
-export function stopParked(db: HeelDb, orgId: string, approvalId: string): number {
-  return db
-    .delete(parkedScripts)
-    .where(and(eq(parkedScripts.orgId, orgId), eq(parkedScripts.approvalId, approvalId)))
-    .returning({ id: parkedScripts.id })
-    .all().length;
 }

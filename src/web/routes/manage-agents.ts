@@ -1,16 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import {
-  AgentError,
   addAgent,
   checkedWorkRoots,
   isValidAgentName,
-  revokeAgent,
   rotateAgentToken,
   setWorkRoots,
   workRootsByName,
 } from "../../gateway/agents.ts";
-import { findAgentNamed, saveWorkRoots } from "../../store/agents.ts";
+import {
+  AgentError,
+  findAgentByName,
+  revokeAgent,
+  saveWorkRootsUnchecked,
+} from "../../store/agents.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
@@ -67,7 +70,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
    * credential for another person's agent, quietly ending that person's.
    */
   function mine(session: SessionView, name: string, own = false) {
-    const row = findAgentNamed(deps.db, deps.orgId, name);
+    const row = findAgentByName(deps.db, deps.orgId, name);
     if (row === null || row.revokedAt !== null) return null;
     return row.ownerId === session.userId || (!own && session.role === "admin") ? row : null;
   }
@@ -101,7 +104,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
             "An agent's name is 1 to 64 letters, digits, '.', '_' or '-', starting with a letter or digit.",
         };
       }
-      if (findAgentNamed(deps.db, deps.orgId, name) !== null)
+      if (findAgentByName(deps.db, deps.orgId, name) !== null)
         return { problem: `An agent named ${name} already exists (or did).` };
       const days = stringField(body, "days") ?? "90";
       if (!TOKEN_DAYS.has(days)) return { problem: "Pick how long the token lasts." };
@@ -253,7 +256,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     );
     // Removing only takes power away, so the rest aren't checked again: a folder that's
     // since been deleted mustn't stop the owner removing another.
-    if (agent !== null) saveWorkRoots(deps.db, agent.id, left);
+    if (agent !== null) saveWorkRootsUnchecked(deps.db, agent.id, left);
     return c.redirect("/agents?workdir-removed", 303);
   });
 

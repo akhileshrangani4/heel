@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { revokeAgent } from "../../src/gateway/agents.ts";
 import { requestConnection } from "../../src/requests/connection.ts";
 import { findRequest } from "../../src/store/agent-requests.ts";
+import { revokeAgent } from "../../src/store/agents.ts";
 import { removeAccount } from "../../src/vault/manage.ts";
 import { attribute, humanPlaneHarness } from "../helpers/human-plane.ts";
 import { accountNamed, READS, setUp } from "./helpers.ts";

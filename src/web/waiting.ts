@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { pendingProposals } from "../proposals/rules.ts";
 import { serviceLabel } from "../requests/connection.ts";
 import { pendingRequests } from "../store/agent-requests.ts";
 import { listApprovalsFor } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
+import { pendingProposals } from "../store/proposals.ts";
 import { agents } from "../store/schema/org.ts";
 import { pendingRecoveries } from "./enrollments.ts";
 import type { SessionView } from "./sessions.ts";

@@ -9,15 +9,10 @@ import {
   isAgentTokenShape,
   parseBearer,
 } from "../../src/gateway/agent-tokens.ts";
-import {
-  AgentError,
-  addAgent,
-  listAgents,
-  revokeAgent,
-  rotateAgentToken,
-} from "../../src/gateway/agents.ts";
+import { addAgent, rotateAgentToken } from "../../src/gateway/agents.ts";
 import { type AgentPlaneEnv, refusalBody, requireAgent } from "../../src/gateway/require-agent.ts";
 import { createLogger } from "../../src/log.ts";
+import { AgentError, listAgents, revokeAgent } from "../../src/store/agents.ts";
 import { agentTokens, users } from "../../src/store/schema/org.ts";
 import { type TestStore, testStore } from "../helpers/store.ts";
 

@@ -1,10 +1,17 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
-import { and, eq, isNull } from "drizzle-orm";
-import type { HeelDb, HeelTx } from "../store/db.ts";
-import { newId } from "../store/ids.ts";
-import { agents, agentTokens, users } from "../store/schema/org.ts";
-import { issueAgentToken, revokeAgentTokens } from "./agent-tokens.ts";
+import {
+  AgentError,
+  type AgentSummary,
+  checkWorkRootsFree,
+  createAgent,
+  replaceAgentToken,
+  requireLiveAgent,
+  saveWorkRoots,
+} from "../store/agents.ts";
+import type { HeelDb, HeelQuery } from "../store/db.ts";
+import { findAgentId } from "../store/directory.ts";
+import { generateAgentToken, hashAgentToken } from "./agent-tokens.ts";
 import {
   EXACT_SYSTEM_DIRS,
   overlaps,
@@ -14,8 +21,10 @@ import {
 } from "./work-root-paths.ts";
 
 /**
- * Agent lifecycle behind `heel agent add|rotate|revoke|list`. Every change
- * takes effect on the next call, because authentication reads the store on every request.
+ * Agent lifecycle behind `heel agent add|rotate|workdir`: the checks on names
+ * and paths, and the tokens. src/store/agents.ts stores them, and revokes and
+ * lists agents. Every change takes effect on the next call, because
+ * authentication reads the store on every request.
  */
 
 /** Agent names appear in rules (`agent: inbox-bot`) and audit rows. */
@@ -23,33 +32,6 @@ const AGENT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export function isValidAgentName(name: string): boolean {
   return AGENT_NAME.test(name);
-}
-
-export type AgentErrorCode = "invalid_name" | "name_taken" | "not_found" | "revoked";
-
-export class AgentError extends Error {
-  override readonly name = "AgentError";
-  readonly code: AgentErrorCode;
-  constructor(code: AgentErrorCode, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
-
-export interface AgentSummary {
-  id: string;
-  name: string;
-  ownerId: string;
-  /** The owner's name, for people reading `heel agent list`. */
-  owner: string;
-  /**
-   * When the agent's live static token stops working: null when it never
-   * expires or there is none (`hasToken` says which).
-   */
-  tokenExpiresAt: Date | null;
-  hasToken: boolean;
-  createdAt: Date;
-  revokedAt: Date | null;
 }
 
 export interface IssuedAgent {
@@ -61,26 +43,11 @@ export interface IssuedAgent {
   expiresAt: string | null;
 }
 
-function findAgent(tx: HeelDb | HeelTx, orgId: string, name: string) {
-  return tx
-    .select()
-    .from(agents)
-    .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
-    .get();
-}
-
 /** The id of the agent with this name, revoked or not; pausing a revoked agent is harmless. */
 export function agentIdByName(db: HeelDb, orgId: string, name: string): string {
-  const agent = findAgent(db, orgId, name);
-  if (!agent) throw new AgentError("not_found", `no agent named "${name}"`);
-  return agent.id;
-}
-
-function requireLiveAgent(tx: HeelDb | HeelTx, orgId: string, name: string) {
-  const agent = findAgent(tx, orgId, name);
-  if (!agent) throw new AgentError("not_found", `no agent named "${name}"`);
-  if (agent.revokedAt) throw new AgentError("revoked", `agent "${name}" is revoked`);
-  return agent;
+  const agentId = findAgentId(db, orgId, name);
+  if (agentId === null) throw new AgentError("not_found", `no agent named "${name}"`);
+  return agentId;
 }
 
 /** How long a new agent token lasts unless the operator says otherwise. */
@@ -109,28 +76,15 @@ export function addAgent(
       "agent names are 1–64 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
     );
   }
-  return db.transaction((tx) => {
-    // Names stay reserved after revocation so audit history keeps one meaning.
-    if (findAgent(tx, input.orgId, input.name)) {
-      throw new AgentError("name_taken", `an agent named "${input.name}" already exists`);
-    }
-    const agentId = newId("agent");
-    tx.insert(agents)
-      .values({
-        id: agentId,
-        orgId: input.orgId,
-        ownerId: input.ownerId,
-        name: input.name,
-        createdAt: now,
-        revokedAt: null,
-      })
-      .run();
-    const expiresAt = tokenExpiry(now, input.expiresInDays);
-    const token = issueAgentToken(tx, { orgId: input.orgId, agentId }, now, {
-      ...(expiresAt === null ? {} : { expiresAt }),
-    });
-    return { agentId, name: input.name, token, expiresAt: expiresAt?.toISOString() ?? null };
-  });
+  const expiresAt = tokenExpiry(now, input.expiresInDays);
+  const token = generateAgentToken();
+  const agentId = createAgent(
+    db,
+    { orgId: input.orgId, ownerId: input.ownerId, name: input.name },
+    { tokenHash: hashAgentToken(token), kind: "static", expiresAt },
+    now,
+  );
+  return { agentId, name: input.name, token, expiresAt: expiresAt?.toISOString() ?? null };
 }
 
 export function rotateAgentToken(
@@ -140,68 +94,21 @@ export function rotateAgentToken(
   now: Date,
   expiresInDays?: number | null,
 ): IssuedAgent {
-  return db.transaction((tx) => {
-    const agent = requireLiveAgent(tx, orgId, name);
-    revokeAgentTokens(tx, agent.id, now);
-    const expiresAt = tokenExpiry(now, expiresInDays);
-    const token = issueAgentToken(tx, { orgId, agentId: agent.id }, now, {
-      ...(expiresAt === null ? {} : { expiresAt }),
-    });
-    return {
-      agentId: agent.id,
-      name: agent.name,
-      token,
-      expiresAt: expiresAt?.toISOString() ?? null,
-    };
-  });
-}
-
-/** Revokes an agent and all its tokens. Irreversible: add a new agent instead. */
-export function revokeAgent(db: HeelDb, orgId: string, name: string, now: Date): void {
-  db.transaction((tx) => {
-    const agent = requireLiveAgent(tx, orgId, name);
-    tx.update(agents).set({ revokedAt: now }).where(eq(agents.id, agent.id)).run();
-    revokeAgentTokens(tx, agent.id, now);
-  });
-}
-
-export function listAgents(db: HeelDb, orgId: string): AgentSummary[] {
-  const live = new Map(
-    db
-      .select({ agentId: agentTokens.agentId, expiresAt: agentTokens.expiresAt })
-      .from(agentTokens)
-      .where(
-        and(
-          eq(agentTokens.orgId, orgId),
-          eq(agentTokens.kind, "static"),
-          isNull(agentTokens.revokedAt),
-        ),
-      )
-      .all()
-      .map((t) => [t.agentId, t.expiresAt]),
+  const expiresAt = tokenExpiry(now, expiresInDays);
+  const token = generateAgentToken();
+  const agent = replaceAgentToken(
+    db,
+    orgId,
+    name,
+    { tokenHash: hashAgentToken(token), kind: "static", expiresAt },
+    now,
   );
-  return listAgentRows(db, orgId).map((row) => ({
-    ...row,
-    hasToken: live.has(row.id),
-    tokenExpiresAt: live.get(row.id) ?? null,
-  }));
-}
-
-function listAgentRows(db: HeelDb, orgId: string) {
-  return db
-    .select({
-      id: agents.id,
-      name: agents.name,
-      ownerId: agents.ownerId,
-      owner: users.name,
-      createdAt: agents.createdAt,
-      revokedAt: agents.revokedAt,
-    })
-    .from(agents)
-    .innerJoin(users, eq(users.id, agents.ownerId))
-    .where(eq(agents.orgId, orgId))
-    .orderBy(agents.name)
-    .all();
+  return {
+    agentId: agent.id,
+    name: agent.name,
+    token,
+    expiresAt: expiresAt?.toISOString() ?? null,
+  };
 }
 
 /**
@@ -225,11 +132,9 @@ export function setWorkRoots(
   roots: readonly string[],
   protectedPaths: readonly string[] = [],
 ): { name: string; workRoots: string[] } {
-  return db.transaction((tx) => {
-    const { agentId, workRoots } = checkedWorkRoots(tx, orgId, name, roots, protectedPaths);
-    tx.update(agents).set({ workRoots }).where(eq(agents.id, agentId)).run();
-    return { name, workRoots };
-  });
+  const workRoots = usableWorkRoots(roots, protectedPaths);
+  saveWorkRoots(db, orgId, name, workRoots);
+  return { name, workRoots };
 }
 
 /**
@@ -238,14 +143,23 @@ export function setWorkRoots(
  * why. A proposal's preview uses it to show its owner the outcome first.
  */
 export function checkedWorkRoots(
-  db: HeelDb | HeelTx,
+  db: HeelQuery,
   orgId: string,
   name: string,
   roots: readonly string[],
   protectedPaths: readonly string[] = [],
 ): { agentId: string; workRoots: string[] } {
+  const workRoots = usableWorkRoots(roots, protectedPaths);
+  return { agentId: checkWorkRootsFree(db, orgId, name, workRoots), workRoots };
+}
+
+/**
+ * Each root as heel stores it, resolved; throws an AgentError for one that
+ * doesn't exist, is or sits in a system directory, or overlaps heel's files.
+ */
+function usableWorkRoots(roots: readonly string[], protectedPaths: readonly string[]): string[] {
   const guarded = protectedPaths.map((p) => realOrSelf(p));
-  const normalized = roots.map((root) => {
+  return roots.map((root) => {
     const refuse = (why: string) =>
       new AgentError("invalid_name", `not a usable work root: ${root} (${why})`);
     if (!isAbsolute(root) || resolve(root) !== root.replace(/(.)\/$/, "$1")) {
@@ -263,23 +177,6 @@ export function checkedWorkRoots(
     if (guarded.some((p) => overlaps(real, p))) throw refuse("it overlaps heel's own files");
     return real;
   });
-  const agent = requireLiveAgent(db, orgId, name);
-  const others = db
-    .select({ ownerId: agents.ownerId, workRoots: agents.workRoots })
-    .from(agents)
-    .where(eq(agents.orgId, orgId))
-    .all()
-    .filter((a) => a.ownerId !== agent.ownerId)
-    .flatMap((a) => a.workRoots);
-  for (const root of normalized) {
-    if (others.some((other) => overlaps(root, other))) {
-      throw new AgentError(
-        "invalid_name",
-        `not a usable work root: ${root} (it overlaps another owner's agent)`,
-      );
-    }
-  }
-  return { agentId: agent.id, workRoots: normalized };
 }
 
 /** `heel agent workdir <name>`: the agent's work roots, as stored (resolved). */
@@ -289,16 +186,6 @@ export function workRootsByName(
   name: string,
 ): { name: string; workRoots: string[] } {
   return { name, workRoots: requireLiveAgent(db, orgId, name).workRoots };
-}
-
-/** An agent's work roots; empty for an unknown agent. */
-export function workRootsOf(db: HeelDb, agentId: string): string[] {
-  const row = db
-    .select({ workRoots: agents.workRoots })
-    .from(agents)
-    .where(eq(agents.id, agentId))
-    .get();
-  return row?.workRoots ?? [];
 }
 
 /**

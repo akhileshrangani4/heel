@@ -1,5 +1,5 @@
 import type { HeelConfig } from "../config/resolve.ts";
-import { expiringTokens, listAgents } from "../gateway/agents.ts";
+import { expiringTokens } from "../gateway/agents.ts";
 import type { Logger } from "../log.ts";
 import {
   credentialDeliveryWarnings,
@@ -7,6 +7,7 @@ import {
   exposureWarnings,
   type SandboxedAccount,
 } from "../security/exposure.ts";
+import { listAgents } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
 import { listAccounts } from "../vault/connect.ts";
 import { isCliProvider } from "../vault/providers.ts";

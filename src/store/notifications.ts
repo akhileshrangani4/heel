@@ -1,7 +1,6 @@
 import { and, asc, count, eq, isNull, lte } from "drizzle-orm";
-import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import { approverIds } from "./approvals.ts";
-import type { HeelDb } from "./db.ts";
+import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import { approvals } from "./schema/approvals.ts";
 import {

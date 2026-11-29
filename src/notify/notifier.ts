@@ -1,5 +1,4 @@
 import type { Logger } from "../log.ts";
-import { findProposal } from "../proposals/rules.ts";
 import { serviceLabel } from "../requests/connection.ts";
 import { findRequest } from "../store/agent-requests.ts";
 import { getApproval } from "../store/approvals.ts";
@@ -16,6 +15,7 @@ import {
   removePushSubscription,
   updateDelivery,
 } from "../store/notifications.ts";
+import { findProposal } from "../store/proposals.ts";
 import { errorShape } from "../util/error-shape.ts";
 import type { ChannelSender, DeliveryTarget } from "./channels.ts";
 import { approvalUrl, type Notice, nextAttemptAfter, proposalUrl, requestUrl } from "./message.ts";

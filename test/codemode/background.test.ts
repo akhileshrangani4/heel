@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MontyWorker } from "../../src/codemode/monty.ts";
-import { revokeAgent } from "../../src/gateway/agents.ts";
+import { revokeAgent } from "../../src/store/agents.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { decideApproval } from "../../src/store/decide-approval.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";

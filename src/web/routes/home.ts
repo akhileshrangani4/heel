@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { rulesFor } from "../../core/rules/evaluate.ts";
-import { listAgents, TOKEN_WARNING_DAYS } from "../../gateway/agents.ts";
+import { TOKEN_WARNING_DAYS } from "../../gateway/agents.ts";
 import {
   agentInventory,
   callCountsByDay,
@@ -8,6 +8,7 @@ import {
   readActivity,
   wouldHaveStopped,
 } from "../../store/activity.ts";
+import { listAgents } from "../../store/agents.ts";
 
 import { accountsOwnedBy } from "../../store/directory.ts";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
