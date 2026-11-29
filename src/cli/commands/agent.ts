@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import type { AdminRequest } from "../../admin/protocol.ts";
+import type { AdminRequest, AdminResults } from "../../admin/protocol.ts";
 import { agentMcpUrl } from "../../gateway/mcp-url.ts";
 import { AGENT_CLIENTS, type ClientResult, connectClient, isAgentClient } from "../clients.ts";
 import {
@@ -25,17 +25,48 @@ const IssuedAgentResult = z.object({
 
 const WorkRootsResult = z.object({ name: z.string(), workRoots: z.array(z.string()) });
 
+type AgentListItem = AdminResults["agent.list"][number];
+
 /** `--expires 30d`, `--expires 90`, or `--expires never` (null). */
 function expiresFlag(text: string): number | null {
   if (text === "never") return null;
-  const days = /^(\d{1,4})d?$/.exec(text);
-  const n = days === null ? Number.NaN : Number(days[1]);
+  // No match is NaN, which the check below refuses.
+  const n = Number(/^(\d{1,4})d?$/.exec(text)?.[1]);
   if (!Number.isInteger(n) || n < 1 || n > 3650) {
     throw new UsageError(
       `--expires takes a number of days (such as 30d or 90d) or never, not "${text}"`,
     );
   }
   return n;
+}
+
+function expiryParams(text: string | undefined): { expiresInDays?: number | null } {
+  if (text === undefined) return {};
+  return { expiresInDays: expiresFlag(text) };
+}
+
+function clientText(client: ClientResult | null): string {
+  if (client === null) return "";
+  return `\n${client.text}\n`;
+}
+
+/** No directories lists them; only --clear empties the list. */
+function workdirsRequest(name: string, roots: string[], clear: boolean): AdminRequest {
+  if (clear || roots.length > 0) {
+    return { method: "agent.workdirs", params: { name, workRoots: roots } };
+  }
+  return { method: "agent.workdirs.list", params: { name } };
+}
+
+function agentState(agent: AgentListItem): string {
+  if (agent.revokedAt === null) return "active";
+  return `revoked ${shortTime(agent.revokedAt)}`;
+}
+
+function tokenExpiry(agent: AgentListItem): string {
+  if (agent.revokedAt !== null || !agent.hasToken) return "";
+  if (agent.tokenExpiresAt === null) return "never";
+  return shortTime(agent.tokenExpiresAt);
 }
 
 /** Pure: the line `heel agent add` and `rotate` print about the new token's expiry. */
@@ -102,14 +133,14 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
   if (values.expires !== undefined && subcommand !== "add" && subcommand !== "rotate") {
     throw new UsageError("--expires is for heel agent add and heel agent rotate");
   }
-  const expiry = values.expires === undefined ? {} : { expiresInDays: expiresFlag(values.expires) };
+  const expiry = expiryParams(values.expires);
   const config = configFrom(io, values.config);
   switch (subcommand) {
     case "add": {
       const name = onePositional(rest, "agent name");
       const params = {
         name,
-        ...(values.owner === undefined ? {} : { owner: values.owner }),
+        ...(values.owner !== undefined && { owner: values.owner }),
         ...expiry,
       };
       const issued = IssuedAgentResult.parse(await admin(config, { method: "agent.add", params }));
@@ -120,7 +151,7 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
           tokenLine(issued.token, client, "Token (shown once; heel keeps only its hash)") +
           `${expiresLine(issued.name, issued.expiresAt)}\n` +
           `MCP URL: ${url}\n` +
-          (client === null ? "" : `\n${client.text}\n`),
+          clientText(client),
       );
       return EXIT.ok;
     }
@@ -130,18 +161,18 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       if (values.clear === true && roots.length > 0) {
         throw new UsageError("give either directories or --clear");
       }
-      // No directories lists them; only --clear empties the list.
-      const request: AdminRequest =
-        values.clear === true || roots.length > 0
-          ? { method: "agent.workdirs", params: { name, workRoots: roots } }
-          : { method: "agent.workdirs.list", params: { name } };
+      const request = workdirsRequest(name, roots, values.clear === true);
       const { workRoots } = WorkRootsResult.parse(await admin(config, request));
-      io.stdout.write(
-        workRoots.length === 0
-          ? `"${name}" has no workdirs, so heel run refuses its commands.\n` +
-              `Add one with: heel agent workdir ${name} <dir>\n`
-          : `"${name}" may run commands in:\n${workRoots.map((root) => `  ${root}\n`).join("")}`,
-      );
+      if (workRoots.length === 0) {
+        io.stdout.write(
+          `"${name}" has no workdirs, so heel run refuses its commands.\n` +
+            `Add one with: heel agent workdir ${name} <dir>\n`,
+        );
+      } else {
+        io.stdout.write(
+          `"${name}" may run commands in:\n${workRoots.map((root) => `  ${root}\n`).join("")}`,
+        );
+      }
       return EXIT.ok;
     }
     case "rotate": {
@@ -155,7 +186,7 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
         `Rotated the token for "${issued.name}". The old token no longer works.\n` +
           tokenLine(issued.token, client, "Token (shown once)") +
           `${expiresLine(issued.name, issued.expiresAt)}\n` +
-          (client === null ? "" : `\n${client.text}\n`),
+          clientText(client),
       );
       return EXIT.ok;
     }
@@ -169,25 +200,12 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       if (rest.length > 0) throw new UsageError(`unexpected argument "${rest[0]}"`);
       return printList(io, values.json, await admin(config, { method: "agent.list" }), {
         headers: ["name", "owner", "status", "token expires (UTC)", "added (UTC)"],
-        row: (a) => [
-          a.name,
-          a.owner,
-          a.revokedAt === null ? "active" : `revoked ${shortTime(a.revokedAt)}`,
-          a.revokedAt !== null || !a.hasToken
-            ? ""
-            : a.tokenExpiresAt === null
-              ? "never"
-              : shortTime(a.tokenExpiresAt),
-          shortTime(a.createdAt),
-        ],
+        row: (a) => [a.name, a.owner, agentState(a), tokenExpiry(a), shortTime(a.createdAt)],
         empty: "No agents yet. Add one: heel agent add <name>",
       });
     }
     default:
-      throw new UsageError(
-        subcommand === undefined
-          ? "missing agent subcommand"
-          : `unknown agent subcommand "${subcommand}"`,
-      );
+      if (subcommand === undefined) throw new UsageError("missing agent subcommand");
+      throw new UsageError(`unknown agent subcommand "${subcommand}"`);
   }
 }

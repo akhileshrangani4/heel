@@ -29,6 +29,13 @@ const ConfiguredAccountResult = z.object({
  * `heel account approvers <alias> [--repo <owner/name>] [--user <name>]... [--group <group>]...`
  * (no principals clears that scope), `heel account sharing <alias>`.
  */
+const SHARE_METHOD = { share: "account.share", unshare: "account.unshare" } as const;
+
+function statusWord(status: string): string {
+  if (status === "active") return "ready";
+  return status.replaceAll("_", " ");
+}
+
 export async function accountCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({
@@ -65,7 +72,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           a.alias,
           a.provider,
           a.owner,
-          a.status === "active" ? "ready" : a.status.replaceAll("_", " "),
+          statusWord(a.status),
           a.credentialDelivery ?? "",
         ],
         empty: "No accounts yet. Connect one: heel connect <provider> --as <alias>",
@@ -112,8 +119,8 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
             alias,
             credentialHosts,
             credentialAuth: values["credential-auth"] ?? null,
-            ...(delivery === null ? {} : { credentialDelivery: delivery }),
-            ...(credential === undefined ? {} : { credential }),
+            ...(delivery !== null && { credentialDelivery: delivery }),
+            ...(credential !== undefined && { credential }),
           },
         }),
       );
@@ -152,7 +159,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       }
       print(
         await admin(config, {
-          method: subcommand === "share" ? "account.share" : "account.unshare",
+          method: SHARE_METHOD[subcommand],
           params: { alias, ...principal },
         }),
       );
@@ -172,10 +179,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       print(await admin(config, { method: "account.sharing", params: { alias } }));
       return EXIT.ok;
     default:
-      throw new UsageError(
-        subcommand === undefined
-          ? "missing account subcommand"
-          : `unknown account subcommand "${subcommand}"`,
-      );
+      if (subcommand === undefined) throw new UsageError("missing account subcommand");
+      throw new UsageError(`unknown account subcommand "${subcommand}"`);
   }
 }
