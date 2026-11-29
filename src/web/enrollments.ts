@@ -3,6 +3,7 @@ import type { HeelDb } from "../store/db.ts";
 import { findOpenEnrollment, type OpenEnrollment, saveEnrollment } from "../store/enrollments.ts";
 import { userHasPasskey } from "../store/passkeys.ts";
 import { findPersonNamed } from "../store/people.ts";
+import type { Failure } from "../util/result.ts";
 import { relyingPartyFor } from "./passkeys.ts";
 
 /** How long a `heel user enroll` link stays valid. */
@@ -22,21 +23,14 @@ export function hashEnrollmentToken(token: string): string {
 }
 
 export interface Enrollment {
+  ok: true;
   url: string;
   expiresAt: Date;
   /** For a recovery link, when it starts working; null when it works at once. */
   activeFrom: Date | null;
 }
 
-export class EnrollmentError extends Error {
-  override readonly name = "EnrollmentError";
-  readonly code: "unknown_user" | "user_disabled";
-
-  constructor(code: "unknown_user" | "user_disabled", message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+export type EnrollmentFailure = Failure<"unknown_user" | "user_disabled">;
 
 /**
  * A one-time link that adds a passkey for a user, valid 15 minutes.
@@ -67,13 +61,13 @@ export function createEnrollment(
      */
     anyPasskeyIsRecovery?: boolean;
   },
-): Enrollment {
+): Enrollment | EnrollmentFailure {
   const user = findPersonNamed(db, input.orgId, input.userName);
   if (user === null) {
-    throw new EnrollmentError("unknown_user", `no user named "${input.userName}"`);
+    return { ok: false, code: "unknown_user", message: `no user named "${input.userName}"` };
   }
   if (user.disabledAt !== null) {
-    throw new EnrollmentError("user_disabled", `user "${input.userName}" is disabled`);
+    return { ok: false, code: "user_disabled", message: `user "${input.userName}" is disabled` };
   }
   // On the host, only a passkey that works at this address counts: after
   // public_url changes, the old ones can't sign in here, so enrolling isn't
@@ -92,6 +86,7 @@ export function createEnrollment(
     notBefore,
   });
   return {
+    ok: true,
     url: new URL(`/enroll/${token}`, input.publicUrl).href,
     expiresAt,
     activeFrom: notBefore,

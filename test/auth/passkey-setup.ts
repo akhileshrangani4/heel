@@ -32,6 +32,7 @@ export async function enroll(
     now,
     afterPasskey,
   });
+  if (!link.ok) throw new Error(link.message);
   const token = tokenOf(link.url);
   const options = await registrationOptions(t.db, pk.relyingParty, { token, now });
   if (!options.ok) throw new Error(`registration options refused: ${options.reason}`);

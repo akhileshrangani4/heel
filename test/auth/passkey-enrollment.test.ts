@@ -5,7 +5,6 @@ import { passkeys, users } from "../../src/store/schema/org.ts";
 import {
   createEnrollment,
   ENROLLMENT_TTL_MS,
-  EnrollmentError,
   findEnrollment,
   RECOVERY_DELAY_MS,
 } from "../../src/web/enrollments.ts";
@@ -25,6 +24,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!link.ok) throw new Error(link.message);
     expect(link.url).toMatch(/^https:\/\/heel\.example\.com\/enroll\/[A-Za-z0-9_-]{43}$/);
     expect(link.expiresAt).toEqual(at(ENROLLMENT_TTL_MS));
 
@@ -63,6 +63,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!link.ok) throw new Error(link.message);
     expect(
       await registrationOptions(t.db, pk.relyingParty, {
         token: tokenOf(link.url),
@@ -80,6 +81,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!first.ok) throw new Error(first.message);
     await enroll(t, pk);
     expect(
       await registrationOptions(t.db, pk.relyingParty, { token: tokenOf(first.url), now: T0 }),
@@ -102,6 +104,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!recovery.ok) throw new Error(recovery.message);
     expect(recovery.activeFrom).toEqual(at(RECOVERY_DELAY_MS));
     expect(pendingRecoveries(t.db, t.orgId, T0)).toMatchObject([{ userName: "owner" }]);
     expect(
@@ -135,6 +138,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: new URL("https://heel.tailnet.example"),
       now: T0,
     });
+    if (!moved.ok) throw new Error(moved.message);
     expect(moved.activeFrom).toBeNull();
   });
 
@@ -148,6 +152,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!recovery.ok) throw new Error(recovery.message);
     const [pending] = pendingRecoveries(t.db, t.orgId, T0);
     expect(cancelEnrollment(t.db, t.orgId, pending?.id ?? "")).toBe(true);
     expect(
@@ -162,10 +167,18 @@ describe("passkey enrollment (Q-N2)", () => {
   it("names unknown and disabled users", () => {
     const t = testStore();
     const input = { orgId: t.orgId, publicUrl: PUBLIC_URL, now: T0 };
-    expect(() => createEnrollment(t.db, { ...input, userName: "nobody" })).toThrow(EnrollmentError);
+    expect(createEnrollment(t.db, { ...input, userName: "nobody" })).toEqual({
+      ok: false,
+      code: "unknown_user",
+      message: 'no user named "nobody"',
+    });
     const id = addUser(t, "gone");
     t.db.update(users).set({ disabledAt: T0 }).where(eq(users.id, id)).run();
-    expect(() => createEnrollment(t.db, { ...input, userName: "gone" })).toThrow(/disabled/);
+    expect(createEnrollment(t.db, { ...input, userName: "gone" })).toEqual({
+      ok: false,
+      code: "user_disabled",
+      message: 'user "gone" is disabled',
+    });
   });
 
   it("refuses a registration made for another origin", async () => {
@@ -177,6 +190,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!link.ok) throw new Error(link.message);
     const token = tokenOf(link.url);
     const options = await registrationOptions(t.db, pk.relyingParty, { token, now: T0 });
     if (!options.ok) throw new Error(options.reason);

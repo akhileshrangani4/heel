@@ -89,15 +89,16 @@ describe("error pages", () => {
 
   it("answers an unknown, used or expired enroll link with the same 404 page", async () => {
     const h = humanPlaneHarness();
-    const live = (userName: string) =>
-      new URL(
-        createEnrollment(h.t.db, {
-          orgId: h.t.orgId,
-          userName,
-          publicUrl: PUBLIC_URL,
-          now: h.clock.now,
-        }).url,
-      ).pathname;
+    const live = (userName: string) => {
+      const link = createEnrollment(h.t.db, {
+        orgId: h.t.orgId,
+        userName,
+        publicUrl: PUBLIC_URL,
+        now: h.clock.now,
+      });
+      if (!link.ok) throw new Error(link.message);
+      return new URL(link.url).pathname;
+    };
     // A link past its 15 minutes.
     const expired = live("owner");
     expect((await h.fetch(expired, { headers: PAGE })).status).toBe(200);

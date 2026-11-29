@@ -79,6 +79,9 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       now,
       afterPasskey: true,
     });
+    // The session named a live person moments ago; one removed or disabled
+    // since is answered by the error handler.
+    if (!link.ok) throw new Error(link.message);
     deps.log.info({ userId: session.userId }, "device enrollment link made with a passkey");
     return c.json({
       ok: true,
