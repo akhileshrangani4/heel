@@ -198,7 +198,7 @@ describe("routes that ask for a passkey", () => {
         binding: { approval: "elsewhere" },
         now: h.clock.now,
       });
-      if (!foreign.ok) throw new Error(foreign.reason);
+      if (!foreign.ok) throw new Error(foreign.code);
       const refused = await post(h, owner, route.finish, {
         challengeId: foreign.challengeId,
         response: owner.authenticator.assert(foreign.options, PUBLIC_URL.origin),
@@ -218,7 +218,7 @@ describe("routes that ask for a passkey", () => {
       binding: { userId: "someone-else" },
       now: h.clock.now,
     });
-    if (!issued.ok) throw new Error(issued.reason);
+    if (!issued.ok) throw new Error(issued.code);
     const refused = await post(h, owner, "/devices/confirm", {
       challengeId: issued.challengeId,
       response: owner.authenticator.assert(issued.options, PUBLIC_URL.origin),

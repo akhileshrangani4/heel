@@ -13,7 +13,7 @@ async function resumeChallenge(pk: Passkeys, orgId: string, userId: string) {
     binding: BINDING,
     now: T0,
   });
-  if (!options.ok) throw new Error(options.reason);
+  if (!options.ok) throw new Error(options.code);
   return options;
 }
 
@@ -45,7 +45,7 @@ describe("passkey signature counter", () => {
       response: behind,
       now: T0,
     });
-    expect(refused).toMatchObject({ ok: false, reason: "invalid_assertion" });
+    expect(refused).toMatchObject({ ok: false, code: "invalid_assertion" });
   });
 
   it("I-56: of two assertions checked against the same stored counter, only one is accepted", async () => {
@@ -75,7 +75,7 @@ describe("passkey signature counter", () => {
     );
     expect(results.filter((result) => result.ok)).toHaveLength(1);
     expect(results.filter((result) => !result.ok)).toEqual([
-      expect.objectContaining({ ok: false, reason: "invalid_assertion" }),
+      expect.objectContaining({ ok: false, code: "invalid_assertion" }),
     ]);
   });
 });

@@ -186,6 +186,7 @@ export function humanPlaneHarness(
         publicUrl: PUBLIC_URL,
         now: h.clock.now,
       });
+      if (!link.ok) throw new Error(link.message);
       const path = new URL(link.url).pathname;
       const options = await issued(await postJson(`${path}/options`, {}));
       const authenticator = new SoftAuthenticator();
