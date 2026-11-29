@@ -69,14 +69,14 @@ export function decideSandboxHost(
   if (bwrap === undefined) {
     return unavailable(
       "bwrap_missing",
-      `bubblewrap not found at ${(options.bwrap === undefined ? BWRAP_CANDIDATES : [options.bwrap]).join(" or ")}; install the bubblewrap package`,
+      `bubblewrap not found at ${searched(options.bwrap, BWRAP_CANDIDATES)}; install the bubblewrap package`,
     );
   }
   const prlimit = findExecutable(facts, options.prlimit, PRLIMIT_CANDIDATES);
   if (prlimit === undefined) {
     return unavailable(
       "prlimit_missing",
-      `prlimit not found at ${(options.prlimit === undefined ? PRLIMIT_CANDIDATES : [options.prlimit]).join(" or ")}; install util-linux`,
+      `prlimit not found at ${searched(options.prlimit, PRLIMIT_CANDIDATES)}; install util-linux`,
     );
   }
   const systemDirs = SYSTEM_DIR_PATHS.flatMap((path) => facts.systemDir(path) ?? []);
@@ -92,9 +92,16 @@ function findExecutable(
   candidates: readonly string[],
 ): string | undefined {
   if (configured !== undefined) {
-    return configured.startsWith("/") && facts.isExecutable(configured) ? configured : undefined;
+    if (configured.startsWith("/") && facts.isExecutable(configured)) return configured;
+    return undefined;
   }
   return candidates.find((path) => facts.isExecutable(path));
+}
+
+/** Where heel looked for a program: the configured path, or each candidate. */
+function searched(configured: string | undefined, candidates: readonly string[]): string {
+  if (configured === undefined) return candidates.join(" or ");
+  return configured;
 }
 
 function unavailable(reason: HostUnavailableReason, detail: string): HostDetection {
@@ -130,5 +137,6 @@ function readSystemDir(path: string): SystemDir | undefined {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (stat === undefined) return undefined;
   if (stat.isSymbolicLink()) return { path, kind: "symlink", target: readlinkSync(path) };
-  return stat.isDirectory() ? { path, kind: "dir" } : undefined;
+  if (stat.isDirectory()) return { path, kind: "dir" };
+  return undefined;
 }

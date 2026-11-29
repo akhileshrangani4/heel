@@ -47,10 +47,7 @@ export function requireAgent(deps: {
       status: 401,
       headers: {
         "content-type": "application/json",
-        "www-authenticate":
-          deps.resourceMetadataUrl === undefined
-            ? 'Bearer realm="heel"'
-            : `Bearer realm="heel", resource_metadata="${deps.resourceMetadataUrl}"`,
+        "www-authenticate": bearerChallenge(deps.resourceMetadataUrl),
       },
     });
   return async (c, next) => {
@@ -110,4 +107,9 @@ export function refusalBody(failure: AgentAuthFailure | "query"): {
           "heel didn't accept this agent token: it is missing, mistyped, or no longer valid. Check HEEL_TOKEN or this agent's configuration.",
       };
   }
+}
+
+function bearerChallenge(resourceMetadataUrl: string | undefined): string {
+  if (resourceMetadataUrl === undefined) return 'Bearer realm="heel"';
+  return `Bearer realm="heel", resource_metadata="${resourceMetadataUrl}"`;
 }

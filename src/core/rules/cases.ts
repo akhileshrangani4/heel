@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CaseCall, CaseInputError, caseFacts, count, type ReadCommand } from "./case-call.ts";
-import type { CompiledRule, StateCheck } from "./compile.ts";
+import type { CompiledRule, Layer, StateCheck } from "./compile.ts";
 import {
   DENY_REASONS,
   evaluate,
@@ -90,9 +90,8 @@ export function runCase(
       (expect.watched === undefined ||
         (expect.watched.length === evaluation.watched.length &&
           expect.watched.every((id, i) => ruleIs(evaluation.watched[i]?.rule ?? null, id))));
-    return pass
-      ? { name: testCase.name, outcome: "pass", actual }
-      : { name: testCase.name, outcome: "fail", expected: describeExpect(testCase), actual };
+    if (pass) return { name: testCase.name, outcome: "pass", actual };
+    return { name: testCase.name, outcome: "fail", expected: describeExpect(testCase), actual };
   } catch (error) {
     if (!(error instanceof CaseInputError)) throw error;
     return { name: testCase.name, outcome: "error", message: error.message };
@@ -151,22 +150,30 @@ function ruleIs(rule: CompiledRule | null, id: RuleIdInput): boolean {
   return rule.ref.name === id;
 }
 
+const LAYER_PREFIX: Record<Layer, string> = { org: "org:", owner: "rule " };
+
 export function describeRule(rule: CompiledRule): string {
-  const position = rule.layer === "org" ? `org:${rule.index}` : `rule ${rule.index}`;
-  const name = rule.ref.name === null ? "" : ` "${rule.ref.name}"`;
-  return `${position}${name} (${rule.ref.file}:${rule.ref.line})`;
+  const position = `${LAYER_PREFIX[rule.layer]}${rule.index}`;
+  const where = `(${rule.ref.file}:${rule.ref.line})`;
+  if (rule.ref.name === null) return `${position} ${where}`;
+  return `${position} "${rule.ref.name}" ${where}`;
 }
 
 function describeVerdict(verdict: Verdict, watched: readonly CompiledRule[]): string {
-  let text: string;
+  const text = describeDecision(verdict);
+  if (watched.length === 0) return text;
+  return `${text}; watched ${watched.map(describeRule).join(", ")}`;
+}
+
+function describeDecision(verdict: Verdict): string {
   if (verdict.decision === "deny" && verdict.rule === null) {
-    text = verdict.reason === "no_rule_matched" ? "deny by default" : `deny (${verdict.reason})`;
-  } else if (verdict.decision === "deny" && verdict.reason !== "rule") {
-    text = `deny (${verdict.reason}) at ${describeRule(verdict.rule ?? unreachable())}`;
-  } else {
-    text = `${verdict.decision} by ${describeRule(verdict.rule ?? unreachable())}`;
+    if (verdict.reason === "no_rule_matched") return "deny by default";
+    return `deny (${verdict.reason})`;
   }
-  return watched.length === 0 ? text : `${text}; watched ${watched.map(describeRule).join(", ")}`;
+  if (verdict.decision === "deny" && verdict.reason !== "rule") {
+    return `deny (${verdict.reason}) at ${describeRule(verdict.rule ?? unreachable())}`;
+  }
+  return `${verdict.decision} by ${describeRule(verdict.rule ?? unreachable())}`;
 }
 
 function describeExpect(testCase: RulesCase): string {

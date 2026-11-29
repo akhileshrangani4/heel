@@ -97,9 +97,11 @@ function classifyPrepared(
     const head = model.heads[category];
     const score = scoreHead(head, features);
     const verdict = headVerdict(head, score);
-    out[category] = Number.isFinite(score)
-      ? { verdict, reason: { kind: "classifier", score } }
-      : { verdict, reason: { kind: "error", error: "non-finite score" } };
+    if (Number.isFinite(score)) {
+      out[category] = { verdict, reason: { kind: "classifier", score } };
+    } else {
+      out[category] = { verdict, reason: { kind: "error", error: "non-finite score" } };
+    }
   }
 
   // Checked once at the end: the work is synchronous and bounded by the input
@@ -133,7 +135,12 @@ export function classifyLooksLike(
     return classifyPrepared(prepareMessage(message), categories, options, startedAt);
   } catch (error) {
     // Not swallowed: the failure is the result. I-44 turns it into "hide".
-    const name = error instanceof Error ? error.name : typeof error;
-    return allUncertain(categories, { kind: "error", error: name });
+    return allUncertain(categories, { kind: "error", error: errorName(error) });
   }
+}
+
+/** An Error's name, or the type of whatever else was thrown. */
+function errorName(error: unknown): string {
+  if (error instanceof Error) return error.name;
+  return typeof error;
 }

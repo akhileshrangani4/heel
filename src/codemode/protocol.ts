@@ -168,7 +168,8 @@ export function parseFromWorker(raw: unknown): FromWorker | null {
   if (typeof raw !== "object" || raw === null) return null;
   const m = raw as Record<string, unknown>;
   if (m["type"] === "stdout") {
-    return typeof m["text"] === "string" ? { type: "stdout", text: m["text"] } : null;
+    if (typeof m["text"] === "string") return { type: "stdout", text: m["text"] };
+    return null;
   }
   if (m["type"] !== "step") return null;
   const step = m["step"] as Record<string, unknown> | null;
@@ -177,17 +178,21 @@ export function parseFromWorker(raw: unknown): FromWorker | null {
     case "done":
       return { type: "step", step: { kind: "done", output: step["output"] } };
     case "failed":
-      return typeof step["error"] === "string"
-        ? { type: "step", step: { kind: "failed", error: step["error"] } }
-        : null;
+      if (typeof step["error"] === "string") {
+        return { type: "step", step: { kind: "failed", error: step["error"] } };
+      }
+      return null;
     case "parked": {
       // base64 of at most MAX_SNAPSHOT_BYTES; anything else isn't a snapshot heel will keep.
       const snapshot = step["snapshot"];
-      return typeof snapshot === "string" &&
+      if (
+        typeof snapshot === "string" &&
         snapshot.length <= Math.ceil(MAX_SNAPSHOT_BYTES / 3) * 4 &&
         /^[A-Za-z0-9+/]*={0,2}$/.test(snapshot)
-        ? { type: "step", step: { kind: "parked", snapshot } }
-        : null;
+      ) {
+        return { type: "step", step: { kind: "parked", snapshot } };
+      }
+      return null;
     }
     case "await": {
       const pending = step["pending"];
@@ -227,6 +232,11 @@ export function parseFromWorker(raw: unknown): FromWorker | null {
  */
 export const MAX_LINE = 16 * 1024 * 1024;
 
+function textOf(chunk: Buffer | string, decoder: StringDecoder): string {
+  if (typeof chunk === "string") return chunk;
+  return decoder.write(chunk);
+}
+
 /**
  * Splits a byte stream into JSON lines; a line that doesn't parse is `null`.
  * Bytes are decoded as a stream, so a character split across two chunks
@@ -255,13 +265,13 @@ export function lineReader(
     onMessage(message);
   };
   return (chunk) => {
-    let text = typeof chunk === "string" ? chunk : decoder.write(chunk);
+    let text = textOf(chunk, decoder);
     let newline = text.indexOf("\n");
     while (newline >= 0) {
       const tail = text.slice(0, newline);
       if (!overflowed) {
         if (limit !== undefined && length + tail.length > limit.maxLine) limit.onOverflow();
-        else emit(parts.length === 0 ? tail : parts.join("") + tail);
+        else emit(parts.join("") + tail);
       }
       parts = [];
       length = 0;
@@ -299,5 +309,6 @@ export function parseFromHost(raw: unknown): FromHost | null {
   if (typeof id !== "string") return null;
   if ((raw as Record<string, unknown>)["type"] === "ended") return { type: "ended", id };
   const message = parseFromWorker(raw);
-  return message === null ? null : { ...message, id };
+  if (message === null) return null;
+  return { ...message, id };
 }

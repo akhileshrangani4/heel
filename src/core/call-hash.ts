@@ -15,7 +15,8 @@ export type CallIdentity = Pick<Call, "agentId" | "account" | "tool" | "args">;
 
 /** Pure: absent arguments are none (`{}`); anything else, `null` included, is kept. */
 export function argsOrNone(args: unknown): unknown {
-  return args === undefined ? {} : args;
+  if (args === undefined) return {};
+  return args;
 }
 
 /**

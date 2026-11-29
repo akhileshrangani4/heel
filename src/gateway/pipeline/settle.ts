@@ -29,26 +29,26 @@ export function settle(
   if (evaluation.relaxed && verdict.decision !== "allow") {
     // Shadow or record mode (global watch): record what the rules would
     // have done, then let it run (I-71).
-    appendAudit(
-      tx,
-      verdict.decision === "ask"
-        ? {
-            kind: "would_ask",
-            call,
-            callHash: hash,
-            rule: verdict.rule.ref,
-            mode: evaluation.mode,
-          }
-        : {
-            kind: "would_deny",
-            call,
-            callHash: hash,
-            rule: verdict.rule?.ref ?? null,
-            reason: verdict.reason,
-            mode: evaluation.mode,
-          },
-      at,
-    );
+    if (verdict.decision === "ask") {
+      appendAudit(
+        tx,
+        { kind: "would_ask", call, callHash: hash, rule: verdict.rule.ref, mode: evaluation.mode },
+        at,
+      );
+    } else {
+      appendAudit(
+        tx,
+        {
+          kind: "would_deny",
+          call,
+          callHash: hash,
+          rule: verdict.rule?.ref ?? null,
+          reason: verdict.reason,
+          mode: evaluation.mode,
+        },
+        at,
+      );
+    }
     reserve(tx, call, facts, at);
     return { kind: "execute", via: { kind: "watch", rule: verdict.rule?.ref ?? null } };
   }

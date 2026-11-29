@@ -35,6 +35,14 @@ export function track(attempt: Attempt, call: Call): string {
   return hash;
 }
 
+/** A call whose hash couldn't be taken is recorded with placeholder arguments and hash. */
+function recordedCall(call: Call, hash: string | null): { call: Call; callHash: string } {
+  if (hash === null) {
+    return { call: { ...call, args: UNREPRESENTABLE_ARGS }, callHash: UNREPRESENTABLE_CALL_HASH };
+  }
+  return { call, callHash: hash };
+}
+
 export function failClosed(
   ctx: PipelineContext,
   request: CallRequest,
@@ -60,12 +68,7 @@ export function failClosed(
   }
   const event: AuditEvent = {
     kind: "deny",
-    ...(attempt.hash === null
-      ? {
-          call: { ...attempt.call, args: UNREPRESENTABLE_ARGS },
-          callHash: UNREPRESENTABLE_CALL_HASH,
-        }
-      : { call: attempt.call, callHash: attempt.hash }),
+    ...recordedCall(attempt.call, attempt.hash),
     rule: null,
     reason: "internal",
   };

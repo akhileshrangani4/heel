@@ -56,12 +56,12 @@ export function governingOutcome(row: StoredApprovalState, now: Date): Governing
   switch (row.status) {
     case "pending":
     case "approved":
-      return row.expiresAt <= now
-        ? { kind: "settle_expired" }
-        : { kind: "govern", status: row.status };
+      if (row.expiresAt <= now) return { kind: "settle_expired" };
+      return { kind: "govern", status: row.status };
     case "denied":
       // Re-sends inside the original pending TTL return `denied` with the same id.
-      return row.expiresAt > now ? { kind: "govern", status: "denied" } : { kind: "none" };
+      if (row.expiresAt > now) return { kind: "govern", status: "denied" };
+      return { kind: "none" };
     case "expired":
     case "executed":
       return { kind: "none" };

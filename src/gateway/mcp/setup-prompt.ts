@@ -22,9 +22,14 @@
 
 export const SETUP_PROMPT_NAME = "setup";
 
+function approvalPage(approvals: string | null): string {
+  if (approvals === null) return "heel's approval page";
+  return `heel's approval page (${approvals})`;
+}
+
 /** Pure: the prompt's text. `approvals` is heel's approval page when heel knows it. */
 export function setupPrompt(approvals: string | null): string {
-  const page = approvals === null ? "heel's approval page" : `heel's approval page (${approvals})`;
+  const page = approvalPage(approvals);
   return `Help me put the services I use behind heel, so you reach them through heel and never hold their keys.
 
 Rules for the whole task:

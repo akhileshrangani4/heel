@@ -8,6 +8,7 @@ import { type ClaimedScript, modulesHash, openParked } from "../../codemode/park
 import { type CallRecord, runScript } from "../../codemode/run.ts";
 import { accountModule } from "../../codemode/stubs.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
+import type { HeelDb } from "../../store/db.ts";
 import { findParked, purgeExpiredParked, releaseParked } from "../../store/parked-scripts.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { isBuiltInProvider } from "../../vault/providers.ts";
@@ -19,6 +20,25 @@ import { takeReason } from "./names.ts";
 import { lastExpression, resumeMessage, runCodeResult } from "./results.ts";
 import type { McpSurfaceDeps } from "./server.ts";
 import type { Held } from "./wait.ts";
+
+const NO_PARKED_SCRIPT =
+  "there's no parked script with that resume id: it already ran, expired, your owner stopped it, or it isn't yours";
+
+/** A resumed script's parked state, and the hook that takes its row once it's back at its call. */
+function resumeInput(
+  db: HeelDb,
+  agent: AuthenticatedAgent,
+  resume: ClaimedScript | undefined,
+  resumeId: string | undefined,
+) {
+  if (resume === undefined || resumeId === undefined) return {};
+  return { resume, onRestored: () => releaseParked(db, agent, resumeId) };
+}
+
+function asString(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  return undefined;
+}
 
 /** What code mode uses of the surface it's served on. */
 export interface CodeModeContext {
@@ -44,7 +64,8 @@ export function codeMode({ deps, now, hold, approvalDecided }: CodeModeContext) 
           const module = accountModule(account.alias, await tools(AbortSignal.timeout(10_000)), {
             asyncReads: isBuiltInProvider(account.provider),
           });
-          return module === null ? [] : [{ ...module, account: account.alias }];
+          if (module === null) return [];
+          return [{ ...module, account: account.alias }];
         } catch (error) {
           deps.log.warn(
             { account: account.alias, error: errorShape(error) },
@@ -58,32 +79,34 @@ export function codeMode({ deps, now, hold, approvalDecided }: CodeModeContext) 
   }
 
   // Background scripts need code mode and somewhere to park.
-  const background =
-    deps.codeWorker !== undefined && deps.parking !== undefined
-      ? new BackgroundRunner({
-          db: deps.db,
-          sealer: deps.parking.sealer,
-          pipeline: deps.pipeline,
-          codeWorker: deps.codeWorker,
-          slots: deps.slots,
-          modulesFor,
-          log: deps.log,
-          now,
-        })
-      : null;
+  function backgroundRunner(): BackgroundRunner | null {
+    if (deps.codeWorker === undefined || deps.parking === undefined) return null;
+    return new BackgroundRunner({
+      db: deps.db,
+      sealer: deps.parking.sealer,
+      pipeline: deps.pipeline,
+      codeWorker: deps.codeWorker,
+      slots: deps.slots,
+      modulesFor,
+      log: deps.log,
+      now,
+    });
+  }
+  const background = backgroundRunner();
 
   async function heelStubs(
     agent: AuthenticatedAgent,
     args: Record<string, unknown>,
   ): Promise<CallToolResult> {
-    const wanted = typeof args["account"] === "string" ? args["account"] : null;
+    const wanted = asString(args["account"]);
     const modules = (await modulesFor(agent)).filter(
-      (m) => wanted === null || m.account === wanted,
+      (m) => wanted === undefined || m.account === wanted,
     );
     const text = modules
       .map((m) => `# ${m.module}.pyi (account ${m.account})\n${m.stubs}`)
       .join("\n");
-    return { content: [{ type: "text", text: text === "" ? "# no accounts" : text }] };
+    if (text === "") return { content: [{ type: "text", text: "# no accounts" }] };
+    return { content: [{ type: "text", text }] };
   }
 
   async function runCode(
@@ -100,14 +123,9 @@ export function codeMode({ deps, now, hold, approvalDecided }: CodeModeContext) 
       );
     }
     const { args: scriptArgs, reason } = takeReason(args);
-    const code = typeof scriptArgs["code"] === "string" ? scriptArgs["code"] : "";
-    const resumeId = typeof scriptArgs["resume"] === "string" ? scriptArgs["resume"] : undefined;
-    const runId =
-      typeof scriptArgs["run_id"] === "string"
-        ? scriptArgs["run_id"]
-        : typeof metaRunId === "string"
-          ? metaRunId
-          : undefined;
+    const code = asString(scriptArgs["code"]) ?? "";
+    const resumeId = asString(scriptArgs["resume"]);
+    const runId = asString(scriptArgs["run_id"]) ?? asString(metaRunId);
     const answer = (error: string): CallToolResult =>
       runCodeResult({ status: "error", stdout: "", calls: [], error });
     if (resumeId !== undefined && code !== "")
@@ -138,13 +156,9 @@ export function codeMode({ deps, now, hold, approvalDecided }: CodeModeContext) 
     if (deps.parking !== undefined) purgeExpiredParked(deps.db, now());
     // A parked script still waiting on its approval: say so without taking a slot or loading it.
     if (resumeId !== undefined) {
-      const parked =
-        deps.parking === undefined ? null : findParked(deps.db, agent, resumeId, now());
-      if (parked === null) {
-        return answer(
-          "there's no parked script with that resume id: it already ran, expired, your owner stopped it, or it isn't yours",
-        );
-      }
+      if (deps.parking === undefined) return answer(NO_PARKED_SCRIPT);
+      const parked = findParked(deps.db, agent, resumeId, now());
+      if (parked === null) return answer(NO_PARKED_SCRIPT);
       const status = approvalStatusForAgent(deps.db, agent, parked.approvalId, now());
       if (status === "pending") {
         return runCodeResult({
@@ -194,26 +208,25 @@ export function codeMode({ deps, now, hold, approvalDecided }: CodeModeContext) 
         code,
         agent,
         runId: resume?.runId ?? runId,
-        ...(scriptReason === undefined ? {} : { reason: scriptReason }),
+        ...(scriptReason !== undefined && { reason: scriptReason }),
         modules,
         pipeline: deps.pipeline,
         worker,
         // A revoked agent, a disabled owner or an expired token stops the script at its next call.
         stillLive: () => agentStillLive(deps.db, agent, now()),
-        ...(resume === undefined || resumeId === undefined
-          ? {}
-          : { resume, onRestored: () => releaseParked(deps.db, agent, resumeId) }),
-        ...(deps.parking === undefined
-          ? {}
-          : { parking: { db: deps.db, sealer: deps.parking.sealer, now } }),
+        ...resumeInput(deps.db, agent, resume, resumeId),
+        ...(deps.parking !== undefined && {
+          parking: { db: deps.db, sealer: deps.parking.sealer, now },
+        }),
       });
       return runCodeResult({
         status: result.status,
-        ...(result.approvalId === undefined ? {} : { approvalId: result.approvalId }),
-        ...(result.resume === undefined
-          ? {}
-          : { resume: result.resume, message: resumeMessage(result.resume) }),
-        ...(result.notParked === undefined ? {} : { notParked: result.notParked }),
+        ...(result.approvalId !== undefined && { approvalId: result.approvalId }),
+        ...(result.resume !== undefined && {
+          resume: result.resume,
+          message: resumeMessage(result.resume),
+        }),
+        ...(result.notParked !== undefined && { notParked: result.notParked }),
         stdout: result.stdout,
         ...lastExpression(result.output),
         calls: result.calls,

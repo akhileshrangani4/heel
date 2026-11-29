@@ -17,6 +17,12 @@ function recipientDomains(call: Call): string[] {
   return [...domains].sort();
 }
 
+/** A group names the call's action, or its tool when it has none. */
+function subjectOf(call: Call): { action: string } | { tool: string } {
+  if (call.action === undefined) return { tool: call.tool };
+  return { action: call.action };
+}
+
 /** One kind of request an agent made, and how its owner decided it (`heel_history`). */
 export interface HistoryGroup {
   account: string;
@@ -60,9 +66,9 @@ export function summarizeDecisions(decided: readonly DecidedCall[], now: Date): 
     if (entry === undefined) {
       const group: HistoryGroup = {
         account: call.account,
-        ...(call.action === undefined ? { tool: call.tool } : { action: call.action }),
-        ...(call.repo === undefined ? {} : { repo: call.repo }),
-        ...(call.calendar === undefined ? {} : { calendar: call.calendar }),
+        ...subjectOf(call),
+        ...(call.repo !== undefined && { repo: call.repo }),
+        ...(call.calendar !== undefined && { calendar: call.calendar }),
         approved: 0,
         denied: 0,
         days: 0,
@@ -80,7 +86,7 @@ export function summarizeDecisions(decided: readonly DecidedCall[], now: Date): 
   return [...groups.values()]
     .map(({ group, domains, days, last }) => ({
       ...group,
-      ...(domains.size === 0 ? {} : { recipient_domains: [...domains].sort() }),
+      ...(domains.size !== 0 && { recipient_domains: [...domains].sort() }),
       days: days.size,
       last_decided: last.toISOString(),
     }))

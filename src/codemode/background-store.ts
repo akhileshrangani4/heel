@@ -55,7 +55,7 @@ export function readView(
   const view: BackgroundView = {
     scriptId: row.id,
     status: row.status,
-    ...(row.approvalId === null ? {} : { approvalId: row.approvalId }),
+    ...(row.approvalId !== null && { approvalId: row.approvalId }),
   };
   if (row.result === null) return view;
   try {
@@ -92,13 +92,19 @@ export function mergedResult(
   }
   return {
     stdout: earlier.stdout + latest.stdout,
-    ...(latest.output === undefined ? {} : { output: latest.output }),
-    calls: [
-      ...(latest.calls.length > 0 ? earlier.calls.slice(0, -1) : earlier.calls),
-      ...latest.calls,
-    ],
+    ...(latest.output !== undefined && { output: latest.output }),
+    calls: [...callsBefore(earlier.calls, latest.calls), ...latest.calls],
     error: latest.error,
   };
+}
+
+/** Earlier calls, less the parked one when the new segment made it again. */
+function callsBefore(
+  earlier: StoredResult["calls"],
+  latest: StoredResult["calls"],
+): StoredResult["calls"] {
+  if (latest.length > 0) return earlier.slice(0, -1);
+  return earlier;
 }
 
 /** Seals a script's result and writes its row as over, kept for its agent a day. */
@@ -132,7 +138,7 @@ export function sealResult(
 export function stored(result: ScriptResult): StoredResult {
   return {
     stdout: result.stdout,
-    ...(result.output === undefined ? {} : { output: result.output }),
+    ...(result.output !== undefined && { output: result.output }),
     calls: result.calls,
     error: result.error,
   };

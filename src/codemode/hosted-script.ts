@@ -86,11 +86,12 @@ export function nextStep(
     try {
       send();
     } catch (error) {
-      endWith(
-        scripts,
-        id,
-        `code mode couldn't start: ${error instanceof Error ? error.message : error}`,
-      );
+      endWith(scripts, id, `code mode couldn't start: ${messageOf(error)}`);
     }
   });
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return `${error}`;
 }

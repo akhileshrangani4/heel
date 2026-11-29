@@ -141,7 +141,8 @@ export function stripHtml(html: string): StrippedHtml {
     if (lower.startsWith("<!--", lt)) {
       const end = lower.indexOf("-->", lt + 4);
       out.push(" ");
-      i = end === -1 ? html.length : end + 3;
+      if (end === -1) break;
+      i = end + 3;
       continue;
     }
     const gt = html.indexOf(">", lt + 1);
@@ -155,9 +156,11 @@ export function stripHtml(html: string): StrippedHtml {
     const closing = tag.startsWith("/");
     if (name !== undefined && RAW_TEXT_TAGS.has(name) && !closing) {
       const close = lower.indexOf(`</${name}`, gt + 1);
-      const closeEnd = close === -1 ? -1 : lower.indexOf(">", close);
       out.push(" ");
-      i = closeEnd === -1 ? html.length : closeEnd + 1;
+      if (close === -1) break;
+      const closeEnd = lower.indexOf(">", close);
+      if (closeEnd === -1) break;
+      i = closeEnd + 1;
       continue;
     }
     if (name === "a" && !closing) {
@@ -167,7 +170,8 @@ export function stripHtml(html: string): StrippedHtml {
     } else if (name === "img") {
       images += 1;
     }
-    out.push(name !== undefined && BLOCK_TAGS.has(name) ? "\n" : " ");
+    if (name !== undefined && BLOCK_TAGS.has(name)) out.push("\n");
+    else out.push(" ");
     i = gt + 1;
   }
   return { text: decodeEntities(out.join("")), hrefs: hrefs.filter(isHttpUrl), images };
@@ -202,14 +206,19 @@ const ENTITY = /&(#[0-9]{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,7});/gi;
 export function decodeEntities(input: string): string {
   return input.replace(ENTITY, (whole, body: string) => {
     if (body.startsWith("#")) {
-      const hex = body[1] === "x" || body[1] === "X";
-      const code = Number.parseInt(body.slice(hex ? 2 : 1), hex ? 16 : 10);
+      const code = codePointOf(body);
       // Lone surrogates and out-of-range values would make an invalid string.
       if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return whole;
       return String.fromCodePoint(code);
     }
     return NAMED_ENTITIES[body.toLowerCase()] ?? whole;
   });
+}
+
+/** The code point a numeric reference names: `#65`, or `#x41` in hex. */
+function codePointOf(body: string): number {
+  if (body[1] === "x" || body[1] === "X") return Number.parseInt(body.slice(2), 16);
+  return Number.parseInt(body.slice(1), 10);
 }
 
 const TEXT_URL = /\bhttps?:\/\/[^\s<>"'(){}[\]]+/gi;

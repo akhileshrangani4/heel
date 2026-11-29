@@ -110,7 +110,8 @@ export const DENIED_SYSCALLS: readonly DeniedSyscall[] = [
 
 /** The host's architecture, or undefined when heel has no filter for it. */
 export function seccompArch(nodeArch: string): SeccompArch | undefined {
-  return nodeArch === "x64" || nodeArch === "arm64" ? nodeArch : undefined;
+  if (nodeArch === "x64" || nodeArch === "arm64") return nodeArch;
+  return undefined;
 }
 
 /**
@@ -121,7 +122,8 @@ export function seccompArch(nodeArch: string): SeccompArch | undefined {
 export function buildSeccompFilter(arch: SeccompArch): Buffer {
   const denied = DENIED_SYSCALLS.flatMap((syscall) => {
     const nr = syscall[arch];
-    return nr === undefined ? [] : [{ nr, errno: syscall.errno ?? EPERM }];
+    if (nr === undefined) return [];
+    return [{ nr, errno: syscall.errno ?? EPERM }];
   });
   const program: Instruction[] = [
     [BPF_LD_W_ABS, 0, 0, OFFSET_ARCH],

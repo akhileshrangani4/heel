@@ -42,6 +42,11 @@ export const STATE_CHECKS = {
   },
 } as const satisfies Record<string, { actions: readonly string[]; providers: readonly string[] }>;
 export type StateCheck = keyof typeof STATE_CHECKS;
+/** The rule key each state check is written under. */
+const STATE_CHECK_KEY: Record<StateCheck, string> = {
+  all_in_thread: "recipients",
+  checks: "checks",
+};
 
 export interface ItemsCheck {
   over: number;
@@ -202,8 +207,7 @@ function compileRule(
     watch: rule.watch ?? false,
     match: rule.match,
     conditions,
-    items:
-      match.items === undefined ? null : { over: match.items.over, per: match.items.per ?? null },
+    items: itemsCheck(match.items),
     stateChecks,
     excludesPersistence:
       match.persistence === false ||
@@ -214,6 +218,11 @@ function compileRule(
       accounts: literalStrings(match.account),
     },
   };
+}
+
+function itemsCheck(items: MatchInput["items"]): ItemsCheck | null {
+  if (items === undefined) return null;
+  return { over: items.over, per: items.per ?? null };
 }
 
 /** Standing approvals bind to this; renaming or moving a rule keeps it. */
@@ -237,7 +246,7 @@ function checkStateServices(
 ): void {
   for (const check of new Set(stateChecks)) {
     const service = STATE_CHECKS[check];
-    const path = check === "checks" ? [...at, "match", "checks"] : [...at, "match", "recipients"];
+    const path = [...at, "match", STATE_CHECK_KEY[check]];
     const actions = literalStrings(match.action);
     const allowed = new Set<string>(service.actions);
     const supported = (set: ReadonlySet<string>, values: ReadonlySet<string>) =>

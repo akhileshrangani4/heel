@@ -107,11 +107,9 @@ export function classifyTrial(
     case "exited": {
       if (outcome.code === 0) return undefined;
       const said = stderr.trim().split("\n")[0] ?? "";
-      return {
-        ok: false,
-        reason: "sandbox_failed",
-        detail: `the trial program exited with status ${outcome.code}${said === "" ? "" : `: ${said}`}`,
-      };
+      const exited = `the trial program exited with status ${outcome.code}`;
+      if (said === "") return { ok: false, reason: "sandbox_failed", detail: exited };
+      return { ok: false, reason: "sandbox_failed", detail: `${exited}: ${said}` };
     }
     case "limit":
       return {
@@ -169,5 +167,6 @@ function sysctl(key: keyof UsernsSysctls, path: string): UsernsSysctls {
     return {};
   }
   const value = Number(text.trim());
-  return Number.isInteger(value) ? { [key]: value } : {};
+  if (Number.isInteger(value)) return { [key]: value };
+  return {};
 }

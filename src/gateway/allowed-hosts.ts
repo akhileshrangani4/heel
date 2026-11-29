@@ -21,20 +21,20 @@ export function isServedHost(hostname: string, extra: ReadonlySet<string>): bool
   return LOOPBACK.has(hostname) || extra.has(hostname);
 }
 
+/** The Origin header's host; "" when it isn't a URL, which no served host matches. */
+function originHost(origin: string): string {
+  if (URL.canParse(origin)) return new URL(origin).hostname.toLowerCase();
+  return "";
+}
+
 export function requireServedHost(hosts: readonly string[]): MiddlewareHandler {
   const extra = new Set(hosts.map((host) => host.toLowerCase()));
   return async (c, next) => {
     // The request URL's host is the Host header the client sent (the Node adapter builds it from that).
     const hostname = new URL(c.req.url).hostname.toLowerCase();
     const origin = c.req.header("origin");
-    const originHost =
-      origin === undefined
-        ? null
-        : URL.canParse(origin)
-          ? new URL(origin).hostname.toLowerCase()
-          : "";
     const hostOk = isServedHost(hostname, extra);
-    const originOk = originHost === null || isServedHost(originHost, extra);
+    const originOk = origin === undefined || isServedHost(originHost(origin), extra);
     if (!hostOk || !originOk)
       return c.json({ status: "denied", reason: "unknown_host", rule: null }, 403);
     return next();

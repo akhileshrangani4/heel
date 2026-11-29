@@ -109,7 +109,8 @@ export interface Evaluation {
 
 /** What heel does with the call. */
 export function effectiveDecision(evaluation: Evaluation): Decision {
-  return evaluation.relaxed ? "allow" : evaluation.verdict.decision;
+  if (evaluation.relaxed) return "allow";
+  return evaluation.verdict.decision;
 }
 
 /** The rules that apply to an agent owned by `owner`, in evaluation order. */
@@ -146,7 +147,8 @@ export function evaluate(set: RuleSet | null, ctx: EvalContext): Evaluation {
     return done({ decision: "deny", rule: null, reason: "persistence_unnamed" });
   }
   const verdict = ruleVerdict(rules, ctx, watched);
-  return done(grantable(verdict) ? (granted(ctx) ?? verdict) : verdict);
+  if (grantable(verdict)) return done(granted(ctx) ?? verdict);
+  return done(verdict);
 }
 
 /** The first rule that decides, in order; the default deny when none does. */
@@ -210,10 +212,10 @@ function decide(rule: CompiledRule, ctx: EvalContext): Verdict {
       return { decision: "deny", rule, reason: "rule" };
     case "ask": {
       // Org asks are approved once by an admin and never stand.
-      const standing = rule.layer === "owner" ? ctx.standing.find(rule, ctx.facts) : null;
-      return standing === null
-        ? { decision: "ask", rule }
-        : { decision: "allow", rule, standingApprovalId: standing.id };
+      if (rule.layer !== "owner") return { decision: "ask", rule };
+      const standing = ctx.standing.find(rule, ctx.facts);
+      if (standing === null) return { decision: "ask", rule };
+      return { decision: "allow", rule, standingApprovalId: standing.id };
     }
   }
 }
@@ -267,7 +269,8 @@ function ruleOutcome(rule: CompiledRule, ctx: EvalContext): RuleOutcome {
     if (result === "fail") return "no_match";
     if (result === "unavailable") unavailable = true;
   }
-  return unavailable ? "unavailable" : "match";
+  if (unavailable) return "unavailable";
+  return "match";
 }
 
 /** `items: { over: N, per? }` holds when the items counted exceed N (I-24, I-25, I-26). */
