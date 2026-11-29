@@ -6,7 +6,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { renderRulesJsonSchema } from "../src/core/rules/schema.ts";
+import { renderRulesJsonSchema } from "../src/core/rules/json-schema.ts";
 import { hasErrnoCode } from "../src/util/errno.ts";
 
 const root = join(import.meta.dirname, "..");
