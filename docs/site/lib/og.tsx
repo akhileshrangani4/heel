@@ -21,6 +21,18 @@ function font(file: string): Promise<Buffer> {
   return readFile(join(process.cwd(), 'lib', 'fonts', file));
 }
 
+/** A long title gets a smaller size, to stay on two lines. */
+function titleSize(title: string): number {
+  if (title.length > 34) return 58;
+  return 68;
+}
+
+/** A description past 150 characters is cut at 147, with an ellipsis. */
+function clip(description: string): string {
+  if (description.length <= 150) return description;
+  return `${description.slice(0, 147).trimEnd()}…`;
+}
+
 export async function ogCard({
   title,
   description,
@@ -89,7 +101,7 @@ export async function ogCard({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <span
           style={{
-            fontSize: title.length > 34 ? 58 : 68,
+            fontSize: titleSize(title),
             fontWeight: 600,
             letterSpacing: '-0.045em',
             lineHeight: 1.05,
@@ -98,11 +110,11 @@ export async function ogCard({
         >
           {title}
         </span>
-        {description ? (
+        {description !== '' && (
           <span style={{ fontSize: 28, color: '#525252', lineHeight: 1.4, maxWidth: 980 }}>
-            {description.length > 150 ? `${description.slice(0, 147).trimEnd()}…` : description}
+            {clip(description)}
           </span>
-        ) : null}
+        )}
       </div>
       <div
         style={{

@@ -2,6 +2,12 @@ import type { MetadataRoute } from 'next';
 import { siteUrl } from '@/lib/shared';
 import { source } from '@/lib/source';
 
+/** The docs home ranks above the other docs pages. */
+function docsPriority(url: string): number {
+  if (url === '/docs') return 0.9;
+  return 0.7;
+}
+
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: siteUrl, changeFrequency: 'weekly', priority: 1 },
@@ -13,7 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...source.getPages().map((page) => ({
       url: `${siteUrl}${page.url}`,
       changeFrequency: 'weekly' as const,
-      priority: page.url === '/docs' ? 0.9 : 0.7,
+      priority: docsPriority(page.url),
     })),
   ];
 }
