@@ -2,7 +2,7 @@ import type { RuleChangeView } from "../../store/rule-changes.ts";
 import { formatRelative, formatUtc } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_DOWN } from "./icons.ts";
-import { badge } from "./layout.ts";
+import { badge, type Tone } from "./layout.ts";
 import { diffLines } from "./proposals.ts";
 
 /** Only the lines a change added or removed: unchanged lines would bury them. */
@@ -20,14 +20,23 @@ function who(change: RuleChangeView): Html | null {
   }
   if (change.source === "outside") return null;
   const by = change.decidedBy ?? "someone no longer here";
-  const proposal =
-    change.proposalId === null
-      ? ""
-      : html` (<a href="/proposals/${encodeURIComponent(change.proposalId)}">the proposal</a>)`;
-  return change.origin === "heel"
-    ? html`Added by ${by} from heel's suggestion for ${change.agent ?? "an agent"}${proposal}.`
-    : html`Added by ${by} from what ${change.agent ?? "an agent"} proposed${proposal}.`;
+  const proposal = proposalLink(change.proposalId);
+  if (change.origin === "heel") {
+    return html`Added by ${by} from heel's suggestion for ${change.agent ?? "an agent"}${proposal}.`;
+  }
+  return html`Added by ${by} from what ${change.agent ?? "an agent"} proposed${proposal}.`;
 }
+
+function proposalLink(proposalId: string | null): Html | "" {
+  if (proposalId === null) return "";
+  return html` (<a href="/proposals/${encodeURIComponent(proposalId)}">the proposal</a>)`;
+}
+
+const SOURCE_BADGE: Record<RuleChangeView["source"], { label: string; tone: Tone }> = {
+  proposal: { label: "Proposal added", tone: "ok" },
+  web: { label: "Rules page", tone: "info" },
+  outside: { label: "Outside heel", tone: "warn" },
+};
 
 /**
  * The rules files' history: every change, newest first, with
@@ -41,27 +50,22 @@ export function ruleHistoryPage(props: {
   everyone: boolean;
 }): Html {
   return html`<h1>Rule history</h1>
-    ${
-      props.changes.length === 0
-        ? html`<p class="muted">No changes yet.</p>`
-        : html`<ol class="timeline" aria-label="Rules file changes">
-          ${props.changes.map(
+    ${timeline(props.changes, props.now)}`;
+}
+
+function timeline(changes: readonly RuleChangeView[], now: Date): Html {
+  if (changes.length === 0) return html`<p class="muted">No changes yet.</p>`;
+  return html`<ol class="timeline" aria-label="Rules file changes">
+          ${changes.map(
             (change) => html`<li class="timeline-item" data-source="${change.source}">
               <span class="timeline-dot" aria-hidden="true"></span>
               <div class="timeline-body">
                 <p class="timeline-head">
-                  ${badge(
-                    change.source === "proposal"
-                      ? "Proposal added"
-                      : change.source === "web"
-                        ? "Rules page"
-                        : "Outside heel",
-                    change.source === "outside" ? "warn" : change.source === "web" ? "info" : "ok",
-                  )}
+                  ${badge(SOURCE_BADGE[change.source].label, SOURCE_BADGE[change.source].tone)}
                   <span class="mono">${change.file}</span>
-                  <time class="muted" datetime="${change.at.toISOString()}" title="${formatUtc(change.at)}">${formatRelative(change.at, props.now)}</time>
+                  <time class="muted" datetime="${change.at.toISOString()}" title="${formatUtc(change.at)}">${formatRelative(change.at, now)}</time>
                 </p>
-                ${who(change) === null ? "" : html`<p class="timeline-who">${who(change)}</p>`}
+                ${who(change) !== null && html`<p class="timeline-who">${who(change)}</p>`}
                 <details class="fold">
                   <summary>What changed${trusted(CHEVRON_DOWN)}</summary>
                   ${diffLines(changedOnly(change.diff) || "  (only spacing or order changed)", "What changed")}
@@ -69,6 +73,5 @@ export function ruleHistoryPage(props: {
               </div>
             </li>`,
           )}
-        </ol>`
-    }`;
+        </ol>`;
 }
