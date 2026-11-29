@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type CliIo, EXIT, main } from "../../src/cli/main.ts";
+import { type CliIo, EXIT } from "../../src/cli/common.ts";
+import { main } from "../../src/cli/main.ts";
 import { unknownNames } from "../../src/cli/rules-report.ts";
 import { loadRuleSet, rulesPaths } from "../../src/config/rules.ts";
 import { renderRulesJsonSchema } from "../../src/core/rules/schema.ts";

@@ -7,7 +7,8 @@ import {
   sameParent,
   setUpCloudflare,
 } from "../../src/cli/cloudflare.ts";
-import { type CliIo, EXIT, main } from "../../src/cli/main.ts";
+import { type CliIo, EXIT } from "../../src/cli/common.ts";
+import { main } from "../../src/cli/main.ts";
 import { loadConfig } from "../../src/config/load.ts";
 import { tempDir } from "../helpers/store.ts";
 

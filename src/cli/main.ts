@@ -28,9 +28,8 @@ import { vaultCommand } from "./commands/vault.ts";
 import { type CliIo, ConfigError, EXIT, RefusedError, UsageError } from "./common.ts";
 import { nearestCommand, USAGE, usageFor } from "./usage.ts";
 
-export { agentMcpUrl } from "../gateway/mcp-url.ts";
-export { addToClient, runProgram } from "./clients.ts";
-export { type CliIo, EXIT } from "./common.ts";
+/** The binary (bin/heel.js) takes the process runner from here, beside `main`. */
+export { runProgram } from "./clients.ts";
 
 /** `CliIo.checkKey` for the `heel` binary: the service's own API, with the global fetch. */
 export function checkKeyOnline(provider: string, key: string): Promise<KeyCheck> {

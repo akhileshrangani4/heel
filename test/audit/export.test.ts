@@ -7,7 +7,8 @@ import { AUDIT_EXPORT_MAX_PAGE, parseAdminRequest } from "../../src/admin/protoc
 import { exportAuditPage } from "../../src/audit/export.ts";
 import { auditExportRecord, auditJsonLine } from "../../src/audit/jsonl.ts";
 import { parseExportTime } from "../../src/cli/commands/audit.ts";
-import { type CliIo, EXIT, main } from "../../src/cli/main.ts";
+import { type CliIo, EXIT } from "../../src/cli/common.ts";
+import { main } from "../../src/cli/main.ts";
 import { loadConfig, resolveConfigSource } from "../../src/config/load.ts";
 import type { AuditEvent } from "../../src/core/audit.ts";
 import type { Call } from "../../src/core/call.ts";
