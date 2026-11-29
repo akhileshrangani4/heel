@@ -27,6 +27,8 @@ describe("proposing workdirs", () => {
     const relative = proposeRules(t.db, who, { workdirs: [{ path: "project", why: "w" }] }, NOW);
     expect(relative).toEqual({
       ok: false,
+      code: "invalid_proposal",
+      message: "workdirs.0: an absolute, normalized path, such as /home/me/project",
       problems: ["workdirs.0: an absolute, normalized path, such as /home/me/project"],
     });
     const dotted = proposeRules(
