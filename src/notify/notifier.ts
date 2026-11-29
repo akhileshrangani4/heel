@@ -241,9 +241,7 @@ export class Notifier {
         workdirs: proposal.workdirs.length,
         reason: proposal.reason,
         url: proposalUrl(publicUrl, proposal.id),
-        // An agent's new proposal replaces its waiting one; heel's suggestions stand alone.
-        tag:
-          proposal.origin === "agent" ? `proposal:${proposal.agentId}` : `proposal:${proposal.id}`,
+        tag: proposalTag(proposal),
       };
     }
     if (delivery.approvalId === null) return null;
@@ -281,25 +279,33 @@ export class Notifier {
   #retry(delivery: DeliveryRow, reason: string): void {
     const attempts = delivery.attempts + 1;
     const next = nextAttemptAfter(attempts, this.#now());
-    updateDelivery(
-      this.#deps.db,
-      delivery.id,
-      next === null
-        ? { status: "failed", attempts, reason }
-        : { status: "pending", attempts, nextAttemptAt: next, reason },
-    );
+    if (next === null) {
+      updateDelivery(this.#deps.db, delivery.id, { status: "failed", attempts, reason });
+      return;
+    }
+    updateDelivery(this.#deps.db, delivery.id, {
+      status: "pending",
+      attempts,
+      nextAttemptAt: next,
+      reason,
+    });
   }
 }
 
 /** What the log says about a delivery: which one, where, and about what. Never its target. */
 function logFields(delivery: DeliveryRow): Record<string, string> {
-  const subject =
-    delivery.requestId !== null
-      ? { requestId: delivery.requestId }
-      : delivery.proposalId !== null
-        ? { proposalId: delivery.proposalId }
-        : delivery.approvalId !== null
-          ? { approvalId: delivery.approvalId }
-          : {};
-  return { deliveryId: delivery.id, channel: delivery.channel, ...subject };
+  return { deliveryId: delivery.id, channel: delivery.channel, ...subjectOf(delivery) };
+}
+
+function subjectOf(delivery: DeliveryRow): Record<string, string> {
+  if (delivery.requestId !== null) return { requestId: delivery.requestId };
+  if (delivery.proposalId !== null) return { proposalId: delivery.proposalId };
+  if (delivery.approvalId !== null) return { approvalId: delivery.approvalId };
+  return {};
+}
+
+/** An agent's new proposal replaces its waiting one; heel's suggestions stand alone. */
+function proposalTag(proposal: { origin: string; agentId: string; id: string }): string {
+  if (proposal.origin === "agent") return `proposal:${proposal.agentId}`;
+  return `proposal:${proposal.id}`;
 }

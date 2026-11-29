@@ -15,9 +15,8 @@ import { passkeys, users } from "./schema/org.ts";
 const NAME = /^[a-z][a-z0-9._-]{0,63}$/;
 
 export function personNameProblem(name: string): string | null {
-  return NAME.test(name)
-    ? null
-    : "A name is 1 to 64 lower-case letters, digits, '.', '_' or '-', starting with a letter.";
+  if (NAME.test(name)) return null;
+  return "A name is 1 to 64 lower-case letters, digits, '.', '_' or '-', starting with a letter.";
 }
 
 /** Adds a member by name. Names are unique without regard to case, since each names a file. */

@@ -117,18 +117,20 @@ export class GoogleCalendarClient {
       headers: {
         authorization: `Bearer ${await this.#token()}`,
         accept: "application/json",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body !== undefined && { "content-type": "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
       signal,
     });
     await throwIfWriteFailed(response, "Google Calendar");
-    return response.status === 204 ? null : await response.json().catch(() => null);
+    if (response.status === 204) return null;
+    return await response.json().catch(() => null);
   }
 
   #events(calendarId: string, eventId?: string): string {
     const base = `calendars/${encodeURIComponent(calendarId)}/events`;
-    return eventId === undefined ? base : `${base}/${encodeURIComponent(eventId)}`;
+    if (eventId === undefined) return base;
+    return `${base}/${encodeURIComponent(eventId)}`;
   }
 
   /** `events.list`, expanded to single events, ordered by start time. */

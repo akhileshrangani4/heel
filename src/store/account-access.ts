@@ -27,7 +27,8 @@ export const GROUPS_FRESH_MS = 12 * 60 * 60_000;
 /** A user's groups, if read from the IdP recently enough to count. */
 function freshGroups(user: { groups: string[]; groupsSyncedAt: Date | null }, now: Date): string[] {
   if (user.groupsSyncedAt === null) return [];
-  return now.getTime() - user.groupsSyncedAt.getTime() <= GROUPS_FRESH_MS ? user.groups : [];
+  if (now.getTime() - user.groupsSyncedAt.getTime() <= GROUPS_FRESH_MS) return user.groups;
+  return [];
 }
 
 function liveUser(db: HeelQuery, userId: string) {
@@ -141,8 +142,10 @@ export function accountApproverIds(
     .from(accountApprovers)
     .where(eq(accountApprovers.accountId, account.id))
     .all();
-  const forRepo = repo === undefined ? [] : named.filter((a) => a.repo === repo.toLowerCase());
-  if (forRepo.length > 0) return expand(db, orgId, forRepo);
+  if (repo !== undefined) {
+    const forRepo = named.filter((a) => a.repo === repo.toLowerCase());
+    if (forRepo.length > 0) return expand(db, orgId, forRepo);
+  }
   const general = named.filter((a) => a.repo === null);
   if (general.length > 0) return expand(db, orgId, general);
   return expand(db, orgId, [{ kind: "user", principal: account.ownerId }]);

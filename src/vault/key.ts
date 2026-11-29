@@ -37,7 +37,8 @@ export function decodeMasterKey(text: string): Buffer | null {
   const trimmed = text.trim();
   if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(trimmed)) return null;
   const bytes = Buffer.from(trimmed, "base64");
-  return bytes.length === KEY_BYTES ? bytes : null;
+  if (bytes.length !== KEY_BYTES) return null;
+  return bytes;
 }
 
 export function encodeMasterKey(bytes: Buffer): string {

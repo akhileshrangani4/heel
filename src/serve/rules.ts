@@ -56,7 +56,7 @@ export function startRules(
       },
       onError: (err) =>
         log.error({ err }, "rules watcher failed; edits may not load until heel restarts"),
-      ...(options.rulesDebounceMs === undefined ? {} : { debounceMs: options.rulesDebounceMs }),
+      ...(options.rulesDebounceMs !== undefined && { debounceMs: options.rulesDebounceMs }),
     });
     closers.push(() => watcher.close());
   } catch (err) {

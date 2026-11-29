@@ -39,8 +39,8 @@ export function exportAuditPage(
     afterId: params.afterId,
     throughId,
     limit: params.limit,
-    ...(params.since ? { since: params.since } : {}),
-    ...(params.until ? { until: params.until } : {}),
+    ...(params.since !== undefined && { since: params.since }),
+    ...(params.until !== undefined && { until: params.until }),
   });
   const last = rows.at(-1);
   return {

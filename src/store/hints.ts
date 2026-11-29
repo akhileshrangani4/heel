@@ -1,8 +1,23 @@
 import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
-import type { ApprovalHints } from "../core/hints.ts";
+import type { ApprovalHint, ApprovalHints } from "../core/hints.ts";
 import type { HeelDb } from "./db.ts";
 import { approvalHints } from "./schema/approvals.ts";
 import { auditLog } from "./schema/audit.ts";
+
+function hintsRow(
+  result: ApprovalHints,
+  at: Date,
+): {
+  status: ApprovalHints["status"];
+  hints: ApprovalHint[];
+  detail: string | null;
+  createdAt: Date;
+} {
+  if (result.status === "ok") {
+    return { status: result.status, hints: result.hints, detail: null, createdAt: at };
+  }
+  return { status: result.status, hints: [], detail: result.detail, createdAt: at };
+}
 
 /** Stores one adapter's hints for a request; a later answer from the same adapter replaces it. */
 export function saveHints(
@@ -12,12 +27,7 @@ export function saveHints(
   result: ApprovalHints,
   at: Date,
 ): void {
-  const row = {
-    status: result.status,
-    hints: result.status === "ok" ? result.hints : [],
-    detail: result.status === "ok" ? null : result.detail,
-    createdAt: at,
-  };
+  const row = hintsRow(result, at);
   db.insert(approvalHints)
     .values({ approvalId, adapter, ...row })
     .onConflictDoUpdate({ target: [approvalHints.approvalId, approvalHints.adapter], set: row })
@@ -37,13 +47,12 @@ export function hintsFor(db: HeelDb, approvalId: string): StoredHints[] {
     .where(eq(approvalHints.approvalId, approvalId))
     .orderBy(asc(approvalHints.adapter))
     .all()
-    .map((row) => ({
-      adapter: row.adapter,
-      result:
-        row.status === "ok"
-          ? { status: "ok" as const, hints: row.hints }
-          : { status: "unavailable" as const, detail: row.detail ?? "" },
-    }));
+    .map((row) => ({ adapter: row.adapter, result: storedResult(row) }));
+}
+
+function storedResult(row: typeof approvalHints.$inferSelect): ApprovalHints {
+  if (row.status === "ok") return { status: "ok", hints: row.hints };
+  return { status: "unavailable", detail: row.detail ?? "" };
 }
 
 export interface RecentCall {

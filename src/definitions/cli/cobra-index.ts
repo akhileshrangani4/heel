@@ -43,7 +43,7 @@ export function indexTable(table: CommandTable): IndexedTable {
   const commands = new Map<string, IndexedCommand>();
   for (const key of keys) {
     const def = table.commands[key] as CommandDef;
-    const path = key === "" ? [] : key.split(" ");
+    const path = commandPath(key);
     // Nearest first: cobra merges the command's own flags, then each
     // ancestor's persistent flags walking up, and an earlier name shadows a
     // later one.
@@ -61,12 +61,17 @@ export function indexTable(table: CommandTable): IndexedTable {
       ...(def.persistent ?? []),
       ...inherited,
     ]);
-    const runFlags = table.defaultHelpFlag ? withDefaultHelp(findFlags) : findFlags;
+    const runFlags = withDefaultHelp(table, findFlags);
     commands.set(key, { path, def, children: childMap(table, path), findFlags, runFlags });
   }
   const index: IndexedTable = { table, commands };
   indexes.set(table, index);
   return index;
+}
+
+function commandPath(key: string): string[] {
+  if (key === "") return [];
+  return key.split(" ");
 }
 
 function ancestorKeys(path: readonly string[]): string[] {
@@ -76,7 +81,7 @@ function ancestorKeys(path: readonly string[]): string[] {
 function childMap(table: CommandTable, path: readonly string[]): Map<string, string> {
   const children = new Map<string, string>();
   for (const [key, def] of Object.entries(table.commands)) {
-    const childPath = key === "" ? [] : key.split(" ");
+    const childPath = commandPath(key);
     if (childPath.length !== path.length + 1) continue;
     if (!path.every((segment, i) => childPath[i] === segment)) continue;
     const name = childPath[path.length] as string;
@@ -88,12 +93,18 @@ function childMap(table: CommandTable, path: readonly string[]): Map<string, str
 }
 
 /** cobra's InitDefaultHelpFlag: `-h/--help`, or just `--help` when `-h` is taken. */
-function withDefaultHelp(flags: FlagSet): FlagSet {
+function withDefaultHelp(table: CommandTable, flags: FlagSet): FlagSet {
+  if (!table.defaultHelpFlag) return flags;
   if (flags.long.has("help")) return flags;
-  const help: FlagDef = ["help", flags.short.has("h") ? "" : "h", "bool"];
-  const long = new Map(flags.long).set("help", help);
-  const short = help[1] === "" ? flags.short : new Map(flags.short).set("h", help);
-  return { long, short };
+  if (flags.short.has("h")) {
+    const help: FlagDef = ["help", "", "bool"];
+    return { long: new Map(flags.long).set("help", help), short: flags.short };
+  }
+  const help: FlagDef = ["help", "h", "bool"];
+  return {
+    long: new Map(flags.long).set("help", help),
+    short: new Map(flags.short).set("h", help),
+  };
 }
 
 function flagSet(table: CommandTable, key: string, defs: readonly FlagDef[]): FlagSet {

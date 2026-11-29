@@ -19,7 +19,8 @@ export type LoadLooksLikeResult =
   | { status: "unavailable"; path: string; error: string };
 
 function describe(error: unknown): string {
-  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  return String(error);
 }
 
 export function loadLooksLikeModel(path: string = LOOKS_LIKE_WEIGHTS_PATH): LoadLooksLikeResult {

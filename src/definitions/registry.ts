@@ -64,15 +64,18 @@ export function definitionRegistry(deps: RegistryDeps): DefinitionRegistry {
     forAccount(account) {
       if (isMcpProvider(account.provider)) return mcpPassthrough(account, deps.upstream);
       if (isHttpProvider(account.provider)) {
-        return deps.http == null ? null : httpDefinition(account, deps.http);
+        if (deps.http == null) return null;
+        return httpDefinition(account, deps.http);
       }
       if (isCliProvider(account.provider)) {
-        return deps.cli == null ? null : cliDefinition(account, deps.cli);
+        if (deps.cli == null) return null;
+        return cliDefinition(account, deps.cli);
       }
       const builtIn = BUILT_IN.get(account.provider);
       if (builtIn === undefined) return null;
       const serviceDeps = builtIn.deps(deps);
-      return serviceDeps === null ? null : builtIn.definition(account, serviceDeps);
+      if (serviceDeps === null) return null;
+      return builtIn.definition(account, serviceDeps);
     },
   };
 }

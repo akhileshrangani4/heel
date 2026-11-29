@@ -87,8 +87,19 @@ const message = (raw: unknown) => {
     replies: m["reply_count"] ?? 0,
   };
 };
+
+function rows(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value as Record<string, unknown>[];
+}
+
+function channelTypes(includePrivate: boolean): string {
+  if (includePrivate) return "public_channel,private_channel";
+  return "public_channel";
+}
+
 const page = (body: Record<string, unknown>) => ({
-  messages: Array.isArray(body["messages"]) ? body["messages"].map(message) : [],
+  messages: rows(body["messages"]).map(message),
   next_cursor:
     (body["response_metadata"] as { next_cursor?: unknown } | undefined)?.next_cursor || null,
 });
@@ -108,7 +119,7 @@ const TOOLS: Record<string, SlackTool> = {
       box.client.call(
         "conversations.list",
         {
-          types: a.include_private ? "public_channel,private_channel" : "public_channel",
+          types: channelTypes(a.include_private),
           exclude_archived: true,
           limit: a.limit,
           cursor: a.cursor,
@@ -116,14 +127,12 @@ const TOOLS: Record<string, SlackTool> = {
         signal,
       ),
     show: async (_box, body: Record<string, unknown>) => ({
-      channels: Array.isArray(body["channels"])
-        ? (body["channels"] as Record<string, unknown>[]).map((c) => ({
-            id: c["id"],
-            name: c["name"],
-            private: c["is_private"] === true,
-            external: c["is_ext_shared"] === true || c["is_pending_ext_shared"] === true,
-          }))
-        : [],
+      channels: rows(body["channels"]).map((c) => ({
+        id: c["id"],
+        name: c["name"],
+        private: c["is_private"] === true,
+        external: c["is_ext_shared"] === true || c["is_pending_ext_shared"] === true,
+      })),
       next_cursor:
         (body["response_metadata"] as { next_cursor?: unknown } | undefined)?.next_cursor || null,
     }),

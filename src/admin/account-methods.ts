@@ -14,7 +14,8 @@ function signInState(deps: AdminDeps, provider: string): "ready" | "needs_setup"
   if (deps.signIns === undefined || deps.vault === null || signInSetupFor(provider) === null) {
     return null;
   }
-  return missingSignInSetup(provider, deps.signIns) === null ? "ready" : "needs_setup";
+  if (missingSignInSetup(provider, deps.signIns) === null) return "ready";
+  return "needs_setup";
 }
 
 /** `heel connect` and `heel account`. */
@@ -29,12 +30,12 @@ export function accountMethods(deps: AdminDeps, now: Date) {
         ownerId,
         provider,
         alias,
-        ...(credential ? { credential } : {}),
-        ...(url === undefined ? {} : { url }),
-        ...(stdio === undefined ? {} : { stdio }),
-        ...(oauth === undefined ? {} : { oauth }),
-        ...(http === undefined ? {} : { http }),
-        ...(cli === undefined ? {} : { cli }),
+        ...(credential !== undefined && { credential }),
+        ...(url !== undefined && { url }),
+        ...(stdio !== undefined && { stdio }),
+        ...(oauth !== undefined && { oauth }),
+        ...(http !== undefined && { http }),
+        ...(cli !== undefined && { cli }),
       };
       const connected = connectAccount(db, deps.vault, input, now);
       return { ...connected, signIn: signInState(deps, provider) };

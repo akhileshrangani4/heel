@@ -62,8 +62,14 @@ function attendeeEmails(event: GraphEvent): string[] {
 const graphAttendees = (emails: readonly string[]) =>
   emails.map((address) => ({ emailAddress: { address }, type: "required" }));
 
+function namedCalendar(calendarId: string): string | null {
+  if (calendarId === DEFAULT) return null;
+  return calendarId;
+}
+
 function calendarFact(box: OutlookMailbox, calendarId: string): string {
-  return calendarId === DEFAULT ? box.address : calendarId;
+  if (calendarId === DEFAULT) return box.address;
+  return calendarId;
 }
 
 function shown(event: GraphEvent) {
@@ -122,21 +128,23 @@ const listEvents = outlookTool({
     }
     return { args, action: "calendar.read", calendar: calendarFact(box, args.calendar_id) };
   },
-  run: (box, args, signal) =>
-    box.client.calendarView(
-      args.page_token !== undefined
-        ? { nextLink: args.page_token }
-        : {
-            calendarId: args.calendar_id === DEFAULT ? null : args.calendar_id,
-            start: args.start,
-            end: args.end,
-            top: args.max_results,
-          },
+  run(box, args, signal) {
+    if (args.page_token !== undefined) {
+      return box.client.calendarView({ nextLink: args.page_token }, signal);
+    }
+    return box.client.calendarView(
+      {
+        calendarId: namedCalendar(args.calendar_id),
+        start: args.start,
+        end: args.end,
+        top: args.max_results,
+      },
       signal,
-    ),
+    );
+  },
   show: async (_box, page: { events: GraphEvent[]; nextLink: string | undefined }) => ({
     events: page.events.map(shown),
-    ...(page.nextLink === undefined ? {} : { next_page_token: page.nextLink }),
+    ...(page.nextLink !== undefined && { next_page_token: page.nextLink }),
   }),
 });
 
@@ -180,8 +188,8 @@ const createEvent = outlookTool({
           subject: args.subject,
           start: graphTime(args.start),
           end: graphTime(args.end),
-          ...(args.body === undefined ? {} : { body: { contentType: "text", content: args.body } }),
-          ...(args.location === undefined ? {} : { location: { displayName: args.location } }),
+          ...(args.body !== undefined && { body: { contentType: "text", content: args.body } }),
+          ...(args.location !== undefined && { location: { displayName: args.location } }),
           attendees: graphAttendees(attendees),
         },
       },
@@ -191,11 +199,7 @@ const createEvent = outlookTool({
     };
   },
   run: (box, args, signal) =>
-    box.client.createEvent(
-      args.calendar_id === DEFAULT ? null : args.calendar_id,
-      args.event,
-      signal,
-    ),
+    box.client.createEvent(namedCalendar(args.calendar_id), args.event, signal),
   show: async (_box, event: GraphEvent) => shown(event),
 });
 
@@ -222,14 +226,12 @@ const updateEvent = outlookTool({
   ): Promise<Preparation<{ event_id: string; patch: Record<string, unknown> }>> {
     const existing = await _box.client.getEvent(args.event_id, signal);
     const patch: Record<string, unknown> = {
-      ...(args.subject === undefined ? {} : { subject: args.subject }),
-      ...(args.start === undefined ? {} : { start: graphTime(args.start) }),
-      ...(args.end === undefined ? {} : { end: graphTime(args.end) }),
-      ...(args.body === undefined ? {} : { body: { contentType: "text", content: args.body } }),
-      ...(args.location === undefined ? {} : { location: { displayName: args.location } }),
-      ...(args.attendees === undefined
-        ? {}
-        : { attendees: graphAttendees(unique(args.attendees)) }),
+      ...(args.subject !== undefined && { subject: args.subject }),
+      ...(args.start !== undefined && { start: graphTime(args.start) }),
+      ...(args.end !== undefined && { end: graphTime(args.end) }),
+      ...(args.body !== undefined && { body: { contentType: "text", content: args.body } }),
+      ...(args.location !== undefined && { location: { displayName: args.location } }),
+      ...(args.attendees !== undefined && { attendees: graphAttendees(unique(args.attendees)) }),
     };
     if (Object.keys(patch).length === 0) return { deny: "unsupported" };
     return {

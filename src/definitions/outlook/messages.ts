@@ -22,9 +22,9 @@ export function displayAddress(recipient: Recipient | null | undefined): string 
   const address = recipient?.emailAddress.address;
   if (address === null || address === undefined || address === "") return null;
   const name = recipient?.emailAddress.name;
-  return name !== null && name !== undefined && name !== "" && name !== address
-    ? `${name} <${address}>`
-    : address;
+  if (name !== null && name !== undefined && name !== "" && name !== address)
+    return `${name} <${address}>`;
+  return address;
 }
 
 /** Recipients as list elements: normalized where they read plainly, as written otherwise. */
@@ -62,10 +62,10 @@ export function messageBody(message: OutlookMessage): OutlookBody {
   if (content.trim() === "" && message.hasAttachments) {
     return { body: "", bodyFormat: "text", unreadable: "unparseable" };
   }
-  return {
-    body: content,
-    bodyFormat: message.body?.contentType.toLowerCase() === "html" ? "html" : "text",
-  };
+  if (message.body?.contentType.toLowerCase() === "html") {
+    return { body: content, bodyFormat: "html" };
+  }
+  return { body: content, bodyFormat: "text" };
 }
 
 /** Folders a move into takes mail out of view (`email.remove`). */
@@ -153,7 +153,8 @@ export class OutlookMailbox {
       chain.push(node);
       next = node.parentId;
     }
-    return chain.length >= 20 ? null : chain;
+    if (chain.length >= 20) return null;
+    return chain;
   }
 
   /** A well-known folder's id (`sentitems`, `deleteditems`, …), or null when the mailbox has none. */
@@ -202,7 +203,8 @@ export class OutlookMailbox {
   /** A message's folder path names, nearest first; null when heel can't read it. */
   async folderNames(message: OutlookMessage, signal: AbortSignal): Promise<string[] | null> {
     const chain = await this.folderChain(message.parentFolderId, signal);
-    return chain === null ? null : chain.map((f) => f.name);
+    if (chain === null) return null;
+    return chain.map((f) => f.name);
   }
 
   /**
@@ -227,7 +229,7 @@ export class OutlookMailbox {
       ],
       subject: message.subject,
       labels: [...message.categories, ...folders],
-      ...(withBody ? { body: messageBody(message) } : {}),
+      ...(withBody && { body: messageBody(message) }),
     };
   }
 
@@ -299,7 +301,7 @@ export function messageDetail(message: OutlookMessage, labels: string[]): Messag
     reply_to: shown(message.replyTo),
     body: body.body,
     body_format: body.bodyFormat,
-    ...(body.unreadable === undefined ? {} : { body_unreadable: body.unreadable }),
+    ...(body.unreadable !== undefined && { body_unreadable: body.unreadable }),
     has_attachments: message.hasAttachments,
   };
 }

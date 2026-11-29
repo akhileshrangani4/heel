@@ -4,6 +4,11 @@ import { createMDX } from 'fumadocs-mdx/next';
 
 const withMDX = createMDX();
 
+function markdownTwin(page) {
+  if (page === '/docs') return '/llms.txt';
+  return `${page}.md`;
+}
+
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
@@ -28,7 +33,7 @@ const config = {
     // An agent asking for an old page as markdown gets the new page's markdown.
     const markdown = moved.map(([source, destination]) => ({
       source: `${source}.md`,
-      destination: destination === '/docs' ? '/llms.txt' : `${destination}.md`,
+      destination: markdownTwin(destination),
       permanent: true,
     }));
     return [...pages, ...markdown];
