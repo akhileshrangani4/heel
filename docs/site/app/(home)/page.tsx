@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Fragment } from 'react';
+import { QuickStart, RulesFile } from '@/components/code-windows';
 import { CopyInstall } from '@/components/copy-install';
 import { Features } from '@/components/features';
 import { FlowDemo } from '@/components/flow-demo';
@@ -47,69 +47,12 @@ heelheelheelheelheelheelheelheelheelhee*
   .*heelheelheelheelheelheelheelheelheelhee*
      -*lheelheelheelheelheelheelheelheelhe*`;
 
-type Tone = 'allow' | 'deny' | 'ask' | 'paused' | 'ok';
-
-
-const RULES = `# what this agent is for:
-# catching up on your inbox and replying to people
-rules:
-  # reading email is allowed
-  - match: { kind: read }
-    then: allow
-
-  # deleting over 20 emails is blocked
-  - match:
-      action: email.remove
-      items: { over: 20, per: run }
-    then: deny
-
-  # sending email asks you
-  - match: { action: email.send }
-    then: ask
-
-  # anything else is blocked: no rule matched`;
-
-/** The quick start's commands, in order (docs/quickstart.md). */
-const QUICKSTART: ['#' | '$', string][] = [
-  ['#', '# 1 · install and set up'],
-  ['$', 'npm install -g useheel'],
-  ['$', 'heel init'],
-  ['#', '# 2 · start it, and make your passkey'],
-  ['$', 'heel start'],
-  ['$', 'heel user enroll owner'],
-  ['#', '# 3 · connect an account, then your agent'],
-  ['$', 'gh auth token | heel connect github --as github --credential-stdin'],
-  ['$', 'heel agent add my-agent'],
-];
-
-const tone: Record<Tone, string> = {
-  allow: 'text-emerald-400',
-  ok: 'text-emerald-400',
-  deny: 'text-red-400',
-  ask: 'text-amber-300',
-  paused: 'text-indigo-300',
-};
-
 const pill =
   'rounded-full border border-black/10 bg-white px-5 py-2.5 text-sm font-medium shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-neutral-50 dark:border-white/15 dark:bg-white/5 dark:hover:bg-white/10';
 
 /** Each section below the hero fills one screen, its content centred in it. */
 const screen =
   'relative mx-auto flex min-h-[calc(100svh-3.5rem)] max-w-[1100px] flex-col justify-center px-5 py-16';
-
-function Window({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-black/10 bg-[#141414] text-[#e8e8e6] shadow-[0_24px_60px_-28px_rgba(0,0,0,0.45)] dark:border-white/10">
-      <div className="flex items-center gap-2 border-b border-white/[0.06] px-4 py-3">
-        <span className="size-3 rounded-full bg-[#ff5f57]" />
-        <span className="size-3 rounded-full bg-[#febc2e]" />
-        <span className="size-3 rounded-full bg-[#28c840]" />
-        <span className="ml-3 truncate font-mono text-xs text-white/40">{title}</span>
-      </div>
-      {children}
-    </div>
-  );
-}
 
 function Sticker({ label, className }: { label: string; className: string }) {
   return (
@@ -203,34 +146,7 @@ export default function HomePage() {
           </div>
         </div>
         <div className="relative min-w-0 md:min-h-[504px]">
-          <RulesDemo
-            yaml={
-              <Window title="rules/owner.yaml">
-              <pre className="overflow-x-auto px-5 py-5 font-mono text-[12.5px] leading-[1.7] sm:px-6">
-                {RULES.split('\n').map((line, i) => {
-                  const comment = line.trim().startsWith('#');
-                  const verdict = /then: (allow|deny|ask)/.exec(line);
-                  return (
-                    <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: static lines
-                      key={i}
-                      className={`block ${comment ? 'text-white/35' : ''}`}
-                    >
-                      {verdict ? (
-                        <>
-                          {line.slice(0, verdict.index + 6)}
-                          <span className={tone[verdict[1] as Tone]}>{verdict[1]}</span>
-                        </>
-                      ) : (
-                        line || ' '
-                      )}
-                    </span>
-                  );
-                })}
-              </pre>
-            </Window>
-            }
-          />
+          <RulesDemo yaml={<RulesFile />} />
         </div>
         </div>
       </section>
@@ -262,22 +178,7 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="mt-10 w-full max-w-2xl text-left">
-              <Window title="or by hand: the quick start">
-                <pre className="overflow-x-auto px-4 py-4 font-mono text-[12px] leading-[1.7] whitespace-pre-wrap sm:px-6 sm:py-5 sm:text-[12.5px] sm:leading-[1.8] sm:whitespace-pre">
-                  {QUICKSTART.map(([kind, line]) => (
-                    <span key={line} className={`block pl-[2ch] -indent-[2ch] sm:pl-0 sm:indent-0 ${kind === '#' ? 'mt-2 text-white/35 first:mt-0' : ''}`}>
-                      {kind === '$' ? <span className="text-white/35">$ </span> : null}
-                      {/* on a phone a long command wraps between words, never inside a flag */}
-                      {line.split(' ').map((word, i) => (
-                        <Fragment key={i}>
-                          {i > 0 ? ' ' : null}
-                          <span className="whitespace-nowrap">{word}</span>
-                        </Fragment>
-                      ))}
-                    </span>
-                  ))}
-                </pre>
-              </Window>
+              <QuickStart />
             </div>
             <div className="mt-8 flex flex-col items-center gap-3">
               <p className="text-sm text-neutral-500 dark:text-neutral-400">teach any agent how to work through heel</p>
