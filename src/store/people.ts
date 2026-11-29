@@ -86,3 +86,8 @@ export function listPeople(db: HeelQuery, orgId: string): PersonView[] {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** How many passkeys people on this heel have: none means nobody can approve yet. */
+export function countPasskeys(db: HeelDb, orgId: string): number {
+  return db.select({ n: count() }).from(passkeys).where(eq(passkeys.orgId, orgId)).get()?.n ?? 0;
+}

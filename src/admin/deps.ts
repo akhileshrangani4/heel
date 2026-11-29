@@ -1,9 +1,8 @@
-import { and, eq } from "drizzle-orm";
 import type { CodeModeHealth } from "../codemode/self-test.ts";
 import type { ConfiguredSignIns } from "../definitions/sign-in-setup.ts";
 import type { HeelDb } from "../store/db.ts";
+import { findUserId } from "../store/directory.ts";
 import { LOCAL_OWNER_NAME } from "../store/install.ts";
-import { users } from "../store/schema/org.ts";
 import type { Vault } from "../vault/vault.ts";
 import type { AdminErrorCode, AdminMethod, AdminRequestOf } from "./protocol.ts";
 
@@ -61,11 +60,7 @@ export class Refused extends Error {
 
 export function resolveOwner(db: HeelDb, orgId: string, name: string | undefined): string {
   const ownerName = name ?? LOCAL_OWNER_NAME;
-  const row = db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(eq(users.orgId, orgId), eq(users.name, ownerName)))
-    .get();
-  if (!row) throw new Refused("not_found", `no user named "${ownerName}"`);
-  return row.id;
+  const id = findUserId(db, orgId, ownerName);
+  if (id === null) throw new Refused("not_found", `no user named "${ownerName}"`);
+  return id;
 }
