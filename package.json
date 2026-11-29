@@ -58,6 +58,7 @@
     "schema:drift": "node ./scripts/gen-rules-schema.ts --check",
     "gen:ui-css": "node ./scripts/gen-ui-css.ts",
     "ui-css:drift": "node ./scripts/gen-ui-css.ts --check",
+    "results:drift": "node ./scripts/check-result-shape.ts",
     "gen:looks-like": "node ./scripts/gen-looks-like.ts",
     "eval:looks-like": "node ./scripts/eval-looks-like.ts",
     "gen:cli-tables": "node ./scripts/gen-cli-tables.ts",
@@ -95,6 +96,7 @@
     "drizzle-kit": "~0.31.11",
     "fast-check": "~4.10.2",
     "linkedom": "~0.18.15",
+    "oxc-parser": "~0.156.0",
     "tailwindcss": "~4.3.5",
     "typescript": "~7.0.2",
     "vitest": "~5.1.0"

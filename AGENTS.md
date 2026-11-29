@@ -10,7 +10,7 @@ Use Node 26.13 or later and pnpm 12. A checkout runs the TypeScript source direc
 pnpm lint && pnpm typecheck && pnpm test && pnpm test:invariants
 ```
 
-Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:browser` (the approval page), `pnpm db:drift`, `pnpm schema:drift`, `pnpm ui-css:drift`.
+Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:browser` (the approval page), `pnpm db:drift`, `pnpm schema:drift`, `pnpm ui-css:drift`, `pnpm results:drift` (any `ok: false` result).
 
 ## Where things are
 

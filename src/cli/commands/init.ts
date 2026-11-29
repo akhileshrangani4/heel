@@ -5,10 +5,11 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { parseDocument } from "yaml";
 import { defaultHeelHome } from "../../config/load.ts";
+import type { Failure } from "../../util/result.ts";
 import type { ApproveFrom, PublicAddresses } from "../approve-from.ts";
 import { type CliIo, EXIT, parseOrUsage, UsageError } from "../common.ts";
 
-function cloudflareFailure(set: { ok: true } | { ok: false; message: string }): string {
+function cloudflareFailure(set: { ok: true } | Failure<string>): string {
   if (set.ok) return "cloudflared gave no tunnel";
   return set.message;
 }
