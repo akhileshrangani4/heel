@@ -1,11 +1,7 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import {
-  type HumanPlaneDeps,
-  readSessionCookie,
-  requireSession,
-  type SignedInEnv,
-} from "../http.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
+import { readSessionCookie, requireSession, type SignedInEnv } from "../http.ts";
 import { readSession } from "../sessions.ts";
 import { waitingVersion } from "../waiting.ts";
 

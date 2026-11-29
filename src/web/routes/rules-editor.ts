@@ -15,9 +15,9 @@ import { ownerRulesFile } from "../../proposals/rules.ts";
 import { noticeRuleFiles, recordWebChange } from "../../store/rule-changes.ts";
 import { users } from "../../store/schema.ts";
 import { hasErrnoCode } from "../../util/errno.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,

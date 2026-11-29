@@ -21,8 +21,8 @@ import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
 import { accounts, agents } from "../../store/schema.ts";
 import { ConnectError, connectAccount } from "../../vault/connect.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   nameOf,
   notFoundPage,

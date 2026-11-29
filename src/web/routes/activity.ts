@@ -13,8 +13,8 @@ import {
   wouldHaveStopped,
 } from "../../store/activity.ts";
 import { agents } from "../../store/schema.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
-  type HumanPlaneDeps,
   readSessionCookie,
   renderPage,
   requireCsrfField,

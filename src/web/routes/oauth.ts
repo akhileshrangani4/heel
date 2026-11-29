@@ -12,8 +12,8 @@ import {
   registerClient,
   type TokenPair,
 } from "../../oauth/store.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,

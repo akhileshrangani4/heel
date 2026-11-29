@@ -11,9 +11,9 @@ import {
 import { foldsFor, isFoldName, rememberFold } from "../../store/folds.ts";
 import { hintsFor } from "../../store/hints.ts";
 import { type Decision, decisionBinding, decisionFromBinding } from "../decisions.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import { pendingRecoveries } from "../enrollments.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   renderPage,
   requireCsrfField,

@@ -28,9 +28,9 @@ import { users } from "../../store/schema.ts";
 import { sharingOf } from "../../store/sharing.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { type AccountNote, accountNotes } from "../account-notes.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
-  type HumanPlaneDeps,
   renderPage,
   requireCsrfField,
   requireSession,

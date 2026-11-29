@@ -5,9 +5,9 @@ import { z } from "zod";
 import { setUserEmail } from "../../store/notifications.ts";
 import { addPerson, listPeople, personNameProblem } from "../../store/people.ts";
 import { users } from "../../store/schema.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import { createEnrollment, EnrollmentError } from "../enrollments.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,

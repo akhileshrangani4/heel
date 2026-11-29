@@ -18,8 +18,8 @@ import {
 import { ConnectError, connectAccount, isValidAlias } from "../../vault/connect.ts";
 import { removeAccount, setAccountCredential } from "../../vault/manage.ts";
 import { accountNotes } from "../account-notes.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,

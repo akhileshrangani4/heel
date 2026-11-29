@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import { findEnrollment } from "../enrollments.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   renderPage,
   requireSession,
