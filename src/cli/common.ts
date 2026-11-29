@@ -115,7 +115,7 @@ export function formatTable(
   );
   const line = (cells: readonly string[]) =>
     cells
-      .map((cell, i) => (i === cells.length - 1 ? cell : cell.padEnd(widths[i] ?? 0)))
+      .map((cell, i) => cell.padEnd(widths[i] ?? 0))
       .join("  ")
       .trimEnd();
   return `${[line(headers.map((h) => h.toUpperCase())), ...rows.map(line)].join("\n")}\n`;
@@ -144,19 +144,20 @@ export function printList<T>(
   listed: readonly T[],
   table: { headers: string[]; row: (item: T) => string[]; empty: string },
 ): number {
-  io.stdout.write(
-    json === true
-      ? `${JSON.stringify(listed, null, 2)}\n`
-      : formatTable(table.headers, listed.map(table.row), table.empty),
-  );
+  if (json === true) io.stdout.write(`${JSON.stringify(listed, null, 2)}\n`);
+  else io.stdout.write(formatTable(table.headers, listed.map(table.row), table.empty));
   return EXIT.ok;
 }
 
 export async function readAll(stdin: AsyncIterable<string | Buffer>): Promise<string> {
   let text = "";
-  for await (const chunk of stdin)
-    text += typeof chunk === "string" ? chunk : chunk.toString("utf8");
+  for await (const chunk of stdin) text += chunkText(chunk);
   return text;
+}
+
+function chunkText(chunk: string | Buffer): string {
+  if (typeof chunk === "string") return chunk;
+  return chunk.toString("utf8");
 }
 
 /** `--credential-delivery env|proxy`, or null when it wasn't given. */
