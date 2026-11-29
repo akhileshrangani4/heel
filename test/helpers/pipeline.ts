@@ -10,12 +10,8 @@ import {
   type StandingApprovals,
 } from "../../src/core/rules/evaluate.ts";
 import type { AuthenticatedAgent } from "../../src/gateway/agent-tokens.ts";
-import {
-  createPipeline,
-  type Pipeline,
-  type PipelineTimeouts,
-  type RulesSource,
-} from "../../src/gateway/pipeline/pipeline.ts";
+import type { PipelineTimeouts, RulesSource } from "../../src/gateway/pipeline/context.ts";
+import { createPipeline, type Pipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import {
   type ApprovalRequest,
   type ApprovalStore,

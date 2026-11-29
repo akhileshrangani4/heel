@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { DEFAULT_PIPELINE_TIMEOUTS } from "../../src/gateway/pipeline/pipeline.ts";
+import { DEFAULT_PIPELINE_TIMEOUTS } from "../../src/gateway/pipeline/context.ts";
 import { UpstreamError } from "../../src/gateway/pipeline/ports.ts";
 import { oneRule, type PipelineHarness, pipelineHarness } from "../helpers/pipeline.ts";
 
