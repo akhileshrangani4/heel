@@ -40,7 +40,7 @@ import {
 import type { SessionView } from "../sessions.ts";
 import { clientScript } from "../ui/client.ts";
 import { html } from "../ui/html.ts";
-import { type RequestCard, requestCards, requestPage } from "../ui/requests.ts";
+import { requestPage } from "../ui/requests.ts";
 
 /**
  * Connection requests on the human plane.
@@ -90,21 +90,6 @@ function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null {
   return taken === undefined
     ? null
     : `This heel already has an account named ${row.details.alias}.`;
-}
-
-/** Waiting requests for the Approvals page. */
-export function requestCardsFor(deps: HumanPlaneDeps, session: SessionView, now: Date) {
-  const cards: RequestCard[] = pendingRequests(deps.db, session.userId, now).map((row) => ({
-    id: row.id,
-    agent: nameOf(deps, "agent", row.agentId),
-    service: serviceLabel(row.details),
-    provider: row.details.provider,
-    alias: row.details.alias,
-    why: row.why,
-    createdAt: row.createdAt,
-    expiresAt: row.expiresAt,
-  }));
-  return { count: cards.length, cards: requestCards(cards, now) };
 }
 
 export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
