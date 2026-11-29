@@ -6,6 +6,7 @@ import { compileGrant } from "../../grants/compile.ts";
 import { serviceActions } from "../../requests/actions.ts";
 import { KEY_HINTS, needsKey, publicHostProblem, serviceLabel } from "../../requests/connection.ts";
 import { coverage } from "../../requests/coverage.ts";
+import { accountState } from "../../store/accounts.ts";
 import {
   approveRequest,
   findRequest,
@@ -14,7 +15,7 @@ import {
   rejectRequest,
 } from "../../store/agent-requests.ts";
 import { agentIsLive } from "../../store/agents.ts";
-import { type AccountStatus, accountStatusById, aliasTaken } from "../../store/directory.ts";
+import { type AccountStatus, aliasTaken } from "../../store/directory.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
 import { connectAccount } from "../../vault/connect.ts";
@@ -82,7 +83,7 @@ function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null {
 /** The status of the account an approved request connected; null before there is one. */
 function statusOfConnected(deps: HumanPlaneDeps, row: RequestRow): AccountStatus | null {
   if (row.accountId === null) return null;
-  return accountStatusById(deps.db, row.accountId);
+  return accountState(deps.db, row.accountId)?.status ?? null;
 }
 
 export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
