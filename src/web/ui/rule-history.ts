@@ -1,9 +1,9 @@
 import type { RuleChangeView } from "../../store/rule-changes.ts";
+import { diffLines } from "./diff-lines.ts";
 import { formatRelative, formatUtc } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_DOWN } from "./icons.ts";
 import { badge, type Tone } from "./layout.ts";
-import { diffLines } from "./proposals.ts";
 
 /** Only the lines a change added or removed: unchanged lines would bury them. */
 function changedOnly(diff: string): string {

@@ -282,7 +282,7 @@ function pendingPage(props: RequestPageProps): Html {
 }
 
 /** The badge beside the status, only when the request expires within a day. */
-function expiryBadge(expiresAt: Date, now: Date): Html | "" {
+export function expiryBadge(expiresAt: Date, now: Date): Html | "" {
   if (expiresAt.getTime() - now.getTime() < 24 * 3_600_000) {
     return html`<span class="badge" data-tone="warn">Expires ${formatRelative(expiresAt, now)}</span>`;
   }

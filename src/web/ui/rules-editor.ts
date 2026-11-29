@@ -1,9 +1,9 @@
 import type { RulesEdit, RulesFileView } from "../../proposals/edit.ts";
 import { ceremonyButton } from "./ceremony.ts";
+import { DIFF_SIGNS, diffLines } from "./diff-lines.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { APPLY_ON_CHANGE, CHEVRON_DOWN } from "./icons.ts";
 import { notice } from "./layout.ts";
-import { diffLines } from "./proposals.ts";
 import { hideInWords, ruleInWords } from "./rule-words.ts";
 import { btn } from "./shadcn/button.ts";
 
@@ -98,12 +98,6 @@ export function changedHunks(diff: string): { lines: string[]; added: number; re
     removed: all.filter((l) => l.startsWith("- ")).length,
   };
 }
-
-/** A diff line's sign, as its kind and in words for screen readers; any other line is unchanged. */
-const DIFF_SIGNS: Record<string, { op: "add" | "remove"; word: string }> = {
-  "+": { op: "add", word: "Added" },
-  "-": { op: "remove", word: "Removed" },
-};
 
 /** The changed lines, open, with their counts. */
 function changeView(diff: string): Html {
