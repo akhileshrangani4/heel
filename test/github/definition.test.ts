@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { accountModule } from "../../src/codemode/stubs.ts";
-import { GITHUB_TOOLS, isWorkflowPath } from "../../src/definitions/github/definition.ts";
+import { GITHUB_TOOLS } from "../../src/definitions/github/definition.ts";
+import { isWorkflowPath } from "../../src/definitions/github/writes.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { definitionRegistry } from "../../src/definitions/registry.ts";
 import { addAgent } from "../../src/gateway/agents.ts";

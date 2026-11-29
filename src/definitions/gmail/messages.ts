@@ -1,7 +1,7 @@
 import type { HideCandidate } from "../../core/hide.ts";
 import type { LooksLikeMessage, Unreadable } from "../../core/lookslike/types.ts";
 import { parseAddressList } from "../../core/rules/address.ts";
-import type { GmailLabel, GmailMessage, GmailPart } from "./client.ts";
+import type { GmailLabel, GmailMessage, GmailPart } from "./schemas.ts";
 
 /**
  * Turning a Gmail message into what hiding judges and what the agent reads.

@@ -5,14 +5,24 @@ import type { AccountRecord } from "../../store/directory.ts";
 import { type ApiDeps, accountToken } from "../api-deps.ts";
 import { Address, unique } from "../mail/compose.ts";
 import { mailboxSettings } from "../sign-in.ts";
-import {
-  listedTools,
-  type Preparation,
-  type ToolRow,
-  toolRow,
-  toolTableDefinition,
-} from "../tool-table.ts";
+import { listedTools, type Preparation, toolTableDefinition } from "../tool-table.ts";
 import { type CalendarEvent, GoogleCalendarClient } from "./google-client.ts";
+import {
+  attendeeEmails,
+  type CalendarBox,
+  CalendarId,
+  type CalendarTool,
+  calendarTool,
+  created,
+  EventId,
+  Notify,
+  resolve,
+  shown,
+  Text,
+  toGoogleTime,
+  When,
+  type WhenInput,
+} from "./google-tool.ts";
 
 /**
  * The Google Calendar definition. Actions: `calendar.read`,
@@ -28,71 +38,6 @@ import { type CalendarEvent, GoogleCalendarClient } from "./google-client.ts";
  * - heel offers no tool that shares a calendar or watches one; both outlive
  *   revoking heel (I-70).
  */
-
-interface CalendarBox {
-  client: GoogleCalendarClient;
-  /** The primary calendar's id: the account's address. */
-  address: string;
-}
-
-type CalendarTool = ToolRow<CalendarBox>;
-const calendarTool = toolRow<CalendarBox>();
-
-const CalendarId = z
-  .string()
-  .regex(/^[^\s/]{1,256}$/, "expected a calendar id")
-  .default("primary");
-const EventId = z.string().regex(/^[A-Za-z0-9_-]{1,1024}$/, "expected an event id");
-
-/** A time: a date-time with an offset or a time zone, or an all-day date. */
-const When = z.union([
-  z.strictObject({
-    date_time: z.iso.datetime({ offset: true }),
-    time_zone: z.string().max(64).optional(),
-  }),
-  z.strictObject({ date: z.iso.date() }),
-]);
-type WhenInput = z.output<typeof When>;
-
-const Text = z.string().max(8_000);
-
-function toGoogleTime(when: WhenInput) {
-  return "date" in when
-    ? { date: when.date }
-    : {
-        dateTime: when.date_time,
-        ...(when.time_zone === undefined ? {} : { timeZone: when.time_zone }),
-      };
-}
-
-function attendeeEmails(event: CalendarEvent): string[] {
-  return event.attendees
-    .map((a) => a.email?.toLowerCase())
-    .filter((e): e is string => e !== undefined && e !== "");
-}
-
-function resolve(box: CalendarBox, calendarId: string): string {
-  return calendarId === "primary" ? box.address : calendarId.toLowerCase();
-}
-
-/** An event as the agent reads it. */
-function shown(event: CalendarEvent) {
-  return {
-    id: event.id,
-    status: event.status ?? null,
-    summary: event.summary ?? null,
-    description: event.description ?? null,
-    location: event.location ?? null,
-    start: event.start ?? null,
-    end: event.end ?? null,
-    organizer: event.organizer?.email ?? null,
-    attendees: event.attendees.map((a) => ({
-      email: a.email ?? null,
-      response: a.responseStatus ?? null,
-    })),
-    link: event.htmlLink ?? null,
-  };
-}
 
 const listCalendars = calendarTool({
   returns: '{"calendars": [{"id", "name", "primary", "access"}, ...]}',
@@ -162,13 +107,6 @@ const getEvent = calendarTool({
   run: (box, args, signal) => box.client.getEvent(args.calendar_id, args.event_id, signal),
   show: async (_box, event: CalendarEvent) => shown(event),
 });
-
-const Notify = z
-  .boolean()
-  .default(true)
-  .describe("Whether Google emails the attendees. Rules see the attendees either way.");
-
-const created = async (_box: CalendarBox, event: unknown) => shown(event as CalendarEvent);
 
 interface CreateArgs {
   calendar_id: string;

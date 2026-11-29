@@ -1,13 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  listenPorts,
-  servedPorts,
-  setUpTailscale,
-  writeAddresses,
-} from "../../src/cli/approve-from.ts";
-import { type CliIo, EXIT, main } from "../../src/cli/main.ts";
+import { listenPorts, writeAddresses } from "../../src/cli/approve-from.ts";
+import { type CliIo, EXIT } from "../../src/cli/common.ts";
+import { main } from "../../src/cli/main.ts";
+import { servedPorts, setUpTailscale } from "../../src/cli/tailscale.ts";
 import { openStore } from "../../src/store/db.ts";
 import { ensureInstall, ensureLocalOwner } from "../../src/store/install.ts";
 import { tempDir } from "../helpers/store.ts";
