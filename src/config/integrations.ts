@@ -3,7 +3,8 @@ import type { HeelConfigFile } from "./schema.ts";
 /**
  * heel.yaml's settings for the services heel works with besides the accounts
  * it guards: team sign-in, notifications, a SIEM, and the Google and Microsoft
- * clients that sign mail accounts in. Each is null when heel.yaml leaves it out.
+ * clients that sign mail accounts in. An optional one is null when heel.yaml
+ * leaves it out.
  */
 
 /** Where the IdP sends people back after sign-in. */
