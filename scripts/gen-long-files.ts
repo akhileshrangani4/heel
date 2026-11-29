@@ -17,33 +17,25 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = join(root, "biome.long-files.json");
 const biome = join(root, "node_modules", ".bin", "biome");
 
-interface Entry {
-  includes: [string];
-  linter: {
-    rules: {
-      style: { noExcessiveLinesPerFile: { level: "error"; options: { maxLines: number } } };
-    };
+/** The Biome linter settings that cap a file at `maxLines`. */
+function lineLimit(maxLines: number) {
+  return {
+    rules: { style: { noExcessiveLinesPerFile: { level: "error", options: { maxLines } } } },
   };
 }
 
-function entry(path: string, maxLines: number): Entry {
-  return {
-    includes: [path],
-    linter: {
-      rules: { style: { noExcessiveLinesPerFile: { level: "error", options: { maxLines } } } },
-    },
-  };
+function entry(path: string, maxLines: number) {
+  const includes: [string] = [path];
+  return { includes, linter: lineLimit(maxLines) };
 }
+
+type Entry = ReturnType<typeof entry>;
 
 /** Biome's own line count for each file over LIMIT. Files under it are left out. */
 function biomeLineCounts(paths: string[]): Map<string, number> {
   const dir = mkdtempSync(join(tmpdir(), "heel-long-files-"));
   try {
-    const rule = { level: "error", options: { maxLines: LIMIT } };
-    writeFileSync(
-      join(dir, "biome.json"),
-      JSON.stringify({ linter: { rules: { style: { noExcessiveLinesPerFile: rule } } } }),
-    );
+    writeFileSync(join(dir, "biome.json"), JSON.stringify({ linter: lineLimit(LIMIT) }));
     const run = spawnSync(
       biome,
       [
