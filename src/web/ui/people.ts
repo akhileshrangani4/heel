@@ -1,8 +1,8 @@
 import type { PersonView } from "../../store/people.ts";
 import { ceremonyButton } from "./ceremony.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
-import { type Html, html, trusted } from "./html.ts";
 import { plural } from "./format.ts";
+import { type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
 import { badge, notice, scrollRegion, type Tone, time } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
