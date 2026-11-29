@@ -42,6 +42,19 @@ function Passkey() {
   );
 }
 
+/** A row's subject, or a striped bar where heel hid it. */
+function subjectCell(subject: string, hidden: boolean) {
+  if (!hidden) return <span className="flex-1 truncate text-neutral-500">{subject}</span>;
+  return (
+    <>
+      <span className="h-2 flex-1 rounded-full bg-[repeating-linear-gradient(45deg,rgba(0,0,0,0.12)_0_4px,transparent_4px_8px)] dark:bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.15)_0_4px,transparent_4px_8px)]" />
+      <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-neutral-400">
+        <EyeOff className="size-3" /> hidden
+      </span>
+    </>
+  );
+}
+
 function Inbox() {
   const rows: [string, string, boolean][] = [
     ['Alex', 'Friday plan', false],
@@ -53,35 +66,30 @@ function Inbox() {
       {rows.map(([from, subject, hidden]) => (
         <li key={from} className="flex items-center gap-2 rounded-md bg-white px-2.5 py-1.5 dark:bg-white/5">
           <span className="w-10 shrink-0 font-medium">{from}</span>
-          {hidden ? (
-            <>
-              <span className="h-2 flex-1 rounded-full bg-[repeating-linear-gradient(45deg,rgba(0,0,0,0.12)_0_4px,transparent_4px_8px)] dark:bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.15)_0_4px,transparent_4px_8px)]" />
-              <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-neutral-400">
-                <EyeOff className="size-3" /> hidden
-              </span>
-            </>
-          ) : (
-            <span className="flex-1 truncate text-neutral-500">{subject}</span>
-          )}
+          {subjectCell(subject, hidden)}
         </li>
       ))}
     </ul>
   );
 }
 
+const ON = { label: 'font-medium', track: 'justify-end bg-indigo-500' };
+const OFF = { label: 'text-neutral-500', track: 'bg-black/10 dark:bg-white/15' };
+
+/** Pause switches: everything, an account and an agent. Only the first is on. */
+const SWITCHES: [what: string, label: string, look: typeof ON][] = [
+  ['everything', 'pause everything', ON],
+  ['gmail-work', 'gmail-work', OFF],
+  ['my-agent', 'my-agent', OFF],
+];
+
 function Switch() {
   return (
     <div className="flex h-full flex-col justify-center gap-2.5 text-xs">
-      {['everything', 'gmail-work', 'my-agent'].map((what, i) => (
+      {SWITCHES.map(([what, label, look]) => (
         <div key={what} className="flex items-center justify-between">
-          <span className={i === 0 ? 'font-medium' : 'text-neutral-500'}>
-            {i === 0 ? 'pause everything' : what}
-          </span>
-          <span
-            className={`flex h-4 w-7 items-center rounded-full p-0.5 ${
-              i === 0 ? 'justify-end bg-indigo-500' : 'bg-black/10 dark:bg-white/15'
-            }`}
-          >
+          <span className={look.label}>{label}</span>
+          <span className={`flex h-4 w-7 items-center rounded-full p-0.5 ${look.track}`}>
             <span className="size-3 rounded-full bg-white shadow-sm" />
           </span>
         </div>
