@@ -6,7 +6,7 @@
  * At boot:
  *
  *   const probe = await probeSandbox();
- *   if (!probe.ok) log.warn({ reason: probe.reason }, probe.detail); // refuse /run and code mode
+ *   if (!probe.ok) log.warn({ code: probe.code }, probe.message); // refuse /run and code mode
  *
  * Per call, once the pipeline has allowed it:
  *
