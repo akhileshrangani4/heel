@@ -43,7 +43,7 @@ import {
 } from "../vault/connect.ts";
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
 import type { Vault } from "../vault/vault.ts";
-import { createEnrollment, EnrollmentError } from "../web/passkeys.ts";
+import { createEnrollment, EnrollmentError } from "../web/enrollments.ts";
 import {
   emailPreviewFrom,
   headline,

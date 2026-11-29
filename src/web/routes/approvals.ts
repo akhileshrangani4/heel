@@ -11,6 +11,7 @@ import {
 import { foldsFor, isFoldName, rememberFold } from "../../store/folds.ts";
 import { hintsFor } from "../../store/hints.ts";
 import { type Decision, decisionBinding, decisionFromBinding } from "../decisions.ts";
+import { pendingRecoveries } from "../enrollments.ts";
 import {
   type HumanPlaneDeps,
   jsonBody,
@@ -22,7 +23,6 @@ import {
   stringField,
   viewerOf,
 } from "../http.ts";
-import { pendingRecoveries } from "../passkeys.ts";
 import { pauseNoticeFor } from "../pause-targets.ts";
 import type { SessionView } from "../sessions.ts";
 import { type ApprovalRequestView, approvalRequest, foldKind } from "../ui/approval-request.ts";

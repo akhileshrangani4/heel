@@ -5,7 +5,7 @@ import { pendingRequests, serviceLabel } from "../requests/connection.ts";
 import { listApprovalsFor } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import { agents } from "../store/schema.ts";
-import { pendingRecoveries } from "./passkeys.ts";
+import { pendingRecoveries } from "./enrollments.ts";
 import type { SessionView } from "./sessions.ts";
 import type { WaitingItem } from "./ui/home.ts";
 import { emailPreviewFrom, headline, httpPreviewFrom, mergePreviewFrom } from "./ui/summary.ts";

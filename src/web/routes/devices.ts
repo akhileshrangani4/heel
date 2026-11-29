@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
+import { cancelEnrollment, createEnrollment, pendingRecoveries } from "../enrollments.ts";
 import {
   formField,
   type HumanPlaneDeps,
@@ -13,7 +14,6 @@ import {
   verifiedBinding,
   viewerOf,
 } from "../http.ts";
-import { cancelEnrollment, createEnrollment, pendingRecoveries } from "../passkeys.ts";
 import { clientScript } from "../ui/client.ts";
 import { addDeviceControl } from "../ui/devices.ts";
 import { html } from "../ui/html.ts";
