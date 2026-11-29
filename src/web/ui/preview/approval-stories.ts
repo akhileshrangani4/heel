@@ -1,0 +1,128 @@
+import { html } from "../html.ts";
+import type { Viewer } from "../layout.ts";
+import { pendingList } from "../pending-list.ts";
+import { proposalCards, proposalPage } from "../proposals.ts";
+import { requestCards, requestPage } from "../requests.ts";
+import {
+  APPLIED_PROPOSAL,
+  CONNECTED_REQUEST,
+  GITHUB_REQUEST,
+  LONG_REASON,
+  LONG_REASON_CONNECTION,
+  MCP_REQUEST,
+  PROPOSAL,
+  PROPOSAL_CARDS,
+  REJECTED_REQUEST,
+  REQUEST_CARDS,
+  SIGN_IN_REQUEST,
+  STRESS_MCP_REQUEST,
+  STRESS_PROPOSAL,
+  STRESS_REQUEST,
+  TAKEN_REQUEST,
+} from "./approval-fixtures.ts";
+import { PENDING_REQUEST } from "./call-fixtures.ts";
+import { approval } from "./call-stories.ts";
+import { NOW, PENDING_ROWS } from "./fixtures.ts";
+
+import { IPHONE_PORTRAIT, pageStory, type Story } from "./story.ts";
+
+// ── Approval pages: one shell for calls, connections and rule changes ───────
+
+const OWNER: Viewer = { name: "michael", role: "admin", csrfToken: "preview" };
+
+const connection = (
+  state: string,
+  label: string,
+  props: Parameters<typeof requestPage>[0],
+): Story =>
+  pageStory(
+    "connection-request",
+    state,
+    label,
+    "Connection request",
+    "approvals",
+    () => requestPage(props),
+    OWNER,
+  );
+
+const ruleChange = (
+  state: string,
+  label: string,
+  props: Parameters<typeof proposalPage>[0],
+): Story =>
+  pageStory(
+    "rule-proposal",
+    state,
+    label,
+    "Rule change",
+    "approvals",
+    () => proposalPage(props),
+    OWNER,
+  );
+
+export const APPROVAL_STORIES: readonly Story[] = [
+  // A call in the installed app: the pinned bar clears the home indicator.
+  {
+    ...approval(
+      "installed-phone",
+      "The installed app on a phone with a home indicator (insets 47 top, 34 bottom)",
+      { ok: true, request: PENDING_REQUEST },
+    ),
+    safeArea: IPHONE_PORTRAIT,
+  },
+
+  // Connection requests
+  connection("pending", "A: GitHub key, bar pinned on phones, actions grouped by outcome", {
+    ...GITHUB_REQUEST,
+    dock: "pinned",
+  }),
+  connection("pending-b", "B: GitHub key, bar inline, one list of actions", {
+    ...GITHUB_REQUEST,
+    dock: "inline",
+    coverageLayout: "list",
+  }),
+  connection("mcp", "An MCP server: no definition, so every call asks", {
+    ...MCP_REQUEST,
+    dock: "pinned",
+  }),
+  connection("stress", "64-character alias, long agent name, long rule name", {
+    ...STRESS_REQUEST,
+    dock: "pinned",
+  }),
+  connection("stress-mcp", "64-character alias and a long MCP URL", {
+    ...STRESS_MCP_REQUEST,
+    dock: "pinned",
+  }),
+  connection("taken", "The name is taken: only Reject", { ...TAKEN_REQUEST, dock: "pinned" }),
+  connection("long-reason", "The agent's reason runs over 40 words: shown in full", {
+    ...LONG_REASON_CONNECTION,
+    dock: "pinned",
+  }),
+  connection("connected", "After approving: the confirmation", CONNECTED_REQUEST),
+  connection("connected-sign-in", "After approving a sign-in service", SIGN_IN_REQUEST),
+  connection("rejected", "Rejected", REJECTED_REQUEST),
+
+  // Rule changes
+  ruleChange("pending", "A: one rule, bar pinned on phones", { ...PROPOSAL, dock: "pinned" }),
+  ruleChange("pending-b", "B: one rule, bar inline", { ...PROPOSAL, dock: "inline" }),
+  ruleChange("stress", "Long agent, file and rule names", { ...STRESS_PROPOSAL, dock: "pinned" }),
+  ruleChange("applied", "After adding", APPLIED_PROPOSAL),
+  ruleChange("long-reason", "The agent's reason runs over 40 words: shown in full", {
+    ...PROPOSAL,
+    reason: LONG_REASON,
+    dock: "pinned",
+  }),
+
+  // The Approvals list with every kind waiting
+  pageStory(
+    "approvals-inbox",
+    "cards",
+    "Calls, connection requests and rule changes; each row is one click target",
+    "Approvals",
+    "approvals",
+    () =>
+      html`${pendingList({ now: NOW, load: { ok: true, rows: PENDING_ROWS } })}
+      ${requestCards(REQUEST_CARDS, NOW)} ${proposalCards(PROPOSAL_CARDS, NOW)}`,
+    OWNER,
+  ),
+];

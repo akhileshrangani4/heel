@@ -1,0 +1,130 @@
+import { type ConnectionRow, connectionsPage } from "../connections.ts";
+import { connectChoices, NOW } from "./fixtures.ts";
+
+import { ago, form, LONG_ALIAS, pageStory, type Story } from "./story.ts";
+
+const conn = (
+  alias: string,
+  provider: string,
+  over: Partial<ConnectionRow> = {},
+): ConnectionRow => ({
+  alias,
+  provider,
+  status: "active",
+  signsIn: false,
+  setup: null,
+  lastUsedAt: ago(3 * 3_600_000),
+  ...over,
+});
+
+const CONNECTIONS: ConnectionRow[] = [
+  conn("gmail-work", "gmail", { signsIn: true }),
+  conn("calendar", "google-calendar", { signsIn: true, status: "reconnect_required" }),
+  conn("outlook", "outlook-mail", {
+    signsIn: true,
+    status: "reconnect_required",
+    lastUsedAt: null,
+    setup: {
+      label: "Microsoft",
+      configKey: "providers.microsoft",
+      docsUrl: "https://useheel.dev/docs/configuration",
+    },
+  }),
+  conn("github", "github"),
+  conn("stripe", "http", { holdsKey: true, status: "reconnect_required" }),
+];
+
+const connections = (
+  state: string,
+  label: string,
+  rows: readonly ConnectionRow[],
+  outcome: Parameters<typeof connectionsPage>[0]["outcome"] = { kind: "none" },
+  connect?: Parameters<typeof connectionsPage>[0]["connect"],
+) =>
+  pageStory("connections", state, label, "Connections", "connections", () =>
+    connectionsPage({
+      rows,
+      outcome,
+      ...(connect ? { connect } : {}),
+      signInForm: form("/connections/sign-in"),
+      now: NOW,
+      manage: { csrfToken: "preview", people: ["alice", "bo"], admin: true },
+    }),
+  );
+
+export const CONNECTION_STORIES: readonly Story[] = [
+  connections("long-alias", "A 64-character alias", [
+    conn(LONG_ALIAS, "github"),
+    ...CONNECTIONS.slice(0, 2),
+  ]),
+
+  connections("mixed", "Ready, needs sign-in, set up first, needs a new key", CONNECTIONS),
+  connections("connected", "Just signed in", CONNECTIONS.slice(0, 1), {
+    kind: "connected",
+    alias: "gmail-work",
+  }),
+  connections("empty", "Nothing connected yet", []),
+  connections(
+    "connect-open",
+    "Add a connection, step 1: pick a service",
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true },
+  ),
+  connections(
+    "connect-picked",
+    "Step 2 for a key service (GitHub): name, key, Connect pinned (open it short for the keyboard case)",
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true, picked: "github" },
+  ),
+  connections(
+    "connect-mcp",
+    "Step 2 for an MCP server: name, URL, sign-in choice",
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true, picked: "mcp" },
+  ),
+  connections(
+    "connect-20",
+    "Step 1 with 20 services (12 made up): a list that scrolls under search",
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true, choices: connectChoices(20) },
+  ),
+  connections(
+    "connect-40",
+    "Step 1 with 40 services (32 made up)",
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true, choices: connectChoices(40) },
+  ),
+  connections(
+    "connect-40-search",
+    '40 services, "mail" typed: Gmail, Outlook, Mailchimp',
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true, choices: connectChoices(40), query: "mail" },
+  ),
+  connections(
+    "connect-no-match",
+    "Nothing matches: one line pointing to MCP server",
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true, choices: connectChoices(40), query: "quokka" },
+  ),
+  connections(
+    "connect-cli",
+    "Step 2 for Any CLI: the command to run on heel's host",
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true, picked: "cli" },
+  ),
+  connections(
+    "connect-signin",
+    "Step 2 for a sign-in service (Gmail): name only, you sign in after",
+    CONNECTIONS,
+    { kind: "none" },
+    { open: true, picked: "gmail" },
+  ),
+];

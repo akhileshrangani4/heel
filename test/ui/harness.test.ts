@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createPreviewApp } from "../../src/web/ui/preview/app.ts";
-import {
-  ALL_STORIES,
-  COMPONENTS,
-  findStory,
-  REQUIRED_STATES,
-  renderStory,
-} from "../../src/web/ui/preview/stories.ts";
+import { ALL_STORIES, findStory, renderStory } from "../../src/web/ui/preview/stories.ts";
+import { COMPONENTS, REQUIRED_STATES } from "../../src/web/ui/preview/story.ts";
 import { accessibleName, dom, interactiveControls, text } from "../helpers/dom.ts";
 
 const THEMES = ["light", "dark"] as const;

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { argumentLines } from "../../src/web/ui/argument-lines.ts";
+import { groupByDomain, homeDomain } from "../../src/web/ui/mail-domains.ts";
 import {
-  argumentLines,
   emailPreviewFrom,
-  groupByDomain,
-  homeDomain,
   httpPreviewFrom,
   mailPreviewFrom,
   mergePreviewFrom,

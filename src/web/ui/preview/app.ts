@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import { html, toHtmlString, trusted } from "../html.ts";
 import type { Theme } from "../layout.ts";
-import { ALL_STORIES, COMPONENTS, findStory, PAGES, renderStory } from "./stories.ts";
+import { ALL_STORIES, findStory, renderStory } from "./stories.ts";
+import { COMPONENTS, PAGES } from "./story.ts";
 
 /**
  * The preview harness: every story at `/<component>/<state>?theme=light|dark`
