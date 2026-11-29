@@ -104,11 +104,11 @@ export function claimChallenge(db: HeelDb, input: ClaimInput): ClaimResult {
         row.purpose !== input.purpose ||
         (row.userId !== null && row.userId !== input.userId)
       ) {
-        const message = "no such challenge for this person and purpose";
+        const message = "heel issued no such challenge for this";
         return { ok: false, code: "unknown_challenge", message };
       }
       if (row.usedAt !== null) {
-        return { ok: false, code: "challenge_used", message: "the challenge was already answered" };
+        return { ok: false, code: "challenge_used", message: "the challenge was already used" };
       }
       const claimed = tx
         .update(webauthnChallenges)
@@ -116,10 +116,10 @@ export function claimChallenge(db: HeelDb, input: ClaimInput): ClaimResult {
         .where(and(eq(webauthnChallenges.id, row.id), isNull(webauthnChallenges.usedAt)))
         .run();
       if (claimed.changes !== 1) {
-        return { ok: false, code: "challenge_used", message: "the challenge was already answered" };
+        return { ok: false, code: "challenge_used", message: "the challenge was already used" };
       }
       if (row.expiresAt.getTime() <= input.now.getTime()) {
-        return { ok: false, code: "challenge_expired", message: "the challenge has expired" };
+        return { ok: false, code: "challenge_expired", message: "the challenge expired" };
       }
       return { ok: true, row: { ...row, usedAt: input.now } };
     },

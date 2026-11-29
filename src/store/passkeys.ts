@@ -141,7 +141,7 @@ export function enrollPasskey(db: HeelDb, input: EnrolledPasskey): EnrollPasskey
         .where(eq(passkeys.id, input.id))
         .get();
       if (existing !== undefined) {
-        return { ok: false, code: "already_enrolled", message: "this passkey is already enrolled" };
+        return { ok: false, code: "already_enrolled", message: "the passkey is already enrolled" };
       }
       const used = tx
         .update(enrollments)
@@ -158,7 +158,7 @@ export function enrollPasskey(db: HeelDb, input: EnrolledPasskey): EnrollPasskey
         return {
           ok: false,
           code: "enrollment_invalid",
-          message: "the enrollment link is gone or used",
+          message: "the enrollment link is unknown, used or expired",
         };
       }
       tx.insert(passkeys)
