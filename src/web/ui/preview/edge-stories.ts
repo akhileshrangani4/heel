@@ -98,7 +98,7 @@ const grantRow = (id: string, state: GrantView["state"], match: string): GrantVi
   agent: LONG_AGENT,
   task: "Send the Q3 numbers, the signed contract and the onboarding checklist to every vendor contact on the shared procurement list before Friday's review",
   match,
-  createdBy: "dana",
+  createdBy: LONG_PERSON,
   createdAt: ago(2 * 3_600_000),
   expiresAt: new Date(NOW.getTime() + 20 * 3_600_000),
   state,
