@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_UNUSED_CLIENTS, OAuthError, registerClient } from "../../src/oauth/clients.ts";
+import { MAX_UNUSED_CLIENTS, registerClient } from "../../src/oauth/clients.ts";
 import { oauthClients } from "../../src/store/schema/sign-in.ts";
 import { testStore } from "../helpers/store.ts";
 
@@ -18,11 +18,11 @@ describe("registering OAuth clients", () => {
         redirectUris: ["https://claude.ai/api/mcp/auth_callback"],
         now: at,
       });
-    for (let i = 0; i < MAX_UNUSED_CLIENTS; i++) register(now);
-    expect(() => register(now)).toThrow(OAuthError);
+    for (let i = 0; i < MAX_UNUSED_CLIENTS; i++) expect(register(now).ok).toBe(true);
+    expect(register(now)).toMatchObject({ ok: false, code: "temporarily_unavailable" });
     // A day later the unused ones are gone, and registering works again.
     const later = new Date(now.getTime() + 25 * 60 * 60 * 1000);
-    register(later);
+    expect(register(later).ok).toBe(true);
     expect(t.db.select().from(oauthClients).all()).toHaveLength(1);
   });
 });

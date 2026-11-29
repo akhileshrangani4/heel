@@ -1,12 +1,13 @@
 import { Hono } from "hono";
-import {
-  agentForClient,
-  OAuthError,
-  plannedAgentForClient,
-  registerClient,
-} from "../../oauth/clients.ts";
+import { agentForClient, plannedAgentForClient, registerClient } from "../../oauth/clients.ts";
 import { isCodeChallenge, redirectWith } from "../../oauth/rules.ts";
-import { issueCode, redeemCode, refreshTokens, type TokenPair } from "../../oauth/tokens.ts";
+import {
+  type Issued,
+  issueCode,
+  redeemCode,
+  refreshTokens,
+  type TokenPair,
+} from "../../oauth/tokens.ts";
 import { type ClientRow, findClient } from "../../store/oauth.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
@@ -127,30 +128,29 @@ export function oauthRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         400,
       );
     }
-    try {
-      const client = registerClient(deps.db, {
-        orgId: deps.orgId,
-        name: stringField(body, "client_name") ?? "MCP client",
-        redirectUris: uris,
-        now: deps.now(),
-      });
-      deps.log.info({ clientId: client.id, name: client.name }, "OAuth client registered");
-      return c.json(
-        {
-          client_id: client.id,
-          client_name: client.name,
-          redirect_uris: client.redirectUris,
-          token_endpoint_auth_method: "none",
-          grant_types: ["authorization_code", "refresh_token"],
-          response_types: ["code"],
-          client_id_issued_at: Math.floor(client.createdAt.getTime() / 1_000),
-        },
-        201,
-      );
-    } catch (error) {
-      if (!(error instanceof OAuthError)) throw error;
-      return c.json({ error: error.code, error_description: error.message }, 400);
+    const registered = registerClient(deps.db, {
+      orgId: deps.orgId,
+      name: stringField(body, "client_name") ?? "MCP client",
+      redirectUris: uris,
+      now: deps.now(),
+    });
+    if (!registered.ok) {
+      return c.json({ error: registered.code, error_description: registered.message }, 400);
     }
+    const { client } = registered;
+    deps.log.info({ clientId: client.id, name: client.name }, "OAuth client registered");
+    return c.json(
+      {
+        client_id: client.id,
+        client_name: client.name,
+        redirect_uris: client.redirectUris,
+        token_endpoint_auth_method: "none",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+        client_id_issued_at: Math.floor(client.createdAt.getTime() / 1_000),
+      },
+      201,
+    );
   });
 
   app.get("/oauth/authorize", signedIn, (c) => {
@@ -257,36 +257,32 @@ export function oauthRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const field = (name: string) => stringField(form, name) ?? "";
     const now = deps.now();
     c.header("cache-control", "no-store");
-    try {
-      switch (field("grant_type")) {
-        case "authorization_code": {
-          const pair = redeemCode(deps.db, {
-            orgId: deps.orgId,
-            clientId: field("client_id"),
-            code: field("code"),
-            redirectUri: field("redirect_uri"),
-            verifier: field("code_verifier"),
-            now,
-          });
-          return c.json(tokenResponse(pair));
-        }
-        case "refresh_token":
-          return c.json(
-            tokenResponse(
-              refreshTokens(deps.db, {
-                orgId: deps.orgId,
-                refreshToken: field("refresh_token"),
-                now,
-              }),
-            ),
-          );
-        default:
-          return c.json({ error: "unsupported_grant_type" }, 400);
-      }
-    } catch (error) {
-      if (!(error instanceof OAuthError)) throw error;
-      return c.json({ error: error.code, error_description: error.message }, 400);
+    let issued: Issued;
+    switch (field("grant_type")) {
+      case "authorization_code":
+        issued = redeemCode(deps.db, {
+          orgId: deps.orgId,
+          clientId: field("client_id"),
+          code: field("code"),
+          redirectUri: field("redirect_uri"),
+          verifier: field("code_verifier"),
+          now,
+        });
+        break;
+      case "refresh_token":
+        issued = refreshTokens(deps.db, {
+          orgId: deps.orgId,
+          refreshToken: field("refresh_token"),
+          now,
+        });
+        break;
+      default:
+        return c.json({ error: "unsupported_grant_type" }, 400);
     }
+    if (!issued.ok) {
+      return c.json({ error: issued.code, error_description: issued.message }, 400);
+    }
+    return c.json(tokenResponse(issued.pair));
   });
 
   return app;
