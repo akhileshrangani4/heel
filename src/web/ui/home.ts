@@ -1,11 +1,16 @@
 import { formatRelative, formatShort, middle } from "./format.ts";
+import {
+  sentenceCase,
+  type WaitingItem,
+  type WaitingSummary,
+  waitingList,
+  waitingTotal,
+} from "./home-waiting.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_RIGHT } from "./icons.ts";
 import { badge, type Tone } from "./layout.ts";
-import { serviceLogo } from "./logos.ts";
-import { EXPIRY_SHOWN_WITHIN_MS, serviceIcon } from "./pending-list.ts";
 import { btn } from "./shadcn/button.ts";
-import { actionPhrase, type Headline } from "./summary.ts";
+import { actionPhrase } from "./summary.ts";
 
 /**
  * The Home dashboard: what waits for you, listed, then a setup checklist
@@ -16,31 +21,6 @@ import { actionPhrase, type Headline } from "./summary.ts";
  * The waiting list only links to where each item is decided: like the
  * Approvals list, it has no approve or deny controls (I-56).
  */
-
-/** One thing waiting for you, as Home lists it. */
-export type WaitingItem = {
-  href: string;
-  at: Date;
-  /** Shown only when it is close; null when it doesn't expire. */
-  expiresAt: Date | null;
-} & (
-  | {
-      kind: "call";
-      headline: Headline;
-      service: { action: string | null; tool: string; account: string };
-    }
-  | { kind: "connection"; agent: string; service: string; provider: string }
-  | { kind: "rules"; agent: string; changes: number }
-  | { kind: "recovery"; user: string }
-);
-
-/** What the waiting count is made of. */
-export interface WaitingSummary {
-  calls: number;
-  requests: number;
-  proposals: number;
-  recoveries: number;
-}
 
 export interface DayCount {
   /** Midnight UTC of the day. */
@@ -72,8 +52,6 @@ export interface HomeProps {
   recent: readonly RecentRow[];
 }
 
-const sentenceCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 /** What happened, in words, for the Recent list. */
 const OUTCOME: Record<string, { word: string; tone: Tone | "muted" }> = {
   allow: { word: "Allowed", tone: "ok" },
@@ -103,16 +81,12 @@ interface TileProps {
  */
 function tile(p: TileProps): Html {
   return html`<li>
-    <a class="home-tile" href="${p.href}"${p.alert ? html` data-alert="${p.alert.tone}"` : ""}>
+    <a class="home-tile" href="${p.href}"${p.alert !== undefined && html` data-alert="${p.alert.tone}"`}>
       <span class="home-tile-title">${p.title}</span>
       <strong class="home-tile-big">${String(p.big)}</strong>
-      ${p.alert ? html`<span class="home-tile-line">${p.alert.line}</span>` : ""}
+      ${p.alert !== undefined && html`<span class="home-tile-line">${p.alert.line}</span>`}
     </a>
   </li>`;
-}
-
-export function waitingTotal(c: WaitingSummary): number {
-  return c.calls + c.requests + c.proposals + c.recoveries;
 }
 
 /** The areas. The Waiting tile steps aside when Home lists what waits above it. */
@@ -123,35 +97,46 @@ function tiles(p: HomeProps): Html {
   const waiting = waitingTotal(p.waiting.counts);
   const listed = p.waiting.items.length > 0;
   const all = [
-    listed ? "" : tile({ href: "/approvals", title: "Waiting", big: waiting }),
+    !listed && tile({ href: "/approvals", title: "Waiting", big: waiting }),
     tile({
       href: "/agents",
       title: "Agents",
       big: g.total,
-      ...(g.expiring > 0
-        ? { alert: { line: `${String(g.expiring)} expiring`, tone: "warn" as const } }
-        : {}),
+      ...(g.expiring > 0 && {
+        alert: { line: `${String(g.expiring)} expiring`, tone: "warn" as const },
+      }),
     }),
     tile({
       href: "/connections",
       title: "Connections",
       big: c.total,
-      ...(c.needsSignIn > 0
-        ? { alert: { line: `${String(c.needsSignIn)} to sign in`, tone: "warn" as const } }
-        : {}),
+      ...(c.needsSignIn > 0 && {
+        alert: { line: `${String(c.needsSignIn)} to sign in`, tone: "warn" as const },
+      }),
     }),
     tile({
       href: "/rules",
       title: "Rules",
       big: r.count,
-      ...(r.loaded ? {} : { alert: { line: "Didn't load", tone: "error" as const } }),
+      ...(!r.loaded && { alert: { line: "Didn't load", tone: "error" as const } }),
     }),
   ];
-  return html`<ul class="home-tiles" aria-label="Areas" data-count="${listed ? "3" : "4"}">${all}</ul>`;
+  return html`<ul class="home-tiles" aria-label="Areas" data-count="${tileCount(listed)}">${all}</ul>`;
+}
+
+/** Four tiles, or three when the Waiting tile steps aside. */
+function tileCount(listed: boolean): string {
+  if (listed) return "3";
+  return "4";
 }
 
 /** lucide's check. */
 const CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+
+function doneWord(done: boolean): "yes" | "no" {
+  if (done) return "yes";
+  return "no";
+}
 
 function setup(p: HomeProps): Html | "" {
   const s = p.setup;
@@ -190,11 +175,11 @@ function setup(p: HomeProps): Html | "" {
     </div>
     <ol class="home-steps">
       ${steps.map(
-        (step) => html`<li data-done="${step.done ? "yes" : "no"}">
+        (step) => html`<li data-done="${doneWord(step.done)}">
           <a href="${step.href}">
-            <span class="home-step-mark" aria-hidden="true">${step.done ? trusted(CHECK) : ""}</span>
+            <span class="home-step-mark" aria-hidden="true">${step.done && trusted(CHECK)}</span>
             <span class="home-step-text">
-              <span class="home-step-label">${step.label}${step.done ? html`<span class="visually-hidden"> (done)</span>` : ""}</span>
+              <span class="home-step-label">${step.label}${step.done && html`<span class="visually-hidden"> (done)</span>`}</span>
             </span>
             <span class="home-step-go">${trusted(CHEVRON_RIGHT)}</span>
           </a>
@@ -209,6 +194,12 @@ const CHART_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+/** A day with no calls still shows a sliver; any call shows at least a short bar. */
+function barHeight(calls: number, max: number, h: number): number {
+  if (calls === 0) return 2;
+  return Math.max(4, Math.round((calls / max) * h));
+}
+
 function week(p: HomeProps): Html {
   const days = p.days;
   const max = Math.max(1, ...days.map((d) => d.calls));
@@ -218,8 +209,8 @@ function week(p: HomeProps): Html {
   const gap = 6;
   const h = 48;
   const bars = days.map((d, i) => {
-    const bh = d.calls === 0 ? 2 : Math.max(4, Math.round((d.calls / max) * h));
-    return html`<rect x="${String(i * (w + gap))}" y="${String(h - bh)}" width="${String(w)}" height="${String(bh)}" rx="3"${d.calls === 0 ? html` class="empty"` : ""}></rect>`;
+    const bh = barHeight(d.calls, max, h);
+    return html`<rect x="${String(i * (w + gap))}" y="${String(h - bh)}" width="${String(w)}" height="${String(bh)}" rx="3"${d.calls === 0 && html` class="empty"`}></rect>`;
   });
   const label = days.map((d) => `${DAY_NAMES[d.day.getUTCDay()]} ${String(d.calls)}`).join(", ");
   if (total === 0) {
@@ -228,7 +219,7 @@ function week(p: HomeProps): Html {
       <div class="home-empty">
         <span class="home-empty-icon">${trusted(CHART_ICON)}</span>
         <p class="home-empty-title">No calls yet</p>
-        ${p.setup.agent ? "" : html`<a class="${btn("outline", "sm")}" href="/agents">Connect an agent</a>`}
+        ${!p.setup.agent && html`<a class="${btn("outline", "sm")}" href="/agents">Connect an agent</a>`}
       </div>
     </section>`;
   }
@@ -251,10 +242,13 @@ function recent(p: HomeProps): Html {
     <div class="home-week-head">
       <h2 id="recent-heading"><a class="home-more" href="/activity">Recent <span aria-hidden="true">→</span></a></h2>
     </div>
-    ${
-      p.recent.length === 0
-        ? html`<p class="muted">No calls yet.</p>`
-        : html`<ul class="home-recent-list">
+    ${recentList(p)}
+  </section>`;
+}
+
+function recentList(p: HomeProps): Html {
+  if (p.recent.length === 0) return html`<p class="muted">No calls yet.</p>`;
+  return html`<ul class="home-recent-list">
             ${p.recent.slice(0, HOME_RECENT_LIMIT).map((row) => {
               const outcome = OUTCOME[row.kind] ?? {
                 word: sentenceCase(row.kind.replaceAll("_", " ")),
@@ -270,118 +264,16 @@ function recent(p: HomeProps): Html {
                 </span>
               </li>`;
             })}
-          </ul>`
-    }
-  </section>`;
+          </ul>`;
 }
 
 /** How many recent decisions Home shows; Activity has the rest. */
 const HOME_RECENT_LIMIT = 3;
 
-/** How many waiting items Home lists before "View all". */
-export const HOME_WAITING_LIMIT = 5;
-
-/** lucide's scroll-text and key-round, for rule changes and recovery links. */
-const RULES_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>`;
-const KEY_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>`;
-
-function glyph(svg: string): Html {
-  return html`<span class="req-icon"><span class="svc-logo svc-letter" aria-hidden="true">${trusted(svg)}</span></span>`;
-}
-
-function waitingIcon(item: WaitingItem): Html {
-  switch (item.kind) {
-    case "call":
-      return serviceIcon(item.service);
-    case "connection":
-      return html`<span class="req-icon">${serviceLogo(item.provider, item.service)}</span>`;
-    case "rules":
-      return glyph(RULES_ICON);
-    case "recovery":
-      return glyph(KEY_ICON);
-  }
-}
-
-const changes = (n: number) => (n === 1 ? "a rule change" : `${String(n)} rule changes`);
-
-/** heel's sentence for the item, the words the page it links to leads with. */
-function waitingText(item: WaitingItem): Html {
-  switch (item.kind) {
-    case "call":
-      return html`${sentenceCase(item.headline.action)}`;
-    case "connection":
-      return html`Connect ${middle(item.service)}`;
-    case "rules":
-      return html`${sentenceCase(changes(item.changes))}`;
-    case "recovery":
-      return html`Recovery link`;
-  }
-}
-
-/** Who asked (or who it's for), as the line under the item. */
-function waitingWho(item: WaitingItem): string {
-  switch (item.kind) {
-    case "call":
-      return item.headline.agent;
-    case "connection":
-    case "rules":
-      return item.agent;
-    case "recovery":
-      return item.user;
-  }
-}
-
-/** "inbox-bot · 12m", and the expiry only when it is close. */
-function waitingWhen(item: WaitingItem, now: Date): Html {
-  const ends = item.expiresAt;
-  const soon = ends !== null && ends.getTime() - now.getTime() <= EXPIRY_SHOWN_WITHIN_MS;
-  const who = waitingWho(item);
-  return html`<span title="${who}">${middle(who)}</span> · <time datetime="${item.at.toISOString()}" title="${formatRelative(item.at, now)}">${formatShort(now.getTime() - item.at.getTime())}</time>${
-    soon && ends !== null
-      ? html` · <span class="home-wait-soon">${formatShort(ends.getTime() - now.getTime())} left</span>`
-      : ""
-  }`;
-}
-
-/**
- * What waits for you, listed: each row is one link to the page where it is
- * decided. Nothing here decides anything (I-56).
- */
-function waitingList(p: HomeProps): Html | "" {
-  const items = p.waiting.items;
-  if (items.length === 0) return "";
-  const total = waitingTotal(p.waiting.counts);
-  const shown = items.slice(0, HOME_WAITING_LIMIT);
-  return html`<section class="card home-wait" aria-labelledby="wait-heading">
-    <div class="home-week-head">
-      <h2 id="wait-heading">Needs you <span class="req-section-count">${String(total)}</span></h2>
-      ${
-        total > shown.length
-          ? html`<a class="home-more" href="/approvals">View all <span aria-hidden="true">→</span></a>`
-          : ""
-      }
-    </div>
-    <ul class="home-wait-list">
-      ${shown.map(
-        (item) => html`<li>
-          <a class="home-wait-row" href="${item.href}" data-kind="${item.kind}">
-            ${waitingIcon(item)}
-            <span class="home-wait-body">
-              <span class="home-wait-text">${waitingText(item)}</span>
-              <span class="home-wait-when muted">${waitingWhen(item, p.now)}</span>
-            </span>
-            <span class="req-go" aria-hidden="true">${trusted(CHEVRON_RIGHT)}</span>
-          </a>
-        </li>`,
-      )}
-    </ul>
-  </section>`;
-}
-
 export function homePage(p: HomeProps): Html {
   return html`<div class="home">
     <h1>Home</h1>
-    ${waitingList(p)} ${setup(p)} ${tiles(p)}
-    <div class="home-split">${week(p)} ${p.waiting.items.length > 0 ? "" : recent(p)}</div>
+    ${waitingList(p.waiting, p.now)} ${setup(p)} ${tiles(p)}
+    <div class="home-split">${week(p)} ${p.waiting.items.length === 0 && recent(p)}</div>
   </div>`;
 }

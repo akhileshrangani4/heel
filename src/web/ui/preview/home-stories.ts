@@ -1,11 +1,5 @@
-import {
-  type DayCount,
-  type HomeProps,
-  homePage,
-  type WaitingItem,
-  type WaitingSummary,
-  waitingTotal,
-} from "../home.ts";
+import { type DayCount, type HomeProps, homePage } from "../home.ts";
+import { type WaitingItem, type WaitingSummary, waitingTotal } from "../home-waiting.ts";
 import { NOW, PENDING_ROWS } from "./fixtures.ts";
 
 import {
