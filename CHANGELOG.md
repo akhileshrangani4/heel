@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.16](https://github.com/akhileshrangani4/heel/compare/v0.2.15...v0.2.16) (2026-11-29)
+
+
+### Bug Fixes
+
+* **web:** the grants page says who created each grant ([#327](https://github.com/akhileshrangani4/heel/issues/327)) ([5a114c5](https://github.com/akhileshrangani4/heel/commit/5a114c53a74f36f21875baf6b138c3fdaa210a05))
+
+
+### Documentation
+
+* **adr:** HTTP response bodies keep their shape ([#319](https://github.com/akhileshrangani4/heel/issues/319)) ([4daa0c6](https://github.com/akhileshrangani4/heel/commit/4daa0c65980e71165b7c3206244ac7c8a5719811))
+
 ## [0.2.15](https://github.com/akhileshrangani4/heel/compare/v0.2.14...v0.2.15) (2026-11-29)
 
 
