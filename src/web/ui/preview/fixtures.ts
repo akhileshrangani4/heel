@@ -3,7 +3,7 @@ import type { ActivePause } from "../pause-control.ts";
 import type { PendingRow } from "../pending-list.ts";
 import { type ServiceChoice, serviceChoices } from "../service-choices.ts";
 import type { StandingRow } from "../standing-approval-list.ts";
-import { emailPreviewFrom, headline } from "../summary.ts";
+import { type EmailPreview, emailPreviewFrom, headline } from "../summary.ts";
 
 /**
  * Fixture props for the preview harness and the render tests. Every value is
@@ -20,6 +20,17 @@ export const AGENT_PAUSE: PauseNotice = {
   target: "inbox-bot",
   since: minutes(-30),
 };
+
+/** A send carries a short email, so its headline names who it goes to. */
+function fixtureEmail(action: string | null): EmailPreview | null {
+  if (action !== "email.send") return null;
+  return emailPreviewFrom(action, {
+    from: "alice@company.com",
+    to: ["bob@vendor.com"],
+    subject: "Q4 renewal",
+    body: "Hi Bob,",
+  });
+}
 
 function row(
   id: string,
@@ -41,15 +52,7 @@ function row(
     reason: null,
     ...over,
   };
-  const email =
-    base.action === "email.send"
-      ? emailPreviewFrom(base.action, {
-          from: "alice@company.com",
-          to: ["bob@vendor.com"],
-          subject: "Q4 renewal",
-          body: "Hi Bob,",
-        })
-      : null;
+  const email = fixtureEmail(base.action);
   return {
     ...base,
     headline: headline({
@@ -100,9 +103,10 @@ export const EXPIRED_ROWS: readonly PendingRow[] = [
   row("apr_Exp1r3dK4t2", { status: "expired", createdAt: hours(-26), expiresAt: hours(-2) }),
 ];
 
-export const PAUSED_ROWS: readonly PendingRow[] = PENDING_ROWS.map((r) =>
-  r.agent === "inbox-bot" ? { ...r, pausedBy: AGENT_PAUSE } : r,
-);
+export const PAUSED_ROWS: readonly PendingRow[] = PENDING_ROWS.map((r) => {
+  if (r.agent !== "inbox-bot") return r;
+  return { ...r, pausedBy: AGENT_PAUSE };
+});
 
 export const ACTIVE_PAUSES: readonly ActivePause[] = [
   { scope: "agent", target: "inbox-bot", pausedBy: "alice", pausedAt: minutes(-30) },

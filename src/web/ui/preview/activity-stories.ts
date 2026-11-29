@@ -13,6 +13,11 @@ import {
 
 import { ago, DAY, pageStory, type Story } from "./story.ts";
 
+function providerOf(account: string): string {
+  if (account.startsWith("github")) return "github";
+  return "gmail";
+}
+
 let auditId = 100;
 const audit = (
   at: Date,
@@ -33,7 +38,7 @@ const audit = (
   scriptId: null,
   surface: "mcp",
   account,
-  provider: account.startsWith("github") ? "github" : "gmail",
+  provider: providerOf(account),
   tool,
   action,
   args: {},
@@ -85,6 +90,12 @@ const ACTIVITY_ROWS: ActivityRow[] = [
   audit(ago(4 * DAY), "expired", "agt_ci", "github", "github.merge", "merge_pull_request"),
 ];
 
+/** More than five rows stand for a page with older decisions after it. */
+function olderPage(rows: readonly ActivityRow[]): number | null {
+  if (rows.length > 5) return 90;
+  return null;
+}
+
 const activity = (
   state: string,
   label: string,
@@ -99,7 +110,7 @@ const activity = (
       accounts: ["gmail-work", "github", "calendar"],
       now: NOW,
       filter,
-      nextBefore: rows.length > 5 ? 90 : null,
+      nextBefore: olderPage(rows),
       hidden: null,
       suggestions: [],
       canExport: true,
