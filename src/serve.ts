@@ -22,12 +22,13 @@ import { loadApprovalAdapters, loadProviderClients } from "./serve/clients.ts";
 import { type Closer, runClosers } from "./serve/closers.ts";
 import { startHumanPlane } from "./serve/human-plane.ts";
 import type { PlaneState } from "./serve/listen.ts";
-import { openVault, refresherLookup } from "./serve/open-vault.ts";
+import { openVault, refresherLookup, type VaultOpening } from "./serve/open-vault.ts";
 import { startRules } from "./serve/rules.ts";
 import { logBootWarnings, publicUrlPortProblem } from "./serve/warnings.ts";
 import { openStore } from "./store/db.ts";
 import { ensureInstall, ensureLocalOwner } from "./store/install.ts";
 import { noticeRuleFiles } from "./store/rule-changes.ts";
+import type { Vault } from "./vault/vault.ts";
 
 export interface RunningHeel {
   planes: {
@@ -57,6 +58,12 @@ export interface StartOptions {
 
 /** heel's install directory (the repo root): mounted read-only into the code-mode worker. */
 const INSTALL_DIR = fileURLToPath(new URL("..", import.meta.url));
+
+/** The vault, or null when it didn't open. */
+function openedVault(opening: VaultOpening): Vault | null {
+  if (opening.ok) return opening.vault;
+  return null;
+}
 
 /** What `exposureWarnings` needs to know about this process and its home. */
 function exposureFacts(config: HeelConfig): ExposureFacts {
@@ -120,7 +127,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
     const approvalAdapters = loadApprovalAdapters(config, options.env);
     const refreshers = refresherLookup(providerClients, builtInGoogle, now);
     const opening = openVault(store.db, options, now, refreshers);
-    const vault = opening.ok ? opening.vault : null;
+    const vault = openedVault(opening);
 
     // The agent plane starts later; the admin socket and the human plane reach it through these.
     const agentPlane: AgentPlaneHandles = {
