@@ -1,6 +1,6 @@
 import type { RulesEdit, RulesFileView } from "../../proposals/edit.ts";
 import { ceremonyButton } from "./ceremony.ts";
-import { type Html, html, trusted } from "./html.ts";
+import { flag, type Html, html, trusted } from "./html.ts";
 import { APPLY_ON_CHANGE, CHEVRON_DOWN } from "./icons.ts";
 import { notice } from "./layout.ts";
 import { diffLines } from "./proposals.ts";
@@ -35,23 +35,29 @@ const DECISION_WORDS: Record<string, string> = {
   deny: "refuses it",
 };
 
+/** A rule in words, or "?" when the index no longer points at one. */
+function ruleSaid(rule: RulesFileView["rules"][number] | undefined): string {
+  if (rule === undefined) return "?";
+  return ruleInWords(rule.rule);
+}
+
+function hideSaid(entry: RulesFileView["hide"][number] | undefined): string {
+  if (entry === undefined) return "?";
+  return hideInWords(entry.entry);
+}
+
 /** What a change does, in words: the rule as it will read, or the one going. */
 function describe(edit: RulesEdit, before: RulesFileView, after: RulesFileView): string {
   switch (edit.kind) {
     case "decision": {
       const rule = after.rules[edit.index];
-      return rule === undefined
-        ? "This changes what one rule decides."
-        : `This rule will read: ${ruleInWords(rule.rule)}`;
+      if (rule === undefined) return "This changes what one rule decides.";
+      return `This rule will read: ${ruleInWords(rule.rule)}`;
     }
-    case "remove-rule": {
-      const rule = before.rules[edit.index];
-      return `This removes the rule "${rule === undefined ? "?" : ruleInWords(rule.rule)}". Calls it decided go on to the rules below it.`;
-    }
-    case "remove-hide": {
-      const entry = before.hide[edit.index];
-      return `This removes the hide entry "${entry === undefined ? "?" : hideInWords(entry.entry)}". Agents may see that email again.`;
-    }
+    case "remove-rule":
+      return `This removes the rule "${ruleSaid(before.rules[edit.index])}". Calls it decided go on to the rules below it.`;
+    case "remove-hide":
+      return `This removes the hide entry "${hideSaid(before.hide[edit.index])}". Agents may see that email again.`;
     case "replace":
       return "Your rules file as you edited it.";
   }
@@ -93,6 +99,12 @@ export function changedHunks(diff: string): { lines: string[]; added: number; re
   };
 }
 
+/** A diff line's sign, as its kind and in words for screen readers; any other line is unchanged. */
+const DIFF_SIGNS: Record<string, { op: "add" | "remove"; word: string }> = {
+  "+": { op: "add", word: "Added" },
+  "-": { op: "remove", word: "Removed" },
+};
+
 /** The changed lines, open, with their counts. */
 function changeView(diff: string): Html {
   const hunks = changedHunks(diff);
@@ -105,9 +117,8 @@ function changeView(diff: string): Html {
       ${hunks.lines.map((line) => {
         const sign = line.slice(0, 1);
         if (sign === "@") return html`<li data-op="gap" aria-hidden="true">${line.slice(2)}</li>`;
-        const op = sign === "+" ? "add" : sign === "-" ? "remove" : "same";
-        const word = op === "add" ? "Added" : op === "remove" ? "Removed" : "";
-        return html`<li data-op="${op}"><span class="sign" aria-hidden="true">${sign.trim()}</span>${word === "" ? "" : html`<span class="visually-hidden">${word}: </span>`}${line.slice(2)}</li>`;
+        const change = DIFF_SIGNS[sign];
+        return html`<li data-op="${change?.op ?? "same"}"><span class="sign" aria-hidden="true">${sign.trim()}</span>${change !== undefined && html`<span class="visually-hidden">${change.word}: </span>`}${line.slice(2)}</li>`;
       })}
     </ul>
   </div>`;
@@ -116,16 +127,15 @@ function changeView(diff: string): Html {
 /** `file:line:col: message`, as `heel rules check` prints a problem, split for display. */
 function splitProblem(problem: string): { where: string | null; what: string } {
   const match = /^(\S+?:\d+(?::\d+)?):\s+(.*)$/s.exec(problem);
-  return match === null
-    ? { where: null, what: problem }
-    : { where: match[1] ?? null, what: match[2] ?? problem };
+  if (match === null) return { where: null, what: problem };
+  return { where: match[1] ?? null, what: match[2] ?? problem };
 }
 
 /** Each problem on its own line: where (file:line:col) in mono, then what. */
 function problemsList(problems: readonly string[]): Html {
   return html`<ul class="problems">${problems.map((p) => {
     const { where, what } = splitProblem(p);
-    return html`<li>${where === null ? "" : html`<span class="problem-where mono">${where}</span>`}<span class="problem-what">${what}</span></li>`;
+    return html`<li>${where !== null && html`<span class="problem-where mono">${where}</span>`}<span class="problem-what">${what}</span></li>`;
   })}</ul>`;
 }
 
@@ -142,38 +152,50 @@ function previewPanel(preview: RulesPreview, current: RulesFileView): Html {
   return html`<section class="card preview" aria-labelledby="preview-heading">
     <h2 id="preview-heading">Before you save</h2>
     <p>${describe(preview.edit, current, preview.view)}</p>
+    ${afterwards(preview)}
     ${
-      preview.problems === null
-        ? html`<p class="muted">Afterwards, your rules read like this:</p>
-          <ol class="rule-sentences">
-            ${preview.view.rules.map((r) => html`<li>${ruleInWords(r.rule)}</li>`)}
-          </ol>`
-        : notice(
-            "error",
-            html`<p><strong>This wouldn't load, so it can't be saved:</strong></p>${problemsList(preview.problems)}`,
-          )
-    }
-    ${
-      preview.problems === null && preview.warnings.length > 0
-        ? notice(
-            "warn",
-            html`<p><strong>It would load, with a warning:</strong></p>${problemsList(preview.warnings)}`,
-          )
-        : ""
+      preview.problems === null &&
+      preview.warnings.length > 0 &&
+      notice(
+        "warn",
+        html`<p><strong>It would load, with a warning:</strong></p>${problemsList(preview.warnings)}`,
+      )
     }
     ${changeView(preview.diff)}
     <details class="fold">
       <summary>The whole file after the change${trusted(CHEVRON_DOWN)}</summary>
       ${diffLines(preview.diff, "Your rules file after the change")}
     </details>
-    ${
-      preview.problems === null && !preview.trusted
-        ? notice(
-            "warn",
-            html`<p>This change came from a link, so it can't be saved from here. Make it from <a href="/rules">your rules</a>.</p>`,
-          )
-        : preview.problems === null
-          ? html`<div id="rules-save" class="form">
+    ${saveOrBack(preview)}
+  </section>`;
+}
+
+/** The rules as they would read, or why the file wouldn't load. */
+function afterwards(preview: RulesPreview): Html {
+  if (preview.problems !== null) {
+    return notice(
+      "error",
+      html`<p><strong>This wouldn't load, so it can't be saved:</strong></p>${problemsList(preview.problems)}`,
+    );
+  }
+  return html`<p class="muted">Afterwards, your rules read like this:</p>
+          <ol class="rule-sentences">
+            ${preview.view.rules.map((r) => html`<li>${ruleInWords(r.rule)}</li>`)}
+          </ol>`;
+}
+
+/** Save only a change that loads and was made from the person's own Rules page. */
+function saveOrBack(preview: RulesPreview): Html {
+  if (preview.problems !== null) {
+    return html`<p><a class="${btn("outline")}" href="/rules">Back</a></p>`;
+  }
+  if (!preview.trusted) {
+    return notice(
+      "warn",
+      html`<p>This change came from a link, so it can't be saved from here. Make it from <a href="/rules">your rules</a>.</p>`,
+    );
+  }
+  return html`<div id="rules-save" class="form">
             <textarea name="text" hidden>
 ${preview.text}</textarea>
             ${ceremonyButton({
@@ -185,10 +207,16 @@ ${preview.text}</textarea>
               optionsFrom: "rules-save",
             })}
             <a class="${btn("outline")}" href="/rules">Cancel</a>
-          </div>`
-          : html`<p><a class="${btn("outline")}" href="/rules">Back</a></p>`
-    }
-  </section>`;
+          </div>`;
+}
+
+function ruleList(view: RulesFileView, csrf: string): Html {
+  if (view.rules.length === 0) {
+    return html`<div class="req-empty rules-empty">
+            <p class="req-empty-title">No rules yet</p>
+          </div>`;
+  }
+  return html`<ol class="rule-list" aria-label="Your rules, in order">${view.rules.map((r) => ruleRow(r, csrf))}</ol>`;
 }
 
 function ruleRow(r: RulesFileView["rules"][number], csrf: string): Html {
@@ -197,7 +225,7 @@ function ruleRow(r: RulesFileView["rules"][number], csrf: string): Html {
     <span class="rule-n" aria-hidden="true">${n}</span>
     <div class="rule-text">
       <p class="rule-words">${ruleInWords(r.rule)}</p>
-      ${r.name === null ? "" : html`<p class="rule-name mono">${r.name}</p>`}
+      ${r.name !== null && html`<p class="rule-name mono">${r.name}</p>`}
     </div>
     <form method="get" action="/rules" class="rule-actions">
       <input type="hidden" name="op" value="decision" />
@@ -207,7 +235,7 @@ function ruleRow(r: RulesFileView["rules"][number], csrf: string): Html {
       <select id="then-${String(r.index)}" name="then" onchange="${APPLY_ON_CHANGE}">
         ${["allow", "ask", "deny"].map(
           (d) =>
-            html`<option value="${d}"${d === r.decision ? " selected" : ""}>${DECISION_WORDS[d] ?? d}</option>`,
+            html`<option value="${d}"${flag("selected", d === r.decision)}>${DECISION_WORDS[d] ?? d}</option>`,
         )}
       </select>
       <noscript><button type="submit" class="${btn("outline", "sm")}">Preview</button></noscript>
@@ -238,37 +266,28 @@ export function rulesEditorPage(props: {
     <p class="rules-file muted">
       <span class="mono">${props.file.display}</span> · <a href="/rules/history">Rule history</a>
     </p>
-    ${props.saved === "live" ? notice("ok", html`<p>Saved.</p>`) : ""}
+    ${props.saved === "live" && notice("ok", html`<p>Saved.</p>`)}
     ${
-      props.saved === "pending"
-        ? notice(
-            "warn",
-            html`<p>Saved, but heel isn't using it yet: another rules file has a problem. <code>heel rules check</code> says which.</p>`,
-          )
-        : ""
+      props.saved === "pending" &&
+      notice(
+        "warn",
+        html`<p>Saved, but heel isn't using it yet: another rules file has a problem. <code>heel rules check</code> says which.</p>`,
+      )
     }
-    ${props.problem === null ? "" : notice("error", html`<p>${props.problem}</p>`)}
-    ${props.preview === null ? "" : previewPanel(props.preview, view)}
+    ${props.problem !== null && notice("error", html`<p>${props.problem}</p>`)}
+    ${props.preview !== null && previewPanel(props.preview, view)}
     ${
-      view.problems === null
-        ? ""
-        : notice(
-            "error",
-            html`<p><strong>Your rules file has problems.</strong> Until they're fixed, heel keeps using the last version that loaded.</p>${problemsList(view.problems)}`,
-          )
+      view.problems !== null &&
+      notice(
+        "error",
+        html`<p><strong>Your rules file has problems.</strong> Until they're fixed, heel keeps using the last version that loaded.</p>${problemsList(view.problems)}`,
+      )
     }
     <h2>Your rules</h2>
+    ${ruleList(view, props.csrfToken)}
     ${
-      view.rules.length === 0
-        ? html`<div class="req-empty rules-empty">
-            <p class="req-empty-title">No rules yet</p>
-          </div>`
-        : html`<ol class="rule-list" aria-label="Your rules, in order">${view.rules.map((r) => ruleRow(r, props.csrfToken))}</ol>`
-    }
-    ${
-      view.hide.length === 0
-        ? ""
-        : html`<h2>Hidden from agents</h2>
+      view.hide.length !== 0 &&
+      html`<h2>Hidden from agents</h2>
           <ul class="rule-list">
             ${view.hide.map(
               (h, i) => html`<li class="rule-row">
