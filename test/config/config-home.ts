@@ -2,7 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
-import { YamlValidationError } from "../../src/config/yaml.ts";
+import type { loadConfig } from "../../src/config/load.ts";
+import type { HeelConfig } from "../../src/config/resolve.ts";
+import type { YamlIssue } from "../../src/config/yaml.ts";
 
 /** This test's HEEL_HOME: a fresh directory, set by the hooks useConfigHome registers. */
 export let home: string;
@@ -24,12 +26,14 @@ export function writeConfig(text: string): string {
   return file;
 }
 
-export function validationIssues(run: () => unknown): YamlValidationError["issues"] {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof YamlValidationError) return error.issues;
-    throw error;
-  }
-  throw new Error("expected a YamlValidationError");
+export function validationIssues(load: () => ReturnType<typeof loadConfig>): readonly YamlIssue[] {
+  const loaded = load();
+  if (!loaded.ok && loaded.code === "invalid_yaml") return loaded.issues;
+  throw new Error("expected invalid YAML");
+}
+
+/** The config a load gave; a load that failed fails the test with its message. */
+export function loaded(result: ReturnType<typeof loadConfig>): HeelConfig {
+  if (!result.ok) throw new Error(result.message);
+  return result.config;
 }

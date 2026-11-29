@@ -20,7 +20,7 @@ export function logRulesOutcome(log: Logger, outcome: ReloadOutcome): void {
       log.warn({ warning: formatYamlIssue(warning) }, "rules warning");
     return;
   }
-  const issues = outcome.error.issues.map(formatYamlIssue);
+  const issues = outcome.issues.map(formatYamlIssue);
   if (outcome.heldOwners.length > 0) {
     log.error(
       { issues, heldOwners: outcome.heldOwners },

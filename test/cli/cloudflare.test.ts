@@ -131,7 +131,9 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
     expect(readFileSync(join(home, "cloudflared.yml"), "utf8")).toContain(
       "hostname: heel-agents.example.com",
     );
-    const config = loadConfig({ file: join(home, "heel.yaml"), home, explicit: true });
+    const loaded = loadConfig({ file: join(home, "heel.yaml"), home, explicit: true });
+    if (!loaded.ok) throw new Error(loaded.message);
+    const config = loaded.config;
     expect(String(config.publicUrl)).toBe("https://heel.example.com/");
     expect(config.tunnel.cloudflare?.config).toBe(join(home, "cloudflared.yml"));
   });

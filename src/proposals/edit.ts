@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isMap, isSeq, parse, parseDocument } from "yaml";
 import { compileRulesText } from "../config/rules.ts";
-import { formatYamlIssue, YamlValidationError } from "../config/yaml.ts";
+import { formatYamlIssue } from "../config/yaml.ts";
 
 /**
  * Editing an owner's rules file from the web app, mostly
@@ -40,13 +40,11 @@ export function rulesCheck(
   display: string,
 ): { problems: string[] | null; warnings: string[] } {
   try {
-    const { warnings } = compileRulesText(text, display, display, "owner");
-    return { problems: null, warnings: warnings.map(formatYamlIssue) };
+    const compiled = compileRulesText(text, display, display, "owner");
+    if (!compiled.ok) return { problems: compiled.issues.map(formatYamlIssue), warnings: [] };
+    return { problems: null, warnings: compiled.warnings.map(formatYamlIssue) };
   } catch (error) {
-    if (error instanceof YamlValidationError) {
-      return { problems: error.issues.map(formatYamlIssue), warnings: [] };
-    }
-    // A YAML alias with no anchor, say: not a rules problem heel names, but still not loadable.
+    // A YAML alias with no anchor, say: the yaml library throws, and the file still won't load.
     if (error instanceof Error) return { problems: [error.message], warnings: [] };
     throw error;
   }

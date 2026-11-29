@@ -234,6 +234,7 @@ describe("heel rules check: names that match nothing", () => {
         }),
       ),
     );
+    if (!loaded.ok) throw new Error(loaded.message);
     expect(unknownNames(loaded.set, new Set(["gmail-work", "github"]))).toEqual([
       expect.stringMatching(
         /rules\/alice\.yaml:2: no account named "gmial-work".*Accounts: github, gmail-work$/,

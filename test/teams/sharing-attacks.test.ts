@@ -24,6 +24,12 @@ import { captureLogger } from "../helpers/log.ts";
 import { addAccount } from "../helpers/store.ts";
 import { setUp } from "./sharing-helpers.ts";
 
+function compiledBea(text: string) {
+  const compiled = compileRulesText(text, "/heel/rules/bea.yaml", "rules/bea.yaml", "owner");
+  if (!compiled.ok) throw new Error(compiled.message);
+  return compiled.file;
+}
+
 describe("sharing, against the review's attacks", () => {
   const BEA_ASKS = "rules:\n  - match: { action: github.issue.create }\n    then: ask\n";
 
@@ -44,17 +50,7 @@ describe("sharing, against the review's attacks", () => {
     const pauses = new SqlitePauseStore();
     const rules = {
       org: null,
-      owners: new Map([
-        [
-          "bea",
-          compileRulesText(
-            options.beaRules ?? BEA_ASKS,
-            "/heel/rules/bea.yaml",
-            "rules/bea.yaml",
-            "owner",
-          ).file,
-        ],
-      ]),
+      owners: new Map([["bea", compiledBea(options.beaRules ?? BEA_ASKS)]]),
     };
     const pipeline = createPipeline({
       db: t.db,

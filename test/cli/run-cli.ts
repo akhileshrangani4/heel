@@ -59,7 +59,9 @@ export async function serveIn(
     [MASTER_KEY_ENV]: encodeMasterKey(randomBytes(32)),
     ...extraEnv,
   };
-  const config = loadConfig(resolveConfigSource(env, undefined));
+  const loaded = loadConfig(resolveConfigSource(env, undefined));
+  if (!loaded.ok) throw new Error(loaded.message);
+  const config = loaded.config;
   const heel = await startHeel({ config, env, log: createLogger("silent"), version: "test" });
   onTestFinished(() => heel.close());
   if (heel.planes.agent.state !== "listening") throw new Error(heel.planes.agent.reason);

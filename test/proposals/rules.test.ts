@@ -68,6 +68,7 @@ describe("proposing rules", () => {
     if (!preview.ok) throw new Error(preview.problem);
     // The why stays inside one comment line: the file still has just the two rules.
     const compiled = compileRulesText(preview.after, file, "rules/owner.yaml", "owner");
+    if (!compiled.ok) throw new Error(compiled.message);
     expect(compiled.file.rules.map((r) => r.ref.name)).toEqual(["read-repos", "everything-else"]);
   });
 });
@@ -96,7 +97,9 @@ describe("applying a proposal", () => {
     expect(text.indexOf("read-repos")).toBeLessThan(text.indexOf("everything-else"));
     // The existing rule keeps its own comment, right above it.
     expect(text).toMatch(/# Anything else asks\.\n\s+- name: everything-else/);
-    const rules = loadRuleSet(paths).set.owners.get("owner")?.rules ?? [];
+    const loaded = loadRuleSet(paths);
+    if (!loaded.ok) throw new Error(loaded.message);
+    const rules = loaded.set.owners.get("owner")?.rules ?? [];
     expect(rules.map((r) => r.ref.name)).toEqual(["read-repos", "everything-else"]);
     expect(findProposal(t.db, t.orgId, proposal.id)).toMatchObject({
       status: "applied",

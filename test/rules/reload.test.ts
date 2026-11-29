@@ -2,24 +2,26 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadRuleFiles, loadRuleSet } from "../../src/config/rules.ts";
 import { RulesHolder } from "../../src/config/rules-reload.ts";
-import { YamlValidationError } from "../../src/config/yaml.ts";
 import { effectiveDecision } from "../../src/core/rules/evaluate.ts";
 import { oneRule, run } from "./helpers.ts";
 import { allowSends, home, paths, send, useRulesHome, writeOrg, writeOwner } from "./rules-home.ts";
 
 useRulesHome();
 
+/** The rules a load gave; a load that failed fails the test with its issues. */
+function loadOk() {
+  const loaded = loadRuleSet(paths);
+  if (!loaded.ok) throw new Error(loaded.message);
+  return loaded;
+}
+
 /** The issues a failed load reports, as `file:line: message` relative to `$HEEL_HOME`. */
 function loadIssues(): string[] {
-  try {
-    loadRuleSet(paths);
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
-    return error.issues.map(
-      (issue) => `${issue.file.replace(`${home}/`, "")}:${issue.line}: ${issue.message}`,
-    );
-  }
-  throw new Error("expected the load to fail");
+  const loaded = loadRuleSet(paths);
+  if (loaded.ok) throw new Error("expected the load to fail");
+  return loaded.issues.map(
+    (issue) => `${issue.file.replace(`${home}/`, "")}:${issue.line}: ${issue.message}`,
+  );
 }
 
 describe("loading rules files", () => {
@@ -27,7 +29,7 @@ describe("loading rules files", () => {
     writeOrg(oneRule("{ recipients: { any_domain_in: [rival.com] } }", "deny"));
     writeOwner("alice", allowSends);
     writeOwner("bob", oneRule("{}", "ask"));
-    const loaded = loadRuleSet(paths);
+    const loaded = loadOk();
     expect(loaded.files).toEqual([
       { file: "org-rules.yaml", layer: "org", rules: 1, hide: 0 },
       { file: "rules/alice.yaml", layer: "owner", user: "alice", rules: 1, hide: 0 },
@@ -38,7 +40,7 @@ describe("loading rules files", () => {
   });
 
   it("treats a missing org file and a missing rules/ directory as no rules, so every call is denied", () => {
-    const loaded = loadRuleSet(paths);
+    const loaded = loadOk();
     expect(loaded.files).toEqual([]);
     expect(run(loaded.set, send).verdict).toMatchObject({
       decision: "deny",
@@ -51,7 +53,7 @@ describe("loading rules files", () => {
     writeOwner("alice", "not: [valid", "alice.yaml~");
     writeOwner("alice", "not: [valid", ".alice.yaml.swp");
     writeOwner("carol", allowSends, "carol.yml");
-    const loaded = loadRuleSet(paths);
+    const loaded = loadOk();
     expect([...loaded.set.owners.keys()]).toEqual(["alice"]);
     expect(loaded.warnings.map((w) => w.message)).toEqual(["ignored: rules files end in .yaml"]);
     expect(loaded.warnings[0]?.file).toBe(join(paths.ownersDir, "carol.yml"));

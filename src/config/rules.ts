@@ -8,15 +8,17 @@ import {
   type RuleIssue,
 } from "../core/rules/compile.ts";
 import type { RuleSet } from "../core/rules/evaluate.ts";
-import { HideEntry, Rule, RulesFile, type RulesFileInput } from "../core/rules/schema.ts";
+import { HideEntry, Rule, RulesFile } from "../core/rules/schema.ts";
 import { hasErrnoCode } from "../util/errno.ts";
+import type { Failure } from "../util/result.ts";
 import {
+  type InvalidYaml,
+  invalidYaml,
   issueAt,
   type ParsedYaml,
   parseYamlDocument,
   validateYaml,
   type YamlIssue,
-  YamlValidationError,
 } from "./yaml.ts";
 
 /**
@@ -76,13 +78,13 @@ export interface RulesLoad extends LoadedRules {
 /**
  * Loads every rules file into one set. Every file is read and checked before
  * anything is returned, so a caller swapping sets never sees half of an
- * edit. A problem in any file throws one YamlValidationError listing every
- * problem in every file, each with its path, line and column.
+ * edit. A problem in any file fails the whole load, listing every problem in
+ * every file, each with its path, line and column.
  */
-export function loadRuleSet(paths: RulesPaths): LoadedRules {
+export function loadRuleSet(paths: RulesPaths): ({ ok: true } & LoadedRules) | InvalidYaml {
   const { errors, failed: _failed, ...loaded } = loadRuleFiles(paths);
-  if (errors.length > 0) throw new YamlValidationError(errors);
-  return loaded;
+  if (errors.length > 0) return invalidYaml(errors);
+  return { ok: true, ...loaded };
 }
 
 /**
@@ -96,26 +98,27 @@ export function loadRuleFiles(paths: RulesPaths): RulesLoad {
   const files: LoadedFileSummary[] = [];
 
   const load = (path: string, layer: Layer, user?: string): CompiledRulesFile | null => {
-    try {
-      const source = readRulesFile(path);
-      if (source === null) return null;
-      const display = displayName(paths.home, path);
-      const compiled = compileRulesText(source, path, display, layer);
-      warnings.push(...compiled.warnings);
-      files.push({
-        file: display,
-        layer,
-        ...(user !== undefined && { user }),
-        rules: compiled.file.rules.length,
-        hide: compiled.file.hide.length,
-      });
-      return compiled.file;
-    } catch (error) {
-      if (error instanceof YamlValidationError) errors.push(...error.issues);
-      else if (error instanceof RulesReadError) errors.push(error.issue);
-      else throw error;
+    const read = readRulesFile(path);
+    if (!read.ok) {
+      errors.push(read.issue);
       return null;
     }
+    if (read.text === null) return null;
+    const display = displayName(paths.home, path);
+    const compiled = compileRulesText(read.text, path, display, layer);
+    if (!compiled.ok) {
+      errors.push(...compiled.issues);
+      return null;
+    }
+    warnings.push(...compiled.warnings);
+    files.push({
+      file: display,
+      layer,
+      ...(user !== undefined && { user }),
+      rules: compiled.file.rules.length,
+      hide: compiled.file.hide.length,
+    });
+    return compiled.file;
   };
 
   let mark = errors.length;
@@ -159,27 +162,23 @@ export function compileRulesText(
   path: string,
   display: string,
   layer: Layer,
-): { file: CompiledRulesFile; warnings: YamlIssue[] } {
+): { ok: true; file: CompiledRulesFile; warnings: YamlIssue[] } | InvalidYaml {
   const parsed = parseYamlDocument(source, path);
-  let input: RulesFileInput;
-  try {
-    input = validateYaml(parsed, RulesFile);
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
-    throw new YamlValidationError(
-      byPosition([...error.issues, ...compileIssuesOfValidEntries(parsed, display, layer)]),
+  if (!parsed.ok) return parsed;
+  const input = validateYaml(parsed, RulesFile);
+  if (!input.ok) {
+    return invalidYaml(
+      byPosition([...input.issues, ...compileIssuesOfValidEntries(parsed, display, layer)]),
     );
   }
-  const result = compileRulesFile(input, {
+  const result = compileRulesFile(input.data, {
     file: display,
     layer,
     lineOf: (issuePath) => parsed.locate(issuePath).line,
   });
+  if (!result.ok) return invalidYaml(result.errors.map((issue) => located(parsed, issue)));
   const warnings = result.warnings.map((issue) => located(parsed, issue));
-  if (!result.ok) {
-    throw new YamlValidationError(result.errors.map((issue) => located(parsed, issue)));
-  }
-  return { file: result.file, warnings };
+  return { ok: true, file: result.file, warnings };
 }
 
 /**
@@ -273,23 +272,16 @@ function ownerEntries(dir: string, errors: YamlIssue[]): OwnerEntry[] {
   return entries;
 }
 
-class RulesReadError extends Error {
-  readonly issue: YamlIssue;
-
-  constructor(issue: YamlIssue) {
-    super(issue.message);
-    this.name = "RulesReadError";
-    this.issue = issue;
-  }
-}
-
 /** The file's text, or null when it doesn't exist. Any other read failure is a load error. */
-function readRulesFile(path: string): string | null {
+function readRulesFile(
+  path: string,
+): { ok: true; text: string | null } | (Failure<"unreadable"> & { issue: YamlIssue }) {
   try {
-    return readFileSync(path, "utf8");
+    return { ok: true, text: readFileSync(path, "utf8") };
   } catch (error) {
-    if (hasErrnoCode(error, "ENOENT")) return null;
-    throw new RulesReadError(fileIssue(path, readMessage(error)));
+    if (hasErrnoCode(error, "ENOENT")) return { ok: true, text: null };
+    const issue = fileIssue(path, readMessage(error));
+    return { ok: false, code: "unreadable", message: issue.message, issue };
   }
 }
 

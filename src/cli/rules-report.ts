@@ -1,12 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type LoadedRules, loadRuleFiles, rulesPaths } from "../config/rules.ts";
-import {
-  formatYamlIssue,
-  parseYamlDocument,
-  validateYaml,
-  type YamlIssue,
-  YamlValidationError,
-} from "../config/yaml.ts";
+import { formatYamlIssue, parseYamlStrict, type YamlIssue } from "../config/yaml.ts";
 import { type CaseResult, type RulesCase, RulesCasesFile } from "../core/rules/cases.ts";
 import type { RuleSet } from "../core/rules/evaluate.ts";
 import { BUILT_IN_ACTIONS } from "../drafting/draft.ts";
@@ -39,13 +33,10 @@ export function readCases(io: CliIo, path: string): RulesCase[] | null {
     io.stderr.write(`heel: cases file not found: ${path}\n`);
     return null;
   }
-  try {
-    return validateYaml(parseYamlDocument(source, path), RulesCasesFile).cases;
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
-    io.stderr.write(formatInvalid("cases file is invalid", error.issues));
-    return null;
-  }
+  const read = parseYamlStrict(source, path, RulesCasesFile);
+  if (read.ok) return read.data.cases;
+  io.stderr.write(formatInvalid("cases file is invalid", read.issues));
+  return null;
 }
 
 export function formatInvalid(what: string, issues: readonly YamlIssue[]): string {

@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
 import { compileRulesText } from "../../src/config/rules.ts";
-import { YamlValidationError } from "../../src/config/yaml.ts";
 import type { CompiledRulesFile, Layer } from "../../src/core/rules/compile.ts";
 import {
   type EvalContext,
@@ -20,10 +19,16 @@ export function displayFor(layer: Layer): string {
   return `rules/${OWNER}.yaml`;
 }
 
-/** Compiles one rules file from YAML text; throws YamlValidationError when it's invalid. */
+/** Compiles one rules file from YAML text; an invalid one fails the test with its issues. */
 export function compileFile(yaml: string, layer: Layer): CompiledRulesFile {
+  const compiled = compileText(yaml, layer);
+  if (!compiled.ok) throw new Error(compiled.message);
+  return compiled.file;
+}
+
+function compileText(yaml: string, layer: Layer): ReturnType<typeof compileRulesText> {
   const display = displayFor(layer);
-  return compileRulesText(yaml, `/heel/${display}`, display, layer).file;
+  return compileRulesText(yaml, `/heel/${display}`, display, layer);
 }
 
 export function ruleSet(files: { org?: string; owner?: string }): RuleSet {
@@ -99,11 +104,7 @@ export const args = (value: unknown) => facts({ tool: "send_message", args: valu
 
 /** The problems a rules file reports, as `line: message`. */
 export function loadErrors(yaml: string, layer: "org" | "owner"): string[] {
-  try {
-    compileFile(yaml, layer);
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
-    return error.issues.map((issue) => `${issue.line}: ${issue.message}`);
-  }
-  return [];
+  const compiled = compileText(yaml, layer);
+  if (compiled.ok) return [];
+  return compiled.issues.map((issue) => `${issue.line}: ${issue.message}`);
 }

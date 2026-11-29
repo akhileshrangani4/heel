@@ -2,7 +2,7 @@ import { isAbsolute, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
 import { compileRulesText } from "../config/rules.ts";
-import { type YamlIssue, YamlValidationError } from "../config/yaml.ts";
+import type { YamlIssue } from "../config/yaml.ts";
 import { Rule } from "../core/rules/schema.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
@@ -168,12 +168,8 @@ export function proposeRules(
     if (!Rule.safeParse(r.rule).success) return; // compile below says what's wrong
     if (r.rule["watch"] === true) problems.push(`rules.${i}: a proposed rule can't be watch: true`);
   });
-  try {
-    compileRulesText(proposalText(rules, hide), "proposal", "proposal", "owner");
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
-    problems.push(...error.issues.map(issueText));
-  }
+  const compiled = compileRulesText(proposalText(rules, hide), "proposal", "proposal", "owner");
+  if (!compiled.ok) problems.push(...compiled.issues.map(issueText));
   if (problems.length > 0) return { ok: false, problems };
 
   const id = newId("ruleProposal");

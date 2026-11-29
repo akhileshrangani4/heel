@@ -65,6 +65,7 @@ hide:
     expect(written).toContain("# family mail stays private");
     expect(written).toContain("# Proposed by my-agent: so no agent reads your login codes");
     const compiled = compileRulesText(written, file, "rules/owner.yaml", "owner");
+    if (!compiled.ok) throw new Error(compiled.message);
     expect(compiled.file.rules.map((r) => r.ref.name)).toEqual(["read-repos", "everything-else"]);
     expect(compiled.file.hide).toHaveLength(2);
     // The file's own entry stays first; the proposed one follows it.
@@ -81,6 +82,7 @@ hide:
     if (!preview.ok) throw new Error(preview.problem);
     expect(preview.existing).toBe(1);
     const compiled = compileRulesText(preview.after, file, "rules/owner.yaml", "owner");
+    if (!compiled.ok) throw new Error(compiled.message);
     expect(compiled.file.rules.map((r) => r.ref.name)).toEqual(["everything-else"]);
     expect(compiled.file.hide).toHaveLength(1);
   });

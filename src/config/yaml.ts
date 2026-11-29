@@ -1,5 +1,6 @@
 import { type Document, isNode, LineCounter, parseDocument } from "yaml";
 import type { z } from "zod";
+import type { Failure } from "../util/result.ts";
 
 /** One problem in a YAML file, located for the person who has to fix it. */
 export interface YamlIssue {
@@ -11,14 +12,19 @@ export interface YamlIssue {
   message: string;
 }
 
-export class YamlValidationError extends Error {
-  readonly issues: readonly YamlIssue[];
+/** A YAML file that didn't parse or validate, with every issue located. */
+export interface InvalidYaml extends Failure<"invalid_yaml"> {
+  issues: readonly YamlIssue[];
+}
 
-  constructor(issues: readonly YamlIssue[]) {
-    super(issues.map(formatYamlIssue).join("\n"));
-    this.name = "YamlValidationError";
-    this.issues = issues;
-  }
+/** The failure for these issues; its message lists them, one a line. */
+export function invalidYaml(issues: readonly YamlIssue[]): InvalidYaml {
+  return {
+    ok: false,
+    code: "invalid_yaml",
+    message: issues.map(formatYamlIssue).join("\n"),
+    issues,
+  };
 }
 
 export function formatYamlIssue(issue: YamlIssue): string {
@@ -42,10 +48,14 @@ export interface ParsedYaml {
 }
 
 /**
- * Parses YAML 1.2 (core schema, duplicate keys rejected). Syntax errors throw
- * a YamlValidationError carrying file, line and column. An empty file is an empty mapping.
+ * Parses YAML 1.2 (core schema, duplicate keys rejected). Syntax errors come
+ * back as InvalidYaml, each with its file, line and column. An empty file is
+ * an empty mapping.
  */
-export function parseYamlDocument(source: string, file: string): ParsedYaml {
+export function parseYamlDocument(
+  source: string,
+  file: string,
+): ({ ok: true } & ParsedYaml) | InvalidYaml {
   const lineCounter = new LineCounter();
   const doc = parseDocument(source, {
     version: "1.2",
@@ -59,9 +69,10 @@ export function parseYamlDocument(source: string, file: string): ParsedYaml {
     const pos = lineCounter.linePos(error.pos[0]);
     return { file, line: pos.line, col: pos.col, path: "", message: error.message };
   });
-  if (syntaxIssues.length > 0) throw new YamlValidationError(syntaxIssues);
+  if (syntaxIssues.length > 0) return invalidYaml(syntaxIssues);
 
   return {
+    ok: true,
     file,
     value: plainValue(doc),
     locate: (path) => lineCounter.linePos(locateOffset(doc, path)),
@@ -84,10 +95,13 @@ export function issueAt(
 }
 
 /** Validates a parsed document with a Zod schema; every issue is located. */
-export function validateYaml<S extends z.ZodType>(parsed: ParsedYaml, schema: S): z.output<S> {
+export function validateYaml<S extends z.ZodType>(
+  parsed: ParsedYaml,
+  schema: S,
+): { ok: true; data: z.output<S> } | InvalidYaml {
   const result = schema.safeParse(parsed.value);
-  if (result.success) return result.data;
-  throw new YamlValidationError(
+  if (result.success) return { ok: true, data: result.data };
+  return invalidYaml(
     explainIssues(result.error.issues, []).map((issue) =>
       issueAt(parsed, issue.path, issue.message),
     ),
@@ -128,8 +142,10 @@ export function parseYamlStrict<S extends z.ZodType>(
   source: string,
   file: string,
   schema: S,
-): z.output<S> {
-  return validateYaml(parseYamlDocument(source, file), schema);
+): { ok: true; data: z.output<S> } | InvalidYaml {
+  const parsed = parseYamlDocument(source, file);
+  if (!parsed.ok) return parsed;
+  return validateYaml(parsed, schema);
 }
 
 /**

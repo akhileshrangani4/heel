@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { adminCall } from "../../admin/client.ts";
 import { compileRulesText } from "../../config/rules.ts";
-import { formatYamlIssue, YamlValidationError } from "../../config/yaml.ts";
+import { formatYamlIssue } from "../../config/yaml.ts";
 import { runCase } from "../../core/rules/cases.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import { renderRulesJsonSchema } from "../../core/rules/json-schema.ts";
@@ -203,12 +203,9 @@ async function draftCommand(
 
   const display = `rules/${user}.yaml`;
   io.stdout.write(`Draft for ${display}:\n\n${draft}\n`);
-  let compiled: ReturnType<typeof compileRulesText>;
-  try {
-    compiled = compileRulesText(draft, `${display} (draft)`, display, "owner");
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
-    io.stderr.write(formatInvalid("the draft isn't a valid rules file", error.issues));
+  const compiled = compileRulesText(draft, `${display} (draft)`, display, "owner");
+  if (!compiled.ok) {
+    io.stderr.write(formatInvalid("the draft isn't a valid rules file", compiled.issues));
     return EXIT.dataErr;
   }
   for (const warning of compiled.warnings) io.stdout.write(`warn  ${formatYamlIssue(warning)}\n`);

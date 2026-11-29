@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import { defaultHeelHome, loadConfig, resolveConfigSource } from "../../src/config/load.ts";
 import { humanPlaneUrlProblem, parseListenAddress } from "../../src/config/schema.ts";
 import { publicUrlPortProblem } from "../../src/serve/warnings.ts";
-import { home, useConfigHome, validationIssues, writeConfig } from "./config-home.ts";
+import { home, loaded, useConfigHome, validationIssues, writeConfig } from "./config-home.ts";
 
 useConfigHome();
 
 describe("heel.yaml loader", () => {
   it("uses defaults when the default config file is absent", () => {
-    const config = loadConfig(resolveConfigSource({ HEEL_HOME: home }));
+    const config = loaded(loadConfig(resolveConfigSource({ HEEL_HOME: home })));
     expect(config.configFile).toBeNull();
     expect(config.databasePath).toBe(join(home, "heel.db"));
     expect(config.listen.agent).toEqual({ host: "127.0.0.1", port: 7300 });
@@ -21,10 +21,10 @@ describe("heel.yaml loader", () => {
   });
 
   it("keeps a server install's admin socket in /run/heel", () => {
-    const config = loadConfig(resolveConfigSource({ HEEL_HOME: "/var/lib/heel" }));
+    const config = loaded(loadConfig(resolveConfigSource({ HEEL_HOME: "/var/lib/heel" })));
     expect(config.adminSocketPath).toBe("/run/heel/admin.sock");
     expect(
-      loadConfig(resolveConfigSource({}, undefined, () => "/var/lib/heel")).adminSocketPath,
+      loaded(loadConfig(resolveConfigSource({}, undefined, () => "/var/lib/heel"))).adminSocketPath,
     ).toBe("/run/heel/admin.sock");
   });
 
@@ -38,27 +38,31 @@ describe("heel.yaml loader", () => {
     // heel serve and a heel connect in another terminal resolve the same socket.
     const personal = resolveConfigSource({}, undefined, () => "/home/heel-test-nobody/.heel");
     expect(personal.home).toBe("/home/heel-test-nobody/.heel");
-    expect(loadConfig(personal).adminSocketPath).toBe("/home/heel-test-nobody/.heel/admin.sock");
+    expect(loaded(loadConfig(personal)).adminSocketPath).toBe(
+      "/home/heel-test-nobody/.heel/admin.sock",
+    );
   });
 
   it("has no approval adapters unless heel.yaml names one", () => {
-    expect(loadConfig(resolveConfigSource({ HEEL_HOME: home })).adapters.approval).toEqual([]);
+    expect(loaded(loadConfig(resolveConfigSource({ HEEL_HOME: home }))).adapters.approval).toEqual(
+      [],
+    );
     writeFileSync(
       join(home, "heel.yaml"),
       "adapters:\n  approval:\n    - jev: { api_key_file: keys/typesafe }\n",
     );
-    expect(loadConfig(resolveConfigSource({ HEEL_HOME: home })).adapters.approval).toEqual([
+    expect(loaded(loadConfig(resolveConfigSource({ HEEL_HOME: home }))).adapters.approval).toEqual([
       { kind: "jev", model: "jev-latest", apiKeyFile: join(home, "keys/typesafe") },
     ]);
   });
 
   it("limits sandboxes to 4 per agent by default, and takes both limits from heel.yaml", () => {
-    expect(loadConfig(resolveConfigSource({ HEEL_HOME: home })).sandboxes).toEqual({
+    expect(loaded(loadConfig(resolveConfigSource({ HEEL_HOME: home }))).sandboxes).toEqual({
       perAgent: 4,
       total: null,
     });
     writeConfig("sandboxes:\n  per_agent: 2\n  total: 8\n");
-    expect(loadConfig(resolveConfigSource({ HEEL_HOME: home })).sandboxes).toEqual({
+    expect(loaded(loadConfig(resolveConfigSource({ HEEL_HOME: home }))).sandboxes).toEqual({
       perAgent: 2,
       total: 8,
     });
@@ -70,7 +74,11 @@ describe("heel.yaml loader", () => {
 
   it("refuses a config file that was named but does not exist", () => {
     const source = resolveConfigSource({ HEEL_HOME: home }, join(home, "missing.yaml"));
-    expect(() => loadConfig(source)).toThrow(/ENOENT/);
+    expect(loadConfig(source)).toEqual({
+      ok: false,
+      code: "config_not_found",
+      message: `config file not found: ${join(home, "missing.yaml")}`,
+    });
   });
 
   it("resolves relative paths against HEEL_HOME and keeps absolute ones", () => {
@@ -86,7 +94,7 @@ describe("heel.yaml loader", () => {
         "  key_file: keys/master.key",
       ].join("\n"),
     );
-    const config = loadConfig(resolveConfigSource({ HEEL_HOME: home }));
+    const config = loaded(loadConfig(resolveConfigSource({ HEEL_HOME: home })));
     expect(config.databasePath).toBe(join(home, "data/heel.sqlite"));
     expect(config.adminSocketPath).toBe("/tmp/heel-admin.sock");
     expect(config.vault.keyFile).toBe(join(home, "keys/master.key"));
@@ -161,7 +169,7 @@ describe("human plane public URL", () => {
 
 describe("public_url follows listen.human (T8)", () => {
   const resolved = (yaml: string) =>
-    loadConfig(resolveConfigSource({ HEEL_HOME: home, HEEL_CONFIG: writeConfig(yaml) }));
+    loaded(loadConfig(resolveConfigSource({ HEEL_HOME: home, HEEL_CONFIG: writeConfig(yaml) })));
 
   it("is http://localhost on the approval page's port when unset", () => {
     expect(resolved("listen:\n  human: 127.0.0.1:8301\n").publicUrl.href).toBe(
