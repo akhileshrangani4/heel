@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { isStandingDuration, STANDING_DURATIONS } from "../../core/approvals.ts";
 import { compileGrant, GrantError } from "../../grants/compile.ts";
 import { agentNames, agentOwner, orgAgents } from "../../store/agents.ts";
-import { createGrant, listGrants, revokeGrant } from "../../store/grants.ts";
+import { createGrant, type GrantRow, listGrants, revokeGrant } from "../../store/grants.ts";
 import { allUserNames } from "../../store/people.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
@@ -44,6 +44,12 @@ function mayGrantFor(deps: HumanPlaneDeps, session: SessionView, agentId: string
   return agentOwner(deps.db, deps.orgId, agentId) === session.userId;
 }
 
+function grantState(grant: GrantRow, now: Date): GrantView["state"] {
+  if (grant.revokedAt !== null) return "revoked";
+  if (grant.expiresAt <= now) return "expired";
+  return "live";
+}
+
 export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
@@ -66,23 +72,25 @@ export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         createdBy: names.get(g.createdBy) ?? "unknown",
         createdAt: g.createdAt,
         expiresAt: g.expiresAt,
-        state: g.revokedAt !== null ? "revoked" : g.expiresAt <= now ? "expired" : "live",
+        state: grantState(g, now),
       }));
+  }
+
+  // Only a notice that names a grant of yours in that state: a crafted link
+  // can't make the page claim something happened.
+  function outcomeOf(session: SessionView, query: Record<string, string>): GrantsOutcome {
+    const stateOf = (id: string | undefined) => {
+      if (id === undefined) return undefined;
+      return visible(session).find((g) => g.id === id)?.state;
+    };
+    if (stateOf(query["granted"]) === "live") return { kind: "granted" };
+    if (stateOf(query["revoked"]) === "revoked") return { kind: "revoked" };
+    return { kind: "none" };
   }
 
   app.get("/grants", signedIn, (c) => {
     const session = c.get("session");
-    const query = c.req.query();
-    // Only a notice that names a grant of yours in that state: a crafted link
-    // can't make the page claim something happened.
-    const state = (id: string | undefined) =>
-      id === undefined ? undefined : visible(session).find((g) => g.id === id)?.state;
-    const outcome: GrantsOutcome =
-      state(query["granted"]) === "live"
-        ? { kind: "granted" }
-        : state(query["revoked"]) === "revoked"
-          ? { kind: "revoked" }
-          : { kind: "none" };
+    const outcome = outcomeOf(session, c.req.query());
     const mine = agentNames(deps.db, deps.orgId, session.userId);
     return renderPage(c, {
       title: "Grants",

@@ -29,7 +29,18 @@ import { waitingCounts, waitingItems } from "../waiting.ts";
 const WEEK_MS = 7 * DAY_MS;
 
 function visibleOwners(session: SessionView): string[] | null {
-  return session.role === "admin" ? null : [session.userId];
+  if (session.role === "admin") return null;
+  return [session.userId];
+}
+
+/** How many rules apply to this person; none while the rules aren't loaded. */
+function rulesSummary(
+  set: HumanPlaneDeps["rules"]["set"],
+  userId: string,
+  stopped: number,
+): { loaded: boolean; count: number; stopped: number } {
+  if (set === null) return { loaded: false, count: 0, stopped };
+  return { loaded: true, count: rulesFor(set, userId).length, stopped };
 }
 
 /** Calls per UTC day for the last seven days, oldest first, with allowed/denied/asked totals. */
@@ -123,10 +134,7 @@ export function homeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
           expiring,
         },
         connections: { total: accounts.length, needsSignIn },
-        rules:
-          set === null
-            ? { loaded: false, count: 0, stopped }
-            : { loaded: true, count: rulesFor(set, session.userId).length, stopped },
+        rules: rulesSummary(set, session.userId, stopped),
         setup: {
           passkey: hasPasskey(deps.db, session.userId),
           notifications: pushSubscriptionsOf(deps.db, session.userId).length > 0,
