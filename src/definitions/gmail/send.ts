@@ -17,9 +17,10 @@ import {
 } from "../mail/compose.ts";
 import { strictAddressList } from "../mail/mime.ts";
 import { NotFoundError } from "../tool-table.ts";
-import { GmailError, type GmailMessage } from "./client.ts";
+import { GmailError } from "./client.ts";
 import type { Mailbox } from "./mailbox.ts";
 import { header, type MessageContent, messageContent } from "./messages.ts";
+import type { GmailMessage } from "./schemas.ts";
 import { GmailId, type GmailTool, gmailTool, type Preparation } from "./tool.ts";
 
 /**

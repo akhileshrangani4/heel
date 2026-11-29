@@ -1,7 +1,8 @@
 import type { Hiding } from "../../core/hide.ts";
 import { normalizeAddress } from "../../core/rules/address.ts";
-import type { GmailClient, GmailLabel, GmailMessage, MessageFormat } from "./client.ts";
+import type { GmailClient } from "./client.ts";
 import { hideCandidate, type MessageBody, messageBody } from "./messages.ts";
+import type { GmailLabel, GmailMessage, MessageFormat } from "./schemas.ts";
 
 /**
  * One call's view of a Gmail mailbox: the client, plus what several tools

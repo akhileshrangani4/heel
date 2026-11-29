@@ -15,8 +15,9 @@ import {
   unique,
 } from "../mail/compose.ts";
 import { NotFoundError, type Preparation } from "../tool-table.ts";
-import { OutlookError, type OutlookMessage } from "./client.ts";
+import { OutlookError } from "./graph.ts";
 import { messageBody, type OutlookMailbox, plainRecipients } from "./messages.ts";
+import type { OutlookMessage } from "./schemas.ts";
 import { OutlookId, type OutlookTool, outlookTool } from "./tool.ts";
 
 /**
