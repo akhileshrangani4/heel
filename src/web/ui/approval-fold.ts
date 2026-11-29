@@ -27,7 +27,7 @@ export function fold(
   exclusive = false,
 ): Html {
   const open = folds.get(section) ?? openByDefault;
-  return html`<details class="${className}"${exclusive ? html` name="${ONE_OPEN}"` : ""} data-heel-fold="${section}"${flag("open", open)}>
+  return html`<details class="${className}"${exclusive && html` name="${ONE_OPEN}"`} data-heel-fold="${section}"${flag("open", open)}>
     <summary><span class="fold-label">${summary}</span>${CHEV}</summary>
     ${content}
   </details>`;

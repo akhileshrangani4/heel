@@ -57,12 +57,10 @@ const ALERT_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
  * then the passkey check's progress and outcome as the page script writes them.
  */
 function signInStatus(n: SignInNotice): Html {
-  const role = n.kind === "error" ? "alert" : "status";
-  return html`<p id="signin-status" class="signin-status" role="${role}" aria-live="polite">${
-    n.kind === "error"
-      ? html`<span class="signin-status-icon">${trusted(ALERT_ICON)}</span><span><strong>Sign-in didn't work.</strong> ${n.message}</span>`
-      : ""
-  }</p>`;
+  if (n.kind !== "error") {
+    return html`<p id="signin-status" class="signin-status" role="status" aria-live="polite"></p>`;
+  }
+  return html`<p id="signin-status" class="signin-status" role="alert" aria-live="polite"><span class="signin-status-icon">${trusted(ALERT_ICON)}</span><span><strong>Sign-in didn't work.</strong> ${n.message}</span></p>`;
 }
 
 /** lucide's log-in, for the team sign-in button. */

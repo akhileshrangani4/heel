@@ -78,6 +78,12 @@ function firstSentence(text: string | undefined): string | undefined {
   return text?.split(/\.\s|\s\(/)[0]?.replace(/\.$/, "");
 }
 
+/** A service that takes an API key asks for one; every other one signs in. */
+function howToConnect(service: string): "key" | "signin" {
+  if (needsKey(service)) return "key";
+  return "signin";
+}
+
 /** The built-in services, in one stable alphabetical order. */
 export function serviceChoices(): ServiceChoice[] {
   return REQUESTABLE_SERVICES.map((value): ServiceChoice => {
@@ -86,11 +92,11 @@ export function serviceChoices(): ServiceChoice[] {
     return {
       value,
       name: serviceLabel({ provider: value, alias: value }),
-      need: needsKey(value) ? "key" : "signin",
+      need: howToConnect(value),
       alias: extra.alias ?? value,
-      ...(help === undefined ? {} : { help }),
-      ...(extra.keyPage === undefined ? {} : { keyPage: extra.keyPage }),
-      ...(extra.terms === undefined ? {} : { terms: extra.terms }),
+      ...(help !== undefined && { help }),
+      ...(extra.keyPage !== undefined && { keyPage: extra.keyPage }),
+      ...(extra.terms !== undefined && { terms: extra.terms }),
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }

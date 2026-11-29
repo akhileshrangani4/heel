@@ -22,7 +22,8 @@ import {
   viewerOf,
 } from "../http.ts";
 import { readSession, type SessionView } from "../sessions.ts";
-import { ACTIVITY_SCRIPT, activityPage, activityRow } from "../ui/activity-page.ts";
+import { ACTIVITY_SCRIPT, activityPage } from "../ui/activity-page.ts";
+import { activityRow } from "../ui/activity-rows.ts";
 import { clientScript } from "../ui/client.ts";
 import { toHtmlString } from "../ui/html.ts";
 import { agentsPage } from "../ui/manage-agents.ts";

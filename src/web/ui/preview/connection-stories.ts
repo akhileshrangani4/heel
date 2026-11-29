@@ -45,7 +45,7 @@ const connections = (
     connectionsPage({
       rows,
       outcome,
-      ...(connect ? { connect } : {}),
+      ...(connect !== undefined && { connect }),
       signInForm: form("/connections/sign-in"),
       now: NOW,
       manage: { csrfToken: "preview", people: ["alice", "bo"], admin: true },

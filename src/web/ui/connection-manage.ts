@@ -1,14 +1,20 @@
 import { ceremonyButton } from "./ceremony.ts";
 import type { ConnectionRow, ConnectionsProps } from "./connections.ts";
-import { type Html, html, trusted } from "./html.ts";
+import { flag, type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
 import { postForm } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
 
 type Manage = NonNullable<ConnectionsProps["manage"]>;
+type Approver = NonNullable<ConnectionRow["sharing"]>["approvers"][number];
 
 function principalName(p: { user?: string; group?: string }): string {
   return p.user ?? `the ${p.group ?? "?"} group`;
+}
+
+function principalKind(p: { group?: string }): "user" | "group" {
+  if (p.group === undefined) return "user";
+  return "group";
 }
 
 /** Who else may use an account, and who decides its asks. */
@@ -20,8 +26,7 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
   }
   const general = sharing.approvers.filter((a) => a.repo === undefined);
   const byRepo = sharing.approvers.filter((a) => a.repo !== undefined);
-  const isGitHub = row.provider === "github" || row.provider === "cli:gh";
-  const repos = [...new Set(byRepo.flatMap((a) => (a.repo === undefined ? [] : [a.repo])))];
+  const repos = [...new Set(byRepo.flatMap((a) => a.repo ?? []))];
   return html`<h3>Who can use it</h3>
     <ul class="plain-list">
       <li>You (it's yours)</li>
@@ -32,7 +37,7 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
               action: `/connections/${encodeURIComponent(row.alias)}/unshare`,
               csrfToken: manage.csrfToken,
             },
-            { kind: p.group === undefined ? "user" : "group", name: p.user ?? p.group ?? "" },
+            { kind: principalKind(p), name: p.user ?? p.group ?? "" },
             html`<button type="submit" class="${btn("outline", "sm")}">Stop sharing</button>`,
           )}
         </li>`,
@@ -40,21 +45,7 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
     </ul>
     <div id="share-${key}" class="stack-form">
       <input type="hidden" name="op" value="share" />
-      ${
-        manage.groups === true
-          ? html`<div class="row">
-              <label for="share-${key}-kind">Share with</label>
-              <select id="share-${key}-kind" name="kind">
-                <option value="user">a person</option>
-                <option value="group">a group</option>
-              </select>
-            </div>
-            <div class="row">
-              <label for="share-${key}-group">Group (if a group)</label>
-              <input id="share-${key}-group" name="group" maxlength="256" autocomplete="off" />
-            </div>`
-          : html`<input type="hidden" name="kind" value="user" />`
-      }
+      ${shareKind(key, manage.groups === true)}
       <div class="row">
         <label for="share-${key}-person">Person</label>
         <select id="share-${key}-person" name="person">
@@ -71,9 +62,7 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
       })}
     </div>
     <h3>Who approves its requests</h3>
-    <p class="muted">${
-      general.length === 0 ? "You do." : `${general.map(principalName).join(", ")}, instead of you.`
-    }${repos
+    <p class="muted">${whoApproves(general)}${repos
       .map(
         (repo) =>
           ` For ${repo}: ${byRepo
@@ -82,9 +71,44 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
             .join(", ")}.`,
       )
       .join("")}</p>
-    ${
-      manage.admin === true
-        ? html`${approversForm(row, manage, `${key}-all`, null, general)}
+    ${approverForms(row, manage, key, general, byRepo, repos)}`;
+}
+
+/** With groups on, a person or a group; otherwise always a person. */
+function shareKind(key: string, groups: boolean): Html {
+  if (!groups) return html`<input type="hidden" name="kind" value="user" />`;
+  return html`<div class="row">
+              <label for="share-${key}-kind">Share with</label>
+              <select id="share-${key}-kind" name="kind">
+                <option value="user">a person</option>
+                <option value="group">a group</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="share-${key}-group">Group (if a group)</label>
+              <input id="share-${key}-group" name="group" maxlength="256" autocomplete="off" />
+            </div>`;
+}
+
+function whoApproves(general: readonly Approver[]): string {
+  if (general.length === 0) return "You do.";
+  return `${general.map(principalName).join(", ")}, instead of you.`;
+}
+
+/** Admins name approvers for every call, each repo, and a new repo on GitHub; owners only see them. */
+function approverForms(
+  row: ConnectionRow,
+  manage: Manage,
+  key: string,
+  general: readonly Approver[],
+  byRepo: readonly Approver[],
+  repos: readonly string[],
+): Html {
+  if (manage.admin !== true) {
+    return html`<p class="muted">An admin sets who approves an account's requests.</p>`;
+  }
+  const isGitHub = row.provider === "github" || row.provider === "cli:gh";
+  return html`${approversForm(row, manage, `${key}-all`, null, general)}
           ${repos.map((repo, i) =>
             approversForm(
               row,
@@ -94,9 +118,36 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
               byRepo.filter((a) => a.repo === repo),
             ),
           )}
-          ${isGitHub ? approversForm(row, manage, `${key}-new`, "", []) : ""}`
-        : html`<p class="muted">An admin sets who approves an account's requests.</p>`
-    }`;
+          ${isGitHub && approversForm(row, manage, `${key}-new`, "", [])}`;
+}
+
+/** What one approvers form covers, and what naming nobody there means. */
+function scopeWords(repo: string | null): { title: string; note: string } {
+  if (repo === null) {
+    return { title: "For every call", note: "Nobody named means the owner decides again." };
+  }
+  if (repo === "") {
+    return {
+      title: "For one repo",
+      note: "Calls on that repo go to them instead, replacing any approvers it already has.",
+    };
+  }
+  return {
+    title: `For ${repo} only`,
+    note: "Nobody named means calls on this repo go back to the approvers for every call.",
+  };
+}
+
+/** A new repo is typed in; a named one rides along hidden. */
+function repoField(id: string, repo: string | null): Html {
+  if (repo === "") {
+    return html`<input type="hidden" name="scope" value="repo" />
+          <div class="row">
+            <label for="approvers-${id}-repo">Repo</label>
+            <input id="approvers-${id}-repo" name="repo" placeholder="owner/name" autocomplete="off" />
+          </div>`;
+  }
+  return html`<input type="hidden" name="repo" value="${repo ?? ""}" />`;
 }
 
 /**
@@ -112,43 +163,30 @@ function approversForm(
   current: readonly { user?: string; group?: string }[],
 ): Html {
   const people = manage.people ?? [];
-  const groups = current.flatMap((a) => (a.group === undefined ? [] : [a.group]));
-  const title =
-    repo === null ? "For every call" : repo === "" ? "For one repo" : `For ${repo} only`;
+  const groups = current.flatMap((a) => a.group ?? []);
+  const words = scopeWords(repo);
   return html`<div id="approvers-${id}" class="stack-form approvers-form">
-    <p class="muted"><strong>${title}</strong></p>
+    <p class="muted"><strong>${words.title}</strong></p>
     <input type="hidden" name="op" value="approvers" />
-    ${
-      repo === ""
-        ? html`<input type="hidden" name="scope" value="repo" />
-          <div class="row">
-            <label for="approvers-${id}-repo">Repo</label>
-            <input id="approvers-${id}-repo" name="repo" placeholder="owner/name" autocomplete="off" />
-          </div>`
-        : html`<input type="hidden" name="repo" value="${repo ?? ""}" />`
-    }
+    ${repoField(id, repo)}
     ${people.map(
       (name, i) => html`<div class="row">
         <label for="approvers-${id}-${String(i)}">${name}</label>
-        <input id="approvers-${id}-${String(i)}" type="checkbox" name="user:${name}"${current.some((a) => a.user === name) ? " checked" : ""} />
+        <input id="approvers-${id}-${String(i)}" type="checkbox" name="user:${name}"${flag(
+          "checked",
+          current.some((a) => a.user === name),
+        )} />
       </div>`,
     )}
     ${
-      manage.groups === true
-        ? html`<div class="row">
+      manage.groups === true &&
+      html`<div class="row">
             <label for="approvers-${id}-groups">Groups (one per line)</label>
             <textarea id="approvers-${id}-groups" name="groups" rows="2" spellcheck="false">
 ${groups.join("\n")}</textarea>
           </div>`
-        : ""
     }
-    <p class="muted">${
-      repo === null
-        ? "Nobody named means the owner decides again."
-        : repo === ""
-          ? "Calls on that repo go to them instead, replacing any approvers it already has."
-          : "Nobody named means calls on this repo go back to the approvers for every call."
-    }</p>
+    <p class="muted">${words.note}</p>
     ${ceremonyButton({
       callback: { handler: "manageAccount" },
       intent: "manage-account",
@@ -169,8 +207,8 @@ export function rowControls(row: ConnectionRow, manage: Manage, index: number): 
     <div class="conn-manage-panel">
     <p class="conn-manage-title">Manage <span class="mono">${row.alias}</span></p>
     ${
-      row.holdsKey === true
-        ? html`<div id="rekey-${key}" class="stack-form">
+      row.holdsKey === true &&
+      html`<div id="rekey-${key}" class="stack-form">
             <div class="row">
               <label for="rekey-${key}-key">New key</label>
               <input id="rekey-${key}-key" name="key" type="password" autocomplete="off" />
@@ -184,7 +222,6 @@ export function rowControls(row: ConnectionRow, manage: Manage, index: number): 
               optionsFrom: `rekey-${key}`,
             })}
           </div>`
-        : ""
     }
     ${sharingControls(row, manage, key)}
     <h3>Remove it</h3>

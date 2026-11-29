@@ -9,5 +9,5 @@ import { type Html, html } from "./html.ts";
  * inside of that button.
  */
 export function switchFace(on: boolean, word: string): Html {
-  return html`<span class="ui-switch-track" data-on="${on ? "true" : "false"}" aria-hidden="true"><span class="ui-switch-thumb"></span></span><span class="ui-switch-word">${word}</span>`;
+  return html`<span class="ui-switch-track" data-on="${String(on)}" aria-hidden="true"><span class="ui-switch-thumb"></span></span><span class="ui-switch-word">${word}</span>`;
 }

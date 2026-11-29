@@ -227,16 +227,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["src/web/ui/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noTernary": "off"
-          }
-        }
-      }
     }
   ]
 }

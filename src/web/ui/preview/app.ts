@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import { html, toHtmlString, trusted } from "../html.ts";
 import type { Theme } from "../layout.ts";
+import type { BannerMode } from "../waiting.ts";
 import { ALL_STORIES, findStory, renderStory } from "./stories.ts";
 import { COMPONENTS, PAGES } from "./story.ts";
 
@@ -13,7 +14,13 @@ import { COMPONENTS, PAGES } from "./story.ts";
  */
 
 function parseTheme(value: string | undefined): Theme {
-  return value === "light" || value === "dark" ? value : "auto";
+  if (value === "light" || value === "dark") return value;
+  return "auto";
+}
+
+function parseBanner(value: string | undefined): BannerMode | undefined {
+  if (value === "everywhere" || value === "elsewhere") return value;
+  return undefined;
 }
 
 /** Gallery styles: the index is a contact sheet of every story, not a heel page. */
@@ -51,8 +58,7 @@ body.no-dark .dark{display:none}
 
 function thumb(href: string, kind: "desk" | "phone", theme: "light" | "dark", label: string) {
   const src = `${href}?theme=${theme}&thumb=1`;
-  const cls = `shot ${kind}${theme === "dark" ? " dark" : ""}`;
-  return html`<a class="${cls}" href="${href}?theme=${theme}" target="_blank" rel="noopener" title="Open ${label}">
+  return html`<a class="shot ${kind}${theme === "dark" && " dark"}" href="${href}?theme=${theme}" target="_blank" rel="noopener" title="Open ${label}">
     <span class="frame"><iframe src="${src}" loading="lazy" tabindex="-1" title="${label}"></iframe></span>
     <span class="cap">${label}</span>
   </a>`;
@@ -124,8 +130,7 @@ export function createPreviewApp(): Hono {
   app.get("/:component/:state", (c) => {
     const story = findStory(c.req.param("component"), c.req.param("state"));
     if (!story) return c.text("no such story", 404);
-    const banner = c.req.query("banner");
-    const mode = banner === "everywhere" || banner === "elsewhere" ? banner : undefined;
+    const mode = parseBanner(c.req.query("banner"));
     return c.html(toHtmlString(renderStory(story, parseTheme(c.req.query("theme")), mode)));
   });
   return app;

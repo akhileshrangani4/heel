@@ -54,7 +54,8 @@ const STATE_BADGE: Record<StandingState, { label: string; tone: Tone | "muted" }
 function scopeText(row: StandingRow): Html {
   switch (row.scope) {
     case "exact_call":
-      return html`This exact call${row.covers ? html` (<span class="mono">${row.covers}</span>)` : ""}`;
+      if (!row.covers) return html`This exact call`;
+      return html`This exact call (<span class="mono">${row.covers}</span>)`;
     case "run":
       return html`Everything the rule asks about, in run <span class="mono">${row.covers ?? ""}</span>`;
     case "rule":
@@ -70,15 +71,16 @@ function stateBadge(row: StandingRow): Html {
 
 /** When it ends, or how it ended, for the card's footer. */
 function stateDetail(row: StandingRow, now: Date): Html {
-  return row.state === "active"
-    ? html`Ends ${time(row.expiresAt)} (${formatRelative(row.expiresAt, now)})${
-        row.paused ? html`. On hold until you resume` : ""
-      }`
-    : row.state === "revoked" && row.revoked
-      ? html`Revoked by ${row.revoked.by} at ${time(row.revoked.at)}`
-      : row.state === "expired"
-        ? html`Ended ${time(row.expiresAt)}`
-        : html`Kept for the record; it no longer matches`;
+  if (row.state === "active") {
+    return html`Ends ${time(row.expiresAt)} (${formatRelative(row.expiresAt, now)})${
+      row.paused && html`. On hold until you resume`
+    }`;
+  }
+  if (row.state === "revoked" && row.revoked) {
+    return html`Revoked by ${row.revoked.by} at ${time(row.revoked.at)}`;
+  }
+  if (row.state === "expired") return html`Ended ${time(row.expiresAt)}`;
+  return html`Kept for the record; it no longer matches`;
 }
 
 /**
@@ -118,13 +120,12 @@ export function standingApprovalList(props: StandingApprovalListProps): Html {
               <td class="muted">${formatRule(row.rule)}<span class="cell-sub mono">${row.id}</span></td>
               <td>${stateBadge(row)}<span class="cell-sub">${stateDetail(row, props.now)}</span></td>
               <td class="cell-actions">${
-                row.state === "active"
-                  ? postForm(
-                      props.revokeForm,
-                      { id: row.id },
-                      html`<button type="submit" class="${btn("ghost", "sm", "text-destructive")}" aria-label="Revoke ${row.id} for ${row.agent} on ${row.account}">Revoke</button>`,
-                    )
-                  : ""
+                row.state === "active" &&
+                postForm(
+                  props.revokeForm,
+                  { id: row.id },
+                  html`<button type="submit" class="${btn("ghost", "sm", "text-destructive")}" aria-label="Revoke ${row.id} for ${row.agent} on ${row.account}">Revoke</button>`,
+                )
               }</td>
             </tr>`,
           )}

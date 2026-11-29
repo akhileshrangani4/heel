@@ -1,3 +1,4 @@
+import { plural } from "./format.ts";
 import { groupByDomain, homeDomain } from "./mail-domains.ts";
 
 /**
@@ -42,7 +43,13 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function strings(value: unknown): string[] | null {
-  return Array.isArray(value) && value.every((v) => typeof v === "string") ? value : null;
+  if (Array.isArray(value) && value.every((v) => typeof v === "string")) return value;
+  return null;
+}
+
+function stringOrNull(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  return null;
 }
 
 /**
@@ -60,22 +67,30 @@ export function emailPreviewFrom(action: string | null, args: unknown): EmailPre
   if (typeof from !== "string" || typeof subject !== "string" || typeof body !== "string") {
     return null;
   }
-  const htmlOnly = body === "" && typeof html === "string" && html !== "";
-  const forwardedText = args["forwarded_text"];
   return {
     from,
     to,
     cc,
     bcc,
     subject,
-    body: htmlOnly ? html : body,
-    bodyFormat: htmlOnly ? "html" : "text",
+    ...bodyOf(body, html),
     attachments: [],
-    forwarded:
-      typeof forwardedText === "string"
-        ? { text: forwardedText, attachments: strings(args["forwarded_attachments"]) ?? [] }
-        : undefined,
+    forwarded: forwardedOf(args),
   };
+}
+
+/** A message with only an HTML part shows that HTML as source; any other shows its text. */
+function bodyOf(text: string, html: unknown): Pick<EmailPreview, "body" | "bodyFormat"> {
+  if (text === "" && typeof html === "string" && html !== "") {
+    return { body: html, bodyFormat: "html" };
+  }
+  return { body: text, bodyFormat: "text" };
+}
+
+function forwardedOf(args: Record<string, unknown>): EmailPreview["forwarded"] {
+  const text = args["forwarded_text"];
+  if (typeof text !== "string") return undefined;
+  return { text, attachments: strings(args["forwarded_attachments"]) ?? [] };
 }
 
 /**
@@ -99,9 +114,9 @@ export function mergePreviewFrom(action: string | null, args: unknown): MergePre
   return {
     repo,
     number,
-    base: typeof base === "string" ? base : null,
-    method: typeof method === "string" ? method : null,
-    sha: typeof sha === "string" ? sha : null,
+    base: stringOrNull(base),
+    method: stringOrNull(method),
+    sha: stringOrNull(sha),
   };
 }
 
@@ -160,7 +175,7 @@ export function recipientPhrase(email: EmailPreview): string {
   const groups = groupByDomain(everyone, homeDomain(email.from));
   const first = email.to[0] ?? everyone[0] ?? "";
   const others = everyone.length - 1;
-  const rest = `${others} ${others === 1 ? "other" : "others"}`;
+  const rest = plural(others, "other");
   if (groups.length === 1) return `${first} and ${rest} at ${groups[0]?.domain ?? ""}`;
   return `${first} and ${rest} at ${groups.length} domains`;
 }
@@ -204,19 +219,29 @@ export function headline(input: {
       action: `merge pull request #${merge.number}`,
       preposition: "on",
       place: merge.repo,
-      rest: merge.base === null ? "" : ` into ${merge.base}`,
+      rest: intoBase(merge.base),
     };
   }
   return {
     agent,
-    action:
-      http !== null && (input.action === null || ACTION_PHRASES[input.action] === undefined)
-        ? `call ${http.method} ${http.path}${input.action === null ? "" : ` (${input.action})`}`
-        : actionPhrase(input.action, input.tool),
+    action: callPhrase(input.action, input.tool, http),
     preposition: "on",
     place: input.account,
     rest: "",
   };
+}
+
+function intoBase(base: string | null): string {
+  if (base === null) return "";
+  return ` into ${base}`;
+}
+
+/** An HTTP call heel has no words for reads as its method and path. */
+function callPhrase(action: string | null, tool: string, http: HttpPreview | null): string {
+  const known = action !== null && ACTION_PHRASES[action] !== undefined;
+  if (http === null || known) return actionPhrase(action, tool);
+  if (action === null) return `call ${http.method} ${http.path}`;
+  return `call ${http.method} ${http.path} (${action})`;
 }
 
 /**
@@ -277,8 +302,7 @@ export function httpPreviewFrom(call: {
   if (call.surface !== "http" || call.http === undefined || !isRecord(call.args)) return null;
   const { method, path, query } = call.http;
   const raw = call.args["body"];
-  const contentType =
-    typeof call.args["contentType"] === "string" ? call.args["contentType"] : "unknown";
+  const contentType = stringOrNull(call.args["contentType"]) ?? "unknown";
   let body: HttpPreview["body"] = { kind: "none" };
   if (call.http.body !== undefined) {
     body = { kind: "json", text: JSON.stringify(call.http.body, null, 2) ?? "" };

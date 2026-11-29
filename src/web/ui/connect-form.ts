@@ -1,5 +1,5 @@
 import { ceremonyButton } from "./ceremony.ts";
-import { type Html, html, trusted } from "./html.ts";
+import { flag, type Html, html, trusted } from "./html.ts";
 import { serviceLogo } from "./logos.ts";
 import { LIST_AFTER, OTHER_CHOICES, type ServiceChoice } from "./service-choices.ts";
 
@@ -106,15 +106,41 @@ const CONNECT_SCRIPT = `(() => {
   if (search.value) filter();
 })();`;
 
+/** Any CLI has no logo of its own, so it shows a terminal. */
+function serviceMark(c: ServiceChoice): Html {
+  if (c.need === "cli") {
+    return html`<span class="svc-logo svc-letter" aria-hidden="true">${trusted(TERMINAL)}</span>`;
+  }
+  return serviceLogo(c.value, c.name);
+}
+
+/** ` data-<name>="<value>"`, or nothing when there is no value. */
+function dataAttr(name: string, value: string | undefined): Html | "" {
+  if (!value) return "";
+  return html` data-${name}="${value}"`;
+}
+
+/** Tiles while there are few services, one column past `LIST_AFTER`. */
+function layoutFor(count: number): "list" | "grid" {
+  if (count > LIST_AFTER) return "list";
+  return "grid";
+}
+
+function helpSentence(help: string | undefined): string {
+  if (!help) return "";
+  return `${help}. `;
+}
+
+function getOneLink(keyPage: string | undefined): Html | "" {
+  if (!keyPage) return "";
+  return html`<a href="${keyPage}" target="_blank" rel="noopener noreferrer">Get one</a>`;
+}
+
 function serviceRow(c: ServiceChoice, picked: string | null): Html {
-  const logo =
-    c.need === "cli"
-      ? html`<span class="svc-logo svc-letter" aria-hidden="true">${trusted(TERMINAL)}</span>`
-      : serviceLogo(c.value, c.name);
   const find = `${c.name} ${c.value} ${c.terms ?? ""}`.toLowerCase();
   return html`<label class="svc-tile" data-find="${find}">
-    <input type="radio" class="svc-radio" name="service" value="${c.value}" data-need="${c.need}" data-alias="${c.alias}"${c.help ? html` data-help="${c.help}"` : ""}${c.keyPage ? html` data-key-page="${c.keyPage}"` : ""}${c.value === picked ? trusted(" checked") : ""} />
-    ${logo}
+    <input type="radio" class="svc-radio" name="service" value="${c.value}" data-need="${c.need}" data-alias="${c.alias}"${dataAttr("help", c.help)}${dataAttr("key-page", c.keyPage)}${flag("checked", c.value === picked)} />
+    ${serviceMark(c)}
     <span class="svc-tile-name">${c.name}</span>
     <span class="svc-tile-go" aria-hidden="true">${trusted(CHEVRON_RIGHT_SVG)}</span>
   </label>`;
@@ -138,8 +164,7 @@ export function connectForm(
 ): Html {
   const all = [...choices, ...OTHER_CHOICES];
   const chosen = all.find((c) => c.value === picked);
-  const layout = choices.length > LIST_AFTER ? "list" : "grid";
-  return html`<div id="connect-form" class="connect-form" data-layout="${layout}">
+  return html`<div id="connect-form" class="connect-form" data-layout="${layoutFor(choices.length)}">
     <input type="hidden" name="op" value="connect" />
     <input type="search" class="connect-search" aria-label="Search services" placeholder="Search" autocomplete="off" spellcheck="false" value="${query}" />
     <fieldset class="svc-grid">
@@ -155,7 +180,7 @@ export function connectForm(
     <div id="connect-fields" class="connect-fields">
       <div class="connect-field connect-name">
         <label for="connect-alias">Name</label>
-        <input id="connect-alias" name="alias" maxlength="64" autocomplete="off" placeholder="notes" autocapitalize="off" autocorrect="off" spellcheck="false" value="${chosen?.alias ?? ""}" oninput="this.dataset.auto=''"${chosen?.alias ? trusted(' data-auto="1"') : ""} />
+        <input id="connect-alias" name="alias" maxlength="64" autocomplete="off" placeholder="notes" autocapitalize="off" autocorrect="off" spellcheck="false" value="${chosen?.alias ?? ""}" oninput="this.dataset.auto=''"${chosen !== undefined && chosen.alias !== "" && trusted(' data-auto="1"')} />
       </div>
       <div class="connect-field" data-for="mcp">
         <label for="connect-url">Server URL</label>
@@ -171,11 +196,7 @@ export function connectForm(
       <div class="connect-field" data-for="key">
         <label for="connect-key">Key or token</label>
         <input id="connect-key" name="key" type="password" autocomplete="off" />
-        <p id="connect-help" class="muted">${chosen?.help ? `${chosen.help}. ` : ""}${
-          chosen?.keyPage
-            ? html`<a href="${chosen.keyPage}" target="_blank" rel="noopener noreferrer">Get one</a>`
-            : ""
-        }</p>
+        <p id="connect-help" class="muted">${helpSentence(chosen?.help)}${getOneLink(chosen?.keyPage)}</p>
       </div>
       <p class="muted" data-for="signin">You sign in after.</p>
       <div class="connect-field" data-for="cli">

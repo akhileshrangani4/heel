@@ -1,5 +1,6 @@
 import { flag, type Html, html, trusted } from "./html.ts";
 import { btn } from "./shadcn/button.ts";
+import { switchFace } from "./switch.ts";
 
 /**
  * Decision controls never decide. Every decision (approve once, approve as
@@ -76,33 +77,46 @@ const BINDING_KEY = /^[a-z][A-Za-z0-9]*$/;
 /** heel's three button tones, as shadcn/ui Button variants. */
 const TONE_VARIANT = { primary: "default", secondary: "outline", danger: "danger" } as const;
 
+function buttonClass(props: CeremonyButtonProps): string {
+  if (props.asSwitch) return "ui-switch";
+  if (props.asSegment) return "seg-item";
+  return btn(TONE_VARIANT[props.tone]);
+}
+
+/** ` name="value"`, or nothing when the value is missing or empty. */
+function optionalAttr(name: string, value: string | undefined): Html | "" {
+  if (!value) return "";
+  return html` ${name}="${value}"`;
+}
+
+function buttonFace(props: CeremonyButtonProps): Html {
+  if (props.asSwitch) return switchFace(props.asSwitch.checked, props.label);
+  return html`${props.icon !== undefined && trusted(props.icon)}${props.label}`;
+}
+
 export function ceremonyButton(props: CeremonyButtonProps): Html {
   const bindings = Object.entries(props.binding).map(([key, value]) => {
     if (!BINDING_KEY.test(key)) throw new TypeError(`invalid ceremony binding key: ${key}`);
     return html` ${trusted(dataAttribute(key))}="${value}"`;
   });
   const sw = props.asSwitch;
+  const optional = [
+    optionalAttr("data-heel-options", props.optionsFrom),
+    optionalAttr("data-heel-status", props.statusId),
+    optionalAttr("aria-describedby", props.describedBy),
+  ];
   return html`<button
     type="button"
-    class="${sw ? "ui-switch" : props.asSegment ? "seg-item" : btn(TONE_VARIANT[props.tone])}"${
-      props.asSegment ? html` aria-label="${props.asSegment.ariaLabel}"` : ""
+    class="${buttonClass(props)}"${
+      props.asSegment !== undefined && html` aria-label="${props.asSegment.ariaLabel}"`
     }${
-      sw
-        ? html` role="switch" aria-checked="${sw.checked ? "true" : "false"}" aria-label="${sw.ariaLabel}"`
-        : ""
+      sw !== undefined &&
+      html` role="switch" aria-checked="${String(sw.checked)}" aria-label="${sw.ariaLabel}"`
     }
     data-heel-ceremony="${props.intent}"
-    data-heel-handler="${props.callback.handler}"${bindings}${
-      props.optionsFrom ? html` data-heel-options="${props.optionsFrom}"` : ""
-    }${props.statusId ? html` data-heel-status="${props.statusId}"` : ""}${
-      props.describedBy ? html` aria-describedby="${props.describedBy}"` : ""
-    }${flag("disabled", props.disabled ?? false)}
+    data-heel-handler="${props.callback.handler}"${bindings}${optional}${flag("disabled", props.disabled ?? false)}
   >
-    ${
-      sw
-        ? html`<span class="ui-switch-track" data-on="${sw.checked ? "true" : "false"}" aria-hidden="true"><span class="ui-switch-thumb"></span></span><span class="ui-switch-word">${props.label}</span>`
-        : html`${props.icon ? trusted(props.icon) : ""}${props.label}`
-    }
+    ${buttonFace(props)}
   </button>`;
 }
 

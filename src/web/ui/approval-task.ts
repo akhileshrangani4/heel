@@ -43,7 +43,7 @@ export function taskView(
   if (script === null) return "";
   const id = `task-${request.id}`;
   const step = (tool: string, account: string) =>
-    html`${cap(toolPhrase(tool))}${account === request.account ? "" : html` <span class="muted">on ${account}</span>`}`;
+    html`${cap(toolPhrase(tool))}${account !== request.account && html` <span class="muted">on ${account}</span>`}`;
   return html`<section class="ap-task" id="${id}" aria-labelledby="${id}-title">
     <h2 id="${id}-title" class="visually-hidden">Part of a longer task</h2>
     <ol class="ap-steps">
@@ -54,9 +54,9 @@ export function taskView(
       <li class="is-now"><span>${cap(actionPhrase(request.action, request.tool))}</span> <span class="ap-step-done">This step</span></li>
     </ol>
     ${
-      background && request.status === "pending"
-        ? html`<p class="ap-note">If you approve, the rest runs without asking again. Deny ends it.</p>`
-        : ""
+      background &&
+      request.status === "pending" &&
+      html`<p class="ap-note">If you approve, the rest runs without asking again. Deny ends it.</p>`
     }
     ${fold(
       folds,
@@ -64,7 +64,7 @@ export function taskView(
       false,
       html`See the code the agent wrote`,
       html`<pre class="body mono">${script.code}</pre>
-        ${script.truncated ? html`<p class="muted ap-note">Cut here: the code is longer than heel keeps.</p>` : ""}`,
+        ${script.truncated && html`<p class="muted ap-note">Cut here: the code is longer than heel keeps.</p>`}`,
       "ap-fold ap-code-fold",
       true,
     )}

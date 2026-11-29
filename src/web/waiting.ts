@@ -7,7 +7,7 @@ import { agentNameOf } from "../store/directory.ts";
 import { pendingRecoveries } from "../store/enrollments.ts";
 import { type ProposalRow, pendingProposals } from "../store/proposals.ts";
 import type { SessionView } from "./sessions.ts";
-import type { WaitingItem } from "./ui/home.ts";
+import type { WaitingItem } from "./ui/home-waiting.ts";
 import { emailPreviewFrom, headline, httpPreviewFrom, mergePreviewFrom } from "./ui/summary.ts";
 
 /**

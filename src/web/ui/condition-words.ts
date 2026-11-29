@@ -17,7 +17,8 @@ export function isOps(value: Condition): value is Record<string, unknown> {
 }
 
 function show(value: unknown): string {
-  return Array.isArray(value) ? both(value.map(String)) : String(value);
+  if (Array.isArray(value)) return both(value.map(String));
+  return String(value);
 }
 
 /**
