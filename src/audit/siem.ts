@@ -1,4 +1,4 @@
-import type { SiemConfig } from "../config/resolve.ts";
+import type { SiemConfig } from "../config/integrations.ts";
 import type { Logger } from "../log.ts";
 import type { AdminAlert, AdminAlerts } from "../notify/admin-alerts.ts";
 import { advanceSiemCursor, auditBacklog, readAuditPage, readSiemCursor } from "../store/audit.ts";

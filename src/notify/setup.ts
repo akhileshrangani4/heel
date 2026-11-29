@@ -3,7 +3,7 @@ import { WebClient } from "@slack/web-api";
 import { createTransport } from "nodemailer";
 import { generateVAPIDKeys, sendNotification, type VapidKeys } from "web-push";
 import { z } from "zod";
-import type { NotifyConfig } from "../config/resolve.ts";
+import type { NotifyConfig } from "../config/integrations.ts";
 import { type ChannelSender, emailSender, slackSender, webPushSender } from "./channels.ts";
 
 /**

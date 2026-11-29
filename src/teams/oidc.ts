@@ -1,5 +1,5 @@
 import * as oidc from "openid-client";
-import type { OidcConfig } from "../config/resolve.ts";
+import type { OidcConfig } from "../config/integrations.ts";
 import { isLoopbackUrl } from "../config/schema.ts";
 import type { UserRole } from "../store/directory.ts";
 import { Secret } from "../vault/secret.ts";

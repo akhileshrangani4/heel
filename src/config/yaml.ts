@@ -23,7 +23,8 @@ export class YamlValidationError extends Error {
 
 export function formatYamlIssue(issue: YamlIssue): string {
   const where = `${issue.file}:${issue.line}:${issue.col}`;
-  return issue.path ? `${where}: ${issue.path}: ${issue.message}` : `${where}: ${issue.message}`;
+  if (issue.path) return `${where}: ${issue.path}: ${issue.message}`;
+  return `${where}: ${issue.message}`;
 }
 
 /** A position in a source file, 1-based. */
@@ -60,10 +61,9 @@ export function parseYamlDocument(source: string, file: string): ParsedYaml {
   });
   if (syntaxIssues.length > 0) throw new YamlValidationError(syntaxIssues);
 
-  const value: unknown = doc.contents === null ? {} : doc.toJS({ maxAliasCount: 100 });
   return {
     file,
-    value,
+    value: plainValue(doc),
     locate: (path) => lineCounter.linePos(locateOffset(doc, path)),
   };
 }
@@ -136,6 +136,12 @@ export function parseYamlStrict<S extends z.ZodType>(
  * Finds the source offset for a schema path: the deepest node that exists on
  * that path. A missing key points at its parent mapping.
  */
+/** The document as plain data; an empty file reads as an empty mapping. */
+function plainValue(doc: Document): unknown {
+  if (doc.contents === null) return {};
+  return doc.toJS({ maxAliasCount: 100 });
+}
+
 function locateOffset(doc: Document, path: readonly PropertyKey[]): number {
   for (let depth = path.length; depth >= 0; depth -= 1) {
     const node: unknown = doc.getIn(path.slice(0, depth), true);
