@@ -160,7 +160,7 @@ export function googleSignIn(
     label: "Google",
     callbackPath,
     clientId: client.clientId,
-    ...(options.loopback === true ? { loopback: true as const } : {}),
+    ...(options.loopback === true && { loopback: true as const }),
     authorizeUrl: (input) => googleAuthorizeUrl(client, input, profile.scopes),
     async exchange(input) {
       const tokens = await exchangeCode(deps, GOOGLE_TOKEN_URL, client, input);

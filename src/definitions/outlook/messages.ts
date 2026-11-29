@@ -227,7 +227,7 @@ export class OutlookMailbox {
       ],
       subject: message.subject,
       labels: [...message.categories, ...folders],
-      ...(withBody ? { body: messageBody(message) } : {}),
+      ...(withBody && { body: messageBody(message) }),
     };
   }
 
@@ -299,7 +299,7 @@ export function messageDetail(message: OutlookMessage, labels: string[]): Messag
     reply_to: shown(message.replyTo),
     body: body.body,
     body_format: body.bodyFormat,
-    ...(body.unreadable === undefined ? {} : { body_unreadable: body.unreadable }),
+    ...(body.unreadable !== undefined && { body_unreadable: body.unreadable }),
     has_attachments: message.hasAttachments,
   };
 }

@@ -67,7 +67,7 @@ const github_api = tool({
   run: (box, a, signal) =>
     box.client.request(a.method, a.path, signal, {
       query: a.query,
-      ...(a.body === undefined ? {} : { body: a.body }),
+      ...(a.body !== undefined && { body: a.body }),
     }),
   show: passThrough,
 });
@@ -98,7 +98,7 @@ function rawPathProblem(
   if (COVERED.some((pattern) => pattern.test(path))) return true;
   // A path the REST map would turn into a native tool is never raw.
   return (
-    githubRest({ method, path, query, ...(body === undefined ? {} : { json: body }) })?.tool !==
+    githubRest({ method, path, query, ...(body !== undefined && { json: body }) })?.tool !==
     "github_api"
   );
 }

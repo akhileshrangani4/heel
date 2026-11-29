@@ -141,16 +141,16 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       const args: HttpArgs = {
         ...rest,
         query,
-        ...(canonical.body === undefined ? {} : { body: canonical.body }),
+        ...(canonical.body !== undefined && { body: canonical.body }),
       };
       const op = matchOperation(operations, args.method, args.path);
       const body = canonical.parsed;
       const http: HttpFields = {
         method: args.method,
         path: args.path,
-        ...(op === null ? {} : { pathTemplate: op.template }),
+        ...(op !== null && { pathTemplate: op.template }),
         query: args.query,
-        ...(body === undefined ? {} : { body }),
+        ...(body !== undefined && { body }),
         ...(body === undefined && canonical.body !== undefined && { bodyUnreadable: true }),
       };
       return {
@@ -161,8 +161,8 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
           args,
           http,
           items: 1,
-          ...(op?.action === undefined ? {} : { action: op.action }),
-          ...(op?.kind === undefined ? {} : { kind: op.kind }),
+          ...(op?.action !== undefined && { action: op.action }),
+          ...(op?.kind !== undefined && { kind: op.kind }),
         },
       };
     },
@@ -211,7 +211,7 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
         status: response.status,
         headers: {
           ...headers,
-          ...(filtered.hidden === 0 ? {} : { "heel-hidden": String(filtered.hidden) }),
+          ...(filtered.hidden !== 0 && { "heel-hidden": String(filtered.hidden) }),
         },
         body: Buffer.from(JSON.stringify(filtered.value)).toString("base64"),
       };
@@ -254,7 +254,7 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       const response = await deps.fetch(url, {
         method: args.method,
         headers,
-        ...(args.body === undefined ? {} : { body: Buffer.from(args.body, "base64") }),
+        ...(args.body !== undefined && { body: Buffer.from(args.body, "base64") }),
         redirect: "manual",
         signal,
       });

@@ -58,9 +58,9 @@ export class NotionClient {
       headers: {
         authorization: `Bearer ${await this.#token()}`,
         "notion-version": NOTION_VERSION,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body !== undefined && { "content-type": "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
       redirect: "error",
       signal,
     });

@@ -151,7 +151,7 @@ const TOOLS: Record<string, NotionTool> = {
         query: a.query,
         page_size: a.page_size,
         filter: { property: "object", value: "page" },
-        ...(a.start_cursor === undefined ? {} : { start_cursor: a.start_cursor }),
+        ...(a.start_cursor !== undefined && { start_cursor: a.start_cursor }),
       }),
     show: async (_box, body: Record<string, unknown>) => ({
       pages: Array.isArray(body["results"])
@@ -214,7 +214,7 @@ const TOOLS: Record<string, NotionTool> = {
       box.client.request("POST", "/v1/pages", signal, {
         parent: { type: "page_id", page_id: a.parent_page_id },
         properties: { title: { title: [{ type: "text", text: { content: a.title } }] } },
-        ...(a.paragraphs === undefined ? {} : { children: a.paragraphs.map(paragraph) }),
+        ...(a.paragraphs !== undefined && { children: a.paragraphs.map(paragraph) }),
       }),
     show: async (_box, page: Record<string, unknown>) => shownPage(page),
   }),

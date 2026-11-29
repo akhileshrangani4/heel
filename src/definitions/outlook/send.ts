@@ -66,7 +66,7 @@ function threading(original: OutlookMessage) {
   return {
     message_id: original.id,
     thread_id: original.conversationId,
-    ...(valid === null ? {} : { in_reply_to: valid }),
+    ...(valid !== null && { in_reply_to: valid }),
     references: valid === null ? [] : [valid],
   };
 }
@@ -164,7 +164,7 @@ function replyTool(all: boolean) {
         bcc: [],
         subject: prefixed("Re", message.subject),
         body: args.body,
-        ...(args.html === undefined ? {} : { html: args.html }),
+        ...(args.html !== undefined && { html: args.html }),
         ...threading(message),
       };
       return {

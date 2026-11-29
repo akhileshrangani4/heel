@@ -30,7 +30,7 @@ const listing =
     if (page === null) return null;
     return {
       tool,
-      args: without({ repo: repo(m), ...page, ...(withState ? { state: q["state"] } : {}) }),
+      args: without({ repo: repo(m), ...page, ...(withState && { state: q["state"] }) }),
     };
   };
 
@@ -226,7 +226,7 @@ export function githubRest(request: RestRequest): RestCall | null {
       method: request.method,
       path: request.path,
       query: q,
-      ...(request.json === undefined ? {} : { body: request.json }),
+      ...(request.json !== undefined && { body: request.json }),
     },
   };
 }

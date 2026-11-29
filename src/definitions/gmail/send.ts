@@ -86,7 +86,7 @@ function threading(original: GmailMessage) {
   return {
     message_id: original.id,
     thread_id: original.threadId,
-    ...(valid === null ? {} : { in_reply_to: valid }),
+    ...(valid !== null && { in_reply_to: valid }),
     references: valid === null ? references : [...references, valid],
   };
 }
@@ -171,7 +171,7 @@ function replyTool(all: boolean) {
         bcc: [],
         subject: prefixed("Re", header(message, "Subject")),
         body: args.body,
-        ...(args.html === undefined ? {} : { html: args.html }),
+        ...(args.html !== undefined && { html: args.html }),
         ...threading(message),
       };
       return {

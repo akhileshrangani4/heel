@@ -251,22 +251,22 @@ const createRule = outlookTool({
         : await mailbox.destination(args.move_to_folder, signal);
     if (destination?.kind === "refused") return { deny: "unsupported" };
     const actions: Record<string, unknown> = {
-      ...(destination === null ? {} : { moveToFolder: destination.id }),
-      ...(args.add_categories.length === 0 ? {} : { assignCategories: args.add_categories }),
-      ...(args.mark_as_read === undefined ? {} : { markAsRead: args.mark_as_read }),
-      ...(args.delete === true ? { delete: true } : {}),
-      ...(forwardTo.length === 0 ? {} : { forwardTo: asRecipients(forwardTo) }),
-      ...(redirectTo.length === 0 ? {} : { redirectTo: asRecipients(redirectTo) }),
+      ...(destination !== null && { moveToFolder: destination.id }),
+      ...(args.add_categories.length > 0 && { assignCategories: args.add_categories }),
+      ...(args.mark_as_read !== undefined && { markAsRead: args.mark_as_read }),
+      ...(args.delete === true && { delete: true }),
+      ...(forwardTo.length > 0 && { forwardTo: asRecipients(forwardTo) }),
+      ...(redirectTo.length > 0 && { redirectTo: asRecipients(redirectTo) }),
     };
     if (Object.keys(actions).length === 0) return { deny: "unsupported" };
     const conditions: Record<string, unknown> = {
-      ...(from.length === 0 ? {} : { fromAddresses: asRecipients(from) }),
-      ...(args.conditions.subject_contains.length === 0
-        ? {}
-        : { subjectContains: args.conditions.subject_contains }),
-      ...(args.conditions.body_contains.length === 0
-        ? {}
-        : { bodyContains: args.conditions.body_contains }),
+      ...(from.length > 0 && { fromAddresses: asRecipients(from) }),
+      ...(args.conditions.subject_contains.length > 0 && {
+        subjectContains: args.conditions.subject_contains,
+      }),
+      ...(args.conditions.body_contains.length > 0 && {
+        bodyContains: args.conditions.body_contains,
+      }),
     };
     const rule = { displayName: args.name, sequence: 1, isEnabled: true, conditions, actions };
     const outbound = [...forwardTo, ...redirectTo] as string[];

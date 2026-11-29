@@ -117,9 +117,9 @@ export class GoogleCalendarClient {
       headers: {
         authorization: `Bearer ${await this.#token()}`,
         accept: "application/json",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body !== undefined && { "content-type": "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
       signal,
     });
     await throwIfWriteFailed(response, "Google Calendar");

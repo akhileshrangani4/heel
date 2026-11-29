@@ -55,20 +55,18 @@ export async function composeRaw(message: Outgoing): Promise<string> {
     bcc: mailboxes(message.bcc),
     subject: message.subject,
     text: message.text,
-    ...(message.html === undefined ? {} : { html: message.html }),
-    ...(message.inReplyTo === undefined ? {} : { inReplyTo: message.inReplyTo }),
-    ...(message.references === undefined ? {} : { references: [...message.references] }),
-    ...(message.forwarded === undefined
-      ? {}
-      : {
-          attachments: [
-            {
-              content: withoutBcc(message.forwarded),
-              contentType: "message/rfc822",
-              filename: "forwarded.eml",
-            },
-          ],
-        }),
+    ...(message.html !== undefined && { html: message.html }),
+    ...(message.inReplyTo !== undefined && { inReplyTo: message.inReplyTo }),
+    ...(message.references !== undefined && { references: [...message.references] }),
+    ...(message.forwarded !== undefined && {
+      attachments: [
+        {
+          content: withoutBcc(message.forwarded),
+          contentType: "message/rfc822",
+          filename: "forwarded.eml",
+        },
+      ],
+    }),
   }).compile();
   // Gmail reads Bcc from the header and strips it before delivery.
   node.keepBcc = true;

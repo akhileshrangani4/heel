@@ -212,20 +212,20 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
           args: {
             argv: runArgv,
             cwd: dir,
-            ...(mergeBase === undefined ? {} : { base: mergeBase }),
+            ...(mergeBase !== undefined && { base: mergeBase }),
           },
           cli,
           items: 1,
-          ...(targets === undefined ? {} : { targets }),
+          ...(targets !== undefined && { targets }),
           // A merge that lands automation is its own action, so a rule allowing ordinary merges doesn't reach it.
           ...(mergePersistence
             ? { action: "github.workflow.merge" }
             : normalized.action === undefined
               ? {}
               : { action: normalized.action }),
-          ...(normalized.kind === undefined ? {} : { kind: normalized.kind }),
-          ...(normalized.repo === undefined ? {} : { repo: normalized.repo }),
-          ...(normalized.persistence === true || mergePersistence ? { persistence: true } : {}),
+          ...(normalized.kind !== undefined && { kind: normalized.kind }),
+          ...(normalized.repo !== undefined && { repo: normalized.repo }),
+          ...((normalized.persistence === true || mergePersistence) && { persistence: true }),
         },
       };
     },
@@ -318,5 +318,5 @@ function cliNetwork(
   inject: CredentialInjection | undefined,
 ): SandboxNetwork {
   if (egress.length === 0) return { kind: "none" };
-  return { kind: "egress", allow: egress, ...(inject === undefined ? {} : { inject }) };
+  return { kind: "egress", allow: egress, ...(inject !== undefined && { inject }) };
 }

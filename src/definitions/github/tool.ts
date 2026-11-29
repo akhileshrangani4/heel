@@ -51,7 +51,7 @@ export const FilePath = z
 export const read = (repo: string, targets?: string[]) => ({
   action: "github.read",
   repo,
-  ...(targets === undefined ? {} : { targets }),
+  ...(targets !== undefined && { targets }),
 });
 export const pr = (repo: string, number: number) => `${repo}#${number}`;
 export const encode = (path: string) => path.split("/").map(encodeURIComponent).join("/");
@@ -73,15 +73,13 @@ export function shownIssue(raw: unknown) {
     updated_at: i["updated_at"] ?? null,
     closed_at: i["closed_at"] ?? null,
     comments: typeof i["comments"] === "number" ? i["comments"] : null,
-    ...(i["head"] === undefined
-      ? {}
-      : {
-          head: (i["head"] as { ref?: unknown; sha?: unknown }).ref ?? null,
-          head_sha: (i["head"] as { sha?: unknown }).sha ?? null,
-          base: (i["base"] as { ref?: unknown } | undefined)?.ref ?? null,
-          draft: i["draft"] ?? false,
-          merged: i["merged"] ?? null,
-        }),
+    ...(i["head"] !== undefined && {
+      head: (i["head"] as { ref?: unknown; sha?: unknown }).ref ?? null,
+      head_sha: (i["head"] as { sha?: unknown }).sha ?? null,
+      base: (i["base"] as { ref?: unknown } | undefined)?.ref ?? null,
+      draft: i["draft"] ?? false,
+      merged: i["merged"] ?? null,
+    }),
   };
 }
 /** What `shownIssue` returns, for the tools' `returns`. */

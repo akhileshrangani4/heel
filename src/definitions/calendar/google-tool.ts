@@ -39,7 +39,7 @@ export function toGoogleTime(when: WhenInput) {
     ? { date: when.date }
     : {
         dateTime: when.date_time,
-        ...(when.time_zone === undefined ? {} : { timeZone: when.time_zone }),
+        ...(when.time_zone !== undefined && { timeZone: when.time_zone }),
       };
 }
 

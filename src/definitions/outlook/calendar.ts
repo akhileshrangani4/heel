@@ -136,7 +136,7 @@ const listEvents = outlookTool({
     ),
   show: async (_box, page: { events: GraphEvent[]; nextLink: string | undefined }) => ({
     events: page.events.map(shown),
-    ...(page.nextLink === undefined ? {} : { next_page_token: page.nextLink }),
+    ...(page.nextLink !== undefined && { next_page_token: page.nextLink }),
   }),
 });
 
@@ -180,8 +180,8 @@ const createEvent = outlookTool({
           subject: args.subject,
           start: graphTime(args.start),
           end: graphTime(args.end),
-          ...(args.body === undefined ? {} : { body: { contentType: "text", content: args.body } }),
-          ...(args.location === undefined ? {} : { location: { displayName: args.location } }),
+          ...(args.body !== undefined && { body: { contentType: "text", content: args.body } }),
+          ...(args.location !== undefined && { location: { displayName: args.location } }),
           attendees: graphAttendees(attendees),
         },
       },
@@ -222,14 +222,12 @@ const updateEvent = outlookTool({
   ): Promise<Preparation<{ event_id: string; patch: Record<string, unknown> }>> {
     const existing = await _box.client.getEvent(args.event_id, signal);
     const patch: Record<string, unknown> = {
-      ...(args.subject === undefined ? {} : { subject: args.subject }),
-      ...(args.start === undefined ? {} : { start: graphTime(args.start) }),
-      ...(args.end === undefined ? {} : { end: graphTime(args.end) }),
-      ...(args.body === undefined ? {} : { body: { contentType: "text", content: args.body } }),
-      ...(args.location === undefined ? {} : { location: { displayName: args.location } }),
-      ...(args.attendees === undefined
-        ? {}
-        : { attendees: graphAttendees(unique(args.attendees)) }),
+      ...(args.subject !== undefined && { subject: args.subject }),
+      ...(args.start !== undefined && { start: graphTime(args.start) }),
+      ...(args.end !== undefined && { end: graphTime(args.end) }),
+      ...(args.body !== undefined && { body: { contentType: "text", content: args.body } }),
+      ...(args.location !== undefined && { location: { displayName: args.location } }),
+      ...(args.attendees !== undefined && { attendees: graphAttendees(unique(args.attendees)) }),
     };
     if (Object.keys(patch).length === 0) return { deny: "unsupported" };
     return {

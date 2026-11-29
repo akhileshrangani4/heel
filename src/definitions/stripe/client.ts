@@ -70,14 +70,12 @@ export class StripeClient {
       headers: {
         authorization: `Bearer ${await this.#token()}`,
         "stripe-version": STRIPE_VERSION,
-        ...(method === "POST"
-          ? {
-              "content-type": "application/x-www-form-urlencoded",
-              "idempotency-key": key as string,
-            }
-          : {}),
+        ...(method === "POST" && {
+          "content-type": "application/x-www-form-urlencoded",
+          "idempotency-key": key as string,
+        }),
       },
-      ...(method === "POST" ? { body: encoded } : {}),
+      ...(method === "POST" && { body: encoded }),
       redirect: "error",
       signal,
     });

@@ -155,7 +155,7 @@ export function hideCandidate(
     to: [...addresses(message, "To"), ...addresses(message, "Cc"), ...addresses(message, "Bcc")],
     subject: header(message, "Subject"),
     labels: names,
-    ...(body === undefined ? {} : { body }),
+    ...(body !== undefined && { body }),
   };
 }
 
@@ -220,7 +220,7 @@ export function messageDetail(message: GmailMessage, labels: readonly string[]):
     bcc: header(message, "Bcc"),
     body: body.body,
     body_format: body.bodyFormat === "html" ? "html" : "text",
-    ...(body.unreadable === undefined ? {} : { body_unreadable: body.unreadable }),
+    ...(body.unreadable !== undefined && { body_unreadable: body.unreadable }),
     attachments,
   };
 }

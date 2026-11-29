@@ -77,7 +77,7 @@ export class Graph {
     const response = await this.#fetch(new URL(path, MAILBOX_PREFIX), {
       method,
       headers: await this.#headers(contentType),
-      ...(body === null ? {} : { body: "json" in body ? JSON.stringify(body.json) : body.mime }),
+      ...(body !== null && { body: "json" in body ? JSON.stringify(body.json) : body.mime }),
       signal,
     });
     await throwIfWriteFailed(response, "Graph");

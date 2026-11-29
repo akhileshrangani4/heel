@@ -168,7 +168,7 @@ const TOOLS: Record<string, StripeTool> = {
         fields: {
           amount,
           currency: currency.toLowerCase(),
-          ...(customer === null ? {} : { customer }),
+          ...(customer !== null && { customer }),
         },
       };
     },
@@ -228,7 +228,7 @@ const TOOLS: Record<string, StripeTool> = {
           customer: a.customer,
           payment_method: a.payment_method,
           description: a.description,
-          ...(a.confirm ? { confirm: true, off_session: true } : {}),
+          ...(a.confirm && { confirm: true, off_session: true }),
         },
         signal,
       ),
@@ -253,7 +253,7 @@ const TOOLS: Record<string, StripeTool> = {
         fields: { customer: args.customer },
         targets: [args.customer],
         // Receipts and invoices go to the new address from now on.
-        ...(args.email === undefined ? {} : { recipients: [args.email.toLowerCase()] }),
+        ...(args.email !== undefined && { recipients: [args.email.toLowerCase()] }),
       };
     },
     run: (box, { customer, ...change }, signal) =>
@@ -286,9 +286,7 @@ const TOOLS: Record<string, StripeTool> = {
         action: "stripe.subscription.update",
         fields: {
           customer,
-          ...(str(sub["currency"]) === null
-            ? {}
-            : { currency: String(sub["currency"]).toLowerCase() }),
+          ...(str(sub["currency"]) !== null && { currency: String(sub["currency"]).toLowerCase() }),
         },
         targets: [args.subscription],
       };

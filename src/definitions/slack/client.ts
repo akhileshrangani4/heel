@@ -90,9 +90,9 @@ export class SlackClient {
       method: write ? "POST" : "GET",
       headers: {
         authorization: `Bearer ${await this.#token()}`,
-        ...(write ? { "content-type": "application/json; charset=utf-8" } : {}),
+        ...(write && { "content-type": "application/json; charset=utf-8" }),
       },
-      ...(write ? { body: JSON.stringify(defined) } : {}),
+      ...(write && { body: JSON.stringify(defined) }),
       redirect: "error",
       signal,
     });

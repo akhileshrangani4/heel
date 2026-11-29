@@ -238,7 +238,7 @@ export class UpstreamPool {
       { account: account.alias, transport: upstream.transport },
       "connected to upstream MCP server",
     );
-    return { client, transport, ...(capped === undefined ? {} : { capped }) };
+    return { client, transport, ...(capped !== undefined && { capped }) };
   }
 
   /** The fetch for a remote server: public hosts only, hop by hop, for one an agent asked for. */
@@ -268,9 +268,9 @@ export class UpstreamPool {
         });
       }
       return new StreamableHTTPClientTransport(new URL(upstream.url), {
-        ...(token === null
-          ? {}
-          : { requestInit: { headers: { authorization: `Bearer ${token.reveal()}` } } }),
+        ...(token !== null && {
+          requestInit: { headers: { authorization: `Bearer ${token.reveal()}` } },
+        }),
         ...fetch,
       });
     }

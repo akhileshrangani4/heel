@@ -88,7 +88,7 @@ const search = outlookTool({
       messages: await Promise.all(
         visible.map(async (m) => messageSummary(m, await mailbox.labels(m, signal))),
       ),
-      ...(page.nextLink === undefined ? {} : { next_page_token: sealPageToken(page.nextLink) }),
+      ...(page.nextLink !== undefined && { next_page_token: sealPageToken(page.nextLink) }),
       hidden: { count: page.messages.length - visible.length },
     };
   },

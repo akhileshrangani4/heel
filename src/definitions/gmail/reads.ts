@@ -63,7 +63,7 @@ const search = gmailTool({
       messages: await Promise.all(
         visible.map(async (m) => messageSummary(m, await mailbox.labelNames(m, signal))),
       ),
-      ...(nextPageToken === undefined ? {} : { next_page_token: nextPageToken }),
+      ...(nextPageToken !== undefined && { next_page_token: nextPageToken }),
       hidden: { count: messages.length - visible.length },
     };
   },

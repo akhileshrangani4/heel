@@ -93,10 +93,10 @@ export function parseOpenApi(text: string): Operation[] {
       operations.push({
         method: method as HttpMethod,
         template,
-        ...(hide === undefined ? {} : { hide }),
-        ...(typeof o["operationId"] === "string" ? { operationId: o["operationId"] } : {}),
-        ...(typeof action === "string" ? { action } : {}),
-        ...(kind === "read" || kind === "write" ? { kind } : {}),
+        ...(hide !== undefined && { hide }),
+        ...(typeof o["operationId"] === "string" && { operationId: o["operationId"] }),
+        ...(typeof action === "string" && { action }),
+        ...((kind === "read" || kind === "write") && { kind }),
       });
     }
   }

@@ -203,6 +203,6 @@ export function readPlainMessage(raw: Buffer): PlainMessage | null {
     bcc: envelope.bcc,
     subject,
     body: texts[0]?.text ?? "",
-    ...(htmls[0] === undefined ? {} : { html: htmls[0].text }),
+    ...(htmls[0] !== undefined && { html: htmls[0].text }),
   };
 }

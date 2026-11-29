@@ -44,8 +44,8 @@ export const gmailRest = restMap("/gmail/v1/users/me", [
         tool: "search",
         args: {
           query: one(query["q"]) ?? "",
-          ...(max === undefined ? {} : { max_results: max }),
-          ...(page === undefined ? {} : { page_token: page }),
+          ...(max !== undefined && { max_results: max }),
+          ...(page !== undefined && { page_token: page }),
         },
       };
     },

@@ -258,18 +258,18 @@ const createFilter = gmailTool({
     const forward = args.forward_to === undefined ? null : normalizeAddress(args.forward_to);
     if (args.forward_to !== undefined && forward === null) return { deny: "unsupported" };
     const criteria: FilterCriteria = {
-      ...(args.criteria.from === undefined ? {} : { from: args.criteria.from }),
-      ...(args.criteria.to === undefined ? {} : { to: args.criteria.to }),
-      ...(args.criteria.subject === undefined ? {} : { subject: args.criteria.subject }),
-      ...(args.criteria.query === undefined ? {} : { query: args.criteria.query }),
-      ...(args.criteria.has_attachment === undefined
-        ? {}
-        : { hasAttachment: args.criteria.has_attachment }),
+      ...(args.criteria.from !== undefined && { from: args.criteria.from }),
+      ...(args.criteria.to !== undefined && { to: args.criteria.to }),
+      ...(args.criteria.subject !== undefined && { subject: args.criteria.subject }),
+      ...(args.criteria.query !== undefined && { query: args.criteria.query }),
+      ...(args.criteria.has_attachment !== undefined && {
+        hasAttachment: args.criteria.has_attachment,
+      }),
     };
     const action: FilterAction = {
-      ...(add.length === 0 ? {} : { addLabelIds: add as string[] }),
-      ...(remove.length === 0 ? {} : { removeLabelIds: remove as string[] }),
-      ...(forward === null ? {} : { forward }),
+      ...(add.length > 0 && { addLabelIds: add as string[] }),
+      ...(remove.length > 0 && { removeLabelIds: remove as string[] }),
+      ...(forward !== null && { forward }),
     };
     if (Object.keys(action).length === 0) return { deny: "unsupported" };
     return {

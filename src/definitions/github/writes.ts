@@ -153,7 +153,7 @@ export const WRITE_TOOLS: Record<string, GitHubTool> = {
         // Its own action, so a rule allowing ordinary merges doesn't reach it.
         action: automation ? "github.workflow.merge" : "github.merge",
         targets: [pr(args.repo, args.number)],
-        ...(automation ? { persistence: true } : {}),
+        ...(automation && { persistence: true }),
       };
     },
     run: (box, a, signal) =>
@@ -198,7 +198,7 @@ export const WRITE_TOOLS: Record<string, GitHubTool> = {
           message: a.message,
           content: Buffer.from(a.content, "utf8").toString("base64"),
           branch: a.branch,
-          ...(a.sha === undefined ? {} : { sha: a.sha }),
+          ...(a.sha !== undefined && { sha: a.sha }),
         },
       }),
     show: async (_box, result) => ({
