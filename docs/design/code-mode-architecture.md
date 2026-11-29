@@ -11,7 +11,7 @@ An agent connected to bare `/mcp` gets one tool, `run_code`, instead of one tool
 ## The pieces
 
 ```
-agent -> run_code -> gateway/mcp/server.ts    takes a slot, makes a CodeWorker, calls runScript
+agent -> run_code -> gateway/mcp/code-mode.ts takes a slot, makes a CodeWorker, calls runScript
                              |
                              v
                       codemode/run.ts          the loop: one step at a time, each call through the pipeline
@@ -61,8 +61,8 @@ What the two share lives in one place each:
 
 ### Start
 
-1. `run_code` arrives. `server.ts` takes a slot for the agent (`SandboxSlots`). No slot means the answer is `busy`, and nothing starts.
-2. `server.ts` makes a `CodeWorker` and calls `runScript`. It also stops the worker if the HTTP request closes.
+1. `run_code` arrives. `code-mode.ts` takes a slot for the agent (`SandboxSlots`). No slot means the answer is `busy`, and nothing starts.
+2. `code-mode.ts` makes a `CodeWorker` and calls `runScript`. It also stops the worker if the HTTP request closes.
 3. `runScript` calls `worker.start(code, modules, limits, onStdout)`.
    - Bubblewrap path: a temp directory is made, the sandbox starts, and `start` is written to its stdin.
    - Helper path: the script gets a random id, the helper is started if it isn't running, and `start` is sent with that id. The helper takes a spare worker thread and makes a new spare.
@@ -123,7 +123,7 @@ The same happens when heel can't tell whether a write took effect, when a call r
 
 ### Finish
 
-The step is `done` or `failed`. `run.ts` calls `worker.stop()` and returns the status, stdout and the list of calls. `server.ts` then releases the slot.
+The step is `done` or `failed`. `run.ts` calls `worker.stop()` and returns the status, stdout and the list of calls. `code-mode.ts` then releases the slot.
 
 On the helper path, the helper discards the worker thread by itself as soon as it sends a last step, so heel's `stop()` has nothing to wait for.
 
@@ -141,8 +141,8 @@ On the bubblewrap path the same event is smaller: one sandbox dying fails one sc
 
 | Thing | Owner | When |
 | --- | --- | --- |
-| The slot | `runCode` in `server.ts` | Released in `finally`, after `worker.stop()` has settled |
-| Ending a script | `runScript` (`run.ts`) on every return path | Also `server.ts`: on hang-up, and once more in `finally` in case `runScript` threw |
+| The slot | `runCode` in `code-mode.ts` | Released in `finally`, after `worker.stop()` has settled |
+| Ending a script | `runScript` (`run.ts`) on every return path | Also `code-mode.ts`: on hang-up, and once more in `finally` in case `runScript` threw |
 | The sandbox process and its temp directory | `SandboxedCodeWorker.stop()` | Kill, wait, remove |
 | A script's worker thread in the helper | `discard()` in `host-main.ts` | When the script's last step is sent, or on `stop` |
 | heel's record of a helper script | `CodemodeHost.stop()` | Dropped once the worker is known to be gone |

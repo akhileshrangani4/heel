@@ -1,8 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { MontyWorker } from "../../src/codemode/monty.ts";
-import { MAX_HELD_PER_AGENT } from "../../src/gateway/mcp/server.ts";
-import { DEFAULT_APPROVAL_WAIT } from "../../src/gateway/mcp/wait.ts";
+import { DEFAULT_APPROVAL_WAIT, MAX_HELD_PER_AGENT } from "../../src/gateway/mcp/wait.ts";
 import { rejectRequest } from "../../src/requests/connection.ts";
 import { decideApproval, SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { newId } from "../../src/store/ids.ts";
