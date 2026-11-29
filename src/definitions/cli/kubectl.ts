@@ -52,11 +52,16 @@ export function normalizeKubectl(argv: CliArgv): CliNormalization {
     cli: cliFields(argv, kubectl),
     ...(verb !== undefined && {
       action: `kubectl.${verb}`,
-      kind: KUBECTL_READS.has(kubectl.path.join(" ")) ? ("read" as const) : ("write" as const),
+      kind: kubectlKind(kubectl.path.join(" ")),
     }),
     help: kubectl.help,
     refusals: kubectlRefusals(kubectl),
   };
+}
+
+function kubectlKind(key: string): "read" | "write" {
+  if (KUBECTL_READS.has(key)) return "read";
+  return "write";
 }
 
 function kubectlRefusals(kubectl: ParsedArgs): CliRefusal[] {

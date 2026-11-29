@@ -16,6 +16,18 @@ import {
   tool,
 } from "./tool.ts";
 
+/** Its own action, so a rule allowing ordinary merges doesn't reach it. */
+function mergeAction(automation: boolean): string {
+  if (automation) return "github.workflow.merge";
+  return "github.merge";
+}
+
+/** A workflow can run on a schedule after heel is revoked (I-70). */
+function pushAction(path: string): { action: string; persistence?: boolean } {
+  if (isWorkflowPath(path)) return { action: "github.workflow.push", persistence: true };
+  return { action: "github.push" };
+}
+
 /** GitHub's write tools: issues, comments, pull requests, merges and file commits. */
 export const WRITE_TOOLS: Record<string, GitHubTool> = {
   create_issue: tool({
@@ -150,8 +162,7 @@ export const WRITE_TOOLS: Record<string, GitHubTool> = {
       return {
         args: { ...args, sha: head.sha, base: head.base },
         repo: args.repo,
-        // Its own action, so a rule allowing ordinary merges doesn't reach it.
-        action: automation ? "github.workflow.merge" : "github.merge",
+        action: mergeAction(automation),
         targets: [pr(args.repo, args.number)],
         ...(automation && { persistence: true }),
       };
@@ -187,10 +198,7 @@ export const WRITE_TOOLS: Record<string, GitHubTool> = {
     prepare: async (_box, args) => ({
       args,
       repo: args.repo,
-      // A workflow can run on a schedule after heel is revoked (I-70).
-      ...(isWorkflowPath(args.path)
-        ? { action: "github.workflow.push", persistence: true }
-        : { action: "github.push" }),
+      ...pushAction(args.path),
     }),
     run: (box, a, signal) =>
       box.client.request("PUT", `/repos/${a.repo}/contents/${encode(a.path)}`, signal, {

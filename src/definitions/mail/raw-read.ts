@@ -26,14 +26,17 @@ export interface PlainMessage {
 
 const MAX_PARTS = 2;
 
+function cutAt(raw: Buffer, at: number, blankLength: number): { head: Buffer; body: Buffer } {
+  return { head: raw.subarray(0, at + blankLength), body: raw.subarray(at + blankLength) };
+}
+
 function splitHead(raw: Buffer): { head: Buffer; body: Buffer } | null {
   const text = raw.toString("latin1");
   const crlf = text.indexOf("\r\n\r\n");
   const lf = text.indexOf("\n\n");
-  const at = crlf !== -1 && (lf === -1 || crlf < lf) ? crlf : lf;
-  if (at === -1) return null;
-  const skip = at === crlf ? 4 : 2;
-  return { head: raw.subarray(0, at + skip), body: raw.subarray(at + skip) };
+  if (crlf !== -1 && (lf === -1 || crlf < lf)) return cutAt(raw, crlf, 4);
+  if (lf === -1) return null;
+  return cutAt(raw, lf, 2);
 }
 
 /** `type/subtype; a=b; c="d"` into its parts; null when it doesn't read plainly. */
@@ -84,6 +87,16 @@ function decodeText(body: Buffer, encoding: string | undefined, charset: string 
   }
 }
 
+function encodedWordBytes(encoding: string, data: string): Buffer {
+  if (encoding.toLowerCase() === "b") return Buffer.from(data, "base64");
+  const text = data
+    .replaceAll("_", " ")
+    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+  return Buffer.from(text, "latin1");
+}
+
 /** A Subject with RFC 2047 UTF-8 encoded words decoded; null for anything else non-ASCII. */
 function subjectText(values: readonly string[] | undefined): string | null {
   if (values === undefined || values.length === 0) return "";
@@ -98,17 +111,7 @@ function subjectText(values: readonly string[] | undefined): string | null {
         failed = true;
         return "";
       }
-      const bytes =
-        enc.toLowerCase() === "b"
-          ? Buffer.from(data, "base64")
-          : Buffer.from(
-              data
-                .replaceAll("_", " ")
-                .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) =>
-                  String.fromCharCode(Number.parseInt(hex, 16)),
-                ),
-              "latin1",
-            );
+      const bytes = encodedWordBytes(enc, data);
       try {
         return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       } catch {
@@ -132,7 +135,8 @@ function leaf(
   if (type !== "text/plain" && type !== "text/html") return null;
   const text = decodeText(body, encoding, params.get("charset"));
   if (text === null) return null;
-  return { kind: type === "text/plain" ? "text" : "html", text };
+  if (type === "text/plain") return { kind: "text", text };
+  return { kind: "html", text };
 }
 
 export function readPlainMessage(raw: Buffer): PlainMessage | null {

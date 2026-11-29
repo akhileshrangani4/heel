@@ -90,6 +90,11 @@ export const HttpSettingsSchema = z.object({
 });
 export type HttpSettings = z.output<typeof HttpSettingsSchema>;
 
+function queryAuthName(auth: HttpSettings["auth"]): string | null {
+  if (auth.type === "query") return auth.name.toLowerCase();
+  return null;
+}
+
 export function httpSettings(settings: Record<string, unknown>): HttpSettings | null {
   const parsed = HttpSettingsSchema.safeParse(settings);
   if (parsed.success) return parsed.data;
@@ -134,7 +139,7 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       const canonical = canonicalBody(agentArgs);
       if (canonical === null) return { ok: false, reason: "unsupported" };
       // The query-auth parameter is heel's: an agent's copy, in any case, is dropped.
-      const authParam = settings.auth.type === "query" ? settings.auth.name.toLowerCase() : null;
+      const authParam = queryAuthName(settings.auth);
       const query = Object.fromEntries(
         Object.entries(agentArgs.query).filter(([key]) => key.toLowerCase() !== authParam),
       );
@@ -225,15 +230,12 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       // The path is appended below the base URL's own path, each segment encoded again.
       const basePath = base.pathname.replace(/\/$/, "");
       const url = new URL(base.toString());
-      url.pathname =
-        args.path === "/"
-          ? `${basePath}/`
-          : `${basePath}/${args.path.slice(1).split("/").map(encodeURIComponent).join("/")}`;
+      url.pathname = `${basePath}/${args.path.slice(1).split("/").map(encodeURIComponent).join("/")}`;
       if (!url.pathname.startsWith(`${basePath}/`)) {
         throw new Error("the request left the account's base path");
       }
       for (const [key, value] of Object.entries(args.query)) {
-        for (const v of Array.isArray(value) ? value : [value]) url.searchParams.append(key, v);
+        for (const v of [value].flat()) url.searchParams.append(key, v);
       }
       const headers: Record<string, string> = { accept: "*/*" };
       if (args.contentType !== undefined) headers["content-type"] = args.contentType;

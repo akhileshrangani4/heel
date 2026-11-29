@@ -117,12 +117,23 @@ function refusalReason(refusals: readonly CliRefusal[]): HardDenyReason | null {
   return "unsupported";
 }
 
+/** A merge that lands automation is its own action, so a rule allowing ordinary merges doesn't reach it. */
+function callAction(mergePersistence: boolean, action: string | undefined): string | undefined {
+  if (mergePersistence) return "github.workflow.merge";
+  return action;
+}
+
 /** The work root holding `dir`, both already resolved; null when none does. */
 export function rootHolding(roots: readonly string[], dir: string): string | null {
   for (const root of roots) {
-    if (dir === root || dir.startsWith(root.endsWith(sep) ? root : `${root}${sep}`)) return root;
+    if (dir === root || dir.startsWith(asPrefix(root))) return root;
   }
   return null;
+}
+
+function asPrefix(root: string): string {
+  if (root.endsWith(sep)) return root;
+  return `${root}${sep}`;
 }
 
 async function resolved(path: string): Promise<string | null> {
@@ -158,6 +169,11 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
     const roots = deps.workRoots(agentId);
     const now = await Promise.all(roots.map((root) => resolved(root)));
     return roots.filter((root, i) => now[i] === root);
+  }
+
+  async function liveRootHolding(agentId: string, dir: string | null): Promise<string | null> {
+    if (dir === null) return null;
+    return rootHolding(await liveRoots(agentId), dir);
   }
 
   return {
@@ -202,6 +218,7 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
         if (pinned.persistence) mergePersistence = true;
       }
       const tool = [cli.command, cli.verb, cli.subcommand].filter((p) => p !== undefined).join(" ");
+      const action = callAction(mergePersistence, normalized.action);
       return {
         ok: true,
         call: {
@@ -216,12 +233,7 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
           cli,
           items: 1,
           ...(targets !== undefined && { targets }),
-          // A merge that lands automation is its own action, so a rule allowing ordinary merges doesn't reach it.
-          ...(mergePersistence
-            ? { action: "github.workflow.merge" }
-            : normalized.action === undefined
-              ? {}
-              : { action: normalized.action }),
+          ...(action !== undefined && { action }),
           ...(normalized.kind !== undefined && { kind: normalized.kind }),
           ...(normalized.repo !== undefined && { repo: normalized.repo }),
           ...((normalized.persistence === true || mergePersistence) && { persistence: true }),
@@ -242,7 +254,7 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
     async execute(call, signal): Promise<CliResult> {
       const { argv, cwd } = CliRunArgsSchema.parse(call.args);
       const dir = await resolved(cwd);
-      const workRoot = dir === null ? null : rootHolding(await liveRoots(call.agentId), dir);
+      const workRoot = await liveRootHolding(call.agentId, dir);
       if (dir === null || workRoot === null || dir !== cwd) {
         // Nothing ran; the result says so rather than leaving the outcome unknown.
         return notRun("workdir_moved", "the working directory moved after the decision");

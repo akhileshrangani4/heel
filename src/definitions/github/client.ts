@@ -73,6 +73,6 @@ export class GitHubClient {
   }
 
   get(path: string, signal: AbortSignal, query?: Record<string, string | number | undefined>) {
-    return this.request("GET", path, signal, query === undefined ? {} : { query });
+    return this.request("GET", path, signal, { ...(query !== undefined && { query }) });
   }
 }

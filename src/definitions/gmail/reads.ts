@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { mapLimit } from "../mail/map-limit.ts";
+import { messageFormat } from "./mailbox.ts";
 import {
   type MessageDetail,
   type MessageSummary,
@@ -97,7 +98,7 @@ const getThread = gmailTool({
   args: z.strictObject({ thread_id: GmailId }),
   readOnly: true,
   async prepare(mailbox, args, hiding, signal) {
-    const format = hiding.needsBody ? "full" : "metadata";
+    const format = messageFormat(hiding);
     const thread = await mailbox.client.getThread(args.thread_id, format, signal);
     const hidden = await Promise.all(
       thread.messages.map((m) => mailbox.isHidden(m, format, hiding, signal)),

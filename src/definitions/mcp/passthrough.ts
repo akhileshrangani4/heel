@@ -49,16 +49,21 @@ function argumentsOf(call: Call): Record<string, unknown> {
   return {};
 }
 
-export function mcpPassthrough(account: AccountRecord, upstream: UpstreamPool): Definition {
+function refusedMessage(account: AccountRecord): string | null {
   const settings = upstreamSettings(account.settings);
-  const refused =
-    settings?.transport === "stdio" && credentialDelivery(settings) === "refused"
-      ? deliveryRefusedMessage(account.alias, "mcp")
-      : null;
+  if (settings?.transport !== "stdio") return null;
+  if (credentialDelivery(settings) !== "refused") return null;
+  return deliveryRefusedMessage(account.alias, "mcp");
+}
+
+export function mcpPassthrough(account: AccountRecord, upstream: UpstreamPool): Definition {
+  const refused = refusedMessage(account);
   return {
     // Never started, so nothing to list; a call naming one of its tools is refused in normalize, with the fix.
-    tools: (signal) =>
-      refused === null ? upstream.listTools(account, signal) : Promise.resolve([]),
+    tools: (signal) => {
+      if (refused !== null) return Promise.resolve([]);
+      return upstream.listTools(account, signal);
+    },
 
     async normalize(base, ctx): Promise<Normalized> {
       if (refused !== null) return { ok: false, reason: "credential_delivery", detail: refused };

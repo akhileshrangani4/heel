@@ -61,6 +61,17 @@ const NOTHING_HAPPENED = new Set([
   "duplicate_channel_not_found",
 ]);
 
+function httpMethod(write: boolean): "GET" | "POST" {
+  if (write) return "POST";
+  return "GET";
+}
+
+function errorCode(body: Record<string, unknown>): string {
+  const error = body["error"];
+  if (typeof error === "string") return error;
+  return "unknown_error";
+}
+
 export class SlackClient {
   readonly #fetch: FetchFn;
   readonly #token: () => Promise<string>;
@@ -87,7 +98,7 @@ export class SlackClient {
       for (const [key, value] of Object.entries(defined)) url.searchParams.set(key, String(value));
     }
     const response = await this.#fetch(url, {
-      method: write ? "POST" : "GET",
+      method: httpMethod(write),
       headers: {
         authorization: `Bearer ${await this.#token()}`,
         ...(write && { "content-type": "application/json; charset=utf-8" }),
@@ -103,7 +114,7 @@ export class SlackClient {
     }
     const body = (await response.json()) as Record<string, unknown>;
     if (body["ok"] === true) return body;
-    const error = typeof body["error"] === "string" ? body["error"] : "unknown_error";
+    const error = errorCode(body);
     // A bad token: Slack turned it down before doing anything.
     if (KEY_REJECTED.has(error)) throw new CredentialRejectedError("Slack");
     if (!write && NOT_FOUND.has(error)) throw new NotFoundError(`${method}: ${error}`);

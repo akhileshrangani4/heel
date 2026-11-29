@@ -41,13 +41,23 @@ export function parseFlags(
       state.positionals.push(...args.slice(i));
       break;
     }
-    const step = s.startsWith("--")
-      ? parseLongArg(table, flags, s, args, i, state)
-      : parseShortArg(flags, s, args, i, state);
+    const step = parseFlagArg(table, flags, s, args, i, state);
     if (typeof step !== "number") return step;
     i = step;
   }
   return collect(command.path, state);
+}
+
+function parseFlagArg(
+  table: CommandTable,
+  flags: FlagSet,
+  s: string,
+  args: readonly string[],
+  next: number,
+  state: FlagParseState,
+): number | ParseResult {
+  if (s.startsWith("--")) return parseLongArg(table, flags, s, args, next, state);
+  return parseShortArg(flags, s, args, next, state);
 }
 
 /** Returns the index of the next unread argument, or a failure. */
@@ -64,7 +74,7 @@ function parseLongArg(
     return failure("bad_flag_syntax", `bad flag syntax: ${s}`);
   }
   const eq = body.indexOf("=");
-  const name = eq === -1 ? body : body.slice(0, eq);
+  const name = flagName(body, eq);
   const flag = flags.long.get(normalize(table, name));
   if (flag === undefined) {
     if (name === "help") {
@@ -165,7 +175,17 @@ function flagValue(occurrences: readonly Occurrence[]): CliFlagValue {
     return "false";
   }
   if (occurrences.length === 1) return last.value;
-  return occurrences.map(({ value }) => (value === true ? "" : value));
+  return occurrences.map(({ value }) => occurrenceText(value));
+}
+
+function occurrenceText(value: string | true): string {
+  if (value === true) return "";
+  return value;
+}
+
+function flagName(body: string, eq: number): string {
+  if (eq === -1) return body;
+  return body.slice(0, eq);
 }
 
 /** Go's strconv.ParseBool, which pflag uses for bool flags. */

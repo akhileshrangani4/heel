@@ -6,7 +6,7 @@ import { type ApiDeps, accountToken } from "../api-deps.ts";
 import { Address, unique } from "../mail/compose.ts";
 import { mailboxSettings } from "../sign-in.ts";
 import { listedTools, type Preparation, toolTableDefinition } from "../tool-table.ts";
-import { type CalendarEvent, GoogleCalendarClient } from "./google-client.ts";
+import { type CalendarEvent, GoogleCalendarClient, type SendUpdates } from "./google-client.ts";
 import {
   attendeeEmails,
   type CalendarBox,
@@ -108,6 +108,11 @@ const getEvent = calendarTool({
   show: async (_box, event: CalendarEvent) => shown(event),
 });
 
+function sendUpdates(notify: boolean): SendUpdates {
+  if (notify) return "all";
+  return "none";
+}
+
 interface CreateArgs {
   calendar_id: string;
   summary: string;
@@ -154,7 +159,7 @@ const createEvent = calendarTool({
         ...(args.location !== undefined && { location: args.location }),
         attendees: args.attendees.map((email) => ({ email })),
       },
-      args.notify ? "all" : "none",
+      sendUpdates(args.notify),
       signal,
     ),
   show: created,
@@ -211,7 +216,7 @@ const updateEvent = calendarTool({
       args.calendar_id,
       args.event_id,
       args.patch,
-      args.notify ? "all" : "none",
+      sendUpdates(args.notify),
       signal,
     ),
   show: created,
@@ -233,12 +238,7 @@ const deleteEvent = calendarTool({
     };
   },
   async run(box, args, signal) {
-    await box.client.deleteEvent(
-      args.calendar_id,
-      args.event_id,
-      args.notify ? "all" : "none",
-      signal,
-    );
+    await box.client.deleteEvent(args.calendar_id, args.event_id, sendUpdates(args.notify), signal);
     return { deleted: args.event_id };
   },
   show: async (_box, result: unknown) => result,

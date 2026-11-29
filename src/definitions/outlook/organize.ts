@@ -3,7 +3,7 @@ import type { Hiding } from "../../core/hide.ts";
 import { normalizeAddress } from "../../core/rules/address.ts";
 import { mapLimit } from "../mail/map-limit.ts";
 import type { Preparation } from "../tool-table.ts";
-import type { OutlookMailbox } from "./messages.ts";
+import type { Destination, OutlookMailbox } from "./messages.ts";
 import { OutlookId, type OutlookTool, outlookTool } from "./tool.ts";
 
 /**
@@ -79,13 +79,14 @@ async function prepareMove(
   const ids = [...new Set(args.message_ids)];
   const denied = await checkTargets(mailbox, ids, hiding, signal);
   if (denied !== null) return denied;
-  return {
+  const prepared = {
     // The resolved folder id, so the move goes where heel judged it would.
     args: { message_ids: ids, destination: destination.id },
-    action: destination.kind === "removal" ? "email.remove" : "email.label",
     targets: ids,
     items: ids.length,
   };
+  if (destination.kind === "removal") return { ...prepared, action: "email.remove" };
+  return { ...prepared, action: "email.label" };
 }
 
 async function runMove(mailbox: OutlookMailbox, args: MoveArgs, signal: AbortSignal) {
@@ -211,6 +212,15 @@ interface RuleArgs {
   rule: Record<string, unknown>;
 }
 
+async function moveToFolder(
+  mailbox: OutlookMailbox,
+  idOrName: string | undefined,
+  signal: AbortSignal,
+): Promise<Destination | null> {
+  if (idOrName === undefined) return null;
+  return await mailbox.destination(idOrName, signal);
+}
+
 const createRule = outlookTool({
   returns: '{"rule_id"}',
   description:
@@ -246,10 +256,7 @@ const createRule = outlookTool({
     }
     const asRecipients = (list: (string | null)[]) =>
       (list as string[]).map((address) => ({ emailAddress: { address } }));
-    const destination =
-      args.move_to_folder === undefined
-        ? null
-        : await mailbox.destination(args.move_to_folder, signal);
+    const destination = await moveToFolder(mailbox, args.move_to_folder, signal);
     if (destination?.kind === "refused") return { deny: "unsupported" };
     const actions: Record<string, unknown> = {
       ...(destination !== null && { moveToFolder: destination.id }),
@@ -273,11 +280,12 @@ const createRule = outlookTool({
     const outbound = [...forwardTo, ...redirectTo] as string[];
     // A rule is `email.filter`, whatever it does to future mail, as for
     // Gmail; one that sends mail out is `email.send` too.
+    if (outbound.length === 0) return { args: { rule }, action: "email.filter" };
     return {
       args: { rule },
-      ...(outbound.length > 0
-        ? { action: "email.send", recipients: [...new Set(outbound)], persistence: true }
-        : { action: "email.filter" }),
+      action: "email.send",
+      recipients: [...new Set(outbound)],
+      persistence: true,
     };
   },
   async run(mailbox, args, signal) {

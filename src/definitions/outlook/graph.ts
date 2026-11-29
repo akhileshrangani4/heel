@@ -25,6 +25,19 @@ export class OutlookError extends Error {
 
 export const MAILBOX_PREFIX = `${GRAPH_API_BASE}me/`;
 
+type WriteBody = { json: unknown } | { mime: string } | null;
+
+function contentTypeHeader(body: WriteBody): Record<string, string> {
+  if (body === null) return {};
+  if ("json" in body) return { "content-type": "application/json" };
+  return { "content-type": "text/plain" };
+}
+
+function writeBody(body: { json: unknown } | { mime: string }): string {
+  if ("json" in body) return JSON.stringify(body.json);
+  return body.mime;
+}
+
 export class Graph {
   readonly #fetch: FetchFn;
   readonly #token: () => Promise<string>;
@@ -65,19 +78,13 @@ export class Graph {
   async write(
     method: "POST" | "PATCH" | "DELETE",
     path: string,
-    body: { json: unknown } | { mime: string } | null,
+    body: WriteBody,
     signal: AbortSignal,
   ): Promise<unknown> {
-    const contentType =
-      body === null
-        ? {}
-        : "json" in body
-          ? { "content-type": "application/json" }
-          : { "content-type": "text/plain" };
     const response = await this.#fetch(new URL(path, MAILBOX_PREFIX), {
       method,
-      headers: await this.#headers(contentType),
-      ...(body !== null && { body: "json" in body ? JSON.stringify(body.json) : body.mime }),
+      headers: await this.#headers(contentTypeHeader(body)),
+      ...(body !== null && { body: writeBody(body) }),
       signal,
     });
     await throwIfWriteFailed(response, "Graph");

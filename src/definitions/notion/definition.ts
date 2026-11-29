@@ -111,10 +111,15 @@ async function pageWithParent(box: Box, pageId: string, signal: AbortSignal) {
   return { page, parent: await parentOf(box, page["parent"] as Parent | undefined, signal) };
 }
 
-const plainText = (rich: unknown) =>
-  Array.isArray(rich)
-    ? rich.map((r) => (r as { plain_text?: unknown }).plain_text ?? "").join("")
-    : "";
+function plainText(rich: unknown): string {
+  if (!Array.isArray(rich)) return "";
+  return rich.map((r) => (r as { plain_text?: unknown }).plain_text ?? "").join("");
+}
+
+function rows(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value as Record<string, unknown>[];
+}
 
 function titleOf(page: Record<string, unknown>): string {
   const props = (page["properties"] ?? {}) as Record<string, { type?: unknown; title?: unknown }>;
@@ -154,9 +159,7 @@ const TOOLS: Record<string, NotionTool> = {
         ...(a.start_cursor !== undefined && { start_cursor: a.start_cursor }),
       }),
     show: async (_box, body: Record<string, unknown>) => ({
-      pages: Array.isArray(body["results"])
-        ? (body["results"] as Record<string, unknown>[]).map(shownPage)
-        : [],
+      pages: rows(body["results"]).map(shownPage),
       next_cursor: body["next_cursor"] ?? null,
     }),
   }),
@@ -189,13 +192,11 @@ const TOOLS: Record<string, NotionTool> = {
         start_cursor: a.start_cursor,
       }),
     show: async (_box, body: Record<string, unknown>) => ({
-      blocks: Array.isArray(body["results"])
-        ? (body["results"] as Record<string, unknown>[]).map((b) => {
-            const type = String(b["type"] ?? "");
-            const content = (b[type] ?? {}) as { rich_text?: unknown };
-            return { id: b["id"], type, text: plainText(content.rich_text) };
-          })
-        : [],
+      blocks: rows(body["results"]).map((b) => {
+        const type = String(b["type"] ?? "");
+        const content = (b[type] ?? {}) as { rich_text?: unknown };
+        return { id: b["id"], type, text: plainText(content.rich_text) };
+      }),
       next_cursor: body["next_cursor"] ?? null,
     }),
   }),

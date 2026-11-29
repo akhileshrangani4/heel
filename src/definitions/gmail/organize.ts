@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { normalizeAddress } from "../../core/rules/address.ts";
 import { mapLimit } from "../mail/map-limit.ts";
-import type { Mailbox } from "./mailbox.ts";
+import { type Mailbox, messageFormat } from "./mailbox.ts";
 import type { FilterAction, FilterCriteria, GmailFilter } from "./schemas.ts";
 import { GmailId, type GmailTool, gmailTool, type Preparation } from "./tool.ts";
 
@@ -82,12 +82,11 @@ async function prepareChange(
   const ids = [...new Set(change.message_ids)];
   const denied = await checkTargets(mailbox, ids, hiding, signal);
   if (denied !== null) return denied;
-  return {
-    args: { ...change, message_ids: ids },
-    action: removes(change.add_label_ids, change.remove_label_ids) ? "email.remove" : "email.label",
-    targets: ids,
-    items: ids.length,
-  };
+  const prepared = { args: { ...change, message_ids: ids }, targets: ids, items: ids.length };
+  if (removes(change.add_label_ids, change.remove_label_ids)) {
+    return { ...prepared, action: "email.remove" };
+  }
+  return { ...prepared, action: "email.label" };
 }
 
 async function runChange(mailbox: Mailbox, change: LabelChange, signal: AbortSignal) {
@@ -153,7 +152,7 @@ const trashThread = gmailTool({
   args: z.strictObject({ thread_id: GmailId }),
   readOnly: false,
   async prepare(mailbox, args, hiding, signal) {
-    const format = hiding.needsBody ? "full" : "metadata";
+    const format = messageFormat(hiding);
     const thread = await mailbox.client.getThread(args.thread_id, format, signal);
     const hidden = await Promise.all(
       thread.messages.map((m) => mailbox.isHidden(m, format, hiding, signal)),
@@ -223,6 +222,11 @@ const listFilters = gmailTool({
   }),
 });
 
+function forwardAddress(forwardTo: string | undefined): string | null {
+  if (forwardTo === undefined) return null;
+  return normalizeAddress(forwardTo);
+}
+
 interface FilterArgs {
   criteria: FilterCriteria;
   action: FilterAction;
@@ -256,7 +260,7 @@ const createFilter = gmailTool({
     const remove = args.remove_labels.map((name) => byName.get(name));
     if ([...add, ...remove].some((id) => id === undefined)) return { deny: "unsupported" };
     if (add.some((id) => id === "SENT" || id === "DRAFT")) return { deny: "unsupported" };
-    const forward = args.forward_to === undefined ? null : normalizeAddress(args.forward_to);
+    const forward = forwardAddress(args.forward_to);
     if (args.forward_to !== undefined && forward === null) return { deny: "unsupported" };
     const criteria: FilterCriteria = {
       ...(args.criteria.from !== undefined && { from: args.criteria.from }),
@@ -273,12 +277,9 @@ const createFilter = gmailTool({
       ...(forward !== null && { forward }),
     };
     if (Object.keys(action).length === 0) return { deny: "unsupported" };
-    return {
-      args: { criteria, action },
-      ...(forward === null
-        ? { action: "email.filter" }
-        : { action: "email.send", recipients: [forward], persistence: true }),
-    };
+    const prepared = { criteria, action };
+    if (forward === null) return { args: prepared, action: "email.filter" };
+    return { args: prepared, action: "email.send", recipients: [forward], persistence: true };
   },
   async run(mailbox, args, signal) {
     const filter = await mailbox.client.createFilter(args.criteria, args.action, signal);

@@ -81,10 +81,11 @@ export interface UpstreamOAuthDeps {
 
 function httpUpstream(db: HeelDb, accountId: string): HttpUpstream {
   const settings = accountSettings(db, accountId);
-  const upstream = settings === null ? null : upstreamSettings(settings);
-  if (upstream === null || upstream.transport !== "http")
-    throw new Error(`account ${accountId} isn't a remote MCP server`);
-  return upstream;
+  if (settings !== null) {
+    const upstream = upstreamSettings(settings);
+    if (upstream !== null && upstream.transport === "http") return upstream;
+  }
+  throw new Error(`account ${accountId} isn't a remote MCP server`);
 }
 
 /**

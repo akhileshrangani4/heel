@@ -77,19 +77,21 @@ export async function checkSender(
   return { deny: "sender_not_allowed" };
 }
 
+function messageIdOf(original: GmailMessage): string | null {
+  const messageId = header(original, "Message-ID")?.trim() ?? null;
+  if (messageId === null || !MESSAGE_ID.test(messageId)) return null;
+  return messageId;
+}
+
 /** The threading headers for a message that answers `original` (RFC 5322 §3.6.4). */
 function threading(original: GmailMessage) {
-  const messageId = header(original, "Message-ID")?.trim() ?? null;
-  const valid = messageId !== null && MESSAGE_ID.test(messageId) ? messageId : null;
+  const valid = messageIdOf(original);
   const references = (header(original, "References") ?? "")
     .split(/\s+/)
     .filter((r) => MESSAGE_ID.test(r));
-  return {
-    message_id: original.id,
-    thread_id: original.threadId,
-    ...(valid !== null && { in_reply_to: valid }),
-    references: valid === null ? references : [...references, valid],
-  };
+  const thread = { message_id: original.id, thread_id: original.threadId };
+  if (valid === null) return { ...thread, references };
+  return { ...thread, in_reply_to: valid, references: [...references, valid] };
 }
 
 async function sendComposed(
@@ -132,12 +134,39 @@ function derived(message: GmailMessage, name: string): string[] | null {
   return strictAddressList(value);
 }
 
+function replyDescription(all: boolean): string {
+  if (all) {
+    return "Reply to everyone on a message: its sender (or Reply-To) and its To and Cc, minus your own addresses.";
+  }
+  return "Reply to a message's sender, or its Reply-To when set. Replying to your own sent message goes to its To.";
+}
+
+function replyDestination(
+  sentByUs: boolean,
+  lines: { sender: string[]; replyTo: string[]; origTo: string[] },
+): string[] {
+  if (sentByUs) return lines.origTo;
+  if (lines.replyTo.length > 0) return lines.replyTo;
+  return lines.sender;
+}
+
+function replyRecipients(
+  all: boolean,
+  to: string[],
+  lines: { origTo: string[]; origCc: string[] },
+  own: ReadonlySet<string>,
+): { to: string[]; cc: string[] } {
+  if (!all) return { to: unique(to), cc: [] };
+  return {
+    to: unique([...to, ...lines.origTo]).filter((a) => !own.has(a)),
+    cc: unique(lines.origCc).filter((a) => !own.has(a)),
+  };
+}
+
 function replyTool(all: boolean) {
   return gmailTool({
     returns: '{"id", "thread_id"}',
-    description: all
-      ? "Reply to everyone on a message: its sender (or Reply-To) and its To and Cc, minus your own addresses."
-      : "Reply to a message's sender, or its Reply-To when set. Replying to your own sent message goes to its To.",
+    description: replyDescription(all),
     args: z.strictObject({ message_id: GmailId, from: Address, body: Body, html: Body.optional() }),
     readOnly: false,
     async prepare(mailbox, args, hiding, signal): Promise<Preparation<ThreadedArgs>> {
@@ -155,13 +184,8 @@ function replyTool(all: boolean) {
       }
       // Answering a message the mailbox sent goes back to whom it was sent,
       // as mail clients do; anything else goes to Reply-To, or else From.
-      const to = sentByMailbox(message) ? origTo : replyTo.length > 0 ? replyTo : sender;
-      const everyone = all
-        ? {
-            to: unique([...to, ...origTo]).filter((a) => !own.has(a)),
-            cc: unique(origCc).filter((a) => !own.has(a)),
-          }
-        : { to: unique(to), cc: [] };
+      const to = replyDestination(sentByMailbox(message), { sender, replyTo, origTo });
+      const everyone = replyRecipients(all, to, { origTo, origCc }, own);
       // Someone on both lines gets the message once, on To.
       const cc = everyone.cc.filter((a) => !everyone.to.includes(a));
       if (everyone.to.length === 0 && cc.length === 0) return { deny: "unsupported" };

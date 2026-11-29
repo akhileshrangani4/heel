@@ -120,6 +120,13 @@ export const CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.cal
 
 const PrimarySchema = z.object({ id: z.string().min(1) });
 
+async function primaryId(response: Response): Promise<string | null> {
+  if (!response.ok) return null;
+  const body = PrimarySchema.safeParse(await response.json());
+  if (!body.success) return null;
+  return body.data.id.toLowerCase();
+}
+
 /** The primary calendar's id (calendarList.get "primary"), read rather than assumed. */
 export async function primaryCalendar(
   fetch: FetchFn,
@@ -132,9 +139,9 @@ export async function primaryCalendar(
     headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
     signal,
   });
-  const body = response.ok ? PrimarySchema.safeParse(await response.json()) : null;
-  if (!body?.success) throw new SignInError("heel couldn't read the primary calendar.");
-  return body.data.id.toLowerCase();
+  const id = await primaryId(response);
+  if (id === null) throw new SignInError("heel couldn't read the primary calendar.");
+  return id;
 }
 
 export const CALENDAR_PROFILE: GoogleProfile = {

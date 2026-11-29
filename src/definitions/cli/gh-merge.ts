@@ -48,14 +48,12 @@ export async function pinMerge(
     // Merging lands its files on the base branch: a workflow among them is persistence (I-70).
     persistence = (await api.pullFiles(repo, pull.number, signal)).some(isWorkflowPath);
   } catch (error) {
-    return {
-      ok: false,
-      reason: error instanceof NotFoundError ? "not_available" : "lookup_unavailable",
-    };
+    return { ok: false, reason: lookupReason(error) };
   }
   const given = normalized.cli.flags["match-head-commit"];
   if (given !== undefined && given !== sha) return { ok: false, reason: "unsupported" };
-  const pinned = given === undefined ? [...argv, "--match-head-commit", sha] : [...argv];
+  const pinned = [...argv];
+  if (given === undefined) pinned.push("--match-head-commit", sha);
   return {
     ok: true,
     cli: {
@@ -87,4 +85,9 @@ export async function mergeChecksPass(
   const { base } = await api.pullHead(call.repo, number, signal);
   if (await api.checksPass(call.repo, sha, base, signal)) return "pass";
   return "fail";
+}
+
+function lookupReason(error: unknown): HardDenyReason {
+  if (error instanceof NotFoundError) return "not_available";
+  return "lookup_unavailable";
 }

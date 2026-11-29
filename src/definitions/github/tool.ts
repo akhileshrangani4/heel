@@ -56,6 +56,16 @@ export const read = (repo: string, targets?: string[]) => ({
 export const pr = (repo: string, number: number) => `${repo}#${number}`;
 export const encode = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
+function labelNames(raw: unknown): unknown[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as { name?: unknown }[]).map((l) => l.name);
+}
+
+function countOf(raw: unknown): number | null {
+  if (typeof raw === "number") return raw;
+  return null;
+}
+
 /** An issue or pull request as the agent reads it. */
 export function shownIssue(raw: unknown) {
   const i = raw as Record<string, unknown>;
@@ -65,14 +75,12 @@ export function shownIssue(raw: unknown) {
     state: i["state"],
     body: i["body"] ?? null,
     author: (i["user"] as { login?: unknown } | null)?.login ?? null,
-    labels: Array.isArray(i["labels"])
-      ? (i["labels"] as { name?: unknown }[]).map((l) => l.name)
-      : [],
+    labels: labelNames(i["labels"]),
     url: i["html_url"] ?? null,
     created_at: i["created_at"] ?? null,
     updated_at: i["updated_at"] ?? null,
     closed_at: i["closed_at"] ?? null,
-    comments: typeof i["comments"] === "number" ? i["comments"] : null,
+    comments: countOf(i["comments"]),
     ...(i["head"] !== undefined && {
       head: (i["head"] as { ref?: unknown; sha?: unknown }).ref ?? null,
       head_sha: (i["head"] as { sha?: unknown }).sha ?? null,
@@ -87,5 +95,8 @@ export const ISSUE =
   '{"number", "title", "state", "body", "author", "labels", "url", "created_at", "updated_at", "closed_at", "comments"}';
 export const PULL =
   '{"number", "title", "state", "body", "author", "labels", "url", "created_at", "updated_at", "closed_at", "comments", "head", "head_sha", "base", "draft", "merged"}';
-export const shownList = (raw: unknown) => (Array.isArray(raw) ? raw.map(shownIssue) : []);
+export function shownList(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(shownIssue);
+}
 export const passThrough = async (_box: Box, result: unknown) => result;

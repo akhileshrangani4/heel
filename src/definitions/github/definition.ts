@@ -60,10 +60,12 @@ const github_api = tool({
     body: z.unknown().optional(),
   }),
   readOnly: false,
-  prepare: async (_box, args) =>
-    rawPathProblem(args.method, args.path, args.query, args.body)
-      ? { deny: "unsupported" }
-      : { args, action: "github.api", persistence: true },
+  prepare: async (_box, args) => {
+    if (rawPathProblem(args.method, args.path, args.query, args.body)) {
+      return { deny: "unsupported" };
+    }
+    return { args, action: "github.api", persistence: true };
+  },
   run: (box, a, signal) =>
     box.client.request(a.method, a.path, signal, {
       query: a.query,

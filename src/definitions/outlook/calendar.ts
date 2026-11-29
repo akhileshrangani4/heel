@@ -62,6 +62,11 @@ function attendeeEmails(event: GraphEvent): string[] {
 const graphAttendees = (emails: readonly string[]) =>
   emails.map((address) => ({ emailAddress: { address }, type: "required" }));
 
+function namedCalendar(calendarId: string): string | null {
+  if (calendarId === DEFAULT) return null;
+  return calendarId;
+}
+
 function calendarFact(box: OutlookMailbox, calendarId: string): string {
   if (calendarId === DEFAULT) return box.address;
   return calendarId;
@@ -123,18 +128,20 @@ const listEvents = outlookTool({
     }
     return { args, action: "calendar.read", calendar: calendarFact(box, args.calendar_id) };
   },
-  run: (box, args, signal) =>
-    box.client.calendarView(
-      args.page_token !== undefined
-        ? { nextLink: args.page_token }
-        : {
-            calendarId: args.calendar_id === DEFAULT ? null : args.calendar_id,
-            start: args.start,
-            end: args.end,
-            top: args.max_results,
-          },
+  run(box, args, signal) {
+    if (args.page_token !== undefined) {
+      return box.client.calendarView({ nextLink: args.page_token }, signal);
+    }
+    return box.client.calendarView(
+      {
+        calendarId: namedCalendar(args.calendar_id),
+        start: args.start,
+        end: args.end,
+        top: args.max_results,
+      },
       signal,
-    ),
+    );
+  },
   show: async (_box, page: { events: GraphEvent[]; nextLink: string | undefined }) => ({
     events: page.events.map(shown),
     ...(page.nextLink !== undefined && { next_page_token: page.nextLink }),
@@ -192,11 +199,7 @@ const createEvent = outlookTool({
     };
   },
   run: (box, args, signal) =>
-    box.client.createEvent(
-      args.calendar_id === DEFAULT ? null : args.calendar_id,
-      args.event,
-      signal,
-    ),
+    box.client.createEvent(namedCalendar(args.calendar_id), args.event, signal),
   show: async (_box, event: GraphEvent) => shown(event),
 });
 

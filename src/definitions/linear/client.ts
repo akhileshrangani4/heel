@@ -41,7 +41,7 @@ export class LinearClient {
     const response = await this.#fetch(new URL(LINEAR_API), {
       method: "POST",
       headers: {
-        authorization: token.startsWith("lin_api_") ? token : `Bearer ${token}`,
+        authorization: authorization(token),
         "content-type": "application/json",
       },
       body: JSON.stringify({ query, variables }),
@@ -65,9 +65,7 @@ export class LinearClient {
       data?: Record<string, unknown> | null;
       errors?: unknown;
     };
-    const errors = Array.isArray(body.errors)
-      ? (body.errors as { message?: unknown }[]).map((e) => String(e.message ?? "error"))
-      : [];
+    const errors = errorMessages(body.errors);
     const data = body.data ?? null;
     if (errors.length === 0 && data !== null) return data;
     if (!write && errors.some((m) => /not found/i.test(m)))
@@ -78,6 +76,16 @@ export class LinearClient {
     }
     throw new Error(`Linear answered with errors: ${errors.join("; ")}`);
   }
+}
+
+function authorization(token: string): string {
+  if (token.startsWith("lin_api_")) return token;
+  return `Bearer ${token}`;
+}
+
+function errorMessages(errors: unknown): string[] {
+  if (!Array.isArray(errors)) return [];
+  return (errors as { message?: unknown }[]).map((e) => String(e.message ?? "error"));
 }
 
 /** Pure: whether Linear's GraphQL errors say the key wasn't accepted. */

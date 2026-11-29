@@ -101,6 +101,13 @@ const MeSchema = z.object({
   userPrincipalName: z.string().nullable().optional(),
 });
 
+async function readAddress(response: Response): Promise<string | null | undefined> {
+  if (!response.ok) return null;
+  const body = MeSchema.safeParse(await response.json());
+  if (!body.success) return null;
+  return body.data.mail ?? body.data.userPrincipalName;
+}
+
 /**
  * The mailbox a token belongs to: `mail`, the user's SMTP address. Only
  * when that is empty, `userPrincipalName`, which matches it by convention.
@@ -114,8 +121,7 @@ export async function outlookMailbox(
     headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
     signal,
   });
-  const body = response.ok ? MeSchema.safeParse(await response.json()) : null;
-  const address = body?.success ? (body.data.mail ?? body.data.userPrincipalName) : null;
+  const address = await readAddress(response);
   if (address === null || address === undefined || address === "") {
     throw new SignInError("heel couldn't read the mailbox's address.");
   }

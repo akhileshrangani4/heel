@@ -97,8 +97,13 @@ export function kubeconfigServers(kubeconfig: string): string[] | null {
     if (typeof server !== "string" || !URL.canParse(server)) return null;
     const url = new URL(server);
     if (url.protocol !== "https:") return null;
-    hosts.push(`${url.hostname}:${url.port === "" ? "443" : url.port}`);
+    hosts.push(`${url.hostname}:${serverPort(url)}`);
   }
   if (hosts.length === 0) return null;
   return hosts;
+}
+
+function serverPort(url: URL): string {
+  if (url.port === "") return "443";
+  return url.port;
 }

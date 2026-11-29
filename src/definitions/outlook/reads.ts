@@ -75,11 +75,10 @@ const search = outlookTool({
     if (nextLink === null) return { deny: "unsupported" as const };
     return { args: { nextLink } };
   },
-  run: (mailbox, args: { query: string; top: number } | { nextLink: string }, signal) =>
-    mailbox.client.listMessages(
-      "nextLink" in args ? { nextLink: args.nextLink } : { search: args.query, top: args.top },
-      signal,
-    ),
+  run(mailbox, args: { query: string; top: number } | { nextLink: string }, signal) {
+    if ("nextLink" in args) return mailbox.client.listMessages({ nextLink: args.nextLink }, signal);
+    return mailbox.client.listMessages({ search: args.query, top: args.top }, signal);
+  },
   async show(mailbox, page, hiding, signal): Promise<SearchResult> {
     const hidden = await mapLimit(page.messages, READ_CONCURRENCY, (m) =>
       mailbox.isHidden(m, hiding, signal),

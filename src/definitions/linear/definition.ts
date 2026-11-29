@@ -54,6 +54,11 @@ const Title = z.string().min(1).max(255);
 const Markdown = z.string().max(100_000);
 const Priority = z.number().int().min(0).max(4);
 
+function nextCursor(pageInfo: { endCursor?: unknown; hasNextPage?: unknown } | undefined): unknown {
+  if (pageInfo?.hasNextPage !== true) return null;
+  return pageInfo.endCursor ?? null;
+}
+
 const TOOLS: Record<string, LinearTool> = {
   list_issues: tool({
     returns:
@@ -81,7 +86,7 @@ const TOOLS: Record<string, LinearTool> = {
       };
       return {
         issues: (issues?.nodes ?? []).map(shownIssue),
-        next: issues?.pageInfo?.hasNextPage === true ? (issues.pageInfo.endCursor ?? null) : null,
+        next: nextCursor(issues?.pageInfo),
       };
     },
   }),

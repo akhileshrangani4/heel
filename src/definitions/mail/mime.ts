@@ -75,13 +75,18 @@ export async function composeRaw(message: Outgoing): Promise<string> {
   return bytes.toString("base64url");
 }
 
+function headerAddresses(values: readonly string[]): string[] | null {
+  if (values.length === 0) return [];
+  return strictAddressList(values[0] ?? "");
+}
+
 function verifyEnvelope(bytes: Buffer, message: Outgoing): void {
   const headers = rawHeaders(bytes);
   if (headers === null) throw new ComposeMismatchError("the composed message has no headers");
   const same = (name: string, expected: readonly string[]) => {
     const values = headers.get(name) ?? [];
     if (values.length > 1) return false;
-    const read = values.length === 0 ? [] : strictAddressList(values[0] ?? "");
+    const read = headerAddresses(values);
     return read !== null && read.join(",") === expected.join(",");
   };
   if (!same("from", [message.from]) || !same("to", message.to) || !same("cc", message.cc)) {
@@ -100,7 +105,7 @@ function verifyEnvelope(bytes: Buffer, message: Outgoing): void {
 export function withoutBcc(raw: Buffer): Buffer {
   const text = raw.toString("latin1");
   const match = /\r\n\r\n|\n\n|\r\r/.exec(text);
-  const end = match === null ? text.length : match.index;
+  const end = match?.index ?? text.length;
   const kept: string[] = [];
   let skipping = false;
   for (const line of text.slice(0, end).split(/\r\n|\n|\r/)) {
@@ -114,6 +119,19 @@ export function withoutBcc(raw: Buffer): Buffer {
   return Buffer.from(`${kept.join("\r\n")}${text.slice(end)}`, "latin1");
 }
 
+type Eol = "\r\n" | "\n";
+
+function lineEnding(text: string): Eol {
+  if (text.includes("\r\n")) return "\r\n";
+  return "\n";
+}
+
+/** A line ending that isn't the block's own style, which would read two ways. */
+const STRAY_ENDING: Record<Eol, RegExp> = {
+  "\r\n": /\r(?!\n)|(?<!\r)\n/,
+  "\n": /\r/,
+};
+
 /**
  * The top-level headers of a raw message, unfolded, keyed by lower-case
  * name; a repeated header keeps every value. Null when the header block
@@ -122,14 +140,13 @@ export function withoutBcc(raw: Buffer): Buffer {
  */
 export function rawHeaders(raw: Buffer): Map<string, string[]> | null {
   const text = raw.toString("latin1");
-  const crlf = text.indexOf("\r\n") !== -1;
   // One line-ending style throughout the headers and their terminator, so
   // heel and the provider end the header block in the same place.
-  const terminator = crlf ? "\r\n\r\n" : "\n\n";
-  const end = text.indexOf(terminator);
+  const eol = lineEnding(text);
+  const end = text.indexOf(eol + eol);
   if (end <= 0) return null;
   const block = text.slice(0, end);
-  if (crlf ? /\r(?!\n)|(?<!\r)\n/.test(block) : /\r/.test(block)) return null;
+  if (STRAY_ENDING[eol].test(block)) return null;
   const headers = new Map<string, string[]>();
   let current: { name: string; value: string } | null = null;
   const flush = () => {
@@ -138,7 +155,7 @@ export function rawHeaders(raw: Buffer): Map<string, string[]> | null {
     list.push(current.value.trim());
     headers.set(current.name, list);
   };
-  for (const line of block.split(crlf ? "\r\n" : "\n")) {
+  for (const line of block.split(eol)) {
     if (/^[ \t]/.test(line)) {
       if (current === null) return null;
       current.value += ` ${line.trim()}`;
@@ -161,6 +178,15 @@ const NAMED =
 
 const ENCODED_WORD = /=\?([^?\s]+)\?([bBqQ])\?([^?\s]*)\?=/g;
 
+function decodedWord(encoding: string, data: string): string {
+  if (encoding.toLowerCase() === "b") return Buffer.from(data, "base64").toString("latin1");
+  return data
+    .replaceAll("_", " ")
+    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+}
+
 /**
  * Whether decoding an RFC 2047 encoded word in a display name could yield
  * address syntax (`<`, `>`, `@`, `,`, `;`, `:`, `"`), as a decoding parser
@@ -170,14 +196,7 @@ function encodedWordHidesAddress(part: string): boolean {
   for (const [, , encoding, data] of part.matchAll(ENCODED_WORD)) {
     let decoded: string;
     try {
-      decoded =
-        encoding?.toLowerCase() === "b"
-          ? Buffer.from(data ?? "", "base64").toString("latin1")
-          : (data ?? "")
-              .replaceAll("_", " ")
-              .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) =>
-                String.fromCharCode(Number.parseInt(hex, 16)),
-              );
+      decoded = decodedWord(encoding ?? "", data ?? "");
     } catch {
       return true;
     }
@@ -199,7 +218,8 @@ export function strictAddressList(value: string): string[] | null {
   for (const part of parts) {
     if (encodedWordHidesAddress(part)) return null;
     const spec = BARE.exec(part)?.[1] ?? NAMED.exec(part)?.[1];
-    const address = spec === undefined ? null : normalizeAddress(spec);
+    if (spec === undefined) return null;
+    const address = normalizeAddress(spec);
     if (address === null || !isPlainAddress(address)) return null;
     addresses.push(address);
   }
@@ -224,8 +244,7 @@ export function draftEnvelope(raw: Buffer) {
     if (values.length > 1) return null;
     // Bytes outside ASCII would be read as latin1 here and as UTF-8 elsewhere.
     if (values.some((value) => [...value].some((c) => c.charCodeAt(0) > 0x7f))) return null;
-    if (values.length === 0) return [];
-    return strictAddressList(values[0] ?? "");
+    return headerAddresses(values);
   };
   const from = single("from");
   const to = single("to");

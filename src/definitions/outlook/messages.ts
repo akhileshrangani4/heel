@@ -62,10 +62,10 @@ export function messageBody(message: OutlookMessage): OutlookBody {
   if (content.trim() === "" && message.hasAttachments) {
     return { body: "", bodyFormat: "text", unreadable: "unparseable" };
   }
-  return {
-    body: content,
-    bodyFormat: message.body?.contentType.toLowerCase() === "html" ? "html" : "text",
-  };
+  if (message.body?.contentType.toLowerCase() === "html") {
+    return { body: content, bodyFormat: "html" };
+  }
+  return { body: content, bodyFormat: "text" };
 }
 
 /** Folders a move into takes mail out of view (`email.remove`). */

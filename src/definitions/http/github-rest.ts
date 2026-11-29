@@ -8,6 +8,11 @@ function bodyWith(json: unknown, allowed: readonly string[]): Record<string, unk
   return null;
 }
 
+function mergeBody(json: unknown): Record<string, unknown> | null {
+  if (json === undefined) return {};
+  return bodyWith(json, ["merge_method", "commit_title", "commit_message", "sha"]);
+}
+
 const REPO = "/repos/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})";
 const N = "([1-9][0-9]{0,9})";
 const without = <T extends Record<string, unknown>>(o: T) =>
@@ -84,10 +89,7 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     path: new RegExp(`^${REPO}/pulls/${N}/merge$`),
     query: [],
     build: (m, _q, json) => {
-      const b =
-        json === undefined
-          ? {}
-          : bodyWith(json, ["merge_method", "commit_title", "commit_message", "sha"]);
+      const b = mergeBody(json);
       if (b === null) return null;
       return {
         tool: "merge_pull_request",

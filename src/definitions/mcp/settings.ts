@@ -122,8 +122,10 @@ export async function stdioSandboxSpec(
     readOnlyPaths: upstream.mounts,
     limits: { wallTimeMs: MAX_WALL_TIME_MS, maxOutputBytes: Number.MAX_SAFE_INTEGER },
   } as const;
-  const network = (): SandboxNetwork =>
-    upstream.egress.length === 0 ? { kind: "none" } : { kind: "egress", allow: upstream.egress };
+  const network = (): SandboxNetwork => {
+    if (upstream.egress.length === 0) return { kind: "none" };
+    return { kind: "egress", allow: upstream.egress };
+  };
   const env = upstream.credentialEnv;
   if (env === null || options.credential === null) return { ...base, network: network() };
   const delivery = credentialDelivery(upstream);
