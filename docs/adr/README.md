@@ -18,3 +18,4 @@ Decisions made before this folder existed are in the project's decision log, kep
 | [0005](0005-the-300-line-limit-covers-the-whole-repo.md) | The 300-line limit covers the whole repo |
 | [0006](0006-no-ternaries-anywhere-and-how-optional-keys-are-written.md) | No ternaries anywhere, and how optional keys are written |
 | [0007](0007-the-result-shape.md) | A result is `{ ok: true, ...fields }` or `{ ok: false, code, message }` |
+| [0008](0008-http-response-bodies-keep-their-shape.md) | HTTP response bodies keep their shape |
