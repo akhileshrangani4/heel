@@ -67,5 +67,5 @@ Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:bro
 ## PRs
 
 - One change per PR. PRs are squash-merged, and the title becomes a conventional commit that release-please reads (`feat:`, `fix:`, `docs:` and so on). See CONTRIBUTING.md.
-- A roadmap item changes `docs/site/app/(home)/roadmap/page.tsx` (`started` or `shipped`) in the same PR.
+- A roadmap item changes `docs/site/lib/roadmap.ts` (`started` or `shipped`) in the same PR.
 - Never merge the release PR, `chore(main): release <version>`. Merging it publishes to npm.

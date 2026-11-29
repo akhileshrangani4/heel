@@ -28,7 +28,7 @@ import { cliPipeline } from "../../test/helpers/cli-pipeline.ts";
 import { headerOf, httpsUpstream } from "../../test/helpers/https-upstream.ts";
 import { leakedForms } from "../../test/helpers/token-forms.ts";
 
-const FAKE_CLI = fileURLToPath(new URL("./fake-cli.ts", import.meta.url));
+const FAKE_CLI = fileURLToPath(new URL("./credential-hunt-cli.ts", import.meta.url));
 /** 40 random characters, so a match anywhere can't be chance. */
 const TOKEN = randomBytes(30).toString("base64url");
 

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  classifyProbe,
-  flagKind,
   GH_REPO_FLAG_ROOTS,
   missingInheritedFlags,
   missingRepoFlags,
+} from "../../scripts/lib/cli-table-checks.ts";
+import {
+  classifyProbe,
+  flagKind,
   parseGhHelpFlags,
   parseGhReference,
   withHelpFlags,

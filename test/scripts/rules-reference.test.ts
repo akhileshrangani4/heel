@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   factProblems,
   renderServiceTables,
-  SERVICES,
   withGenerated,
 } from "../../scripts/lib/rules-reference.ts";
+import { SERVICES } from "../../scripts/lib/rules-reference-facts.ts";
 import { actionsFor } from "../../src/drafting/draft.ts";
 import { BUILT_IN_PROVIDERS } from "../../src/vault/providers.ts";
 
