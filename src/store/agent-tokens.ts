@@ -68,7 +68,10 @@ export function findTokenByHash(db: HeelDb, tokenHash: string) {
     .get();
 }
 
-/** When a token, its agent and the agent's owner were revoked or disabled, and when the token expires. */
+/**
+ * When a token, its agent and the agent's owner were revoked or disabled,
+ * and when the token expires.
+ */
 export function tokenRevocations(db: HeelDb, tokenId: string) {
   return db
     .select({

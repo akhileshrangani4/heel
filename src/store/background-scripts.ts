@@ -23,7 +23,7 @@ export function insertBackgroundScript(
     .run();
 }
 
-/** Marks every script still running as ended: an earlier process ran them and they can't be restored. */
+/** Marks every script still running as ended: an earlier process ran them, so they can't resume. */
 export function endRunningScripts(db: HeelDb, now: Date, expiresAt: Date): void {
   db.update(backgroundScripts)
     .set({ status: "ended", updatedAt: now, expiresAt })

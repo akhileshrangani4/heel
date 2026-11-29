@@ -44,7 +44,10 @@ export function requireLiveAgent(db: HeelQuery, orgId: string, name: string): Ag
 /** A token for an agent the same call creates or picks out by name. */
 export type AgentToken = Omit<NewAgentToken, "orgId" | "agentId">;
 
-/** Adds an agent with its first token and returns its id. A name already used, even by a revoked agent, is refused. */
+/**
+ * Adds an agent with its first token and returns its id. A name already
+ * used, even by a revoked agent, is refused.
+ */
 export function createAgent(
   db: HeelDb,
   agent: { orgId: string; ownerId: string; name: string },
@@ -182,7 +185,7 @@ export function checkWorkRootsFree(
   return agent.id;
 }
 
-/** Stores the directories a live agent's `heel run` may use, checked as `checkWorkRootsFree` does. */
+/** Stores the directories a live agent's `heel run` may use, once `checkWorkRootsFree` passes. */
 export function saveWorkRoots(db: HeelDb, orgId: string, name: string, workRoots: string[]): void {
   db.transaction((tx) => {
     const agentId = checkWorkRootsFree(tx, orgId, name, workRoots);

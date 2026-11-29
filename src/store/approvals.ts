@@ -187,7 +187,10 @@ export function getApproval(
   return { ...found, status: statusAt(found.row, now) };
 }
 
-/** A request's stored status and expiry, by id alone; a pending one past its expiry hasn't been marked expired. */
+/**
+ * A request's stored status and expiry, by id alone. A pending one past its
+ * expiry is not marked expired here.
+ */
 export function approvalStatusById(db: HeelQuery, approvalId: string) {
   return db
     .select({ status: approvals.status, expiresAt: approvals.expiresAt })
