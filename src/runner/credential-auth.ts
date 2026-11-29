@@ -95,7 +95,7 @@ export function authHeader(auth: CredentialAuth): string {
   return auth.name;
 }
 
-/** The auth value with the credential in place of the placeholder; undefined when it doesn't hold the placeholder. */
+/** The auth value with the credential for its placeholder; undefined when it has none. */
 function replacedValue(
   value: string,
   auth: CredentialAuth,

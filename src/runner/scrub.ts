@@ -129,7 +129,6 @@ export function base64Middles(secret: string): string[] {
   return [...middles];
 }
 
-/** Where the encoding stops mixing in bytes from before the secret: none came before at offset 0. */
 function firstCleanGroup(offset: number): number {
   if (offset === 0) return 0;
   return 4;
