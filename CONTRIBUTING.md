@@ -26,6 +26,7 @@ pnpm test:invariants
 pnpm db:drift        # migrations match the schema (after a schema change: pnpm db:generate)
 pnpm schema:drift    # the rules JSON Schema matches the Zod schema
 pnpm ui-css:drift    # the committed web UI stylesheet matches scripts/ui/tailwind.css
+pnpm results:drift   # every `ok: false` in src/ has `code` and `message` (ADR 0007)
 pnpm test:browser    # the approval page in a real browser
 pnpm package:smoke   # the npm package installs and serves
 ```
@@ -37,6 +38,7 @@ pnpm package:smoke   # the npm package installs and serves
 - **Decisions:** a choice about how heel is built goes in [`docs/adr/`](docs/adr/README.md) as a short dated record, in the PR that makes it. Never edit a landed record; write a new one that replaces it.
 - **Database access:** queries and transactions live in `src/store`, behind functions named for what they do (ADR 0004). Elsewhere, pass the `HeelDb` handle and call those functions; Biome refuses `drizzle-orm`, `better-sqlite3` and `src/store/schema/` imports outside `src/store`. There are no exceptions: when a route needs new data, add a store function for it.
 - **No ternaries** (ADR 0002): write `if` with early returns, a lookup table or `??` instead of `?:`. Biome refuses them everywhere except `docs/design/`, which is an archive. For a key that is present only sometimes, spread a boolean: `...(x !== undefined && { x })` (ADR 0006).
+- **Errors are values** (ADRs 0003 and 0007): a function that can fail returns `{ ok: false, code, message }`. `pnpm results:drift` refuses one without both. The few `ok: false` shapes that aren't a function's failure, such as HTTP bodies and call denials, are listed with a reason at the top of `scripts/check-result-shape.ts`.
 - **File size:** every hand-written file, tests, scripts and the docs site included, has at most 300 lines as Biome counts them, so a reader can hold it in their head (ADRs 0001 and 0005). Only generated CLI tables and the looks_like training set are exempt. When a file grows past it, split it by meaning, never by line count. Biome also refuses import cycles, and `process.env` outside `src/serve.ts` and `src/cli/tui.ts`.
 - **Screenshots:** after a UI change, run `pnpm docs:screenshots` to regenerate `docs/images/`, and update the README phones in `assets/readme/` too.
 
