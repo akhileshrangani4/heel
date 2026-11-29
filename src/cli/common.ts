@@ -1,7 +1,7 @@
 import { adminCall } from "../admin/client.ts";
 import type { AdminMethod, AdminRequestOf, AdminResults } from "../admin/protocol.ts";
 import { loadConfig, resolveConfigSource } from "../config/load.ts";
-import type { HeelConfig } from "../config/schema.ts";
+import type { HeelConfig } from "../config/resolve.ts";
 import { YamlValidationError } from "../config/yaml.ts";
 import { hasErrnoCode } from "../util/errno.ts";
 import type { KeyCheck } from "../vault/key-check.ts";

@@ -7,7 +7,7 @@
  * the command `sh` with two arguments, not a `gh` call (I-30).
  */
 
-import type { CommandReading } from "../../core/rules/cases.ts";
+import type { CommandReading } from "../../core/rules/case-call.ts";
 import { normalizeGh } from "./gh.ts";
 import { normalizeKubectl } from "./kubectl.ts";
 import type { CliArgv, CliNormalization, CliRefusal } from "./types.ts";
