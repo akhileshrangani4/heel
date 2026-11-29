@@ -4,9 +4,9 @@ import { isStandingDuration, STANDING_DURATIONS } from "../../core/approvals.ts"
 import { compileGrant, GrantError } from "../../grants/compile.ts";
 import { createGrant, listGrants, revokeGrant } from "../../store/grants.ts";
 import { agents, users } from "../../store/schema/org.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,

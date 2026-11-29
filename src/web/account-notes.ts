@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { HumanPlaneDeps } from "./http.ts";
+import type { HumanPlaneDeps } from "./deps.ts";
 
 /**
  * What an account change from the web app did, held server-side for

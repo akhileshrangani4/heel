@@ -6,12 +6,8 @@ import {
   proposeSuggestion,
   suggestionsFor,
 } from "../../store/learning.ts";
-import {
-  type HumanPlaneDeps,
-  requireCsrfField,
-  requireSession,
-  type SignedInEnv,
-} from "../http.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
+import { requireCsrfField, requireSession, type SignedInEnv } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
 
 /**

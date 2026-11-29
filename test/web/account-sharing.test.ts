@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { accounts, users } from "../../src/store/schema/org.ts";
 import { setApprovers, sharingOf } from "../../src/store/sharing.ts";
-import { groupLines } from "../../src/web/routes/manage-accounts.ts";
+import { groupLines } from "../../src/web/routes/account-changes.ts";
 import { connectionsPage } from "../../src/web/ui/connections.ts";
 import {
   type Browser,

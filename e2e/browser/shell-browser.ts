@@ -8,7 +8,8 @@ import { type Browser, type BrowserContext, chromium, type Page } from "@playwri
 import { afterAll, beforeAll, onTestFinished } from "vitest";
 import { rulesPaths } from "../../src/config/rules.ts";
 import { createHumanApp } from "../../src/web/app.ts";
-import { createEnrollment, Passkeys, relyingPartyFor } from "../../src/web/passkeys.ts";
+import { createEnrollment } from "../../src/web/enrollments.ts";
+import { Passkeys, relyingPartyFor } from "../../src/web/passkeys.ts";
 import { createPreviewApp } from "../../src/web/ui/preview/app.ts";
 import { approvalHarness } from "../../test/helpers/approvals.ts";
 import { TEST_VAPID_PUBLIC_KEY } from "../../test/helpers/human-plane.ts";

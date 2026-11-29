@@ -12,9 +12,9 @@ import {
   workRootsByName,
 } from "../../gateway/agents.ts";
 import { agents } from "../../store/schema/org.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,

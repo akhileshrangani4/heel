@@ -10,11 +10,11 @@ import {
   ENROLLMENT_TTL_MS,
   EnrollmentError,
   findEnrollment,
-  Passkeys,
   pendingRecoveries,
   RECOVERY_DELAY_MS,
-  relyingPartyFor,
-} from "../../src/web/passkeys.ts";
+} from "../../src/web/enrollments.ts";
+import { finishRegistration, registrationOptions } from "../../src/web/passkey-registration.ts";
+import { Passkeys, relyingPartyFor } from "../../src/web/passkeys.ts";
 import { SoftAuthenticator } from "../helpers/authenticator.ts";
 import { attribute, humanPlaneHarness } from "../helpers/human-plane.ts";
 import { type TestStore, testStore } from "../helpers/store.ts";
@@ -46,10 +46,10 @@ async function enroll(
     afterPasskey,
   });
   const token = tokenOf(link.url);
-  const options = await pk.registrationOptions({ token, now });
+  const options = await registrationOptions(t.db, pk.relyingParty, { token, now });
   if (!options.ok) throw new Error(`registration options refused: ${options.reason}`);
   const authenticator = new SoftAuthenticator();
-  const finished = await pk.finishRegistration({
+  const finished = await finishRegistration(t.db, pk.relyingParty, {
     token,
     challengeId: options.challengeId,
     response: authenticator.register(options.options, ORIGIN),
@@ -81,7 +81,7 @@ describe("passkey enrollment (Q-N2)", () => {
     expect(link.expiresAt).toEqual(at(ENROLLMENT_TTL_MS));
 
     const token = tokenOf(link.url);
-    const options = await pk.registrationOptions({ token, now: T0 });
+    const options = await registrationOptions(t.db, pk.relyingParty, { token, now: T0 });
     if (!options.ok) throw new Error(options.reason);
     expect(options.options.rp).toEqual({ id: "heel.example.com", name: "heel" });
     expect(options.options.authenticatorSelection).toMatchObject({
@@ -89,7 +89,7 @@ describe("passkey enrollment (Q-N2)", () => {
       userVerification: "required",
     });
     const authenticator = new SoftAuthenticator();
-    const done = await pk.finishRegistration({
+    const done = await finishRegistration(t.db, pk.relyingParty, {
       token,
       challengeId: options.challengeId,
       response: authenticator.register(options.options, ORIGIN),
@@ -100,7 +100,7 @@ describe("passkey enrollment (Q-N2)", () => {
     const stored = t.db.select().from(passkeys).all();
     expect(stored.map((p) => [p.id, p.userId])).toEqual([[authenticator.id, t.ownerId]]);
     // Only the token's hash is stored; the link is spent.
-    expect(await pk.registrationOptions({ token, now: T0 })).toEqual({
+    expect(await registrationOptions(t.db, pk.relyingParty, { token, now: T0 })).toEqual({
       ok: false,
       reason: "enrollment_invalid",
     });
@@ -116,7 +116,10 @@ describe("passkey enrollment (Q-N2)", () => {
       now: T0,
     });
     expect(
-      await pk.registrationOptions({ token: tokenOf(link.url), now: at(ENROLLMENT_TTL_MS) }),
+      await registrationOptions(t.db, pk.relyingParty, {
+        token: tokenOf(link.url),
+        now: at(ENROLLMENT_TTL_MS),
+      }),
     ).toEqual({ ok: false, reason: "enrollment_invalid" });
   });
 
@@ -130,7 +133,9 @@ describe("passkey enrollment (Q-N2)", () => {
       now: T0,
     });
     await enroll(t, pk);
-    expect(await pk.registrationOptions({ token: tokenOf(first.url), now: T0 })).toEqual({
+    expect(
+      await registrationOptions(t.db, pk.relyingParty, { token: tokenOf(first.url), now: T0 }),
+    ).toEqual({
       ok: false,
       reason: "enrollment_invalid",
     });
@@ -151,7 +156,9 @@ describe("passkey enrollment (Q-N2)", () => {
     });
     expect(recovery.activeFrom).toEqual(at(RECOVERY_DELAY_MS));
     expect(pendingRecoveries(t.db, t.orgId, T0)).toMatchObject([{ userName: "owner" }]);
-    expect(await pk.registrationOptions({ token: tokenOf(recovery.url), now: T0 })).toEqual({
+    expect(
+      await registrationOptions(t.db, pk.relyingParty, { token: tokenOf(recovery.url), now: T0 }),
+    ).toEqual({
       ok: false,
       reason: "enrollment_waiting",
     });
@@ -160,9 +167,14 @@ describe("passkey enrollment (Q-N2)", () => {
     );
     // After the wait it works, until it's used.
     const later = at(RECOVERY_DELAY_MS + 1);
-    expect((await pk.registrationOptions({ token: tokenOf(recovery.url), now: later })).ok).toBe(
-      true,
-    );
+    expect(
+      (
+        await registrationOptions(t.db, pk.relyingParty, {
+          token: tokenOf(recovery.url),
+          now: later,
+        })
+      ).ok,
+    ).toBe(true);
   });
 
   it("isn't recovery after public_url changes: old passkeys can't sign in at the new address", async () => {
@@ -191,7 +203,7 @@ describe("passkey enrollment (Q-N2)", () => {
     const [pending] = pendingRecoveries(t.db, t.orgId, T0);
     expect(cancelEnrollment(t.db, t.orgId, pending?.id ?? "")).toBe(true);
     expect(
-      await pk.registrationOptions({
+      await registrationOptions(t.db, pk.relyingParty, {
         token: tokenOf(recovery.url),
         now: at(RECOVERY_DELAY_MS + 1),
       }),
@@ -218,9 +230,9 @@ describe("passkey enrollment (Q-N2)", () => {
       now: T0,
     });
     const token = tokenOf(link.url);
-    const options = await pk.registrationOptions({ token, now: T0 });
+    const options = await registrationOptions(t.db, pk.relyingParty, { token, now: T0 });
     if (!options.ok) throw new Error(options.reason);
-    const result = await pk.finishRegistration({
+    const result = await finishRegistration(t.db, pk.relyingParty, {
       token,
       challengeId: options.challengeId,
       response: new SoftAuthenticator().register(options.options, "https://evil.example.com"),
