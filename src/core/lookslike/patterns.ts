@@ -203,13 +203,9 @@ interface ParsedUrl {
 const OPT_OUT = /(?:unsubscribe|opt-?out|email-?preferences|manage-?preferences|list-?manage)/;
 
 function parseUrl(raw: string): ParsedUrl | undefined {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    // Not a URL after all: no URL heuristic applies. Text patterns still run.
-    return undefined;
-  }
+  const url = URL.parse(raw);
+  // Not a URL after all: no URL heuristic applies. Text patterns still run.
+  if (url === null) return undefined;
   const parts = url.pathname.split("/").filter((p) => p.length > 0);
   const params: string[] = [];
   const values: string[] = [];

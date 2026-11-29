@@ -24,15 +24,13 @@ function describe(error: unknown): string {
 }
 
 export function loadLooksLikeModel(path: string = LOOKS_LIKE_WEIGHTS_PATH): LoadLooksLikeResult {
-  let raw: string;
+  let json: unknown;
   try {
-    raw = readFileSync(path, "utf8");
+    json = JSON.parse(readFileSync(path, "utf8"));
   } catch (error) {
     return { status: "unavailable", path, error: describe(error) };
   }
-  try {
-    return { status: "loaded", model: parseLooksLikeModel(JSON.parse(raw)) };
-  } catch (error) {
-    return { status: "unavailable", path, error: describe(error) };
-  }
+  const parsed = parseLooksLikeModel(json);
+  if (!parsed.ok) return { status: "unavailable", path, error: parsed.message };
+  return { status: "loaded", model: parsed.model };
 }

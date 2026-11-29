@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { CaseCall, CaseInputError, caseFacts, count, type ReadCommand } from "./case-call.ts";
+import type { Failure } from "../../util/result.ts";
+import { CaseCall, caseFacts, count, type ReadCommand } from "./case-call.ts";
 import type { CompiledRule, Layer, StateCheck } from "./compile.ts";
 import {
   DENY_REASONS,
+  type Evaluation,
   evaluate,
   NO_STANDING_APPROVALS,
   type RuleSet,
@@ -66,36 +68,43 @@ export function runCase(
   defaultUser: string | null,
   readCommand?: ReadCommand,
 ): CaseResult {
-  try {
-    const owner = caseOwner(set, testCase.user ?? defaultUser);
-    const evaluation = evaluate(set, {
-      owner,
-      facts: caseFacts(testCase.call, readCommand),
-      mode: "enforce",
-      state: (check, rule) => caseState(testCase, check, rule),
-      counted: (_rule, per) => testCase.counts?.[per] ?? 0,
-      standing: NO_STANDING_APPROVALS,
-    });
-    const actual = describeVerdict(
-      evaluation.verdict,
-      evaluation.watched.map((w) => w.rule),
-    );
-    const { expect } = testCase;
-    const { verdict } = evaluation;
-    const pass =
-      verdict.decision === expect.decision &&
-      (expect.rule === undefined || verdictRuleIs(verdict, expect.rule)) &&
-      (expect.reason === undefined ||
-        (verdict.decision === "deny" && verdict.reason === expect.reason)) &&
-      (expect.watched === undefined ||
-        (expect.watched.length === evaluation.watched.length &&
-          expect.watched.every((id, i) => ruleIs(evaluation.watched[i]?.rule ?? null, id))));
-    if (pass) return { name: testCase.name, outcome: "pass", actual };
-    return { name: testCase.name, outcome: "fail", expected: describeExpect(testCase), actual };
-  } catch (error) {
-    if (!(error instanceof CaseInputError)) throw error;
-    return { name: testCase.name, outcome: "error", message: error.message };
-  }
+  const { name } = testCase;
+  const owner = caseOwner(set, testCase.user ?? defaultUser);
+  if (!owner.ok) return { name, outcome: "error", message: owner.message };
+  const facts = caseFacts(testCase.call, readCommand);
+  if (!facts.ok) return { name, outcome: "error", message: facts.message };
+  // A state check the case gives no result for is noted and read as
+  // unavailable, so the evaluation finishes; the case is then an error.
+  const missing: string[] = [];
+  const evaluation = evaluate(set, {
+    owner: owner.owner,
+    facts: facts.facts,
+    mode: "enforce",
+    state: (check, rule) => caseState(testCase, check, rule, missing),
+    counted: (_rule, per) => testCase.counts?.[per] ?? 0,
+    standing: NO_STANDING_APPROVALS,
+  });
+  const [firstMissing] = missing;
+  if (firstMissing !== undefined) return { name, outcome: "error", message: firstMissing };
+  const actual = describeVerdict(
+    evaluation.verdict,
+    evaluation.watched.map((w) => w.rule),
+  );
+  if (meetsExpect(evaluation, testCase.expect)) return { name, outcome: "pass", actual };
+  return { name, outcome: "fail", expected: describeExpect(testCase), actual };
+}
+
+function meetsExpect(evaluation: Evaluation, expect: RulesCase["expect"]): boolean {
+  const { verdict, watched } = evaluation;
+  return (
+    verdict.decision === expect.decision &&
+    (expect.rule === undefined || verdictRuleIs(verdict, expect.rule)) &&
+    (expect.reason === undefined ||
+      (verdict.decision === "deny" && verdict.reason === expect.reason)) &&
+    (expect.watched === undefined ||
+      (expect.watched.length === watched.length &&
+        expect.watched.every((id, i) => ruleIs(watched[i]?.rule ?? null, id))))
+  );
 }
 
 /**
@@ -103,18 +112,25 @@ export function runCase(
  * case against no rules at all and pass any case expecting a deny. With no
  * user named, an install with no owner files runs org rules alone.
  */
-function caseOwner(set: RuleSet, user: string | null): string {
+function caseOwner(
+  set: RuleSet,
+  user: string | null,
+): { ok: true; owner: string } | Failure<"unknown_user" | "user_ambiguous"> {
   if (user !== null) {
-    if (!set.owners.has(user)) throw new CaseInputError(`no rules file for user "${user}"`);
-    return user;
+    if (!set.owners.has(user)) {
+      return { ok: false, code: "unknown_user", message: `no rules file for user "${user}"` };
+    }
+    return { ok: true, owner: user };
   }
   if (set.owners.size > 0) {
-    throw new CaseInputError(
-      `several users have rules files (${[...set.owners.keys()].join(", ")}); name one with --user or the case's user`,
-    );
+    return {
+      ok: false,
+      code: "user_ambiguous",
+      message: `several users have rules files (${[...set.owners.keys()].join(", ")}); name one with --user or the case's user`,
+    };
   }
   // No owner rules exist, so any name that has no file selects org rules alone.
-  return "";
+  return { ok: true, owner: "" };
 }
 
 const STATE_OUTCOMES: Record<StateResultInput, StateOutcome> = {
@@ -125,14 +141,18 @@ const STATE_OUTCOMES: Record<StateResultInput, StateOutcome> = {
   unavailable: "unavailable",
 };
 
-function caseState(testCase: RulesCase, check: StateCheck, rule: CompiledRule): StateOutcome {
+function caseState(
+  testCase: RulesCase,
+  check: StateCheck,
+  rule: CompiledRule,
+  missing: string[],
+): StateOutcome {
   const given = testCase.state?.[check];
-  if (given === undefined) {
-    throw new CaseInputError(
-      `the call reaches ${describeRule(rule)}, which needs state.${check}; give pass, fail or unavailable`,
-    );
-  }
-  return STATE_OUTCOMES[given];
+  if (given !== undefined) return STATE_OUTCOMES[given];
+  missing.push(
+    `the call reaches ${describeRule(rule)}, which needs state.${check}; give pass, fail or unavailable`,
+  );
+  return "unavailable";
 }
 
 const ORG_RULE_ID = /^org:([1-9][0-9]*)$/;
