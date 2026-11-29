@@ -5,8 +5,8 @@ import {
   removePushSubscription,
   savePushSubscription,
 } from "../../store/notifications.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   requireCsrfField,
   requireCsrfHeader,

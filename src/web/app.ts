@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { errorResponse, type HumanPlaneDeps, requireSameOrigin } from "./http.ts";
+import type { HumanPlaneDeps } from "./deps.ts";
+import { errorResponse, requireSameOrigin } from "./http.ts";
 import { activityRoutes } from "./routes/activity.ts";
 import { approvalRoutes } from "./routes/approvals.ts";
 import { connectionRoutes } from "./routes/connections.ts";
@@ -22,8 +23,6 @@ import { signInRoutes } from "./routes/sign-in.ts";
 import { standingRoutes } from "./routes/standing.ts";
 import { suggestionRoutes } from "./routes/suggestions.ts";
 import { waitingRoutes } from "./routes/waiting.ts";
-
-export type { HumanPlaneDeps } from "./http.ts";
 
 /**
  * The human plane: where people sign in with a passkey,

@@ -5,9 +5,9 @@ import type { HeelQuery } from "../../gateway/pipeline/ports.ts";
 import { accountApproverIds } from "../../store/account-access.ts";
 import { findAccount } from "../../store/directory.ts";
 import { listStanding, revokeStanding, type StandingRecord } from "../../store/standing.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
-  type HumanPlaneDeps,
   renderPage,
   requireCsrfField,
   requireSession,
