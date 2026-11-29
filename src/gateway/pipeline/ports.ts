@@ -1,11 +1,11 @@
 import type { Tool } from "@modelcontextprotocol/server";
-import type { Call, PauseScope, RuleRef, Surface } from "../../core/call.ts";
+import type { Call, RuleRef, Surface } from "../../core/call.ts";
 import type { Hiding } from "../../core/hide.ts";
 import type { StateCheck } from "../../core/rules/compile.ts";
 import type { StandingApprovals } from "../../core/rules/evaluate.ts";
-import type { HeelDb, HeelTx } from "../../store/db.ts";
+import type { ApprovalOrigin } from "../../store/approvals.ts";
+import type { HeelQuery } from "../../store/db.ts";
 import type { AccountRecord } from "../../store/directory.ts";
-import type { ApprovalOrigin } from "../../store/schema/approvals.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 
 /**
@@ -14,8 +14,6 @@ import type { AuthenticatedAgent } from "../agent-tokens.ts";
  * execute and hide. Store ports take the caller's query handle so their
  * reads and writes join the decision transaction.
  */
-
-export type HeelQuery = HeelDb | HeelTx;
 
 /** One call as a surface received it, after the agent token was checked. */
 export interface CallRequest {
@@ -201,20 +199,6 @@ export interface Definition {
 export interface DefinitionRegistry {
   /** The definition for an account's provider, or null when heel has none. */
   forAccount(account: AccountRecord): Definition | null;
-}
-
-export interface PauseTarget {
-  orgId: string;
-  agentId: string;
-  /** The agent's owner: an `owner` pause covers every agent they own. */
-  ownerId: string;
-  account: string;
-  provider: string;
-}
-
-export interface PauseStore {
-  /** The scope of a pause covering this call (global, owner, agent, account or provider), or null. */
-  find(db: HeelQuery, target: PauseTarget): PauseScope | null;
 }
 
 /** Where the request for a call hash stands. `executed` requests never govern. */

@@ -1,6 +1,5 @@
 import { count, eq } from "drizzle-orm";
-import type { HeelQuery } from "../gateway/pipeline/ports.ts";
-import type { HeelDb } from "./db.ts";
+import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import { passkeys, users } from "./schema/org.ts";
 

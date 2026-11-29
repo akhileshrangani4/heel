@@ -8,7 +8,6 @@ import type {
   HardDenyReason,
   NormalizeContext,
   Normalized,
-  PauseTarget,
 } from "../../gateway/pipeline/ports.ts";
 import type { SandboxProcess, SandboxRunOptions } from "../../runner/run.ts";
 import {
@@ -19,6 +18,7 @@ import {
   type SandboxSpec,
 } from "../../runner/spec.ts";
 import type { AccountRecord } from "../../store/directory.ts";
+import type { PauseTarget } from "../../store/pauses.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { accountToken } from "../api-deps.ts";
 import { deliveryRefusedMessage } from "../credential-delivery.ts";

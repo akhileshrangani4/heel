@@ -6,11 +6,11 @@ import type { RuleSet } from "../../core/rules/evaluate.ts";
 import type { AdminAlerts } from "../../notify/admin-alerts.ts";
 import type { HeelDb } from "../../store/db.ts";
 import type { GrantRow } from "../../store/grants.ts";
+import type { PauseStore } from "../../store/pauses.ts";
 import type {
   ApprovalStore,
   DecisionAdapter,
   DefinitionRegistry,
-  PauseStore,
   PipelineStage,
   ResponseAdapter,
 } from "./ports.ts";

@@ -1,9 +1,25 @@
 import { and, eq, or } from "drizzle-orm";
 import type { PauseScope } from "../core/call.ts";
-import type { HeelQuery, PauseStore, PauseTarget } from "../gateway/pipeline/ports.ts";
+import type { HeelQuery } from "./db.ts";
 import { pauses } from "./schema/controls.ts";
 
 export type PauseRow = typeof pauses.$inferSelect;
+
+/** Who and what a call involves, as a pause lookup matches it. */
+export interface PauseTarget {
+  orgId: string;
+  agentId: string;
+  /** The agent's owner: an `owner` pause covers every agent they own. */
+  ownerId: string;
+  account: string;
+  provider: string;
+}
+
+/** The decision pipeline's view of pause state. */
+export interface PauseStore {
+  /** The scope of a pause covering this call (global, owner, agent, account or provider), or null. */
+  find(db: HeelQuery, target: PauseTarget): PauseScope | null;
+}
 
 /** Recorded as `paused_by` for pauses made over the admin socket, which has no signed-in person. */
 export const ADMIN_SOCKET_ACTOR = "admin-socket";

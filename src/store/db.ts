@@ -7,6 +7,8 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 export type HeelDb = BetterSQLite3Database;
 /** The handle inside `db.transaction((tx) => …)`. */
 export type HeelTx = Parameters<Parameters<HeelDb["transaction"]>[0]>[0];
+/** Either handle: store functions that take one run inside the caller's transaction too. */
+export type HeelQuery = HeelDb | HeelTx;
 
 export interface Store {
   db: HeelDb;

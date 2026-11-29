@@ -14,13 +14,14 @@ import type {
   ApprovalRequest,
   ApprovalStore,
   GoverningApproval,
-  HeelQuery,
 } from "../gateway/pipeline/ports.ts";
 import { accountApproverIds } from "./account-access.ts";
+import type { HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import { approvals, standingApprovals } from "./schema/approvals.ts";
 import { agents, type UserRole, users } from "./schema/org.ts";
 
+export type { ApprovalOrigin } from "./schema/approvals.ts";
 export type ApprovalRow = typeof approvals.$inferSelect;
 
 /** The signed-in person deciding or viewing requests. */
