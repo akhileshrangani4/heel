@@ -6,7 +6,7 @@ import {
   isHostname,
   sameParent,
   setUpCloudflare,
-} from "../../src/cli/approve-from.ts";
+} from "../../src/cli/cloudflare.ts";
 import { type CliIo, EXIT, main } from "../../src/cli/main.ts";
 import { loadConfig } from "../../src/config/load.ts";
 import { tempDir } from "../helpers/store.ts";

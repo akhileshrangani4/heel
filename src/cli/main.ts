@@ -1241,19 +1241,16 @@ async function initCommand(args: string[], io: CliIo): Promise<number> {
   );
   const {
     addressProblem,
-    agentHostnameFor,
     configuredAddresses,
-    sameParent,
     APPROVE_FROM,
     isApproveFrom,
-    isHostname,
     listenPorts,
     passkeyProblem,
-    setUpCloudflare,
-    setUpTailscale,
     writeAddresses,
-    writeTunnelConfig,
   } = await import("./approve-from.ts");
+  const { agentHostnameFor, sameParent, isHostname, setUpCloudflare, writeTunnelConfig } =
+    await import("./cloudflare.ts");
+  const { setUpTailscale } = await import("./tailscale.ts");
   const flag = values["approve-from"];
   if (flag !== undefined && !isApproveFrom(flag)) {
     throw new UsageError(`--approve-from is one of ${APPROVE_FROM.join(", ")}`);
