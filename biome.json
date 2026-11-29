@@ -210,13 +210,6 @@
         "!src/web/routes/requests.ts",
         "!src/web/routes/rules-editor.ts",
         "!src/web/sessions.ts",
-        "!src/web/ui/approval-request.ts",
-        "!src/web/ui/connections.ts",
-        "!src/web/ui/pending-list.ts",
-        "!src/web/ui/preview/approval-fixtures.ts",
-        "!src/web/ui/proposals.ts",
-        "!src/web/ui/requests.ts",
-        "!src/web/ui/standing-approval-list.ts",
         "!src/web/waiting.ts"
       ],
       "linter": {

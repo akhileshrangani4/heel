@@ -1,7 +1,7 @@
 import { compileRulesText } from "../../../config/rules.ts";
 import { serviceActions } from "../../../requests/actions.ts";
 import { coverage } from "../../../requests/coverage.ts";
-import type { ConnectionRequestDetails } from "../../../store/schema/proposals.ts";
+import type { ConnectionRequestDetails } from "../../../store/proposals.ts";
 import type { FormTarget } from "../layout.ts";
 import type { ProposalCard, ProposalPageProps } from "../proposals.ts";
 import type { RequestCard, RequestPageProps } from "../requests.ts";

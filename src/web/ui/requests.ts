@@ -1,6 +1,6 @@
 import type { SignInSetup } from "../../definitions/sign-in-setup.ts";
 import type { Coverage } from "../../requests/coverage.ts";
-import type { AgentRequestStatus } from "../../store/schema/proposals.ts";
+import type { AgentRequestStatus } from "../../store/proposals.ts";
 import {
   actionBar,
   approvalShell,

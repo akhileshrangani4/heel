@@ -21,6 +21,7 @@ import { newId } from "./ids.ts";
 import { approvals, standingApprovals } from "./schema/approvals.ts";
 import { agents, type UserRole, users } from "./schema/org.ts";
 
+export type { ApprovalOrigin, ApprovalStatus } from "./schema/approvals.ts";
 export type ApprovalRow = typeof approvals.$inferSelect;
 
 /** The signed-in person deciding or viewing requests. */

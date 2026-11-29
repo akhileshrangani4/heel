@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import type { HeelDb, HeelTx } from "./db.ts";
 import { type AccountStatus, accounts, users } from "./schema/org.ts";
 
+export type { AccountStatus };
+
 /** The account a call names, as the pipeline needs it. */
 export interface AccountRecord {
   id: string;
