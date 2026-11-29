@@ -58,11 +58,13 @@ describe("results:drift", () => {
     ]);
   });
 
-  it("ignores ok: true and a type argument that only picks a union member", () => {
+  it("ignores ok: true and an Extract or Exclude filter, but not other type arguments", () => {
     const source = `
       type F = Extract<R, { ok: false }>;
-      const a = { ok: true, value: 1 };`;
-    expect(drift(source).drift).toEqual([]);
+      type G = Exclude<R, { ok: false; code: "x" }>;
+      const a = { ok: true, value: 1 };
+      type P = Promise<{ ok: false; reason: string }>;`;
+    expect(drift(source).drift.map((site) => site.line)).toEqual([5]);
   });
 
   it("exempts only the files and exact keys an entry names", () => {
@@ -93,10 +95,14 @@ describe("results:drift", () => {
     ).toHaveLength(2);
   });
 
-  it("reports an exemption that matches nothing, so the list only shrinks", () => {
-    const stale: Exemption = { why: "gone", files: ["src/sample.ts"], keys: ["ok"] };
-    expect(drift(`const a = { ok: false, code: "x", message: "y" };`, [stale]).unused).toEqual([
-      stale,
+  it("reports each exempt file that has no such result, so the list only shrinks", () => {
+    const entry: Exemption = {
+      why: "gone",
+      files: ["src/sample.ts", "src/converted.ts"],
+      keys: ["ok"],
+    };
+    expect(drift(`const a = { ok: false };`, [entry]).unused).toEqual([
+      { why: "gone", path: "src/converted.ts" },
     ]);
   });
 });

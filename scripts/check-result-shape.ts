@@ -4,8 +4,8 @@
  * counts the same as one on a single line.
  *
  * EXEMPT lists the kinds of `ok: false` that are not a function's failure.
- * Each entry pins its files and exact keys, and an entry that matches nothing
- * fails the check, so the list can only shrink.
+ * Each entry pins its files and exact keys, and a listed file that has no
+ * such result fails the check, so the list can only shrink.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,7 +70,7 @@ const { drift, unused } = checkFailureSites(sites, EXEMPT);
 for (const site of drift) {
   console.error(`${describe(site)}: a failure needs \`code\` and \`message\` (ADR 0007).`);
 }
-for (const exemption of unused) {
-  console.error(`Exemption matches nothing, remove it: ${exemption.why}`);
+for (const { why, path } of unused) {
+  console.error(`${path} is exempt but has no such result, remove it from EXEMPT: ${why}`);
 }
 if (drift.length > 0 || unused.length > 0) process.exitCode = 1;

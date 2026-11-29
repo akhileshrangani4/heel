@@ -103,6 +103,9 @@ function isJsonBody(node: Node, parent: Node | undefined): boolean {
   return keyName(callee["property"]) === "json";
 }
 
+/** Type references whose type arguments pick members out of a union. */
+const FILTERS = new Set(["Extract", "Exclude"]);
+
 /** Every `ok: false` object or type in `source`. */
 export function findFailureSites(file: string, source: string): FailureSite[] {
   const parsed = parseSync(file, source);
@@ -110,21 +113,25 @@ export function findFailureSites(file: string, source: string): FailureSite[] {
     throw new Error(`${file}: ${parsed.errors[0]?.message ?? "parse error"}`);
   }
   const sites: FailureSite[] = [];
+  // `{ ok: false }` in `Extract<R, { ok: false }>` picks a member; it declares no shape.
+  const filters = new Set<Node>();
   const lineOf = (offset: number) => source.slice(0, offset).split("\n").length;
 
   function visit(node: Node, parent: Node | undefined): void {
+    if (node.type === "TSTypeReference" && FILTERS.has(keyName(node["typeName"]) ?? "")) {
+      const args = node["typeArguments"];
+      if (isNode(args)) for (const arg of args["params"] as Node[]) filters.add(arg);
+    }
     let keys: string[] | undefined;
     if (node.type === "ObjectExpression") keys = objectKeys(node);
-    // A type literal passed as a type argument, as in `Extract<R, { ok: false }>`,
-    // picks a member out of a union. It declares no shape.
-    if (node.type === "TSTypeLiteral" && parent?.type !== "TSTypeParameterInstantiation") {
+    if (node.type === "TSTypeLiteral" && !filters.has(node)) {
       keys = typeKeys(node["members"] as Node[]);
     }
     if (node.type === "TSInterfaceBody") keys = typeKeys(node["body"] as Node[]);
     if (keys !== undefined) {
       sites.push({ file, line: lineOf(node.start), keys, jsonBody: isJsonBody(node, parent) });
     }
-    for (const [field, value] of Object.entries(node)) {
+    for (const value of Object.values(node)) {
       if (Array.isArray(value)) {
         for (const child of value) if (isNode(child)) visit(child, node);
       } else if (isNode(value)) {
@@ -143,16 +150,15 @@ function hasShape(keys: readonly string[], pattern: readonly string[]): boolean 
   return keys.every((key) => allowed.has(key)) && required.every((key) => keys.includes(key));
 }
 
-function matchesExemption(site: FailureSite, exemption: Exemption): boolean {
-  if (
-    !exemption.files.some(
-      (file) => site.file === file || (file.endsWith("/") && site.file.startsWith(file)),
-    )
-  ) {
-    return false;
-  }
-  if (exemption.jsonBody && !site.jsonBody) return false;
-  return hasShape(site.keys, exemption.keys);
+function inPath(file: string, path: string): boolean {
+  return file === path || (path.endsWith("/") && file.startsWith(path));
+}
+
+/** The exemption path that covers `site`, or undefined. */
+function matchedPath(site: FailureSite, exemption: Exemption): string | undefined {
+  if (exemption.jsonBody && !site.jsonBody) return undefined;
+  if (!hasShape(site.keys, exemption.keys)) return undefined;
+  return exemption.files.find((path) => inPath(site.file, path));
 }
 
 /** A failure written out in full: `code` and `message` among its keys. */
@@ -163,21 +169,32 @@ function isWellFormed(site: FailureSite): boolean {
 export interface ShapeReport {
   /** Failures without `code` or `message` that no exemption covers. */
   drift: FailureSite[];
-  /** Exemptions that matched nothing: remove them. */
-  unused: Exemption[];
+  /** Exemption paths that cover nothing: remove them. */
+  unused: { why: string; path: string }[];
 }
 
 export function checkFailureSites(
   sites: readonly FailureSite[],
   exemptions: readonly Exemption[],
 ): ShapeReport {
-  const used = new Set<Exemption>();
+  const used = new Set<string>();
   const drift: FailureSite[] = [];
   for (const site of sites) {
     if (isWellFormed(site)) continue;
-    const exemption = exemptions.find((candidate) => matchesExemption(site, candidate));
-    if (exemption === undefined) drift.push(site);
-    else used.add(exemption);
+    let covered = false;
+    for (const [index, exemption] of exemptions.entries()) {
+      const path = matchedPath(site, exemption);
+      if (path === undefined) continue;
+      used.add(`${index} ${path}`);
+      covered = true;
+      break;
+    }
+    if (!covered) drift.push(site);
   }
-  return { drift, unused: exemptions.filter((exemption) => !used.has(exemption)) };
+  const unused = exemptions.flatMap((exemption, index) =>
+    exemption.files
+      .filter((path) => !used.has(`${index} ${path}`))
+      .map((path) => ({ why: exemption.why, path })),
+  );
+  return { drift, unused };
 }
