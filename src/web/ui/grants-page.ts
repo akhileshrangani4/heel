@@ -37,12 +37,6 @@ export function grantsPage(props: {
   revoke: FormTarget;
   now?: Date;
 }): Html {
-  const outcome =
-    props.outcome.kind === "granted"
-      ? notice("ok", html`<p>Granted.</p>`)
-      : props.outcome.kind === "revoked"
-        ? notice("ok", html`<p>Revoked.</p>`)
-        : "";
   const now = props.now ?? new Date();
   return html`<div class="page-head">
       <div>
@@ -50,7 +44,7 @@ export function grantsPage(props: {
       </div>
       ${dialogTrigger({ dialogId: "grant-dialog", label: html`<span aria-hidden="true">+</span> New grant`, className: btn("default", "sm") })}
     </div>
-    ${outcome}
+    ${outcomeNotice(props.outcome)}
     ${dialog({
       id: "grant-dialog",
       title: "Grant something new",
@@ -80,44 +74,57 @@ export function grantsPage(props: {
         <p id="grant-status" class="dialog-status" role="status" aria-live="polite"></p>
       </form>`,
     })}
-    ${
-      props.grants.length === 0
-        ? html`<div class="req-empty">
+    ${grantList(props.grants, props.revoke, now)}`;
+}
+
+function outcomeNotice(outcome: GrantsOutcome): Html | "" {
+  if (outcome.kind === "granted") return notice("ok", html`<p>Granted.</p>`);
+  if (outcome.kind === "revoked") return notice("ok", html`<p>Revoked.</p>`);
+  return "";
+}
+
+function grantList(grants: readonly GrantView[], revoke: FormTarget, now: Date): Html {
+  if (grants.length === 0) {
+    return html`<div class="req-empty">
             <span class="req-empty-icon agents-empty-icon">${trusted(TICKET_ICON)}</span>
             <p class="req-empty-title">No grants yet</p>
-          </div>`
-        : scrollRegion(
-            "Grants",
-            html`<table class="data rows-table">
+          </div>`;
+  }
+  return scrollRegion(
+    "Grants",
+    html`<table class="data rows-table">
               <caption class="visually-hidden">Grants</caption>
               <thead>
                 <tr><th scope="col">Task</th><th scope="col">Allows</th><th scope="col">Ends</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
               </thead>
               <tbody>
-                ${props.grants.map(
+                ${grants.map(
                   (g) => html`<tr data-status="${g.state}">
                     <td><strong>${g.task}</strong><span class="cell-sub">${g.agent}</span></td>
                     <td><code class="cell-code">${g.match}</code></td>
-                    <td>${
-                      g.state === "live"
-                        ? html`${badge("live", "ok")}<span class="cell-sub"><time datetime="${g.expiresAt.toISOString()}" title="${formatUtc(g.expiresAt)}">ends ${formatRelative(g.expiresAt, now)}</time></span>`
-                        : badge(g.state, g.state === "revoked" ? "error" : "muted")
-                    }</td>
+                    <td>${grantEnds(g, now)}</td>
                     <td class="cell-actions">${
-                      g.state === "live"
-                        ? postForm(
-                            props.revoke,
-                            { id: g.id },
-                            html`<button type="submit" class="${btn("ghost", "sm", "text-destructive")}" aria-label="Revoke the grant for ${g.agent}: ${g.task}">Revoke</button>`,
-                          )
-                        : ""
+                      g.state === "live" &&
+                      postForm(
+                        revoke,
+                        { id: g.id },
+                        html`<button type="submit" class="${btn("ghost", "sm", "text-destructive")}" aria-label="Revoke the grant for ${g.agent}: ${g.task}">Revoke</button>`,
+                      )
                     }</td>
                   </tr>`,
                 )}
               </tbody>
             </table>`,
-          )
-    }`;
+  );
+}
+
+/** A live grant shows when it ends; a finished one shows how. */
+function grantEnds(g: GrantView, now: Date): Html {
+  if (g.state === "live") {
+    return html`${badge("live", "ok")}<span class="cell-sub"><time datetime="${g.expiresAt.toISOString()}" title="${formatUtc(g.expiresAt)}">ends ${formatRelative(g.expiresAt, now)}</time></span>`;
+  }
+  if (g.state === "revoked") return badge(g.state, "error");
+  return badge(g.state, "muted");
 }
 
 /** lucide's ticket. */

@@ -59,12 +59,26 @@ export function argumentLines(args: unknown): ArgumentLine[] {
     return [{ name: "value", value: JSON.stringify(args, null, 2) ?? "null", block: true }];
   }
   return Object.keys(args)
-    .sort((a, b) => fieldRank(a) - fieldRank(b) || (a < b ? -1 : a > b ? 1 : 0))
+    .sort(byRankThenName)
     .map((name): ArgumentLine => {
       const value = args[name];
       const line = lineFor(name, value);
-      return isEmpty(value) ? { ...line, empty: true } : line;
+      if (isEmpty(value)) return { ...line, empty: true };
+      return line;
     });
+}
+
+function byRankThenName(a: string, b: string): number {
+  const rank = fieldRank(a) - fieldRank(b);
+  if (rank !== 0) return rank;
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+function listValue(list: readonly string[]): string {
+  if (list.length === 0) return "none";
+  return list.join(", ");
 }
 
 function lineFor(name: string, value: unknown): ArgumentLine {
@@ -76,7 +90,7 @@ function lineFor(name: string, value: unknown): ArgumentLine {
   }
   const list = strings(value);
   if (list !== null && list.every((v) => v.length <= 80)) {
-    return { name, value: list.length === 0 ? "none" : list.join(", "), block: false };
+    return { name, value: listValue(list), block: false };
   }
   return { name, value: JSON.stringify(value, null, 2) ?? "", block: true };
 }

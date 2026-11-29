@@ -1,17 +1,11 @@
 import { type Html, html, trusted } from "./html.ts";
-import { pushControl } from "./push-control.ts";
+import { deviceCount, pushControl } from "./push-control.ts";
 import { btn } from "./shadcn/button.ts";
 
 /** lucide's circle-check. */
 const CHECK_CIRCLE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`;
 /** lucide's square-plus, for Add to Home Screen. */
 const ADD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>`;
-
-function deviceCount(devices: number): string {
-  if (devices === 0) return "No device gets notifications yet.";
-  if (devices === 1) return "1 device gets notifications.";
-  return `${devices} devices get notifications.`;
-}
 
 /**
  * Where a new passkey lands: signed in, with one tap to get
