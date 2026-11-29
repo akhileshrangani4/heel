@@ -2,13 +2,13 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { mapLimit } from "../mail/map-limit.ts";
 import { GRAPH_API_BASE } from "../microsoft/oauth.ts";
-import type { OutlookFolder, OutlookMessage, OutlookRule } from "./client.ts";
 import {
   type MessageDetail,
   type MessageSummary,
   messageDetail,
   messageSummary,
 } from "./messages.ts";
+import type { OutlookFolder, OutlookMessage, OutlookRule } from "./schemas.ts";
 import { OutlookId, type OutlookTool, outlookTool } from "./tool.ts";
 
 /**

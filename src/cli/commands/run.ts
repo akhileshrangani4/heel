@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
-import { RUN_ID_ENV } from "../core/run-id.ts";
-import type { CliIo } from "./common.ts";
-import { parseOrUsage, UsageError } from "./common.ts";
+import { RUN_ID_ENV } from "../../core/run-id.ts";
+import type { CliIo } from "../common.ts";
+import { parseOrUsage, UsageError } from "../common.ts";
 
 /**
  * `heel run [--account <alias>] [--reason <text>] [--json] -- <cmd> [args...]`.

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { adminCall } from "../../src/admin/client.ts";
 import { AdminSocketError } from "../../src/admin/server.ts";
-import { startupBanner } from "../../src/cli/main.ts";
+import { startupBanner } from "../../src/cli/commands/serve.ts";
 import { listenerUrl, startHeel } from "../../src/serve.ts";
 import { openStore } from "../../src/store/db.ts";
 import { MASTER_KEY_ENV } from "../../src/vault/key.ts";

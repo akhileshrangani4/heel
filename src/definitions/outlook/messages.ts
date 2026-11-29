@@ -1,7 +1,8 @@
 import type { HideCandidate, Hiding } from "../../core/hide.ts";
 import { isPlainAddress, normalizeAddress } from "../../core/rules/address.ts";
 import { NotFoundError } from "../tool-table.ts";
-import type { OutlookClient, OutlookMessage, Recipient } from "./client.ts";
+import type { OutlookClient } from "./client.ts";
+import type { OutlookMessage, Recipient } from "./schemas.ts";
 
 /**
  * Turning a Graph message into what hiding judges and what the agent reads,

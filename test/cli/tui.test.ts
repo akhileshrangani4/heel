@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { handleKey, INITIAL_STATE, renderTui, type TuiData } from "../../src/cli/tui.ts";
+import { handleKey, INITIAL_STATE, type TuiData } from "../../src/cli/tui-state.ts";
+import { renderTui } from "../../src/cli/tui-view.ts";
 
 /** `heel tui` (1.12): what it draws and what each key does, without a terminal. */
 

@@ -1,7 +1,8 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type CliIo, EXIT, main } from "../../src/cli/main.ts";
+import { type CliIo, EXIT } from "../../src/cli/common.ts";
+import { main } from "../../src/cli/main.ts";
 import { actionsFor, draftMessages, extractYaml, lineDiff } from "../../src/drafting/draft.ts";
 import { tempDir } from "../helpers/store.ts";
 

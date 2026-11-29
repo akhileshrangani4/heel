@@ -9,6 +9,7 @@ import {
 import { credentialForms } from "../../runner/scrub.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import { type ApiDeps, accountToken } from "../api-deps.ts";
+import { canonicalBody } from "./canonical-body.ts";
 import { filterResponse } from "./hide-map.ts";
 import {
   HTTP_METHODS,
@@ -16,6 +17,7 @@ import {
   matchOperation,
   type Operation,
 } from "./openapi.ts";
+import { RESPONSE_HEADERS, readResponse, scrub } from "./response.ts";
 
 /**
  * The definition for an HTTP account: an API heel
@@ -111,106 +113,6 @@ export interface HttpResponse {
   headers: Record<string, string>;
   /** base64 */
   body: string;
-}
-
-/** Response headers passed back to the agent; everything else (cookies, auth challenges) is dropped. */
-const RESPONSE_HEADERS = new Set([
-  "content-type",
-  "etag",
-  "last-modified",
-  "location",
-  "cache-control",
-  "retry-after",
-  "link",
-]);
-
-const MAX_RESPONSE_BYTES = 25 * 1024 * 1024;
-
-/**
- * The body as rules see it, and the bytes that will be sent. JSON and form
- * bodies are parsed and serialized again, so the upstream gets exactly what
- * rules checked; one that doesn't parse, or isn't UTF-8, is refused (null).
- * Any other content type passes through unread.
- */
-function canonicalBody(args: HttpArgs): { parsed?: unknown; body?: string } | null {
-  if (args.body === undefined) return {};
-  const [mediaType, ...params] = (args.contentType ?? "").split(";");
-  const type = mediaType?.trim().toLowerCase() ?? "";
-  const json = type === "application/json" || type.endsWith("+json");
-  const form = type === "application/x-www-form-urlencoded";
-  if (!json && !form) return { body: args.body };
-  const charset = params
-    .map((p) => p.trim().toLowerCase())
-    .find((p) => p.startsWith("charset="))
-    ?.slice("charset=".length)
-    .replace(/"/g, "");
-  if (charset !== undefined && charset !== "utf-8" && charset !== "utf8") return null;
-  const bytes = Buffer.from(args.body, "base64");
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-  } catch {
-    return null;
-  }
-  if (json) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return null;
-    }
-    return { parsed, body: Buffer.from(JSON.stringify(parsed)).toString("base64") };
-  }
-  const pairs = [...new URLSearchParams(text)];
-  const out: Record<string, string | string[]> = {};
-  for (const [key, value] of pairs) {
-    const prior = out[key];
-    out[key] =
-      prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
-  }
-  return {
-    parsed: out,
-    body: Buffer.from(new URLSearchParams(pairs).toString()).toString("base64"),
-  };
-}
-
-const REDACTED = Buffer.from("[redacted by heel]");
-
-/** Replaces every occurrence of any form, compared as UTF-8 bytes. */
-function scrub(bytes: Buffer, forms: readonly string[]): Buffer {
-  let out = bytes;
-  for (const form of forms) {
-    const needle = Buffer.from(form, "utf8");
-    if (out.indexOf(needle) === -1) continue;
-    const parts: Buffer[] = [];
-    let from = 0;
-    for (let at = out.indexOf(needle); at !== -1; at = out.indexOf(needle, from)) {
-      parts.push(out.subarray(from, at), REDACTED);
-      from = at + needle.length;
-    }
-    parts.push(out.subarray(from));
-    out = Buffer.concat(parts);
-  }
-  return out;
-}
-
-/** Reads a response body, aborting as soon as it passes the cap. */
-async function readResponse(response: Response): Promise<Buffer> {
-  if (response.body === null) return Buffer.alloc(0);
-  const chunks: Buffer[] = [];
-  let size = 0;
-  const reader = response.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_RESPONSE_BYTES) {
-      await reader.cancel();
-      throw new Error("the upstream answered more than 25 MB");
-    }
-    chunks.push(Buffer.from(value));
-  }
-  return Buffer.concat(chunks);
 }
 
 export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definition | null {

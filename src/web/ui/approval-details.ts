@@ -1,0 +1,162 @@
+import type { HintTone } from "../../core/hints.ts";
+import { row } from "./approval-content.ts";
+import { CHEV, type Folds, fold } from "./approval-fold.ts";
+import type { ApprovalRequestView } from "./approval-request.ts";
+import { cap, ruleWords } from "./approval-words.ts";
+import { formatRelative, formatRule, plural } from "./format.ts";
+import { type Html, html } from "./html.ts";
+import { badge, type Tone, time } from "./layout.ts";
+import { actionPhrase, clientLabel } from "./summary.ts";
+
+/** How the agent reached heel, for Technical: the MCP client it named, or the surface. */
+function viaText(request: ApprovalRequestView): string {
+  if (request.client !== null) return `${clientLabel(request.client)}, as it named itself`;
+  if (request.surface === "cli") return "heel run";
+  if (request.surface === "http") return "The HTTP proxy";
+  return "Unknown";
+}
+
+function countsText(request: ApprovalRequestView): string {
+  return [
+    `${plural(request.items, "item")} in this call`,
+    ...request.counts.map(
+      (w) =>
+        `${plural(w.total, "item")} this ${w.per}, including this call (the rule asks over ${w.over})`,
+    ),
+  ].join("; ");
+}
+
+export const HINT_TONE: Record<HintTone, Tone> = { warn: "warn", note: "info", ok: "ok" };
+export const HINT_LABEL: Record<HintTone, string> = { warn: "Check", note: "Note", ok: "OK" };
+
+/** Approval adapters' advice. Shown as advice: the person still decides. */
+function hintsView(request: ApprovalRequestView): Html | "" {
+  if (request.hints.length === 0) return "";
+  const id = `hints-${request.id}`;
+  return html`<section class="ap-hints" aria-labelledby="${id}">
+    <h3 id="${id}" class="ap-sub">Hints</h3>
+    <p class="muted ap-note">Advice from ${request.hints.map((h) => h.adapter).join(", ")}. It can't approve or deny anything: you decide.</p>
+    ${request.hints.map(({ adapter, result }) =>
+      result.status === "pending"
+        ? html`<p class="muted">Hints from ${adapter} are on the way. Reload in a few seconds.</p>`
+        : result.status === "unavailable"
+          ? html`<p class="muted">Hints from ${adapter} are unavailable for this request.</p>`
+          : result.hints.length === 0
+            ? html`<p class="muted">${adapter} has nothing to point out.</p>`
+            : html`<ul class="hints">
+              ${result.hints.map(
+                (hint) =>
+                  html`<li>${badge(HINT_LABEL[hint.tone], HINT_TONE[hint.tone])} ${hint.text}</li>`,
+              )}
+            </ul>`,
+    )}
+  </section>`;
+}
+
+/** What happens if the same call comes again, for Technical. */
+function afterwards(request: ApprovalRequestView): string | null {
+  switch (request.status) {
+    case "pending":
+      return null;
+    case "approved":
+      return request.script === null
+        ? "It runs once, when the agent sends the same call again and your rules still ask about it. Unused, it lapses at the expiry time."
+        : "It runs once, when the task goes on from this step and your rules still ask about it. Unused, it lapses at the expiry time.";
+    case "denied":
+      return "If the agent sends the same call again before the expiry time, heel denies it without asking you.";
+    case "expired":
+      return "If the agent sends the same call again, you get a new request.";
+    case "executed":
+      return "If the agent sends the same call again, your rules decide it as a new call.";
+  }
+}
+
+const PROVIDERS: Readonly<Record<string, string>> = {
+  gmail: "Gmail",
+  outlook: "Outlook",
+  github: "GitHub",
+  "google-calendar": "Google Calendar",
+  linear: "Linear",
+  notion: "Notion",
+  slack: "Slack",
+  stripe: "Stripe",
+  http: "HTTP API",
+};
+
+/**
+ * Details: four plain rows, then Technical for everything an auditor needs
+ * (ids, tool names, counts, absolute times, the rule's file). The agent's
+ * name isn't repeated here.
+ */
+export function detailsView(request: ApprovalRequestView, folds: Folds, now: Date): Html {
+  const after = afterwards(request);
+  const account = row(
+    "Account",
+    `${request.account}, ${PROVIDERS[request.provider] ?? request.provider}`,
+  );
+  const rule = row("Rule", `${ruleWords(request.rule)} asked you`);
+  // Waiting: what it does and when it expires. Decided: who and when, and what
+  // the same call gets next. Four rows either way.
+  const decided =
+    request.status === "executed" && request.executedAt !== null
+      ? `Ran ${formatRelative(request.executedAt, now)}`
+      : request.decision !== null
+        ? `By ${request.decision.by}, ${formatRelative(request.decision.at, now)}`
+        : `Nobody, expired ${formatRelative(request.expiresAt, now)}`;
+  const rows =
+    request.status === "pending"
+      ? html`${account}
+          ${row("What it does", cap(actionPhrase(request.action, request.tool)))} ${rule}
+          ${row("Expires", cap(formatRelative(request.expiresAt, now)))}`
+      : html`${row("Decided", decided)} ${row("If sent again", after ?? "")} ${account} ${rule}`;
+  return fold(
+    folds,
+    "details",
+    false,
+    html`Details`,
+    html`<div class="ap-fold-body">
+      ${rows}
+      ${hintsView(request)}
+      <details class="ap-technical">
+        <summary><span class="fold-label">Technical</span>${CHEV}</summary>
+        <dl class="facts">
+          <dt>Client</dt>
+          <dd>${viaText(request)}</dd>
+          <dt>Tool</dt>
+          <dd><span class="mono">${request.tool}</span> via ${request.surface}</dd>
+          <dt>Action</dt>
+          <dd class="mono">${request.action ?? "None"}</dd>
+          <dt>Rule</dt>
+          <dd>
+            ${formatRule(request.rule)}
+            (${request.origin === "org" ? "org rules" : "owner's rules"})
+          </dd>
+          <dt>Counts</dt>
+          <dd>${countsText(request)}</dd>
+          <dt>Run</dt>
+          <dd class="mono">${request.runId ?? "None"}</dd>
+          <dt>Requested</dt>
+          <dd>${time(request.createdAt)}</dd>
+          ${
+            request.decision === null
+              ? ""
+              : html`<dt>Decided</dt>
+                <dd>${time(request.decision.at)}</dd>`
+          }
+          ${
+            request.executedAt === null
+              ? ""
+              : html`<dt>Ran</dt>
+                <dd>${time(request.executedAt)}</dd>`
+          }
+          <dt>${request.status === "denied" ? "Denied until" : request.status === "expired" ? "Expired" : "Expires"}</dt>
+          <dd>${time(request.expiresAt)}</dd>
+          <dt>Request</dt>
+          <dd class="mono">${request.id}</dd>
+        </dl>
+      </details>
+    </div>`,
+    "ap-fold ap-details",
+    true,
+  );
+}
