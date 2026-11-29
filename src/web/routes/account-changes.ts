@@ -36,12 +36,26 @@ function ownedById(deps: HumanPlaneDeps, session: SessionView, id: unknown) {
 /** Someone else on this heel who can be named, by name; null for anyone else. */
 function personNamed(deps: HumanPlaneDeps, session: SessionView, name: string) {
   const user = findPersonNamed(deps.db, deps.orgId, name);
-  return user === null || user.disabledAt !== null || user.id === session.userId ? null : user;
+  if (user === null || user.disabledAt !== null || user.id === session.userId) return null;
+  return user;
 }
 
 function personById(deps: HumanPlaneDeps, id: string) {
   const user = findPerson(deps.db, deps.orgId, id);
-  return user === null || user.disabledAt !== null ? null : user.name;
+  if (user === null || user.disabledAt !== null) return null;
+  return user.name;
+}
+
+/** A new account's name as people type it on a phone ("Gmail work"); existing ones are matched exactly. */
+function aliasOf(op: string, typed: string): string {
+  if (op === "connect") return typedName(typed);
+  return typed;
+}
+
+/** The repo approvers are named for; null for every call on the account. */
+function repoScope(repo: string | undefined): string | null {
+  if (repo === "") return null;
+  return repo ?? null;
 }
 
 /** A group as the IdP sends it, and only where people sign in with one. */
@@ -66,9 +80,7 @@ export function intentOf(
         "heel's vault isn't open (no master key), so it can't store accounts. Start heel with its master key.",
     };
   }
-  const typed = (stringField(body, "alias") ?? "").trim();
-  // A new account's name as people type it on a phone ("Gmail work"); existing ones are matched exactly.
-  const alias = op === "connect" ? typedName(typed) : typed;
+  const alias = aliasOf(op, (stringField(body, "alias") ?? "").trim());
   if (op === "connect") {
     const service = stringField(body, "service") ?? "";
     if (!SERVICES.has(service)) return { problem: "Pick a service." };
@@ -85,8 +97,10 @@ export function intentOf(
       const problem = agentUrlProblem(url);
       if (problem !== null) return { problem };
       // Whether it signs in with OAuth (most do); one that doesn't connects as it is.
-      const oauth = stringField(body, "oauth") === "no" ? "no" : "yes";
-      return { binding: { op, service, alias, url, oauth } };
+      if (stringField(body, "oauth") === "no") {
+        return { binding: { op, service, alias, url, oauth: "no" } };
+      }
+      return { binding: { op, service, alias, url, oauth: "yes" } };
     }
     return { binding: { op, service, alias } };
   }
@@ -102,16 +116,15 @@ export function intentOf(
   if (op === "share") {
     const account = owned(deps, session, alias);
     if (account === null) return { problem: "There's no account of yours by that name." };
-    const kind = stringField(body, "kind") === "group" ? "group" : "user";
-    const name = stringField(body, kind === "group" ? "group" : "person") ?? "";
-    if (kind === "group") {
+    if (stringField(body, "kind") === "group") {
+      const name = stringField(body, "group") ?? "";
       const problem = groupProblem(deps, name);
       if (problem !== null) return { problem };
-      return { binding: { op, account: account.id, kind, principal: name } };
+      return { binding: { op, account: account.id, kind: "group", principal: name } };
     }
-    const person = personNamed(deps, session, name);
+    const person = personNamed(deps, session, stringField(body, "person") ?? "");
     if (person === null) return { problem: "Pick someone on this heel to share it with." };
-    return { binding: { op, account: account.id, kind, principal: person.id } };
+    return { binding: { op, account: account.id, kind: "user", principal: person.id } };
   }
   if (op === "approvers") {
     // Admins assign approvers: an owner can't clear the reviewer set on their account.
@@ -159,11 +172,14 @@ export function applySharing(
   // A person by the id that was signed, still on this heel: never by a name read now.
   const principalOf = (kind: unknown, principal: unknown): Principal | null => {
     if (typeof principal !== "string") return null;
-    if (kind === "group")
-      return groupProblem(deps, principal) === null ? { kind, name: principal } : null;
+    if (kind === "group") {
+      if (groupProblem(deps, principal) === null) return { kind, name: principal };
+      return null;
+    }
     if (kind !== "user" || principal === session.userId) return null;
     const name = personById(deps, principal);
-    return name === null ? null : { kind, name };
+    if (name === null) return null;
+    return { kind, name };
   };
   if (binding["op"] === "share") {
     const principal = principalOf(binding["kind"], binding["principal"]);
@@ -189,7 +205,13 @@ export function applySharing(
   }
   // Checked again now: a role can change between the prompt and the tap.
   if (session.role !== "admin") return { ok: false, message: "That change isn't yours to make." };
-  const repo = binding["repo"] === "" ? null : (binding["repo"] ?? null);
-  setApprovers(deps.db, deps.orgId, account.alias, repo, approvers, deps.now());
+  setApprovers(
+    deps.db,
+    deps.orgId,
+    account.alias,
+    repoScope(binding["repo"]),
+    approvers,
+    deps.now(),
+  );
   return { ok: true, alias: account.alias };
 }

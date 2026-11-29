@@ -15,7 +15,7 @@ import { finishRegistration, registrationOptions } from "../passkey-registration
 import type { PasskeyRefusal } from "../passkeys.ts";
 import { startSession } from "../sessions.ts";
 import { clientScript } from "../ui/client.ts";
-import { enrollPage } from "../ui/enroll.ts";
+import { type EnrollProps, enrollPage } from "../ui/enroll.ts";
 import { welcomePage } from "../ui/welcome.ts";
 
 /**
@@ -43,23 +43,20 @@ export function enrollRoutes(deps: HumanPlaneDeps): Hono {
 
   app.get("/enroll/:token", (c) => {
     const enrollment = findEnrollment(deps.db, c.req.param("token"), deps.now());
-    return renderPage(
-      c,
-      {
-        title: "Enroll a passkey",
-        viewer: null,
-        body: enrollPage(
-          enrollment === null
-            ? { kind: "invalid" }
-            : enrollment.waitingUntil !== null
-              ? { kind: "waiting", userName: enrollment.userName, until: enrollment.waitingUntil }
-              : { kind: "open", token: c.req.param("token"), userName: enrollment.userName },
-        ),
-        script: clientScript(null),
-      },
-      // Unknown, used or expired all answer the same 404: no hint a link ever existed.
-      enrollment === null ? 404 : 200,
-    );
+    const page = (view: EnrollProps) => ({
+      title: "Enroll a passkey",
+      viewer: null,
+      body: enrollPage(view),
+      script: clientScript(null),
+    });
+    // Unknown, used or expired all answer the same 404: no hint a link ever existed.
+    if (enrollment === null) return renderPage(c, page({ kind: "invalid" }), 404);
+    if (enrollment.waitingUntil !== null) {
+      const { userName, waitingUntil } = enrollment;
+      return renderPage(c, page({ kind: "waiting", userName, until: waitingUntil }), 200);
+    }
+    const token = c.req.param("token");
+    return renderPage(c, page({ kind: "open", token, userName: enrollment.userName }), 200);
   });
 
   app.post("/enroll/:token/options", async (c) => {

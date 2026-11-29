@@ -81,11 +81,7 @@ function requestedDecision(
   approvalId: string,
   body: Record<string, unknown> | null,
 ): Decision | null {
-  const standing = body?.["standing"];
-  const choice =
-    typeof standing === "object" && standing !== null
-      ? (standing as Record<string, unknown>)
-      : null;
+  const choice = standingChoice(body?.["standing"]);
   // Round-tripping through the binding validates every field in one place.
   return decisionFromBinding({
     approvalId,
@@ -94,6 +90,21 @@ function requestedDecision(
     standingScope: stringField(choice, "scope") ?? "",
     standingDuration: stringField(choice, "duration") ?? "",
   });
+}
+
+function standingChoice(value: unknown): Record<string, unknown> | null {
+  if (typeof value === "object" && value !== null) return value as Record<string, unknown>;
+  return null;
+}
+
+/** What the page says once a decision has committed. */
+function decidedMessage(status: string, resumesScript: boolean): string {
+  if (status === "approved") {
+    if (resumesScript) return "Approved. The task goes on from this step.";
+    return "Approved. It runs now if the agent is still waiting, or when it sends the call again.";
+  }
+  if (resumesScript) return "Denied. The task has ended.";
+  return "Denied.";
 }
 
 export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -274,14 +285,7 @@ export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     );
     return c.json({
       ok: true,
-      message:
-        result.status === "approved"
-          ? resumesScript
-            ? "Approved. The task goes on from this step."
-            : "Approved. It runs now if the agent is still waiting, or when it sends the call again."
-          : resumesScript
-            ? "Denied. The task has ended."
-            : "Denied.",
+      message: decidedMessage(result.status, resumesScript),
       next: `/approvals/${encodeURIComponent(decision.approvalId)}`,
     });
   });

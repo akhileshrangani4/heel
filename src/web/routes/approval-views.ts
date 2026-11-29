@@ -25,6 +25,11 @@ import {
  * rule proposals that wait on the same list.
  */
 
+function decisionOf(record: ApprovalRecord): ApprovalRequestView["decision"] {
+  if (record.row.decidedAt === null) return null;
+  return { by: record.decidedByName ?? "unknown", at: record.row.decidedAt };
+}
+
 /** The request as the page shows it. Everything comes from the stored, normalized call. */
 export function requestView(
   record: ApprovalRecord,
@@ -56,8 +61,7 @@ export function requestView(
     counts: [],
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
-    decision:
-      row.decidedAt === null ? null : { by: record.decidedByName ?? "unknown", at: row.decidedAt },
+    decision: decisionOf(record),
     executedAt: row.executedAt,
     hints,
   };

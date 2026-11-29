@@ -31,6 +31,12 @@ import { pushControl } from "../ui/push-control.ts";
  * - `POST /enroll/recoveries/cancel`: cancels a recovery link made with
  *   `heel user enroll` while it waits. The person it's for, or an admin.
  */
+/** How many devices the last "turn off" reached, from the link it redirected to. */
+function turnedOffCount(text: string): number | null {
+  if (/^\d+$/.test(text)) return Number(text);
+  return null;
+}
+
 export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
@@ -48,7 +54,7 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
           devices: {
             count: pushSubscriptionsOf(deps.db, session.userId).length,
             turnOff: { action: "/push/unsubscribe-all", csrfToken: session.csrfToken },
-            turnedOff: /^\d+$/.test(off) ? Number(off) : null,
+            turnedOff: turnedOffCount(off),
           },
         })}
         ${addDeviceControl()}`,
