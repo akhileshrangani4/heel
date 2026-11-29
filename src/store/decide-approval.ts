@@ -6,6 +6,7 @@ import {
   statusAt,
 } from "../core/approvals.ts";
 import type { PauseScope } from "../core/call.ts";
+import type { Failure } from "../util/result.ts";
 import {
   type ApprovalRow,
   type Approver,
@@ -31,7 +32,15 @@ export interface DecideInput {
 
 export type DecideResult =
   | { ok: true; status: "approved" | "denied"; standingApprovalId: string | null }
-  | { ok: false; reason: DecisionRefusal | "not_found" | "hash_mismatch"; pauseScope?: PauseScope };
+  | (Failure<DecisionRefusal | "not_found" | "hash_mismatch"> & { pauseScope?: PauseScope });
+
+const REFUSALS: Record<DecisionRefusal, string> = {
+  not_pending: "the request is no longer pending",
+  paused: "a pause covers the request",
+  not_approver: "the person deciding isn't an approver for the request",
+  org_ask_cannot_stand: "an organization ask can't be approved as standing",
+  no_run: "the request has no run id to approve for",
+};
 
 function grantChosen(
   tx: HeelQuery,
@@ -64,8 +73,13 @@ export function decideApproval(
         .from(approvals)
         .where(and(eq(approvals.orgId, approver.orgId), eq(approvals.id, input.approvalId)))
         .get();
-      if (row === undefined) return { ok: false, reason: "not_found" };
-      if (row.callHash !== input.callHash) return { ok: false, reason: "hash_mismatch" };
+      if (row === undefined) {
+        return { ok: false, code: "not_found", message: "there is no such request" };
+      }
+      if (row.callHash !== input.callHash) {
+        const message = "the request changed since the passkey check";
+        return { ok: false, code: "hash_mismatch", message };
+      }
       const call = row.call;
       const pauseScope = pauses.find(tx, {
         orgId: call.orgId,
@@ -87,7 +101,8 @@ export function decideApproval(
       if (refusal !== null) {
         return {
           ok: false,
-          reason: refusal,
+          code: refusal,
+          message: REFUSALS[refusal],
           ...(refusal === "paused" && pauseScope !== null && { pauseScope }),
         };
       }

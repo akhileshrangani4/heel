@@ -6,6 +6,7 @@ import {
   signInUser,
   takePendingSignIn,
 } from "../store/oidc-sign-ins.ts";
+import type { Failure } from "../util/result.ts";
 import type { OidcIdentity, PendingSignIn } from "./oidc.ts";
 
 /**
@@ -32,10 +33,18 @@ export function hashBinding(cookie: string): string {
   return createHash("sha256").update(cookie, "utf8").digest("hex");
 }
 
-/** Stores a pending sign-in; returns the cookie value that binds it to this browser. */
-export function savePending(db: HeelDb, pending: PendingSignIn, next: string, now: Date): string {
+/**
+ * Stores a pending sign-in; returns the cookie value that binds it to this
+ * browser, or the store's refusal when too many are in progress.
+ */
+export function savePending(
+  db: HeelDb,
+  pending: PendingSignIn,
+  next: string,
+  now: Date,
+): { ok: true; cookie: string } | Failure<"too_many_sign_ins"> {
   const cookie = randomBytes(32).toString("base64url");
-  savePendingSignIn(
+  const saved = savePendingSignIn(
     db,
     {
       id: hashBinding(cookie),
@@ -47,7 +56,8 @@ export function savePending(db: HeelDb, pending: PendingSignIn, next: string, no
     },
     now,
   );
-  return cookie;
+  if (!saved.ok) return saved;
+  return { ok: true, cookie };
 }
 
 /** The pending sign-in this browser's cookie names, removed as it is read; null if none is live. */
@@ -112,7 +122,7 @@ export function userForIdentity(
     demoteAndSignOut(db, orgId, key, now);
     return { ok: false, reason: "no_role" };
   }
-  return signInUser(
+  const signedIn = signInUser(
     db,
     orgId,
     {
@@ -124,4 +134,6 @@ export function userForIdentity(
     },
     now,
   );
+  if (!signedIn.ok) return { ok: false, reason: signedIn.code };
+  return signedIn;
 }

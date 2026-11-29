@@ -7,23 +7,16 @@ import {
 import { z } from "zod";
 import { claimChallenge } from "../store/challenges.ts";
 import type { HeelDb } from "../store/db.ts";
-import { type EnrollPasskeyResult, enrollPasskey, userPasskeys } from "../store/passkeys.ts";
+import { enrollPasskey, userPasskeys } from "../store/passkeys.ts";
 import type { Failure } from "../util/result.ts";
 import { issueChallenge } from "./challenges.ts";
 import { findEnrollment } from "./enrollments.ts";
 import {
   base64url,
-  CHALLENGE_REFUSALS,
   type OptionsResult,
   type PasskeyRefusal,
   type RelyingParty,
 } from "./passkeys.ts";
-
-/** The message for a refusal the store's `enrollPasskey` returns. */
-const ENROLL_REFUSALS: Record<Extract<EnrollPasskeyResult, { ok: false }>["reason"], string> = {
-  already_enrolled: "the passkey is already enrolled",
-  enrollment_invalid: "the enrollment link is unknown, used or expired",
-};
 
 const transports = z.array(z.string()).exactOptional();
 
@@ -110,9 +103,7 @@ export async function finishRegistration(
     userId: enrollment.userId,
     now: input.now,
   });
-  if (!claimed.ok) {
-    return { ok: false, code: claimed.reason, message: CHALLENGE_REFUSALS[claimed.reason] };
-  }
+  if (!claimed.ok) return claimed;
   if (claimed.row.binding["enrollmentId"] !== enrollment.id) {
     return { ok: false, code: "unknown_challenge", message: "the challenge is for another link" };
   }
@@ -157,9 +148,7 @@ export async function finishRegistration(
     rpId: rp.id,
     now: input.now,
   });
-  if (!enrolled.ok) {
-    return { ok: false, code: enrolled.reason, message: ENROLL_REFUSALS[enrolled.reason] };
-  }
+  if (!enrolled.ok) return enrolled;
   return { ok: true, userId: enrollment.userId, passkeyId: credential.id };
 }
 

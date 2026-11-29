@@ -10,6 +10,20 @@ import { canonicalJson } from "../../src/core/canonical.ts";
  * call" for approvals exactly when this hash is equal.
  */
 
+/** The canonical JSON of a value that has one. */
+function jsonOf(value: unknown): string {
+  const canonical = canonicalJson(value);
+  if (!canonical.ok) throw new Error(canonical.message);
+  return canonical.json;
+}
+
+/** The hash of a call whose arguments have canonical JSON. */
+function hashOf(call: CallIdentity): string {
+  const hashed = callHash(call);
+  if (!hashed.ok) throw new Error(hashed.message);
+  return hashed.hash;
+}
+
 const BASE: CallIdentity = {
   agentId: "agt_inbox",
   account: "gmail-work",
@@ -40,28 +54,28 @@ function reorderKeys(value: unknown, seed: number): unknown {
 
 const json = fc.jsonValue({ maxDepth: 4 });
 const args = fc.dictionary(fc.string({ maxLength: 8 }), json, { minKeys: 1, maxKeys: 6 });
-const differentJson = (a: unknown) => json.filter((b) => canonicalJson(b) !== canonicalJson(a));
+const differentJson = (a: unknown) => json.filter((b) => jsonOf(b) !== jsonOf(a));
 
 describe("canonical JSON (RFC 8785)", () => {
   it("sorts keys by UTF-16 code units at every depth", () => {
-    expect(canonicalJson({ b: 1, a: { d: [3, { z: 0, y: 1 }], c: 2 } })).toBe(
+    expect(jsonOf({ b: 1, a: { d: [3, { z: 0, y: 1 }], c: 2 } })).toBe(
       '{"a":{"c":2,"d":[3,{"y":1,"z":0}]},"b":1}',
     );
     // An astral character's lead surrogate (U+D83D) sorts before U+FB33.
-    expect(canonicalJson({ "\ufb33": 1, "😀": 2, "€": 3, "1": 4, "\r": 5 })).toBe(
+    expect(jsonOf({ "\ufb33": 1, "😀": 2, "€": 3, "1": 4, "\r": 5 })).toBe(
       // Escaped: editors normalize the literal U+FB33 to its decomposed form.
       '{"\\r":5,"1":4,"\u20ac":3,"\ud83d\ude00":2,"\ufb33":1}',
     );
   });
 
   it("writes numbers in their shortest ECMAScript form", () => {
-    expect(canonicalJson([4.5, 4.5, 2e-3, 1e30, 1e-27, 100, -0])).toBe(
+    expect(jsonOf([4.5, 4.5, 2e-3, 1e30, 1e-27, 100, -0])).toBe(
       "[4.5,4.5,0.002,1e+30,1e-27,100,0]",
     );
   });
 
   it("drops undefined members and writes undefined array slots as null, like JSON", () => {
-    expect(canonicalJson({ a: undefined, b: [undefined, 1] })).toBe('{"b":[null,1]}');
+    expect(jsonOf({ a: undefined, b: [undefined, 1] })).toBe('{"b":[null,1]}');
   });
 
   it("refuses values JSON can't carry exactly instead of coercing them", () => {
@@ -75,15 +89,15 @@ describe("canonical JSON (RFC 8785)", () => {
       "\ud800",
       { nested: [Symbol("x")] },
     ]) {
-      expect(() => canonicalJson(value)).toThrow(TypeError);
+      expect(canonicalJson(value)).toMatchObject({ ok: false, code: "not_canonical" });
     }
   });
 
   it("reads back to the same canonical form", () => {
     fc.assert(
       fc.property(json, (value) => {
-        const canonical = canonicalJson(value);
-        expect(canonicalJson(JSON.parse(canonical))).toBe(canonical);
+        const canonical = jsonOf(value);
+        expect(jsonOf(JSON.parse(canonical))).toBe(canonical);
       }),
     );
   });
@@ -94,15 +108,15 @@ describe("call hash", () => {
     const envelope =
       '{"account":"gmail-work","agentId":"agt_inbox","args":{"body":{"html":null,"text":"hi"},"subject":"Q3","to":["bob@vendor.com"]},"tool":"send"}';
 
-    expect(callHash(BASE)).toBe(createHash("sha256").update(envelope, "utf8").digest("hex"));
-    expect(callHash(BASE)).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashOf(BASE)).toBe(createHash("sha256").update(envelope, "utf8").digest("hex"));
+    expect(hashOf(BASE)).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("I-51: is stable when the keys of the arguments are reordered, at any depth", () => {
     fc.assert(
       fc.property(args, fc.nat(), (value, seed) => {
-        expect(callHash({ ...BASE, args: reorderKeys(value, seed) })).toBe(
-          callHash({ ...BASE, args: value }),
+        expect(hashOf({ ...BASE, args: reorderKeys(value, seed) })).toBe(
+          hashOf({ ...BASE, args: value }),
         );
       }),
     );
@@ -118,14 +132,14 @@ describe("call hash", () => {
       items: 1,
     };
 
-    expect(callHash({ ...call, runId: "run-1" } as CallIdentity)).toBe(callHash(BASE));
+    expect(hashOf({ ...call, runId: "run-1" } as CallIdentity)).toBe(hashOf(BASE));
     expect(
-      callHash({ ...call, runId: "run-2", action: "email.send", items: 3 } as CallIdentity),
-    ).toBe(callHash(BASE));
+      hashOf({ ...call, runId: "run-2", action: "email.send", items: 3 } as CallIdentity),
+    ).toBe(hashOf(BASE));
   });
 
   it("I-51: hashes absent arguments the same as empty ones", () => {
-    expect(callHash({ ...BASE, args: undefined })).toBe(callHash({ ...BASE, args: {} }));
+    expect(hashOf({ ...BASE, args: undefined })).toBe(hashOf({ ...BASE, args: {} }));
   });
 
   it("I-52: changes when any one argument changes", () => {
@@ -141,8 +155,8 @@ describe("call hash", () => {
           );
         }),
         ([value, [key, replacement]]) => {
-          expect(callHash({ ...BASE, args: { ...value, [key]: replacement } })).not.toBe(
-            callHash({ ...BASE, args: value }),
+          expect(hashOf({ ...BASE, args: { ...value, [key]: replacement } })).not.toBe(
+            hashOf({ ...BASE, args: value }),
           );
         },
       ),
@@ -153,19 +167,19 @@ describe("call hash", () => {
     fc.assert(
       fc.property(args, fc.string({ maxLength: 8 }), json, (value, key, extra) => {
         fc.pre(!Object.hasOwn(value, key));
-        const before = callHash({ ...BASE, args: value });
-        expect(callHash({ ...BASE, args: { ...value, [key]: extra } })).not.toBe(before);
+        const before = hashOf({ ...BASE, args: value });
+        expect(hashOf({ ...BASE, args: { ...value, [key]: extra } })).not.toBe(before);
         const [first] = Object.keys(value);
         if (first === undefined) return;
         const { [first]: _dropped, ...fewer } = value;
-        expect(callHash({ ...BASE, args: fewer })).not.toBe(before);
+        expect(hashOf({ ...BASE, args: fewer })).not.toBe(before);
       }),
     );
   });
 
   it("I-52: changes with a nested value, an array's order, or a value's type", () => {
-    const hashOf = (value: unknown) => callHash({ ...BASE, args: value });
-    const base = hashOf({ to: ["a@x.com", "b@x.com"], n: 1, opts: { cc: [] } });
+    const argsHash = (value: unknown) => hashOf({ ...BASE, args: value });
+    const base = argsHash({ to: ["a@x.com", "b@x.com"], n: 1, opts: { cc: [] } });
 
     for (const changed of [
       { to: ["b@x.com", "a@x.com"], n: 1, opts: { cc: [] } },
@@ -174,7 +188,7 @@ describe("call hash", () => {
       { to: ["a@x.com", "b@x.com"], n: 1, opts: { cc: {} } },
       { to: ["A@x.com", "b@x.com"], n: 1, opts: { cc: [] } },
     ]) {
-      expect(hashOf(changed)).not.toBe(base);
+      expect(argsHash(changed)).not.toBe(base);
     }
   });
 
@@ -184,7 +198,7 @@ describe("call hash", () => {
       { ...BASE, agentId: "agt_ci" },
       { ...BASE, account: "gmail-personal" },
       { ...BASE, tool: "reply" },
-    ].map(callHash);
+    ].map(hashOf);
 
     expect(new Set(hashes).size).toBe(4);
   });
@@ -192,8 +206,8 @@ describe("call hash", () => {
   it("I-52: equal canonical arguments, and only those, give equal hashes", () => {
     fc.assert(
       fc.property(json, json, (a, b) => {
-        const same = canonicalJson(a) === canonicalJson(b);
-        expect(callHash({ ...BASE, args: a }) === callHash({ ...BASE, args: b })).toBe(same);
+        const same = jsonOf(a) === jsonOf(b);
+        expect(hashOf({ ...BASE, args: a }) === hashOf({ ...BASE, args: b })).toBe(same);
       }),
     );
   });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { publicHostProblem, publicUrlProblem } from "../definitions/mcp/public-only.ts";
 import {
+  type AddedRequest,
   addConnectionRequest,
   type ConnectionRequestDetails,
   expireRequests,
@@ -139,10 +140,6 @@ function requestDetails(input: z.output<typeof RequestConnectionInput>): Connect
   return { provider: input.service, alias: input.alias };
 }
 
-export type RequestOutcome =
-  | { ok: true; requestId: string; expiresAt: Date }
-  | { ok: false; problem: string };
-
 /**
  * Stores a request for the agent's owner. An earlier waiting request from
  * the same agent for the same name is replaced. Nothing else is looked at,
@@ -153,7 +150,7 @@ export function requestConnection(
   who: { orgId: string; ownerId: string; agentId: string },
   input: z.output<typeof RequestConnectionInput>,
   now: Date,
-): RequestOutcome {
+): AddedRequest {
   expireRequests(db, now);
   const details = requestDetails(input);
   return addConnectionRequest(

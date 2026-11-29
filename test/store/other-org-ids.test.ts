@@ -30,7 +30,7 @@ describe("ids from another org", () => {
       { service: "gmail", alias: "inbox-new", why: "so I can triage your mail" },
       NOW,
     );
-    if (!asked.ok) throw new Error(asked.problem);
+    if (!asked.ok) throw new Error(asked.message);
     const email = fakeSender("email");
     const notifier = notifierWith([email.sender]);
 
@@ -52,7 +52,7 @@ describe("ids from another org", () => {
       { service: "gmail", alias: "inbox-new", why: "so I can triage your mail" },
       NOW,
     );
-    if (!asked.ok) throw new Error(asked.problem);
+    if (!asked.ok) throw new Error(asked.message);
     const email = fakeSender("email");
     const notifier = notifierWith([email.sender]);
 
@@ -109,7 +109,7 @@ describe("ids from another org", () => {
     // Names are unique only within an org: the other org's carol came first.
     const other = addOtherOrg(t.db, "carol");
     const carol = addPerson(t.db, t.orgId, "carol", NOW);
-    if (!carol.ok) throw new Error(carol.problem);
+    if (!carol.ok) throw new Error(carol.message);
     const paths = rulesPaths(tempDir("heel-rules-"));
     mkdirSync(paths.ownersDir, { recursive: true });
     const file = join(paths.ownersDir, "carol.yaml");

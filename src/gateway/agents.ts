@@ -6,8 +6,8 @@ import {
   checkWorkRootsFree,
   createAgent,
   findAgentByName,
+  liveAgent,
   replaceAgentToken,
-  requireLiveAgent,
   saveWorkRoots,
 } from "../store/agents.ts";
 import type { HeelDb, HeelQuery } from "../store/db.ts";
@@ -79,12 +79,14 @@ export function addAgent(
   }
   const expiresAt = tokenExpiry(now, input.expiresInDays);
   const token = generateAgentToken();
-  const agentId = createAgent(
+  const created = createAgent(
     db,
     { orgId: input.orgId, ownerId: input.ownerId, name: input.name },
     { tokenHash: hashAgentToken(token), kind: "static", expiresAt },
     now,
   );
+  if (!created.ok) throw new AgentError(created.code, created.message);
+  const { agentId } = created;
   return { agentId, name: input.name, token, expiresAt: expiresAt?.toISOString() ?? null };
 }
 
@@ -97,13 +99,15 @@ export function rotateAgentToken(
 ): IssuedAgent {
   const expiresAt = tokenExpiry(now, expiresInDays);
   const token = generateAgentToken();
-  const agent = replaceAgentToken(
+  const replaced = replaceAgentToken(
     db,
     orgId,
     name,
     { tokenHash: hashAgentToken(token), kind: "static", expiresAt },
     now,
   );
+  if (!replaced.ok) throw new AgentError(replaced.code, replaced.message);
+  const { agent } = replaced;
   return {
     agentId: agent.id,
     name: agent.name,
@@ -151,7 +155,9 @@ export function checkedWorkRoots(
   protectedPaths: readonly string[] = [],
 ): { agentId: string; workRoots: string[] } {
   const workRoots = usableWorkRoots(roots, protectedPaths);
-  return { agentId: checkWorkRootsFree(db, orgId, name, workRoots), workRoots };
+  const free = checkWorkRootsFree(db, orgId, name, workRoots);
+  if (!free.ok) throw new AgentError(free.code, free.message);
+  return { agentId: free.agentId, workRoots };
 }
 
 /**
@@ -186,7 +192,9 @@ export function workRootsByName(
   orgId: string,
   name: string,
 ): { name: string; workRoots: string[] } {
-  return { name, workRoots: requireLiveAgent(db, orgId, name).workRoots };
+  const live = liveAgent(db, orgId, name);
+  if (!live.ok) throw new AgentError(live.code, live.message);
+  return { name, workRoots: live.agent.workRoots };
 }
 
 /**

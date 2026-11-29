@@ -4,6 +4,7 @@
  * nowhere else. intercept.ts applies it to each request in a tunnel.
  */
 import { randomBytes } from "node:crypto";
+import type { Failure } from "../util/result.ts";
 
 /** Where the credential goes in a request. */
 export type CredentialAuth =
@@ -57,11 +58,12 @@ export type RewriteRefusal = "credential_mismatch" | "credential_unusable";
 
 export type RewriteResult =
   | { readonly ok: true; readonly headers: string[]; readonly injected: boolean }
-  | { readonly ok: false; readonly reason: RewriteRefusal };
+  | Failure<RewriteRefusal>;
 
 /**
  * Pure: `rawHeaders` (name, value, name, value…) with the placeholder in the
- * auth position replaced by `credential`. Nothing else is touched.
+ * auth position replaced by `credential`. Nothing else is touched. A refusal
+ * never quotes a header or the credential.
  */
 export function rewriteAuth(
   rawHeaders: readonly string[],
@@ -71,7 +73,11 @@ export function rewriteAuth(
 ): RewriteResult {
   // A credential that could end the header line would let it write headers of its own.
   if (credential === "" || /[\r\n\0]/.test(credential)) {
-    return { ok: false, reason: "credential_unusable" };
+    return {
+      ok: false,
+      code: "credential_unusable",
+      message: "the credential can't be put in a header",
+    };
   }
   const name = authHeader(auth);
   const at: number[] = [];
@@ -79,11 +85,19 @@ export function rewriteAuth(
     if (rawHeaders[i]?.toLowerCase() === name) at.push(i);
   }
   if (at.length === 0) return { ok: true, headers: [...rawHeaders], injected: false };
-  if (at.length > 1) return { ok: false, reason: "credential_mismatch" };
+  if (at.length > 1) {
+    return { ok: false, code: "credential_mismatch", message: "the request has two auth headers" };
+  }
   const index = at[0] as number;
   const value = (rawHeaders[index + 1] ?? "").trim();
   const replaced = replacedValue(value, auth, placeholder, credential);
-  if (replaced === undefined) return { ok: false, reason: "credential_mismatch" };
+  if (replaced === undefined) {
+    return {
+      ok: false,
+      code: "credential_mismatch",
+      message: "the auth header doesn't hold the sandbox's placeholder",
+    };
+  }
   const headers = [...rawHeaders];
   headers[index + 1] = replaced;
   return { ok: true, headers, injected: true };

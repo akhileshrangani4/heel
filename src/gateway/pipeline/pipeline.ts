@@ -22,7 +22,7 @@ import {
   type PipelineTimeouts,
 } from "./context.ts";
 import { decideWithState, pauseTarget } from "./decide.ts";
-import { type Attempt, failClosed, track } from "./fail-closed.ts";
+import { type Attempt, denyUnrepresentable, failClosed, track } from "./fail-closed.ts";
 import { NormalizationContractError, normalizationViolations, normalize } from "./normalize.ts";
 import {
   type CallRequest,
@@ -77,12 +77,18 @@ class DecisionPipeline implements Pipeline {
   #grantRule(row: GrantRow): CompiledRule | null {
     let rule = this.#grantRules.get(row.id);
     if (rule === undefined) {
+      // Validated when signed; one that no longer compiles allows nothing.
+      rule = null;
       try {
-        rule = compileGrant(row.match, { id: row.id }).rule;
+        const compiled = compileGrant(row.match, { id: row.id });
+        if (compiled.ok) rule = compiled.rule;
+        else
+          this.#deps.log.error(
+            { grant: row.id, code: compiled.code, problem: compiled.message },
+            "grant didn't compile",
+          );
       } catch (error) {
-        // Validated when signed; one that no longer compiles allows nothing.
         this.#deps.log.error({ grant: row.id, error: errorShape(error) }, "grant didn't compile");
-        rule = null;
       }
       this.#grantRules.set(row.id, rule);
     }
@@ -142,7 +148,9 @@ class DecisionPipeline implements Pipeline {
       items: SINGLE_ITEM,
     };
     // The provider isn't part of the identity, so this hash holds until normalization rewrites.
-    const identityHash = track(attempt, call);
+    const identity = track(attempt, call);
+    if (!identity.ok) return denyUnrepresentable(this.#ctx, request, attempt);
+    const identityHash = identity.hash;
 
     this.#trace("account");
     const account = findAccount(db, agent.orgId, request.account);
@@ -188,7 +196,9 @@ class DecisionPipeline implements Pipeline {
     if (violations.length > 0) throw new NormalizationContractError(violations);
     call = normalized.call;
     // The approval key covers the arguments as they will run (I-52).
-    const hash = track(attempt, call);
+    const tracked = track(attempt, call);
+    if (!tracked.ok) return denyUnrepresentable(this.#ctx, request, attempt);
+    const { hash } = tracked;
 
     const decided = await decideWithState(this.#ctx, definition, {
       call,

@@ -12,6 +12,7 @@ import {
   type ProposedWorkdir,
   saveProposal,
 } from "../store/proposals.ts";
+import type { Failure } from "../util/result.ts";
 
 /**
  * Rule proposals. An agent proposes rules to add to
@@ -92,9 +93,10 @@ export const ProposeRulesInput = z
 /** What callers pass; `rules`, `hide` and `workdirs` may be left out. */
 export type ProposeRulesInput = z.input<typeof ProposeRulesInput>;
 
+/** A stored proposal, or every problem it has, naming only the proposal. */
 export type ProposeOutcome =
   | { ok: true; proposalId: string; expiresAt: Date }
-  | { ok: false; problems: string[] };
+  | (Failure<"invalid_proposal"> & { problems: string[] });
 
 /** One line of the agent's text, with no line breaks or control characters, capped. */
 function oneLine(text: string | undefined, max: number): string | null {
@@ -155,7 +157,8 @@ export function proposeRules(
     why: oneLine(w.why, MAX_WHY_CHARS),
   }));
   if (Buffer.byteLength(JSON.stringify([rules, hide, workdirs])) > MAX_PROPOSAL_BYTES) {
-    return { ok: false, problems: [`the proposal is larger than ${MAX_PROPOSAL_BYTES} bytes`] };
+    const message = `the proposal is larger than ${MAX_PROPOSAL_BYTES} bytes`;
+    return { ok: false, code: "invalid_proposal", message, problems: [message] };
   }
   const problems: string[] = [];
   // Only the path's form is checked here; the rest is for the owner's eyes (see above).
@@ -174,7 +177,9 @@ export function proposeRules(
     if (!(error instanceof YamlValidationError)) throw error;
     problems.push(...error.issues.map(issueText));
   }
-  if (problems.length > 0) return { ok: false, problems };
+  if (problems.length > 0) {
+    return { ok: false, code: "invalid_proposal", message: problems.join("; "), problems };
+  }
 
   const id = newId("ruleProposal");
   const expiresAt = new Date(now.getTime() + PROPOSAL_TTL_MS);

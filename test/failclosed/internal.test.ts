@@ -99,12 +99,14 @@ describe("fail closed: exceptions inside heel", () => {
     const result = await h.call({ args: SEND });
 
     expect(result).toEqual(INTERNAL);
-    const before = callHash({
+    const hashed = callHash({
       agentId: h.agent.agentId,
       account: "gmail-work",
       tool: "send",
       args: SEND,
     });
+    if (!hashed.ok) throw new Error(hashed.message);
+    const before = hashed.hash;
     expect(h.audit()).toEqual([
       expect.objectContaining({ callHash: UNREPRESENTABLE_CALL_HASH, args: UNREPRESENTABLE_ARGS }),
     ]);
@@ -112,12 +114,14 @@ describe("fail closed: exceptions inside heel", () => {
   });
 
   it("gives the marker a hash no call can have, even one whose arguments are the marker", () => {
-    const marker = callHash({
+    const hashed = callHash({
       agentId: "agt_1",
       account: "gmail-work",
       tool: "send",
       args: UNREPRESENTABLE_ARGS,
     });
+    if (!hashed.ok) throw new Error(hashed.message);
+    const marker = hashed.hash;
     expect(UNREPRESENTABLE_CALL_HASH).toMatch(/^[0-9a-f]{64}$/);
     expect(UNREPRESENTABLE_CALL_HASH).not.toBe(marker);
   });

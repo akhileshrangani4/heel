@@ -122,20 +122,26 @@ async function stateCheck(
     return "unavailable";
   }
   const lookup = definition.stateCheck.bind(definition);
+  // Anything but a pass or a fail is unavailable, never read as "fail": that
+  // would let a broader rule below match.
+  let outcome: unknown;
   try {
-    const outcome: unknown = await withDeadline(ctx.timeouts.stateCheckMs, (signal) =>
+    outcome = await withDeadline(ctx.timeouts.stateCheckMs, (signal) =>
       lookup(check, call, signal),
     );
-    if (outcome === "pass" || outcome === "fail") return outcome;
-    throw new TypeError("state check returned neither pass nor fail");
   } catch (error) {
-    // Never read as "fail": that would let a broader rule below match.
     log.warn(
       { ...logContext(call), check, error: errorShape(error) },
       "state check unavailable; the call is denied",
     );
     return "unavailable";
   }
+  if (outcome === "pass" || outcome === "fail") return outcome;
+  log.warn(
+    { ...logContext(call), check },
+    "state check answered neither pass nor fail; the call is denied",
+  );
+  return "unavailable";
 }
 
 /** `heel serve --watch`: the mode is `shadow` wherever no mode is stored. */

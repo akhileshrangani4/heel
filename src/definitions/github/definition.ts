@@ -123,7 +123,7 @@ export function githubDefinition(account: AccountRecord, deps: ApiDeps): Definit
       if (typeof sha !== "string" || typeof base !== "string") return "fail";
       const checks = await b.api.checksPass(call.repo, sha, base, signal);
       // The pipeline reads a throw as unavailable, which denies; a failed lookup is never "fail".
-      if (!checks.ok) throw new Error(checks.message);
+      if (!checks.ok) throw new Error(checks.message, { cause: checks.cause });
       if (checks.passing) return "pass";
       return "fail";
     },

@@ -138,7 +138,7 @@ const ROUTES: Route[] = [
         { service: "gmail", alias: "inbox-new", why: "so I can triage your work mail" },
         h.clock.now,
       );
-      if (!asked.ok) throw new Error(asked.problem);
+      if (!asked.ok) throw new Error(asked.message);
       const page = await (await h.fetch(`/requests/${asked.requestId}`, { as: owner })).text();
       return { requestId: asked.requestId, hash: attribute(page, "data-hash") };
     },

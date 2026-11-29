@@ -11,7 +11,10 @@ import { GITHUB_API } from "./client.ts";
  */
 
 /** Why a lookup has no answer: nothing there, not visible to the token, or nothing heel can read. */
-export type LookupFailure = Failure<"not_found" | "forbidden" | "unavailable">;
+export type LookupFailure = Failure<"not_found" | "forbidden" | "unavailable"> & {
+  /** What threw when GitHub couldn't be read at all, for the log. */
+  cause?: unknown;
+};
 
 /** What a failed lookup denies while preparing a call: a missing target is denied like a hidden one (I-42). */
 export function lookupDeny(failure: LookupFailure): "not_available" | "lookup_unavailable" {
@@ -75,8 +78,13 @@ export class GitHubApi {
         signal,
       });
       if (response.ok) body = await response.json();
-    } catch {
-      return { ok: false, code: "unavailable", message: `GitHub couldn't be read at ${path}` };
+    } catch (cause) {
+      return {
+        ok: false,
+        code: "unavailable",
+        message: `GitHub couldn't be read at ${path}`,
+        cause,
+      };
     }
     if (response.status === 404)
       return { ok: false, code: "not_found", message: `${path} not found` };

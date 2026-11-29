@@ -63,13 +63,6 @@ export type OptionsResult<T> =
   | { ok: true; challengeId: string; options: T }
   | Failure<PasskeyRefusal>;
 
-/** The message for a refusal the store's `claimChallenge` returns. */
-export const CHALLENGE_REFUSALS: Record<ChallengeRefusal, string> = {
-  unknown_challenge: "heel issued no such challenge for this",
-  challenge_used: "the challenge was already used",
-  challenge_expired: "the challenge expired",
-};
-
 /**
  * Who must answer an assertion. Sign-in names nobody (the passkey names the
  * person); a decision or a resume always names the signed-in person, so no
@@ -193,9 +186,7 @@ export class Passkeys {
       userId: input.userId,
       now: input.now,
     });
-    if (!claimed.ok) {
-      return { ok: false, code: claimed.reason, message: CHALLENGE_REFUSALS[claimed.reason] };
-    }
+    if (!claimed.ok) return claimed;
     const parsed = AuthenticationResponseSchema.safeParse(input.response);
     if (!parsed.success) {
       return { ok: false, code: "malformed_response", message: "the answer isn't an assertion" };

@@ -8,7 +8,7 @@ import { runCase } from "../../core/rules/cases.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import { renderRulesJsonSchema } from "../../core/rules/json-schema.ts";
 import { readCommand } from "../../definitions/cli/index.ts";
-import { actionsFor, DraftingError, lineDiff, requestDraft } from "../../drafting/draft.ts";
+import { actionsFor, lineDiff, requestDraft } from "../../drafting/draft.ts";
 import { Secret } from "../../vault/secret.ts";
 import { loadSecret } from "../../vault/secret-file.ts";
 import {
@@ -182,24 +182,22 @@ async function draftCommand(
     io.stderr.write("heel: heel isn't running, so the draft won't know your accounts\n");
   }
 
-  let draft: string;
-  try {
-    draft = await requestDraft(
-      { baseUrl: config.drafting.baseUrl, model: config.drafting.model, apiKey },
-      {
-        description,
-        schema: renderRulesJsonSchema(),
-        accounts,
-        actions: actionsFor(accounts.map((a) => a.provider)),
-      },
-      io.fetch ?? fetch,
-      AbortSignal.timeout(120_000),
-    );
-  } catch (error) {
-    if (!(error instanceof DraftingError)) throw error;
-    io.stderr.write(`heel: ${error.message}\n`);
+  const drafted = await requestDraft(
+    { baseUrl: config.drafting.baseUrl, model: config.drafting.model, apiKey },
+    {
+      description,
+      schema: renderRulesJsonSchema(),
+      accounts,
+      actions: actionsFor(accounts.map((a) => a.provider)),
+    },
+    io.fetch ?? fetch,
+    AbortSignal.timeout(120_000),
+  );
+  if (!drafted.ok) {
+    io.stderr.write(`heel: ${drafted.message}\n`);
     return EXIT.unavailable;
   }
+  const { draft } = drafted;
 
   const display = `rules/${user}.yaml`;
   io.stdout.write(`Draft for ${display}:\n\n${draft}\n`);

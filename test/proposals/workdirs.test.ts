@@ -25,9 +25,12 @@ describe("proposing workdirs", () => {
   it("checks only the path's form when proposed, so the agent learns nothing about heel's host", () => {
     const { t, who } = setUp(ASKS);
     const relative = proposeRules(t.db, who, { workdirs: [{ path: "project", why: "w" }] }, NOW);
+    const problem = "workdirs.0: an absolute, normalized path, such as /home/me/project";
     expect(relative).toEqual({
       ok: false,
-      problems: ["workdirs.0: an absolute, normalized path, such as /home/me/project"],
+      code: "invalid_proposal",
+      message: problem,
+      problems: [problem],
     });
     const dotted = proposeRules(
       t.db,
@@ -64,7 +67,7 @@ describe("proposing workdirs", () => {
     expect(row.workdirs).toEqual([{ path: wanted, why: "to build your project" }]);
 
     const preview = previewProposal(row, file, "rules/owner.yaml", "my-agent", ctx(setup));
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     expect(preview.after).toBe(ASKS);
     expect(preview.workRoots).toHaveLength(2);
 
@@ -89,7 +92,7 @@ describe("proposing workdirs", () => {
       if (row === null) throw new Error("stored");
       const preview = previewProposal(row, file, "rules/owner.yaml", "my-agent", ctx(setup));
       expect(preview.ok).toBe(false);
-      if (!preview.ok) expect(preview.problem).toContain(why);
+      if (!preview.ok) expect(preview.message).toContain(why);
     }
   });
 
@@ -106,10 +109,10 @@ describe("proposing workdirs", () => {
     const row = findProposal(t.db, t.orgId, proposed.proposalId);
     if (row === null) throw new Error("stored");
     const signed = previewProposal(row, file, "rules/owner.yaml", "my-agent", ctx(setup));
-    if (!signed.ok) throw new Error(signed.problem);
+    if (!signed.ok) throw new Error(signed.message);
     setWorkRoots(t.db, t.orgId, "my-agent", [tempDir("heel-wd-other-")]);
     const now = previewProposal(row, file, "rules/owner.yaml", "my-agent", ctx(setup));
-    if (!now.ok) throw new Error(now.problem);
+    if (!now.ok) throw new Error(now.message);
     expect(now.sha).not.toBe(signed.sha);
     const applied = applyProposal(t.db, row, file, now, signed.sha, t.ownerId, NOW);
     expect(applied.ok).toBe(false);

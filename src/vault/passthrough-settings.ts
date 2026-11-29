@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { isLoopbackUrl } from "../config/schema.ts";
 import { GH_EGRESS } from "../definitions/cli/settings.ts";
 import { parseOpenApi } from "../definitions/http/openapi.ts";
-import { EgressConfigError, parseEgressAllow } from "../runner/egress.ts";
+import { parseEgressAllow } from "../runner/egress.ts";
 import { ConnectError } from "./connect-error.ts";
 import type { ConnectInput } from "./connect-input.ts";
 import { checkCredentialEnv, checkEgress, deliverySettings } from "./delivery-settings.ts";
@@ -193,13 +193,8 @@ export function mcpSettings(input: ConnectInput): Record<string, unknown> {
       "--command must be an absolute path; heel never looks it up on PATH",
     );
   }
-  try {
-    parseEgressAllow(stdio.egress);
-  } catch (error) {
-    if (error instanceof EgressConfigError)
-      throw new ConnectError("invalid_settings", error.message);
-    throw error;
-  }
+  const egress = parseEgressAllow(stdio.egress);
+  if (!egress.ok) throw new ConnectError("invalid_settings", egress.message);
   if (!stdio.mounts.every((path) => path.startsWith("/"))) {
     throw new ConnectError("invalid_settings", "--mount paths must be absolute");
   }
