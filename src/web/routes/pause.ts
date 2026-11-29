@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { PAUSE_SCOPES, type PauseScope } from "../../core/call.ts";
 import { findPause, listPauses, pause, resume } from "../../store/pauses.ts";
-import { resumeBinding, resumeFromBinding } from "../decisions.ts";
+import { type Resume, resumeBinding, resumeFromBinding } from "../decisions.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
@@ -98,10 +98,17 @@ function activePauses(deps: HumanPlaneDeps, session: SessionView): ActivePause[]
     }));
 }
 
+function pauseKeyFor(deps: HumanPlaneDeps, scope: string | undefined, target: string) {
+  if (isPauseScope(scope)) return pauseKeyByName(deps.db, deps.orgId, scope, target);
+  return null;
+}
+
 /** The pause a resume names, if it exists and this person may lift it. */
-function resumable(deps: HumanPlaneDeps, session: SessionView, scope: PauseScope, name: string) {
-  const key = pauseKeyByName(deps.db, deps.orgId, scope, name);
-  const row = key === null ? null : findPause(deps.db, deps.orgId, key);
+function resumable(deps: HumanPlaneDeps, session: SessionView, request: Resume | null) {
+  if (request === null) return null;
+  const key = pauseKeyByName(deps.db, deps.orgId, request.scope, request.target);
+  if (key === null) return null;
+  const row = findPause(deps.db, deps.orgId, key);
   if (row === null || !mayResume(deps.db, session, row)) return null;
   return row;
 }
@@ -136,7 +143,7 @@ export function pauseRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const session = c.get("session");
     const scope = await formField(c, "scope");
     const target = (await formField(c, "target")) ?? "";
-    const key = isPauseScope(scope) ? pauseKeyByName(deps.db, deps.orgId, scope, target) : null;
+    const key = pauseKeyFor(deps, scope, target);
     if (key === null || !mayPause(deps.db, session, key)) {
       return c.text("Refused: you can't pause that.", 403);
     }
@@ -155,10 +162,7 @@ export function pauseRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       scope: stringField(body, "scope") ?? "",
       target: stringField(body, "target") ?? "",
     });
-    if (
-      resumeRequest === null ||
-      resumable(deps, session, resumeRequest.scope, resumeRequest.target) === null
-    ) {
+    if (resumeRequest === null || resumable(deps, session, resumeRequest) === null) {
       return c.json({ ok: false, message: "That pause isn't there, or isn't yours to lift." }, 404);
     }
     return passkeyChallenge(c, deps, "resume", resumeBinding(resumeRequest));
@@ -170,10 +174,7 @@ export function pauseRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (binding === null) return passkeyFailed(c);
     // What to resume comes from the signed challenge, never from this request's body.
     const resumeRequest = resumeFromBinding(binding);
-    const row =
-      resumeRequest === null
-        ? null
-        : resumable(deps, session, resumeRequest.scope, resumeRequest.target);
+    const row = resumable(deps, session, resumeRequest);
     if (resumeRequest === null || row === null) {
       return c.json({ ok: false, message: "That pause isn't there, or isn't yours to lift." }, 409);
     }

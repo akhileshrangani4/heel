@@ -46,6 +46,12 @@ import { type PeopleLink, peoplePage, personLinkPage } from "../ui/people.ts";
 const LINK_VIEW_MS = 10 * 60_000;
 const Email = z.email().max(320);
 
+/** An empty address clears it. */
+function emailOrNone(email: string): string | null {
+  if (email === "") return null;
+  return email;
+}
+
 interface PendingLink extends PeopleLink {
   userId: string;
   until: number;
@@ -65,6 +71,24 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
 
   function personNamed(name: string) {
     return findPersonNamed(deps.db, deps.orgId, name);
+  }
+
+  /** Whose notifications change: anyone an admin names, or a member's own. */
+  function emailPerson(session: SessionView, body: Record<string, unknown> | null) {
+    if (session.role === "admin") return personNamed(stringField(body, "name") ?? "");
+    return personById(session.userId);
+  }
+
+  /** The link, to whoever made it, while it's fresh. */
+  function freshLink(session: SessionView, pending: PendingLink | undefined) {
+    if (
+      pending !== undefined &&
+      pending.userId === session.userId &&
+      pending.until >= deps.now().getTime()
+    ) {
+      return pending;
+    }
+    return null;
   }
 
   /** A link for this person, kept for the admin to see once. */
@@ -118,9 +142,7 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     }
     if (op === "email") {
       // Members can name only themselves, so they can't probe who else is here.
-      const person = admin
-        ? personNamed(stringField(body, "name") ?? "")
-        : personById(session.userId);
+      const person = emailPerson(session, body);
       if (!admin && stringField(body, "name") !== person?.name) {
         return { problem: "You can only change where your own notifications go." };
       }
@@ -141,8 +163,7 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       viewer: viewerOf(session),
       current: "people",
       body: peoplePage({
-        people:
-          session.role === "admin" ? everyone : everyone.filter((p) => p.id === session.userId),
+        people: everyone.filter((p) => session.role === "admin" || p.id === session.userId),
         viewerId: session.userId,
         admin: session.role === "admin",
         teamSignIn,
@@ -188,7 +209,7 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       if (op === "email" && typeof email === "string") {
         const person = personById(user);
         if (person === null || (!admin && person.id !== session.userId)) return refused;
-        if (!setUserEmail(deps.db, deps.orgId, person.name, email === "" ? null : email)) {
+        if (!setUserEmail(deps.db, deps.orgId, person.name, emailOrNone(email))) {
           return refused;
         }
         return c.json({ ok: true, next: "/people?saved" });
@@ -207,17 +228,14 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     // The link is in this page: no browser or proxy may keep a copy.
     c.header("Cache-Control", "no-store");
     const pending = links.get(id);
-    const fresh =
-      pending !== undefined &&
-      pending.userId === session.userId &&
-      pending.until >= deps.now().getTime();
+    const shown = freshLink(session, pending);
     // Once, to whoever made it: someone else opening it doesn't use it up.
     if (pending?.userId === session.userId) links.delete(id);
     return renderPage(c, {
       title: "Passkey link",
       viewer: viewerOf(session),
       current: "people",
-      body: personLinkPage(fresh && pending !== undefined ? pending : null),
+      body: personLinkPage(shown),
     });
   });
 
