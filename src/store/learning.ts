@@ -1,15 +1,14 @@
 import { and, eq, gt, gte, inArray, isNull } from "drizzle-orm";
 import type { Call } from "../core/call.ts";
+import { type HistoryGroup, summarizeDecisions } from "../core/history.ts";
 import {
   type DecidedCall,
-  type HistoryGroup,
   kindKeyOf,
   LEARNING_WINDOW_DAYS,
   type LearnedRule,
   type LearningThreshold,
   learnedKey,
   learnRules,
-  summarizeDecisions,
 } from "../core/learning.ts";
 import type { RuleSet } from "../core/rules/evaluate.ts";
 import { expireProposals, type ProposeOutcome, proposeRules } from "../proposals/rules.ts";
