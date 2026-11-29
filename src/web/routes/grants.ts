@@ -69,7 +69,7 @@ export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         agent: agentById.get(g.agentId)?.name ?? "unknown",
         task: g.task,
         match: g.match,
-        createdBy: names.get(g.createdBy) ?? "unknown",
+        createdBy: names.get(g.createdBy) ?? "someone no longer here",
         createdAt: g.createdAt,
         expiresAt: g.expiresAt,
         state: grantState(g, now),

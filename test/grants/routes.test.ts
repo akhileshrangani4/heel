@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { listGrants, liveGrants } from "../../src/store/grants.ts";
+import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
 import { SEND } from "../helpers/approvals.ts";
 import { humanPlaneHarness } from "../helpers/human-plane.ts";
 import { oneRule } from "../helpers/pipeline.ts";
@@ -89,5 +90,22 @@ describe("the Grants page", () => {
       expect(page).not.toContain("<p>Granted.</p>");
     }
     expect((await h.call({ args: SEND })).status).toBe("pending");
+  });
+
+  it("says who created each grant by name, never by id", async () => {
+    const h = humanPlaneHarness({ owner: ASK_SENDS });
+    const owner = await h.signIn(await h.enroll());
+    await h.ceremony(
+      owner,
+      {
+        url: "/grants/challenge",
+        body: { agent: h.agent.agentId, task: "Send Q3", match: MATCH, duration: "1d" },
+      },
+      "/grants/confirm",
+    );
+    const [grant] = listGrants(h.t.db, h.t.orgId);
+    const page = await (await h.fetch("/grants", { as: owner })).text();
+    expect(page).toContain(`· by ${LOCAL_OWNER_NAME}</span>`);
+    expect(page).not.toContain(grant?.createdBy ?? "no grant");
   });
 });

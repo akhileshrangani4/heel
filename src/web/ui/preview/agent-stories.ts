@@ -88,12 +88,13 @@ const grant = (
   task: string,
   state: GrantView["state"],
   hours: number,
+  createdBy = "dana",
 ): GrantView => ({
   id,
   agent,
   task,
   match: "email.send to vendor.com",
-  createdBy: "dana",
+  createdBy,
   createdAt: ago(2 * 3_600_000),
   expiresAt: new Date(NOW.getTime() + hours * 3_600_000),
   state,
@@ -143,8 +144,8 @@ export const AGENT_STORIES: readonly Story[] = [
 
   grants("busy", "Live, expired and revoked grants", [
     grant("grt_1", "inbox-bot", "Send the Q3 numbers to the vendor", "live", 20),
-    grant("grt_2", "ci-bot", "Merge the release PR", "expired", -2),
-    grant("grt_3", "inbox-bot", "Archive old newsletters", "revoked", 5),
+    grant("grt_2", "ci-bot", "Merge the release PR", "expired", -2, "sam"),
+    grant("grt_3", "inbox-bot", "Archive old newsletters", "revoked", 5, "someone no longer here"),
   ]),
   grants(
     "granted",

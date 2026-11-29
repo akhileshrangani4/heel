@@ -16,6 +16,7 @@ export interface GrantView {
   agent: string;
   task: string;
   match: string;
+  /** The display name of who signed it, or a plain phrase when they are gone. */
   createdBy: string;
   createdAt: Date;
   expiresAt: Date;
@@ -100,7 +101,7 @@ function grantList(grants: readonly GrantView[], revoke: FormTarget, now: Date):
               <tbody>
                 ${grants.map(
                   (g) => html`<tr data-status="${g.state}">
-                    <td><strong>${g.task}</strong><span class="cell-sub">${g.agent}</span></td>
+                    <td><strong>${g.task}</strong><span class="cell-sub">${g.agent} · by ${g.createdBy}</span></td>
                     <td><code class="cell-code">${g.match}</code></td>
                     <td>${grantEnds(g, now)}</td>
                     <td class="cell-actions">${
