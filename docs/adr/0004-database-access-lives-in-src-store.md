@@ -4,9 +4,9 @@
 
 A route or a gateway step should say what it needs (`decideApproval(db, id, verdict)`), not how the rows are read and written. So every query, insert, update and transaction lives in `src/store`, behind a function named for what it does. The rest of heel passes the `HeelDb` handle and calls those functions. It never imports `drizzle-orm`, `better-sqlite3` or `src/store/schema/`.
 
-When this came in, 59 files outside `src/store` built queries themselves, and 26 of heel's 35 transactions were in them, mostly in web routes. Raw SQL strings were already almost all in `src/store` (28 there, 1 outside), so the change is about where query code lives, not about removing SQL.
+When this came in, 61 files outside `src/store` built queries themselves, and 26 of heel's 35 transactions were in them, mostly in web routes. Raw SQL strings were already almost all in `src/store` (28 there, 1 outside), so the change is about where query code lives, not about removing SQL.
 
-How it is checked: a `noRestrictedImports` override in `biome.json` forbids those imports in `src/` outside `src/store` and `src/core` (core already forbids all I/O). The 59 files are listed as exceptions in that override. The list only shrinks: a PR that moves a file's queries into `src/store` removes its line, and a new file can't be added to it.
+How it is checked: a `noRestrictedImports` override in `biome.json` forbids those imports in `src/` outside `src/store` and `src/core` (core already forbids all I/O). The 61 files are listed as exceptions in that override. The list only shrinks: a PR that moves a file's queries into `src/store` removes its line, and a new file can't be added to it.
 
 This also settles where transactions throw (ADR 0003). better-sqlite3 rolls back only when the callback throws, so a store function may throw inside its own transaction, and the store function turns that into a returned failure for its caller. Callers never see a transaction.
 
