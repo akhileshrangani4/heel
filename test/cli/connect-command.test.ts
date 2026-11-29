@@ -1,0 +1,97 @@
+import { randomBytes } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { EXIT } from "../../src/cli/common.ts";
+import { heelHome, run, serveIn } from "./run-cli.ts";
+
+describe("heel CLI", () => {
+  it("I-02: connect reads the credential from stdin and never echoes it", async () => {
+    const home = heelHome();
+    await serveIn(home);
+    const secret = `ghp_${randomBytes(12).toString("hex")}`;
+
+    const connected = await run(
+      ["connect", "github", "--as", "gh-work", "--credential-stdin"],
+      { HEEL_HOME: home },
+      [`${secret}\n`],
+    );
+    expect(connected.code).toBe(EXIT.ok);
+    expect(connected.stdout).toContain('Connected github as "gh-work" (active)');
+    expect(connected.stdout + connected.stderr).not.toContain(secret);
+
+    const withoutCredential = await run(["connect", "slack", "--as", "slack-work"], {
+      HEEL_HOME: home,
+    });
+    expect(withoutCredential.stdout).toContain("reconnect_required");
+
+    const listed = await run(["account", "list"], { HEEL_HOME: home });
+    expect(listed.stdout).not.toContain(secret);
+  });
+
+  it("connect refuses a key the service rejects, and notes one it couldn't check", async () => {
+    const home = heelHome();
+    await serveIn(home);
+    const rejected = await run(
+      ["connect", "github", "--as", "gh-bad", "--credential-stdin"],
+      { HEEL_HOME: home },
+      ["ghp_placeholder\n"],
+      undefined,
+      async () => ({
+        status: "rejected",
+        message: "GitHub rejected this key, so heel didn't connect it.",
+      }),
+    );
+    expect(rejected.code).toBe(EXIT.failed);
+    expect(rejected.stderr).toContain("GitHub rejected this key");
+    expect((await run(["account", "list"], { HEEL_HOME: home })).stdout).not.toContain("gh-bad");
+
+    const unchecked = await run(
+      ["connect", "slack", "--as", "slack-work", "--credential-stdin"],
+      { HEEL_HOME: home },
+      ["xoxb-maybe\n"],
+      undefined,
+      async () => ({
+        status: "unchecked",
+        message: "heel couldn't check this key with the service.",
+      }),
+    );
+    expect(unchecked.code).toBe(EXIT.ok);
+    expect(unchecked.stdout).toContain('Connected slack as "slack-work"');
+    expect(unchecked.stderr).toContain("couldn't check this key");
+  });
+
+  it("connect gmail without providers.google says how to set up Google sign-in", async () => {
+    const home = heelHome();
+    await serveIn(home);
+
+    const gmail = await run(["connect", "gmail", "--as", "gmail-work"], { HEEL_HOME: home });
+    expect(gmail.code).toBe(EXIT.ok);
+    expect(gmail.stdout).toContain('Connected gmail as "gmail-work"');
+    expect(gmail.stdout).toContain("providers.google");
+    expect(gmail.stdout).toContain("https://useheel.dev/docs/connect#google-sign-in");
+    expect(gmail.stdout.trimEnd().split("\n")).toHaveLength(2);
+
+    const calendar = await run(["connect", "google-calendar", "--as", "cal"], { HEEL_HOME: home });
+    expect(calendar.stdout).toContain("https://useheel.dev/docs/connect#google-sign-in");
+
+    const github = await run(["connect", "github", "--as", "gh"], { HEEL_HOME: home });
+    expect(github.stdout).not.toContain("providers.");
+    expect(github.stdout).not.toContain("Connections page");
+  });
+
+  it("connect gmail with providers.google points at the Connections page", async () => {
+    const home = heelHome();
+    writeFileSync(
+      join(home, "heel.yaml"),
+      "admin_socket: run/admin.sock\nlisten:\n  agent: 127.0.0.1:0\n  human: 127.0.0.1:0\n" +
+        "providers:\n  google:\n    client_id: test-client.apps.googleusercontent.com\n",
+    );
+    await serveIn(home, { HEEL_GOOGLE_CLIENT_SECRET: "test-secret" });
+
+    const gmail = await run(["connect", "gmail", "--as", "gmail-work"], { HEEL_HOME: home });
+    expect(gmail.code).toBe(EXIT.ok);
+    expect(gmail.stdout).not.toContain("providers.google");
+    expect(gmail.stdout).toContain("http://localhost:7301/connections");
+  });
+});

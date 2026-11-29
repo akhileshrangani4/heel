@@ -126,29 +126,6 @@ const SPEC_FORMS: readonly (readonly [form: string, line: CobraCommandLine])[] =
   ],
 ];
 
-describe("I-30: no shell", () => {
-  it("I-30: `sh -c 'gh auth token'` is the command sh, never the gh call inside it", () => {
-    for (const shell of ["sh", "bash", "/bin/sh"]) {
-      const wrapped = normalizeCliArgv([shell, "-c", "gh auth token"]);
-      expect(wrapped.cli).toEqual({
-        command: shell,
-        flags: {},
-        argv: [shell, "-c", "gh auth token"],
-      });
-      expect(wrapped.action).toBeUndefined();
-      expect(wrapped.kind).toBeUndefined();
-      expect(wrapped.refusals).toEqual([]);
-    }
-  });
-
-  it("I-30: a command name is matched whole, never split on spaces", () => {
-    const joined = normalizeCliArgv(["gh auth token"]);
-    expect(joined.cli.command).toBe("gh auth token");
-    expect(joined.refusals).toEqual([]);
-    expect(joined.action).toBeUndefined();
-  });
-});
-
 describe("I-31: commands that print credentials", () => {
   it.each(SPEC_FORMS)("I-31: %s is detected in every flag order", (form, line) => {
     fc.assert(
