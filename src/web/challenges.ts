@@ -20,7 +20,9 @@ export function deriveChallenge(
   purpose: ChallengePurpose,
   binding: ChallengeBinding,
 ): Buffer {
-  return createHash("sha256").update(nonce).update(canonicalJson({ purpose, binding })).digest();
+  const canonical = canonicalJson({ purpose, binding });
+  if (!canonical.ok) throw new TypeError(canonical.message);
+  return createHash("sha256").update(nonce).update(canonical.json).digest();
 }
 
 export interface IssueChallengeInput {

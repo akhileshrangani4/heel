@@ -22,7 +22,7 @@ import {
   type PipelineTimeouts,
 } from "./context.ts";
 import { decideWithState, pauseTarget } from "./decide.ts";
-import { type Attempt, failClosed, track } from "./fail-closed.ts";
+import { type Attempt, denyUnrepresentable, failClosed, track } from "./fail-closed.ts";
 import { NormalizationContractError, normalizationViolations, normalize } from "./normalize.ts";
 import {
   type CallRequest,
@@ -144,7 +144,9 @@ class DecisionPipeline implements Pipeline {
       items: SINGLE_ITEM,
     };
     // The provider isn't part of the identity, so this hash holds until normalization rewrites.
-    const identityHash = track(attempt, call);
+    const identity = track(attempt, call);
+    if (!identity.ok) return denyUnrepresentable(this.#ctx, request, attempt);
+    const identityHash = identity.hash;
 
     this.#trace("account");
     const account = findAccount(db, agent.orgId, request.account);
@@ -190,7 +192,9 @@ class DecisionPipeline implements Pipeline {
     if (violations.length > 0) throw new NormalizationContractError(violations);
     call = normalized.call;
     // The approval key covers the arguments as they will run (I-52).
-    const hash = track(attempt, call);
+    const tracked = track(attempt, call);
+    if (!tracked.ok) return denyUnrepresentable(this.#ctx, request, attempt);
+    const { hash } = tracked;
 
     const decided = await decideWithState(this.#ctx, definition, {
       call,

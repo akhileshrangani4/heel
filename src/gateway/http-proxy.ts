@@ -73,20 +73,12 @@ const refuse = (status: Refusal["status"], reason: string): Refusal => ({
 export function proxiedPath(rawPath: string): { account: string; path: string } | Refusal {
   const match = PREFIX.exec(rawPath);
   if (match === null) return refuse(404, "unknown_endpoint");
-  let account: string;
-  try {
-    account = decodeURIComponent(match[1] ?? "");
-  } catch {
-    return refuse(404, "unknown_endpoint");
-  }
+  const account = percentDecoded(match[1] ?? "");
+  if (account === null) return refuse(404, "unknown_endpoint");
   const raw = match[2] ?? "/";
   if (/%2f|%5c|\\/i.test(raw)) return refuse(400, "path_not_allowed");
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(raw);
-  } catch {
-    return refuse(400, "path_not_allowed");
-  }
+  const decoded = percentDecoded(raw);
+  if (decoded === null) return refuse(400, "path_not_allowed");
   if (decoded === "/") return { account, path: decoded };
   // Anything an upstream would decode or normalize again: what rules see must be what is sent.
   if (decoded.includes("%")) return refuse(400, "path_not_allowed");
@@ -98,6 +90,15 @@ export function proxiedPath(rawPath: string): { account: string; path: string } 
     return refuse(400, "path_not_allowed");
   }
   return { account, path: decoded };
+}
+
+/** `decodeURIComponent`, or null for malformed percent-encoding, which it throws on. */
+function percentDecoded(text: string): string | null {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return null;
+  }
 }
 
 /** Reads a body, stopping as soon as it passes the cap. Null when it does. */

@@ -146,9 +146,9 @@ async function handleRequest(
   const prepared = await prepare(req, tunnel);
   if (gone) return;
   if (!prepared.ok) {
-    report(options, target, method, prepared.reason);
+    report(options, target, method, prepared.code);
     req.resume();
-    reply(res, prepared.status, prepared.reason);
+    reply(res, prepared.status, prepared.code);
     return;
   }
   const { headers, forms, injected, chunked } = prepared;
@@ -221,8 +221,8 @@ async function handleUpgrade(
   const prepared = await prepare(req, tunnel);
   if (gone) return;
   if (!prepared.ok) {
-    report(options, target, method, prepared.reason);
-    answer(socket, prepared.status, prepared.reason);
+    report(options, target, method, prepared.code);
+    answer(socket, prepared.status, prepared.code);
     return;
   }
   const { headers, forms, injected } = prepared;

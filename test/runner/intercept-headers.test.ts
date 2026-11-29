@@ -104,11 +104,6 @@ describe("rewriteAuth", () => {
     ],
     ["a bare placeholder", BEARER, ["Authorization", PLACEHOLDER]],
     [
-      "two auth headers",
-      BEARER,
-      ["Authorization", `Bearer ${PLACEHOLDER}`, "authorization", `Bearer ${PLACEHOLDER}`],
-    ],
-    [
       "basic with the placeholder in both slots",
       BASIC,
       ["Authorization", `Basic ${b64(`${PLACEHOLDER}:${PLACEHOLDER}`)}`],
@@ -123,7 +118,22 @@ describe("rewriteAuth", () => {
   ] as const)("refuses %s", (_, auth, headers) => {
     expect(rewriteAuth(headers, auth, PLACEHOLDER, TOKEN)).toEqual({
       ok: false,
-      reason: "credential_mismatch",
+      code: "credential_mismatch",
+      message: "the auth header doesn't hold the sandbox's placeholder",
+    });
+  });
+
+  it("refuses two auth headers", () => {
+    const headers = [
+      "Authorization",
+      `Bearer ${PLACEHOLDER}`,
+      "authorization",
+      `Bearer ${PLACEHOLDER}`,
+    ];
+    expect(rewriteAuth(headers, BEARER, PLACEHOLDER, TOKEN)).toEqual({
+      ok: false,
+      code: "credential_mismatch",
+      message: "the request has two auth headers",
     });
   });
 
@@ -134,7 +144,8 @@ describe("rewriteAuth", () => {
         rewriteAuth(["Authorization", `Bearer ${PLACEHOLDER}`], BEARER, PLACEHOLDER, credential),
       ).toEqual({
         ok: false,
-        reason: "credential_unusable",
+        code: "credential_unusable",
+        message: "the credential can't be put in a header",
       });
     },
   );

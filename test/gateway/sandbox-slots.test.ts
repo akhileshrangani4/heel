@@ -9,9 +9,9 @@ describe("sandbox slots", () => {
     const a1 = slots.tryAcquire("agt_a");
     const a2 = slots.tryAcquire("agt_a");
     expect([a1.ok, a2.ok]).toEqual([true, true]);
-    expect(slots.tryAcquire("agt_a")).toMatchObject({ ok: false, limit: "agent" });
+    expect(slots.tryAcquire("agt_a")).toMatchObject({ ok: false, code: "agent" });
     expect(slots.tryAcquire("agt_b").ok).toBe(true);
-    expect(slots.tryAcquire("agt_c")).toMatchObject({ ok: false, limit: "total" });
+    expect(slots.tryAcquire("agt_c")).toMatchObject({ ok: false, code: "total" });
     expect(slots.inUse()).toBe(3);
     expect(slots.inUse("agt_a")).toBe(2);
   });
@@ -28,7 +28,7 @@ describe("sandbox slots", () => {
     // A second release of the first slot must not free the second one.
     first.release();
     expect(slots.inUse("agt_a")).toBe(1);
-    expect(slots.tryAcquire("agt_b")).toMatchObject({ ok: false, limit: "total" });
+    expect(slots.tryAcquire("agt_b")).toMatchObject({ ok: false, code: "total" });
   });
 
   it("defaults the total to one per GiB of memory less one, between 2 and 16", () => {

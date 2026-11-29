@@ -23,19 +23,28 @@ describe("Python values leaving Monty", () => {
       ["list", [new Map([["c", true]])]],
     ]);
     expect(plainValue(kwargs, "argument")).toEqual({
-      s: "x",
-      data: { a: { b: 1 } },
-      list: [{ c: true }],
+      ok: true,
+      value: {
+        s: "x",
+        data: { a: { b: 1 } },
+        list: [{ c: true }],
+      },
     });
   });
 
   it("refuses a dict key that isn't a string, and an int too large to send", () => {
-    expect(() => plainValue(new Map([[1, "a"]]), "argument")).toThrow(/key/);
-    expect(() => plainValue({ n: 2n ** 70n }, "argument")).toThrow(/too large/);
+    expect(plainValue(new Map([[1, "a"]]), "argument")).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/key/),
+    });
+    expect(plainValue({ n: 2n ** 70n }, "argument")).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/too large/),
+    });
   });
 
   it("shows a large int in output as a string instead of failing the script", () => {
-    expect(plainValue(2n ** 70n, "output")).toBe("1180591620717411303424");
+    expect(plainValue(2n ** 70n, "output")).toEqual({ ok: true, value: "1180591620717411303424" });
   });
 });
 
