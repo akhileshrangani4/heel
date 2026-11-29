@@ -109,6 +109,18 @@ describe("intent grants in the pipeline", () => {
     expect(await h.call({ args: SEND })).toMatchObject({ status: "denied" });
   });
 
+  it("ignore a stored grant whose compile throws, and the owner's rules still decide", async () => {
+    // A self-referencing match makes JSON.stringify throw inside compileGrant.
+    const circular = "&x { action: email.send, args: *x }";
+    expect(() => compileGrant(circular, { id: "grt_1" })).toThrow();
+    const allowing = approvalHarness({ owner: oneRule("{ action: email.send }", "allow") });
+    grant(allowing, circular);
+    expect(await allowing.call({ args: SEND })).toMatchObject({ status: "allowed" });
+    const asking = approvalHarness({ owner: ASK_SENDS });
+    grant(asking, circular);
+    expect(await asking.call({ args: SEND })).toMatchObject({ status: "pending" });
+  });
+
   it("the Grants page's example compiles", () => {
     expect(
       compileGrant("{ action: email.send, recipients: { all_domain_in: [vendor.com], max: 5 } }", {
