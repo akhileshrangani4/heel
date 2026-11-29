@@ -87,16 +87,14 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
         runCase(loaded.set, testCase, defaultUser.user, readCommand),
       );
       io.stdout.write(formatCaseResults(results));
-      return results.every((result) => result.outcome === "pass") ? EXIT.ok : EXIT.failed;
+      if (results.every((result) => result.outcome === "pass")) return EXIT.ok;
+      return EXIT.failed;
     }
     case "draft":
       return draftCommand(io, rest.join(" "), values);
     default:
-      throw new UsageError(
-        subcommand === undefined
-          ? "missing rules subcommand"
-          : `unknown rules subcommand "${subcommand}"`,
-      );
+      if (subcommand === undefined) throw new UsageError("missing rules subcommand");
+      throw new UsageError(`unknown rules subcommand "${subcommand}"`);
   }
 }
 
@@ -109,12 +107,35 @@ type DefaultUser = { ok: true; user: string | null } | { ok: false; message: str
  */
 export function pickDefaultUser(set: RuleSet, flag: string | undefined): DefaultUser {
   if (flag !== undefined) {
-    return set.owners.has(flag)
-      ? { ok: true, user: flag }
-      : { ok: false, message: `no rules file for user "${flag}" (rules/${flag}.yaml)` };
+    if (set.owners.has(flag)) return { ok: true, user: flag };
+    return { ok: false, message: `no rules file for user "${flag}" (rules/${flag}.yaml)` };
   }
+  return { ok: true, user: onlyUser(set) };
+}
+
+/** The one user with a rules file; null when there are none or several. */
+function onlyUser(set: RuleSet): string | null {
   const users = [...set.owners.keys()];
-  return { ok: true, user: users.length === 1 ? (users[0] ?? null) : null };
+  if (users.length === 1) return users[0] ?? null;
+  return null;
+}
+
+/** The drafting model's key: from the environment, else the file heel.yaml names; null without one. */
+function draftingKey(env: CliIo["env"], apiKeyFile: string | null): Secret | null {
+  const fromEnv = env[DRAFTING_API_KEY_ENV];
+  if (fromEnv !== undefined && fromEnv !== "") return new Secret(fromEnv);
+  if (apiKeyFile === null) return null;
+  return loadSecret(env, DRAFTING_API_KEY_ENV, apiKeyFile);
+}
+
+function fileText(path: string): string {
+  if (existsSync(path)) return readFileSync(path, "utf8");
+  return "";
+}
+
+function emptyOr(text: string, display: string): string {
+  if (text === "") return "an empty file";
+  return display;
 }
 
 /** The environment variable that carries the drafting API key; it beats `api_key_file`. */
@@ -140,20 +161,13 @@ async function draftCommand(
   }
   const loaded = loadOrReport(io, config.home);
   if (loaded === null) return EXIT.dataErr;
-  const users = [...loaded.set.owners.keys()];
-  const user = values.user ?? (users.length === 1 ? users[0] : undefined);
-  if (user === undefined) {
+  const user = values.user ?? onlyUser(loaded.set);
+  if (user === null) {
     io.stderr.write("heel: name whose rules to draft with --user <user>\n");
     return EXIT.usage;
   }
   const env = io.env;
-  const fromEnv = env[DRAFTING_API_KEY_ENV];
-  const apiKey =
-    fromEnv !== undefined && fromEnv !== ""
-      ? new Secret(fromEnv)
-      : config.drafting.apiKeyFile === null
-        ? null
-        : loadSecret(env, DRAFTING_API_KEY_ENV, config.drafting.apiKeyFile);
+  const apiKey = draftingKey(env, config.drafting.apiKeyFile);
 
   // The person's accounts, from heel if it is running; their names and providers only.
   let accounts: { alias: string; provider: string }[] = [];
@@ -199,10 +213,8 @@ async function draftCommand(
   }
   for (const warning of compiled.warnings) io.stdout.write(`warn  ${formatYamlIssue(warning)}\n`);
   const path = join(config.home, display);
-  const current = existsSync(path) ? readFileSync(path, "utf8") : "";
-  io.stdout.write(
-    `\nChanges from ${current === "" ? "an empty file" : display}:\n${lineDiff(current, draft)}`,
-  );
+  const current = fileText(path);
+  io.stdout.write(`\nChanges from ${emptyOr(current, display)}:\n${lineDiff(current, draft)}`);
 
   let passed = true;
   if (values.cases !== undefined) {
@@ -217,5 +229,6 @@ async function draftCommand(
     passed = results.every((result) => result.outcome === "pass");
   }
   io.stdout.write(`\nNot saved. If it's right, save it as ${display} yourself.\n`);
-  return passed ? EXIT.ok : EXIT.failed;
+  if (passed) return EXIT.ok;
+  return EXIT.failed;
 }
