@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { allowLabel, STANDING_DURATIONS } from "../../src/web/ui/approval-decide.ts";
 import {
   type ApprovalRequestProps,
   type ApprovalRequestView,
-  allowLabel,
   approvalRequest,
-  biggestRisk,
-  STANDING_DURATIONS,
 } from "../../src/web/ui/approval-request.ts";
+import { biggestRisk } from "../../src/web/ui/approval-words.ts";
 import { formatArguments } from "../../src/web/ui/format.ts";
 import {
   AGENT_PAUSE,
