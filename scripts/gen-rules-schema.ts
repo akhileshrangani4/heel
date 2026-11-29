@@ -13,6 +13,12 @@ const root = join(import.meta.dirname, "..");
 const target = join(root, "schema/heel-rules.schema.json");
 const rendered = renderRulesJsonSchema();
 
+/** Why the committed schema doesn't match what renders: it isn't there, or it's out of date. */
+function mismatch(committed: string | null): "missing" | "stale" {
+  if (committed === null) return "missing";
+  return "stale";
+}
+
 if (process.argv.includes("--check")) {
   let committed: string | null = null;
   try {
@@ -22,7 +28,7 @@ if (process.argv.includes("--check")) {
   }
   if (committed !== rendered) {
     console.error(
-      `${relative(root, target)} is ${committed === null ? "missing" : "stale"}. Run \`pnpm gen:schema\` and commit the result.`,
+      `${relative(root, target)} is ${mismatch(committed)}. Run \`pnpm gen:schema\` and commit the result.`,
     );
     process.exitCode = 1;
   }

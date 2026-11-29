@@ -259,8 +259,6 @@
         "src/util/**",
         "test/**",
         "e2e/**",
-        "scripts/**",
-        "bin/**",
         "docs/site/**"
       ],
       "linter": {

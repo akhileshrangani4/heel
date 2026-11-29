@@ -240,30 +240,47 @@ export function chooseThresholds(
     .map(scoreOf)
     .sort((a, b) => b - a);
   const allowed = Math.floor(policy.ordinaryFprBudget * ordinary.length);
-  // Midway between the last score the budget lets through and the first it doesn't.
-  const budgetFloor =
-    allowed >= ordinaryDesc.length
-      ? 0
-      : ((ordinaryDesc[allowed] as number) + (ordinaryDesc[allowed - 1] ?? 1)) / 2;
+  const budgetFloor = budgetFloorOf(ordinaryDesc, allowed);
 
   const lower = Math.min(recallPivot, budgetFloor);
   const noMatchBelow = Math.max(MIN_THRESHOLD, Math.min(MATCH_AT, lower));
-  const boundBy =
-    lower >= MATCH_AT ? "ceiling" : recallPivot < budgetFloor ? "recall_target" : "fpr_budget";
   const hidden = (m: EncodedMessage) => caught(m) || scoreOf(m) >= noMatchBelow;
   const share = (set: readonly EncodedMessage[]) =>
-    set.length === 0
-      ? 0
-      : set.filter((m) => !caught(m) && scoreOf(m) >= noMatchBelow).length / set.length;
+    shareOf(set, (m) => !caught(m) && scoreOf(m) >= noMatchBelow, 0);
   return {
     noMatchBelow,
     matchAt: Math.max(MATCH_AT, noMatchBelow),
-    boundBy,
-    recall: positives.length === 0 ? 1 : positives.filter(hidden).length / positives.length,
+    boundBy: boundOf(lower, recallPivot, budgetFloor),
+    recall: shareOf(positives, hidden, 1),
     ordinaryFpr: share(ordinary),
     hardNegativeFpr: share(hardNegatives),
     positives: positives.length,
     ordinary: ordinary.length,
     hardNegatives: hardNegatives.length,
   };
+}
+
+/**
+ * Midway between the last score an ordinary-mail budget of `allowed` lets
+ * through and the first it doesn't; 0 when it lets every score through.
+ */
+function budgetFloorOf(ordinaryDesc: readonly number[], allowed: number): number {
+  if (allowed >= ordinaryDesc.length) return 0;
+  return ((ordinaryDesc[allowed] as number) + (ordinaryDesc[allowed - 1] ?? 1)) / 2;
+}
+
+function boundOf(
+  lower: number,
+  recallPivot: number,
+  budgetFloor: number,
+): ThresholdChoice["boundBy"] {
+  if (lower >= MATCH_AT) return "ceiling";
+  if (recallPivot < budgetFloor) return "recall_target";
+  return "fpr_budget";
+}
+
+/** The share of `set` that `test` picks, or `empty` when the set is empty. */
+function shareOf<T>(set: readonly T[], test: (item: T) => boolean, empty: number): number {
+  if (set.length === 0) return empty;
+  return set.filter(test).length / set.length;
 }

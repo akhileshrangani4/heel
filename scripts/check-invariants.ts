@@ -42,10 +42,15 @@ const titles: TestTitle[] = testFiles().flatMap((file) => testTitles(readFileSyn
 const tagged = countTaggedIds(titles);
 const { missing, unlisted } = checkInvariants(required, tagged);
 
+/** The column before each invariant: tested at least once, or missing. */
+function status(count: number): string {
+  if (count > 0) return "ok  ";
+  return "MISS";
+}
+
 for (const id of required) {
   const count = tagged.get(id) ?? 0;
-  const status = count > 0 ? "ok  " : "MISS";
-  process.stdout.write(`${status} ${id} (${count} tests)  ${REQUIRED_INVARIANTS[id]}\n`);
+  process.stdout.write(`${status(count)} ${id} (${count} tests)  ${REQUIRED_INVARIANTS[id]}\n`);
 }
 if (unlisted.length > 0) {
   process.stdout.write(`\nTagged but not listed in test/invariants.ts: ${unlisted.join(", ")}\n`);

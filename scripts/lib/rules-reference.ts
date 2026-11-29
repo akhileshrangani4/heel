@@ -36,22 +36,32 @@ export function factProblems(): string[] {
 }
 
 function row(cells: readonly string[]): string {
-  return `| ${cells.map((cell) => (cell === "" ? " " : cell)).join(" | ")} |`;
+  return `| ${cells.map((cell) => cell || " ").join(" | ")} |`;
+}
+
+/** "Provider `x`.", then the service's note when it has one. */
+function providerLine(service: Service): string {
+  if (service.note === undefined) return `Provider \`${service.provider}\`.`;
+  return `Provider \`${service.provider}\`. ${service.note}`;
+}
+
+function toolKind(tool: Service["tools"][number]): "read" | "write" {
+  if (tool.annotations?.readOnlyHint === true) return "read";
+  return "write";
 }
 
 function serviceTable(service: Service): string {
   const lines = [
     `### ${service.title}`,
     "",
-    `Provider \`${service.provider}\`.${service.note === undefined ? "" : ` ${service.note}`}`,
+    providerLine(service),
     "",
     row(["Tool", "Kind", "Action", "Rules also see"]),
     row(["---", "---", "---", "---"]),
   ];
   for (const tool of service.tools) {
     const facts: ToolFacts = service.facts[tool.name] ?? { action: "", sees: "" };
-    const kind = tool.annotations?.readOnlyHint === true ? "read" : "write";
-    lines.push(row([`\`${tool.name}\``, kind, facts.action || "none", facts.sees]));
+    lines.push(row([`\`${tool.name}\``, toolKind(tool), facts.action || "none", facts.sees]));
   }
   return lines.join("\n");
 }

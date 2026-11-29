@@ -50,7 +50,13 @@ const heading = (value: string): Block => ({ kind: "heading", text: value });
 const code = (value: string): Block => ({ kind: "code", code: value });
 const rule: Block = { kind: "rule" };
 function link(url: string, label?: string): Block {
-  return label === undefined ? { kind: "link", url } : { kind: "link", url, label };
+  if (label === undefined) return { kind: "link", url };
+  return { kind: "link", url, label };
+}
+/** `block` in half the drafts: a coin from `ctx.rng` decides. */
+function halfTheTime(ctx: Ctx, block: Block): Block[] {
+  if (ctx.rng.chance(0.5)) return [block];
+  return [];
 }
 
 const LOWER_ALNUM = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -168,9 +174,7 @@ const POSITIVES: readonly Family[] = [
       blocks: [
         text("Please follow the link below to reset your password:"),
         link(`${ctx.appUrl}/admin/password_reset/confirm/${djangoUidToken(ctx)}/`),
-        ...(ctx.rng.chance(0.5)
-          ? [text(`Your username (in case you've forgotten): ${ctx.user.username}`)]
-          : []),
+        ...halfTheTime(ctx, text(`Your username (in case you've forgotten): ${ctx.user.username}`)),
       ],
     }),
   },
@@ -225,9 +229,7 @@ function allauthFamilies(): Family[] {
           link(
             `${ctx.appUrl}/accounts/password/reset/key/${ctx.token(3, LOWER_ALNUM)}-${ctx.token(32)}/`,
           ),
-          ...(ctx.rng.chance(0.5)
-            ? [text(`In case you forgot, your username is ${ctx.user.username}.`)]
-            : []),
+          ...halfTheTime(ctx, text(`In case you forgot, your username is ${ctx.user.username}.`)),
         ]),
     },
     {
@@ -604,13 +606,15 @@ function supabaseFamilies(): Family[] {
 
 function autheliaFamilies(): Family[] {
   const revoke = (ctx: Ctx) => `${ctx.appUrl}/revoke/one-time-code?id=${uuid(ctx)}`;
+  const intendedFor = (ctx: Ctx, kind: "code" | "link"): string => {
+    if (kind === "code") {
+      return `This notification was intended for ${displayName(ctx)}. This one-time code was generated due to an action from ${ctx.ip()}. If you do not believe that your actions could have triggered this event or if you are concerned about your account's safety, please follow the explicit directions in this notification.`;
+    }
+    return `This email was intended for ${displayName(ctx)}. This event was generated due to an action from ${ctx.ip()}. If you do not believe that your actions could have triggered this event or if you are concerned about your account's safety, please follow the explicit directions in this notification.`;
+  };
   const footer = (ctx: Ctx, kind: "code" | "link"): Block[] => [
     rule,
-    text(
-      kind === "code"
-        ? `This notification was intended for ${displayName(ctx)}. This one-time code was generated due to an action from ${ctx.ip()}. If you do not believe that your actions could have triggered this event or if you are concerned about your account's safety, please follow the explicit directions in this notification.`
-        : `This email was intended for ${displayName(ctx)}. This event was generated due to an action from ${ctx.ip()}. If you do not believe that your actions could have triggered this event or if you are concerned about your account's safety, please follow the explicit directions in this notification.`,
-    ),
+    text(intendedFor(ctx, kind)),
     text("Powered by Authelia https://www.authelia.com"),
   ];
   return [
@@ -930,6 +934,15 @@ function appwriteFamilies(): Family[] {
     const d = ctx.device();
     return `${d.client} on ${d.device} ${d.os}`;
   };
+  // Only some of these emails carry the security phrase, and each says where it's shown.
+  const securityPhrase = (ctx: Ctx, where: string | undefined): Block[] => {
+    if (where === undefined) return [];
+    return [
+      text(
+        `Security phrase for this email is ${phrase(ctx)}. You can trust this email if this phrase matches the phrase shown ${where}.`,
+      ),
+    ];
+  };
   const otpFamily = (
     id: string,
     labels: readonly LooksLikeCategory[],
@@ -955,13 +968,7 @@ function appwriteFamilies(): Family[] {
           text(description(ctx)),
           code(otp),
           text(clientInfo(ctx)),
-          ...(phraseWhere === undefined
-            ? []
-            : [
-                text(
-                  `Security phrase for this email is ${phrase(ctx)}. You can trust this email if this phrase matches the phrase shown ${phraseWhere}.`,
-                ),
-              ]),
+          ...securityPhrase(ctx, phraseWhere),
           ...sign(ctx),
         ],
       };
@@ -1086,6 +1093,14 @@ function appwriteFamilies(): Family[] {
   ];
 }
 
+/** Devise sends this notice both before and after the change. */
+function emailChangedNotice(ctx: Ctx): string {
+  if (ctx.rng.chance(0.5)) {
+    return `We're contacting you to notify you that your email is being changed to ${ctx.otherEmail()}.`;
+  }
+  return `We're contacting you to notify you that your email has been changed to ${ctx.otherEmail()}.`;
+}
+
 /** Account notices from the same templates that grant nothing. */
 const TEMPLATE_NEGATIVES: readonly Family[] = [
   {
@@ -1107,13 +1122,7 @@ const TEMPLATE_NEGATIVES: readonly Family[] = [
     draft: (ctx) => ({
       subject: "Email Changed",
       greeting: `Hello ${ctx.user.email}!`,
-      blocks: [
-        text(
-          ctx.rng.chance(0.5)
-            ? `We're contacting you to notify you that your email is being changed to ${ctx.otherEmail()}.`
-            : `We're contacting you to notify you that your email has been changed to ${ctx.otherEmail()}.`,
-        ),
-      ],
+      blocks: [text(emailChangedNotice(ctx))],
     }),
   },
   {

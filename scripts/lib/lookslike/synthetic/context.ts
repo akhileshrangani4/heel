@@ -187,11 +187,20 @@ export function makeContext(rng: Rng): Ctx {
       .normalize("NFKD")
       .replace(/[^A-Za-z]/g, "")
       .toLowerCase();
+  // Some addresses put a number after the name; some usernames add the last initial.
+  const addressNumber = (): string => {
+    if (!rng.chance(0.3)) return "";
+    return String(rng.int(1, 99));
+  };
+  const usernameInitial = (): string => {
+    if (!rng.chance(0.5)) return "";
+    return ascii(last).slice(0, 1);
+  };
   const user: Person = {
     first,
     last,
-    email: `${ascii(first)}.${ascii(last)}${rng.chance(0.3) ? rng.int(1, 99) : ""}@${rng.pick(MAIL_DOMAINS)}`,
-    username: `${ascii(first)}${rng.chance(0.5) ? ascii(last).slice(0, 1) : ""}${rng.int(1, 999)}`,
+    email: `${ascii(first)}.${ascii(last)}${addressNumber()}@${rng.pick(MAIL_DOMAINS)}`,
+    username: `${ascii(first)}${usernameInitial()}${rng.int(1, 999)}`,
   };
   const token = (length: number, alphabet: string = ALNUM): string => {
     let out = "";
@@ -212,7 +221,8 @@ export function makeContext(rng: Rng): Ctx {
       case 4: {
         // Mixed letters and digits, at least one of each.
         const c = token(5, UPPER_ALNUM);
-        return `${c}${/\d/.test(c) ? rng.pick(["K", "Q", "X"]) : rng.int(2, 9)}`;
+        if (/\d/.test(c)) return `${c}${rng.pick(["K", "Q", "X"])}`;
+        return `${c}${rng.int(2, 9)}`;
       }
       case 5:
         return `${token(4, UPPER_ALNUM)}-${token(4, UPPER_ALNUM)}`;

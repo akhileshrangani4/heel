@@ -26,7 +26,23 @@ function octal(header: Buffer, start: number, length: number): number {
 function cString(header: Buffer, start: number, length: number): string {
   const field = header.subarray(start, start + length);
   const end = field.indexOf(0);
-  return field.subarray(0, end === -1 ? field.length : end).toString("utf8");
+  if (end === -1) return field.toString("utf8");
+  return field.subarray(0, end).toString("utf8");
+}
+
+/** The path a header names: its name, under the ustar prefix when it has one. */
+function headerPath(header: Buffer): string {
+  const name = cString(header, 0, 100);
+  if (header.subarray(257, 262).toString("latin1") !== "ustar") return name;
+  const prefix = cString(header, 345, 155);
+  if (prefix.length === 0) return name;
+  return `${prefix}/${name}`;
+}
+
+/** The path a GNU long-name (`L`) or pax (`x`) record gives the entry after it. */
+function recordPath(type: string, body: Buffer): string | undefined {
+  if (type === "L") return cString(body, 0, body.length);
+  return paxPath(body);
 }
 
 /** Reads `path=...` from a pax extended header body. */
@@ -104,7 +120,8 @@ export async function* readTar(
     while (queue.available < count && !done) {
       const next = await iterator.next();
       if (next.done === true) done = true;
-      else queue.push(Buffer.isBuffer(next.value) ? next.value : Buffer.from(next.value));
+      else if (Buffer.isBuffer(next.value)) queue.push(next.value);
+      else queue.push(Buffer.from(next.value));
     }
     return queue.available >= count;
   }
@@ -116,15 +133,12 @@ export async function* readTar(
     const size = octal(header, 124, 12);
     const type = String.fromCharCode(header[156] ?? 0);
     const padded = Math.ceil(size / BLOCK) * BLOCK;
-    const prefix =
-      header.subarray(257, 262).toString("latin1") === "ustar" ? cString(header, 345, 155) : "";
-    const name = cString(header, 0, 100);
-    const path = longName ?? (prefix.length > 0 ? `${prefix}/${name}` : name);
+    const path = longName ?? headerPath(header);
 
     if (type === "L" || type === "x") {
       if (!(await fill(padded))) throw new Error("tar: truncated long-name record");
       const body = queue.take(padded).subarray(0, size);
-      longName = type === "L" ? cString(body, 0, body.length) : paxPath(body);
+      longName = recordPath(type, body);
       continue;
     }
     longName = undefined;

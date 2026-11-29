@@ -9,7 +9,7 @@
  */
 import type { LooksLikeCategory, LooksLikeMessage } from "../../../../src/core/lookslike/types.ts";
 import { unitHash } from "../hashing.ts";
-import { type Ctx, makeContext, makeRng } from "./context.ts";
+import { type Ctx, makeContext, makeRng, type Rng } from "./context.ts";
 import { type Block, type Draft, FAMILIES, type Family } from "./families.ts";
 import type { SourceId } from "./sources.ts";
 
@@ -61,6 +61,12 @@ function trackerUrl(ctx: Ctx): string {
   return `https://${host}/ls/click?upn=${ctx.token(ctx.rng.int(60, 140))}`;
 }
 
+/** Where a link points: through a click tracker when the variant is tracked. */
+function linkHref(url: string, ctx: Ctx, tracked: boolean): string {
+  if (tracked) return trackerUrl(ctx);
+  return url;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -84,14 +90,16 @@ function renderTextBlock(block: Block, ctx: Ctx, tracked: boolean): string {
     case "text":
       return block.text;
     case "code":
-      return ctx.rng.chance(0.3) ? `    ${block.code}` : block.code;
+      if (ctx.rng.chance(0.3)) return `    ${block.code}`;
+      return block.code;
     case "rule":
       return "----------------------------------------";
     case "link": {
-      const href = tracked ? trackerUrl(ctx) : block.url;
-      return block.label !== undefined && block.label !== block.url && ctx.rng.chance(0.6)
-        ? `${block.label}: ${href}`
-        : href;
+      const href = linkHref(block.url, ctx, tracked);
+      if (block.label !== undefined && block.label !== block.url && ctx.rng.chance(0.6)) {
+        return `${block.label}: ${href}`;
+      }
+      return href;
     }
   }
 }
@@ -108,11 +116,11 @@ function renderHtmlBlock(block: Block, ctx: Ctx, tracked: boolean): string {
     case "rule":
       return '<hr style="border:none;border-top:1px solid #ddd">';
     case "link": {
-      const href = tracked ? trackerUrl(ctx) : block.url;
-      const label = block.label ?? block.url;
-      return block.label === undefined
-        ? `<p><a href="${escapeHtml(href)}">${escapeHtml(label)}</a></p>`
-        : `<table role="presentation"><tr><td style="background:#1a73e8;border-radius:4px;padding:10px 18px"><a href="${escapeHtml(href)}" style="color:#fff;text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;
+      const href = linkHref(block.url, ctx, tracked);
+      if (block.label === undefined) {
+        return `<p><a href="${escapeHtml(href)}">${escapeHtml(block.url)}</a></p>`;
+      }
+      return `<table role="presentation"><tr><td style="background:#1a73e8;border-radius:4px;padding:10px 18px"><a href="${escapeHtml(href)}" style="color:#fff;text-decoration:none">${escapeHtml(block.label)}</a></td></tr></table>`;
     }
   }
 }
@@ -127,42 +135,51 @@ function forwardHeader(ctx: Ctx, subject: string): string {
   ].join("\n");
 }
 
+/** Subject and sender. A forward comes from the user's own mailbox, not from the service. */
+function envelope(draft: Draft, ctx: Ctx, forwarded: boolean): { subject: string; from: string } {
+  if (!forwarded) return { subject: draft.subject, from: ctx.from };
+  return {
+    subject: `Fwd: ${draft.subject}`,
+    from: `${ctx.user.first} ${ctx.user.last} <${ctx.user.email}>`,
+  };
+}
+
+/** A hidden preview line, when the draft has one. */
+function preheaderHtml(draft: Draft): string {
+  if (draft.preheader === undefined) return "";
+  return `<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(draft.preheader)}</div>\n`;
+}
+
 /** Renders one draft. Pure given `ctx`'s RNG state. */
 export function renderDraft(draft: Draft, ctx: Ctx, variant: RenderVariant): LooksLikeMessage {
   const greeting = greetingFor(draft, ctx);
   const pool = footers(ctx);
   const footerLines = Array.from({ length: ctx.rng.int(0, 2) }, () => ctx.rng.pick(pool));
-  const subject = variant.forwarded ? `Fwd: ${draft.subject}` : draft.subject;
-  // A forward comes from the user's own mailbox, not from the service.
-  const from = variant.forwarded
-    ? `${ctx.user.first} ${ctx.user.last} <${ctx.user.email}>`
-    : ctx.from;
+  const { subject, from } = envelope(draft, ctx, variant.forwarded);
 
   if (variant.format === "text") {
-    const parts = [
-      ...(variant.forwarded ? [forwardHeader(ctx, draft.subject)] : []),
-      ...(greeting === undefined ? [] : [greeting]),
-      ...draft.blocks.map((block) => renderTextBlock(block, ctx, variant.tracked)),
-      ...footerLines,
-    ];
+    const parts: string[] = [];
+    if (variant.forwarded) parts.push(forwardHeader(ctx, draft.subject));
+    if (greeting !== undefined) parts.push(greeting);
+    parts.push(...draft.blocks.map((block) => renderTextBlock(block, ctx, variant.tracked)));
+    parts.push(...footerLines);
     return { subject, from, body: `${parts.join("\n\n")}\n`, bodyFormat: "text" };
   }
 
-  const inner = [
-    ...(variant.forwarded
-      ? [
-          `<div class="gmail_quote">${escapeHtml(forwardHeader(ctx, draft.subject)).replace(/\n/g, "<br>")}<br><br>`,
-        ]
-      : []),
-    ...(greeting === undefined ? [] : [`<p>${escapeHtml(greeting)}</p>`]),
-    ...draft.blocks.map((block) => renderHtmlBlock(block, ctx, variant.tracked)),
+  const lines: string[] = [];
+  if (variant.forwarded) {
+    lines.push(
+      `<div class="gmail_quote">${escapeHtml(forwardHeader(ctx, draft.subject)).replace(/\n/g, "<br>")}<br><br>`,
+    );
+  }
+  if (greeting !== undefined) lines.push(`<p>${escapeHtml(greeting)}</p>`);
+  lines.push(...draft.blocks.map((block) => renderHtmlBlock(block, ctx, variant.tracked)));
+  lines.push(
     ...footerLines.map((line) => `<p style="color:#888;font-size:12px">${escapeHtml(line)}</p>`),
-    ...(variant.forwarded ? ["</div>"] : []),
-  ].join("\n");
-  const preheader =
-    draft.preheader === undefined
-      ? ""
-      : `<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(draft.preheader)}</div>\n`;
+  );
+  if (variant.forwarded) lines.push("</div>");
+  const inner = lines.join("\n");
+  const preheader = preheaderHtml(draft);
   const body = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>${escapeHtml(draft.subject)}</title>
 <style>body{font-family:Helvetica,Arial,sans-serif;color:#222}a{color:#1a73e8}</style></head>
@@ -175,7 +192,16 @@ ${inner}
 
 /** The held-out unit: a whole source, except heel-written mail, which is split per family. */
 export function splitUnit(family: Pick<Family, "id" | "source">): string {
-  return family.source === "heel" ? `heel:${family.id}` : family.source;
+  if (family.source === "heel") return `heel:${family.id}`;
+  return family.source;
+}
+
+const OTHER_FORMAT = { text: "html", html: "text" } as const;
+
+/** A quarter of messages switch to the family's other format. */
+function variantFormat(family: Family, rng: Rng): RenderVariant["format"] {
+  if (rng.chance(0.25)) return OTHER_FORMAT[family.format];
+  return family.format;
 }
 
 export function generateFamily(family: Family, seed: string, count: number): SyntheticMessage[] {
@@ -183,7 +209,7 @@ export function generateFamily(family: Family, seed: string, count: number): Syn
     const rng = makeRng(`${seed}:${family.id}:${index}`);
     const ctx = makeContext(rng);
     const variant: RenderVariant = {
-      format: rng.chance(0.25) ? (family.format === "html" ? "text" : "html") : family.format,
+      format: variantFormat(family, rng),
       tracked: rng.chance(0.3),
       forwarded: rng.chance(0.08),
     };
@@ -241,11 +267,10 @@ export function selectHeldOutUnits(
 /** Each split must hold both categories and negatives, or the gate measures nothing. */
 function assertCoverage(name: string, families: readonly Family[]): void {
   const has = (category: LooksLikeCategory) => families.some((f) => f.labels.includes(category));
-  const missing = [
-    ...(has("password_reset") ? [] : ["password_reset"]),
-    ...(has("login_code") ? [] : ["login_code"]),
-    ...(families.some((f) => f.labels.length === 0) ? [] : ["negatives"]),
-  ];
+  const missing: string[] = [];
+  if (!has("password_reset")) missing.push("password_reset");
+  if (!has("login_code")) missing.push("login_code");
+  if (!families.some((f) => f.labels.length === 0)) missing.push("negatives");
   if (missing.length > 0)
     throw new Error(`${name} split has no ${missing.join(", ")}: change the seed`);
 }
@@ -270,8 +295,9 @@ export function generateSyntheticCorpus(
   const train: SyntheticMessage[] = [];
   const heldOut: SyntheticMessage[] = [];
   for (const family of families) {
-    const target = isHeldOut(family) ? heldOut : train;
-    target.push(...generateFamily(family, options.seed, options.perFamily));
+    const messages = generateFamily(family, options.seed, options.perFamily);
+    if (isHeldOut(family)) heldOut.push(...messages);
+    else train.push(...messages);
   }
   return { train, heldOut, heldOutUnits };
 }

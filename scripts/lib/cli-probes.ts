@@ -12,7 +12,7 @@
  * as the runner will invoke the binary, so local aliases and extensions never
  * leak into the table.
  */
-import { execFile } from "node:child_process";
+import { type ExecFileException, execFile } from "node:child_process";
 import type { CommandDef, CommandTable, FlagDef } from "../../src/definitions/cli/cobra.ts";
 import {
   classifyProbe,
@@ -74,11 +74,17 @@ export function sandboxedProber(bin: string): Prober {
         [...bwrap, ...args],
         { timeout: 20_000, maxBuffer: 16 * 1024 * 1024 },
         (error, stdout, stderr) => {
-          const code = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
-          resolve({ code, output: `${stdout}${stderr}` });
+          resolve({ code: exitCode(error), output: `${stdout}${stderr}` });
         },
       ).stdin?.end();
     });
+}
+
+/** The probe's exit status: 0 when it succeeded, its own code when it has one, else 1. */
+function exitCode(error: ExecFileException | null): number {
+  if (error === null) return 0;
+  if (typeof error.code === "number") return error.code;
+  return 1;
 }
 
 /** Runs `tasks` with at most CONCURRENCY in flight, keeping their order. */
@@ -134,13 +140,14 @@ async function probeCommand(
     listed = withHelpFlags(listed, parseGhHelpFlags(help.output, "FLAGS"));
     inherited = parseGhHelpFlags(help.output, "INHERITED FLAGS");
   }
-  const extra = inherited === undefined ? {} : { inherited };
   // Under a command with subcommands a positional is an unknown command
   // either way (gh even tries it as an extension), so only leaves are probed.
-  if (hasChildren) return { listed, rawArgs, interspersed: true, ...extra };
+  if (hasChildren) {
+    return { listed, rawArgs, interspersed: true, ...(inherited !== undefined && { inherited }) };
+  }
   const afterWord = await probe([...listed.path, "--help", PROBE_WORD, `--${UNKNOWN_FLAG}`]);
   const interspersed = classifyProbe(afterWord.output, UNKNOWN_FLAG) === "unknown";
-  return { listed, rawArgs, interspersed, ...extra };
+  return { listed, rawArgs, interspersed, ...(inherited !== undefined && { inherited }) };
 }
 
 async function probeFlag(
@@ -201,20 +208,20 @@ export async function buildTable(
         ),
     ),
   );
-  const flagJobs = probed.flatMap((command) =>
-    command.rawArgs
-      ? []
-      : command.listed.flags.map((flag) => async () => ({
+  const flagJobs = probed
+    .filter((command) => !command.rawArgs)
+    .flatMap((command) =>
+      command.listed.flags.map((flag) => async () => ({
+        command,
+        ...(await probeFlag(
+          cli,
+          probe,
           command,
-          ...(await probeFlag(
-            cli,
-            probe,
-            command,
-            flag,
-            inheritanceProbe(probed, command.listed.path, flag),
-          )),
-        })),
-  );
+          flag,
+          inheritanceProbe(probed, command.listed.path, flag),
+        )),
+      })),
+    );
   const flags = await pool(flagJobs);
   const commands: Record<string, CommandDef> = {};
   for (const command of probed) {

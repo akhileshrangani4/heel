@@ -3,8 +3,14 @@
  * depends on: every flag a help page lists as inherited, and `-R/--repo`
  * wherever gh adds it.
  */
-import type { CommandTable, FlagDef } from "../../src/definitions/cli/cobra.ts";
+import type { CommandDef, CommandTable, FlagDef } from "../../src/definitions/cli/cobra.ts";
 import type { ListedFlag } from "./cli-tables.ts";
+
+/** The flags `def` gives its own command (local and persistent), or a command below it (persistent). */
+function flagsFrom(def: CommandDef | undefined, own: boolean): readonly FlagDef[] {
+  if (own) return [...(def?.local ?? []), ...(def?.persistent ?? [])];
+  return def?.persistent ?? [];
+}
 
 /** The flag `--long` as a command at `path` parses it: its own, or a parent's persistent one. */
 export function reachingFlag(
@@ -14,11 +20,7 @@ export function reachingFlag(
 ): FlagDef | undefined {
   for (let i = path.length; i >= 0; i--) {
     const def = table.commands[path.slice(0, i).join(" ")];
-    const flags =
-      i === path.length
-        ? [...(def?.local ?? []), ...(def?.persistent ?? [])]
-        : (def?.persistent ?? []);
-    const flag = flags.find(([name]) => name === long);
+    const flag = flagsFrom(def, i === path.length).find(([name]) => name === long);
     if (flag !== undefined) return flag;
   }
   return undefined;
@@ -43,7 +45,13 @@ export function missingInheritedFlags(
           ),
         ),
     )
-    .map((flag) => (flag.short === "" ? `--${flag.long}` : `-${flag.short}/--${flag.long}`));
+    .map(spelling);
+}
+
+/** A flag as help writes it: `--long`, or `-s/--long` when it has a shorthand. */
+function spelling(flag: ListedFlag): string {
+  if (flag.short === "") return `--${flag.long}`;
+  return `-${flag.short}/--${flag.long}`;
 }
 
 /**
