@@ -1,6 +1,6 @@
 # Errors are values, and `catch` lives only at boundaries
 
-Shape settled by [0007](0007-the-result-shape.md).
+Accepted 2026-11-28, with the shape settled by [0007](0007-the-result-shape.md).
 
 2026-11-28, Avi: "I don't want to use a lot of try catch." Proposed: the exact shape is settled by a pilot on `src/core` before other areas convert.
 

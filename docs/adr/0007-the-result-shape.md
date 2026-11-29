@@ -1,6 +1,6 @@
 # A result is `{ ok: true, ...fields }` or `{ ok: false, code, message }`
 
-2026-11-28, proposed in #316, the `src/core` pilot for [0003](0003-errors-are-values-and-catch-only-at-boundaries.md). Avi decides after review.
+2026-11-28, Avi, accepted after reviewing #316, the `src/core` pilot for [0003](0003-errors-are-values-and-catch-only-at-boundaries.md). The other areas convert to this shape next.
 
 0003 left one question open: what a returned failure looks like. When the pilot started, a script that reads each `{ ok: false, ... }` in `src/` found 253 objects and types (0003's 273 counted matching lines). The failure sat in `message` (101), `reason` (92), `problem` (29), `why` (5), `failure` (5) or `error` (4), and 17 of the `reason` ones add a `detail`. Where the value is written out, `reason`, `why` and `failure` hold a snake_case code (71 of 71) and `message` and `problem` hold a sentence for a person (58 of 58). One `reason` holds an error's message (`src/serve/open-vault.ts`). heel already had both halves under several names, so this record picks one name for each.
 
