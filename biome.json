@@ -63,7 +63,8 @@
           "options": {
             "maxLines": 300
           }
-        }
+        },
+        "noTernary": "error"
       }
     }
   },
@@ -213,6 +214,59 @@
             "noArrayIndexKey": "off",
             "noExplicitAny": "off",
             "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["docs/design/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noTernary": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/web/ui/**",
+        "src/web/routes/**",
+        "src/web/*.ts",
+        "src/definitions/**",
+        "src/cli/**",
+        "src/core/**",
+        "src/gateway/**",
+        "src/codemode/**",
+        "src/runner/**",
+        "src/store/**",
+        "src/config/**",
+        "src/admin/**",
+        "src/proposals/**",
+        "src/vault/**",
+        "src/requests/**",
+        "src/notify/**",
+        "src/serve.ts",
+        "src/serve/**",
+        "src/drafting/**",
+        "src/teams/**",
+        "src/audit/**",
+        "src/log.ts",
+        "src/oauth/**",
+        "src/security/**",
+        "src/adapters/**",
+        "src/lookslike/**",
+        "src/util/**",
+        "test/**",
+        "e2e/**",
+        "scripts/**",
+        "bin/**",
+        "docs/site/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noTernary": "off"
           }
         }
       }
