@@ -43,11 +43,16 @@ export async function runApprovalHints(deps: ApprovalHintDeps, approvalId: strin
       try {
         result = parseHints(await adapter.hints(input, signal));
       } catch (error) {
-        const detail = error instanceof Error ? error.message : String(error);
+        const detail = messageOf(error);
         deps.log.warn({ adapter: adapter.name, approvalId, detail }, "approval hints unavailable");
         result = { status: "unavailable", detail };
       }
       saveHints(deps.db, approvalId, adapter.name, result, deps.now());
     }),
   );
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }

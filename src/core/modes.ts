@@ -24,5 +24,10 @@ export function isMode(value: unknown): value is Mode {
 /** Pure: the strictest of several modes; with none, the fallback. Enforce beats shadow beats record. */
 export function strictest(modes: readonly Mode[], fallback: Mode): Mode {
   if (modes.length === 0) return fallback;
-  return modes.reduce((a, b) => (MODES.indexOf(a) <= MODES.indexOf(b) ? a : b));
+  return modes.reduce(stricter);
+}
+
+function stricter(a: Mode, b: Mode): Mode {
+  if (MODES.indexOf(a) <= MODES.indexOf(b)) return a;
+  return b;
 }

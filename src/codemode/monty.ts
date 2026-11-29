@@ -49,7 +49,7 @@ export type MontyPool = Pick<Monty, "checkout"> & Partial<AsyncDisposable>;
  * of on checkout, for a pool made ahead of the script that will use it.
  */
 export async function createPool(backend: MontyBackend, warm = false): Promise<MontyPool> {
-  const options = { minProcesses: warm ? 1 : 0, maxProcesses: 1, maxCheckoutsPerWorker: 1 };
+  const options = { minProcesses: processesAhead(warm), maxProcesses: 1, maxCheckoutsPerWorker: 1 };
   if (backend === "native") return (await import("@pydantic/monty")).Monty.create(options);
   const wasm = await import("@pydantic/monty/wasm");
   return wasm.Monty.create(options);
@@ -125,24 +125,18 @@ export class MontyWorker implements CodeWorker {
     try {
       snap = await next();
       while (snap instanceof FunctionSnapshot && snap.isOsFunction) {
-        const os = snap;
-        snap = await (os.functionName.startsWith("import")
-          ? os.resumeAuto()
-          : os.resumeNotHandled());
+        snap = await resumeOsCall(snap);
       }
     } catch (error) {
-      return { kind: "failed", error: error instanceof Error ? error.message : String(error) };
+      return { kind: "failed", error: messageOf(error) };
     }
     let output: unknown;
     let kwargs: Record<string, unknown>;
     try {
       if (snap instanceof MontyComplete) output = plainValue(snap.output, "output");
-      kwargs =
-        snap instanceof FunctionSnapshot
-          ? (plainValue(snap.kwargs, "argument") as Record<string, unknown>)
-          : {};
+      kwargs = kwargsOf(snap);
     } catch (error) {
-      return { kind: "failed", error: error instanceof Error ? error.message : String(error) };
+      return { kind: "failed", error: messageOf(error) };
     }
     if (snap instanceof MontyComplete) return { kind: "done", output };
     if (snap instanceof FutureSnapshot) {
@@ -171,11 +165,11 @@ export class MontyWorker implements CodeWorker {
       };
     }
     const call = snap;
-    const dot = call.functionName.indexOf(".");
+    const { module, fn } = splitName(call.functionName);
     return {
       kind: "call",
-      module: dot < 0 ? "" : call.functionName.slice(0, dot),
-      fn: dot < 0 ? call.functionName : call.functionName.slice(dot + 1),
+      module,
+      fn,
       kwargs,
       positional: call.args.length,
       callId: call.callId,
@@ -194,7 +188,7 @@ export class MontyWorker implements CodeWorker {
           }
           return { kind: "parked", snapshot: Buffer.from(bytes).toString("base64") };
         } catch (error) {
-          return { kind: "failed", error: error instanceof Error ? error.message : String(error) };
+          return { kind: "failed", error: messageOf(error) };
         }
       },
     };
@@ -213,4 +207,36 @@ export class MontyWorker implements CodeWorker {
     // Closing the pool kills its one worker, suspended script and all.
     await ownPool?.[Symbol.asyncDispose]?.();
   }
+}
+
+/** A warm pool starts its one process now; a cold one on checkout. */
+function processesAhead(warm: boolean): number {
+  if (warm) return 1;
+  return 0;
+}
+
+/** `gh.list_issues` is module `gh`, function `list_issues`; a bare name has no module. */
+function splitName(name: string): { module: string; fn: string } {
+  const dot = name.indexOf(".");
+  if (dot < 0) return { module: "", fn: name };
+  return { module: name.slice(0, dot), fn: name.slice(dot + 1) };
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+/** Python's own imports run inside Monty; any other OS call is refused. */
+function resumeOsCall(os: FunctionSnapshot): Promise<Snapshot> {
+  if (os.functionName.startsWith("import")) return os.resumeAuto();
+  return os.resumeNotHandled();
+}
+
+/** A call's keyword arguments; a snapshot that isn't a call has none. */
+function kwargsOf(snap: Snapshot): Record<string, unknown> {
+  if (snap instanceof FunctionSnapshot) {
+    return plainValue(snap.kwargs, "argument") as Record<string, unknown>;
+  }
+  return {};
 }

@@ -34,14 +34,16 @@ export function compileHideEntry(
   add("to", entry.to, true);
   add("subject", entry.subject, false);
   add("labels", entry.labels, false);
-  const looksLike =
-    entry.looks_like === undefined
-      ? []
-      : typeof entry.looks_like === "string"
-        ? [entry.looks_like]
-        : [...new Set(entry.looks_like)];
+  const looksLike = looksLikeList(entry.looks_like);
   if (conditions.length === 0 && looksLike.length === 0) {
     report(at, "a hide entry needs at least one of from, to, subject, labels or looks_like");
   }
   return { file: source.file, line: source.lineOf(at), conditions, looksLike };
+}
+
+/** `looks_like` takes one label or a list; repeats collapse. */
+function looksLikeList(looksLike: HideEmailInput["looks_like"]): LooksLike[] {
+  if (looksLike === undefined) return [];
+  if (typeof looksLike === "string") return [looksLike];
+  return [...new Set(looksLike)];
 }

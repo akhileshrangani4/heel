@@ -143,10 +143,7 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
       if (params.name === HEEL_STUBS) return heelStubs(agent, args);
       throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
     }
-    const target =
-      scope.kind === "account"
-        ? { alias: scope.alias, tool: params.name }
-        : splitDirectName(params.name);
+    const target = targetOf(scope, params.name);
     if (target === null) {
       throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
     }
@@ -246,23 +243,23 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
         signal: AbortSignal.any([ctx.mcpReq.signal, cancel.signal]),
         until: Date.now() + approvalWait.windowMs(agent.clientName ?? null),
         // Progress when the client asked for it, else a log line: either keeps the stream open.
-        beat: () =>
-          ctx.mcpReq.notify(
-            progressToken === undefined
-              ? {
-                  method: "notifications/message",
-                  params: { level: "info", logger: "heel", data: WAITING_NOTE },
-                }
-              : {
-                  method: "notifications/progress",
-                  params: {
-                    progressToken,
-                    // Milliseconds since the call came in: only ever goes up, across every wait.
-                    progress: Date.now() - started,
-                    message: WAITING_NOTE,
-                  },
-                },
-          ),
+        beat: () => {
+          if (progressToken === undefined) {
+            return ctx.mcpReq.notify({
+              method: "notifications/message",
+              params: { level: "info", logger: "heel", data: WAITING_NOTE },
+            });
+          }
+          return ctx.mcpReq.notify({
+            method: "notifications/progress",
+            params: {
+              progressToken,
+              // Milliseconds since the call came in: only ever goes up, across every wait.
+              progress: Date.now() - started,
+              message: WAITING_NOTE,
+            },
+          });
+        },
       };
       try {
         return withExpiryNote(
@@ -298,4 +295,10 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
       await handler.close();
     },
   };
+}
+
+/** On an account's surface a tool is named bare; on the direct surface, `<alias>__<tool>`. */
+function targetOf(scope: McpScope, name: string): { alias: string; tool: string } | null {
+  if (scope.kind === "account") return { alias: scope.alias, tool: name };
+  return splitDirectName(name);
 }

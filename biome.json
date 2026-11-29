@@ -231,10 +231,6 @@
     {
       "includes": [
         "src/web/ui/**",
-        "src/core/**",
-        "src/gateway/**",
-        "src/codemode/**",
-        "src/runner/**",
         "test/**",
         "e2e/**",
         "scripts/**",

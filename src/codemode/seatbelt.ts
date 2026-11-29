@@ -22,9 +22,15 @@ export function seatbeltAvailable(): boolean {
   return process.platform === "darwin" && existsSync(SANDBOX_EXEC);
 }
 
+/** Where a path really is, when it exists: the kernel checks that, not the link to it. */
+export function realPath(path: string): string {
+  if (existsSync(path)) return realpathSync(path);
+  return path;
+}
+
 /** A path as Seatbelt compares it: real, and quoted for its profile language. */
 function quoted(path: string): string {
-  return JSON.stringify(existsSync(path) ? realpathSync(path) : path);
+  return JSON.stringify(realPath(path));
 }
 
 /**
@@ -63,7 +69,8 @@ export function opensslDir(library: Uint8Array): string | null {
   const end = bytes.indexOf('"', start);
   if (end < 0 || end - start > MAX_DIR) return null;
   const dir = bytes.subarray(start, end).toString("utf8");
-  return isAbsolute(dir) ? dir : null;
+  if (isAbsolute(dir)) return dir;
+  return null;
 }
 
 /** The config file of the OpenSSL this process loaded, found once. */
@@ -81,8 +88,8 @@ let loadedConfig: string | null | undefined;
 function ownOpensslConfig(): string | null {
   // Only the report's list of loaded libraries is read; the rest is dropped here.
   const report = process.report?.getReport() as { sharedObjects?: unknown } | undefined;
-  const loaded = Array.isArray(report?.sharedObjects) ? report.sharedObjects : [];
-  for (const library of loaded) {
+  if (!Array.isArray(report?.sharedObjects)) return null;
+  for (const library of report.sharedObjects) {
     if (typeof library !== "string" || !/^libcrypto[.-]/.test(basename(library))) continue;
     if (library.startsWith("/usr/lib/") || library.startsWith("/System/")) continue;
     try {
@@ -101,8 +108,7 @@ function ownOpensslConfig(): string | null {
  * is. Null for another Node, whose libraries heel hasn't seen.
  */
 export function opensslConfig(node: string): string | null {
-  const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
-  if (real(node) !== real(process.execPath)) return null;
+  if (realPath(node) !== realPath(process.execPath)) return null;
   if (loadedConfig === undefined) loadedConfig = ownOpensslConfig();
   return loadedConfig;
 }
@@ -129,8 +135,8 @@ export function seatbeltProfile(input: SeatbeltInput): string {
   const { node, install, reads } = input;
   const read = (paths: readonly string[], kind: "subpath" | "literal") =>
     paths.map((p) => `(${kind} ${quoted(p)})`).join(" ");
-  const openssl = input.opensslConfig === undefined ? opensslConfig(node) : input.opensslConfig;
-  return [
+  const openssl = opensslFor(input);
+  const profile = [
     "(version 1)",
     "(deny default)",
     `(allow process-exec (literal ${quoted(node)}))`,
@@ -138,7 +144,13 @@ export function seatbeltProfile(input: SeatbeltInput): string {
     "(allow file-read-metadata)",
     `(allow file-read* (literal "/") (literal ${quoted(node)}) (subpath "/usr") (subpath "/System") (subpath "/dev"))`,
     `(allow file-read* ${read(nodeLibraries(node), "subpath")})`,
-    ...(openssl === null ? [] : [`(allow file-read* ${read([openssl], "literal")})`]),
-    `(allow file-read* (literal ${quoted(install)}) ${read(reads, "subpath")})`,
-  ].join("\n");
+  ];
+  if (openssl !== null) profile.push(`(allow file-read* ${read([openssl], "literal")})`);
+  profile.push(`(allow file-read* (literal ${quoted(install)}) ${read(reads, "subpath")})`);
+  return profile.join("\n");
+}
+
+function opensslFor(input: SeatbeltInput): string | null {
+  if (input.opensslConfig !== undefined) return input.opensslConfig;
+  return opensslConfig(input.node);
 }

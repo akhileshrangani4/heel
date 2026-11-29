@@ -102,27 +102,42 @@ export function resolveField(facts: RuleFacts, field: FieldRef): FieldValue {
     case "text":
       return optionalSingle(textValue(facts, field.name));
     case "provider":
-      return facts.fields !== undefined && Object.hasOwn(facts.fields, field.name)
-        ? optionalSingle(facts.fields[field.name])
-        : ABSENT;
+      if (facts.fields !== undefined && Object.hasOwn(facts.fields, field.name)) {
+        return optionalSingle(facts.fields[field.name]);
+      }
+      return ABSENT;
     case "recipients":
-      return facts.recipients === undefined ? ABSENT : { kind: "list", values: facts.recipients };
+      if (facts.recipients === undefined) return ABSENT;
+      return { kind: "list", values: facts.recipients };
     case "argv":
-      return facts.cli === undefined ? ABSENT : { kind: "list", values: facts.cli.argv };
+      if (facts.cli === undefined) return ABSENT;
+      return { kind: "list", values: facts.cli.argv };
     case "persistence":
       return { kind: "single", value: facts.persistence === true };
     case "path": {
       if (field.root !== "args" && facts.http?.bodyUnreadable === true) return UNREADABLE;
-      const root = field.root === "args" ? facts.args : facts.http?.body;
-      return root === undefined ? ABSENT : resolvePath(root, field.path);
+      const root = pathRoot(facts, field.root);
+      if (root === undefined) return ABSENT;
+      return resolvePath(root, field.path);
     }
     case "named": {
-      const source = field.root === "query" ? facts.http?.query : facts.cli?.flags;
+      const source = namedSource(facts, field.root);
       if (source === undefined || !Object.hasOwn(source, field.key)) return ABSENT;
       const value: unknown = Reflect.get(source, field.key);
-      return Array.isArray(value) ? { kind: "list", values: value } : { kind: "single", value };
+      if (Array.isArray(value)) return { kind: "list", values: value };
+      return { kind: "single", value };
     }
   }
+}
+
+function pathRoot(facts: RuleFacts, root: "args" | "body"): unknown {
+  if (root === "args") return facts.args;
+  return facts.http?.body;
+}
+
+function namedSource(facts: RuleFacts, root: "query" | "flags"): object | undefined {
+  if (root === "query") return facts.http?.query;
+  return facts.cli?.flags;
 }
 
 function textValue(facts: RuleFacts, name: TextField): string | undefined {
@@ -151,7 +166,8 @@ function textValue(facts: RuleFacts, name: TextField): string | undefined {
 }
 
 function optionalSingle(value: unknown): FieldValue {
-  return value === undefined ? ABSENT : { kind: "single", value };
+  if (value === undefined) return ABSENT;
+  return { kind: "single", value };
 }
 
 /**
@@ -195,5 +211,6 @@ function lookup(value: unknown, key: string): unknown {
   if (value === MISSING || typeof value !== "object" || value === null || Array.isArray(value)) {
     return MISSING;
   }
-  return Object.hasOwn(value, key) ? Reflect.get(value, key) : MISSING;
+  if (Object.hasOwn(value, key)) return Reflect.get(value, key);
+  return MISSING;
 }

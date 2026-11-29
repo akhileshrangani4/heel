@@ -60,18 +60,23 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
     held: Held,
   ): Promise<CallToolResult> {
     if (args["wait"] !== true) return heelAccounts(agent);
-    const before = watched(agent);
-    let wait = NOTHING_WAITING;
-    if (before.waiting !== "") {
-      const started = Date.now();
-      const holding = canHold(held);
-      const changed = await hold(held, () => watched(agent).key !== before.key);
-      wait = changed ? ACCOUNTS_CHANGED : nothingChanged(holding ? Date.now() - started : null);
-    }
+    const wait = await waitForChange(agent, held);
     if (!agentStillLive(deps.db, agent, now())) {
       throw new ProtocolError(ProtocolErrorCode.InvalidRequest, "This agent is no longer active");
     }
     return heelAccounts(agent, wait);
+  }
+
+  /** How the wait ended: nothing to wait on, something changed, or the window closed. */
+  async function waitForChange(agent: AuthenticatedAgent, held: Held): Promise<AccountsWait> {
+    const before = watched(agent);
+    if (before.waiting === "") return NOTHING_WAITING;
+    const started = Date.now();
+    const holding = canHold(held);
+    const changed = await hold(held, () => watched(agent).key !== before.key);
+    if (changed) return ACCOUNTS_CHANGED;
+    if (holding) return nothingChanged(Date.now() - started);
+    return nothingChanged(null);
   }
 
   /** The accounts this agent asked for that its owner connected in the last day. */
@@ -87,18 +92,14 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
     const asked = justConnected(agent, at);
     const answer = {
       // First, so the agent reads how the wait ended before the lists.
-      ...(wait === undefined ? {} : { wait }),
+      ...(wait !== undefined && { wait }),
       accounts: accountsUsableBy(deps.db, agent.orgId, agent.ownerId).map((a) => {
+        const entry = { alias: a.alias, service: serviceOf(a.provider), status: a.status };
         // A key it asked for, now working: what the owner can do with other copies of it.
-        const next =
-          asked.has(a.id) && a.status === "active" ? connectedKeyNote(a.provider, a.alias) : null;
-        return {
-          alias: a.alias,
-          // A remote MCP server's provider id carries heel's own key; the agent sees "mcp".
-          service: isMcpProvider(a.provider) ? "mcp" : a.provider,
-          status: a.status,
-          ...(next === null ? {} : { next }),
-        };
+        if (!asked.has(a.id) || a.status !== "active") return entry;
+        const next = connectedKeyNote(a.provider, a.alias);
+        if (next === null) return entry;
+        return { ...entry, next };
       }),
       waiting: {
         connections: pendingRequests(deps.db, agent.ownerId, at)
@@ -113,10 +114,16 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
           .filter((p) => p.agentId === agent.agentId && p.origin === "agent")
           .map((p) => ({ proposalId: p.id, expiresAt: p.expiresAt.toISOString() })),
       },
-      ...(deps.approvalsUrl === undefined ? {} : { approveAt: deps.approvalsUrl }),
+      ...(deps.approvalsUrl !== undefined && { approveAt: deps.approvalsUrl }),
     };
     return jsonResult(answer);
   }
 
   return { tool: HEEL_ACCOUNTS_TOOL, call: heelAccountsWaiting };
+}
+
+/** A remote MCP server's provider id carries heel's own key; the agent sees "mcp". */
+function serviceOf(provider: string): string {
+  if (isMcpProvider(provider)) return "mcp";
+  return provider;
 }

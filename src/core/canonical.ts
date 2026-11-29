@@ -21,7 +21,7 @@ export function canonicalJson(value: unknown): string {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item === undefined ? null : item)).join(",")}]`;
+    return `[${value.map((item) => canonicalJson(item ?? null)).join(",")}]`;
   }
   if (typeof value === "object" && isPlainObject(value)) {
     const members = Object.keys(value)

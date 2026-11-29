@@ -24,6 +24,23 @@ const MAX_DEPTH = 64;
 export const MAX_VALUE_SIZE = 8 * 1024 * 1024;
 const PER_ITEM = 8;
 
+function sizeOf(value: unknown): number {
+  if (typeof value === "string") return value.length + PER_ITEM;
+  return PER_ITEM;
+}
+
+/** A Map's or a plain object's entries; anything else can't be sent. */
+function entriesOf(value: unknown): [unknown, unknown][] {
+  if (value instanceof Map) return [...value.entries()];
+  if (
+    typeof value === "object" &&
+    [Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    return Object.entries(value as Record<string, unknown>);
+  }
+  throw new ValueError("the value can't be sent as JSON");
+}
+
 export function plainValue(
   value: unknown,
   mode: "argument" | "output",
@@ -31,7 +48,7 @@ export function plainValue(
   budget = { left: MAX_VALUE_SIZE },
 ): unknown {
   if (depth > MAX_DEPTH) throw new ValueError("the value is nested too deeply");
-  budget.left -= typeof value === "string" ? value.length + PER_ITEM : PER_ITEM;
+  budget.left -= sizeOf(value);
   if (budget.left < 0) throw new ValueError("the value is too large to send");
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number") {
@@ -47,14 +64,7 @@ export function plainValue(
   }
   if (value === undefined) return null;
   if (Array.isArray(value)) return value.map((v) => plainValue(v, mode, depth + 1, budget));
-  const entries: [unknown, unknown][] =
-    value instanceof Map
-      ? [...value.entries()]
-      : typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value))
-        ? Object.entries(value as Record<string, unknown>)
-        : (() => {
-            throw new ValueError("the value can't be sent as JSON");
-          })();
+  const entries = entriesOf(value);
   const out: Record<string, unknown> = Object.create(null);
   for (const [key, v] of entries) {
     if (typeof key !== "string") throw new ValueError("a dict key isn't a string");

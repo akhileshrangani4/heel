@@ -71,7 +71,7 @@ function respond(c: Context, result: PipelineResult): Response {
           status: "denied",
           reason: result.reason,
           rule: result.rule,
-          ...(result.detail === undefined ? {} : { message: result.detail }),
+          ...(result.detail !== undefined && { message: result.detail }),
         },
         403,
       );
@@ -84,7 +84,7 @@ function respond(c: Context, result: PipelineResult): Response {
         {
           status: "error",
           upstreamStatus: result.upstreamStatus,
-          ...(result.message === undefined ? {} : { message: result.message }),
+          ...(result.message !== undefined && { message: result.message }),
         },
         502,
       );
@@ -119,13 +119,12 @@ export async function handleRun(
   // Absolute only; the definition resolves it, symlinks and all, before any check.
   if (!isAbsolute(cwd)) return deny(c, "invalid_request");
   const command = argv[0] as string;
-  const candidates = accountsUsableBy(deps.db, agent.orgId, agent.ownerId).filter(
-    (account) =>
-      isCliProvider(account.provider) &&
-      (parsed.data.account === undefined
-        ? account.provider === cliProvider(command)
-        : account.alias === parsed.data.account),
-  );
+  const named = parsed.data.account;
+  const candidates = accountsUsableBy(deps.db, agent.orgId, agent.ownerId).filter((account) => {
+    if (!isCliProvider(account.provider)) return false;
+    if (named === undefined) return account.provider === cliProvider(command);
+    return account.alias === named;
+  });
   if (candidates.length === 0) return deny(c, "unknown_endpoint", 404);
   if (candidates.length > 1) return deny(c, "account_ambiguous", 409);
   const account = candidates[0] as (typeof candidates)[number];
@@ -147,8 +146,8 @@ export async function handleRun(
       account: account.alias,
       tool: command,
       args: { argv, cwd },
-      ...(runId === undefined ? {} : { runId }),
-      ...(reason === undefined ? {} : { reason }),
+      ...(runId !== undefined && { runId }),
+      ...(reason !== undefined && { reason }),
       // A client that hangs up stops its command, and frees the slot now (as run_code does).
       signal: c.req.raw.signal,
     });

@@ -3,8 +3,9 @@ import type { Pipeline } from "../gateway/pipeline/pipeline.ts";
 import { approvalScript } from "../gateway/pipeline/ports.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { type FutureCall, settleFutures } from "./futures.ts";
-import { type ClaimedScript, parkScript, type Sealer } from "./parking.ts";
+import { denialText, type FutureCall, settleFutures } from "./futures.ts";
+import type { ClaimedScript, Sealer } from "./parking.ts";
+import { parkAt } from "./run-park.ts";
 import type { StubModule } from "./stubs.ts";
 import { type CodeWorker, DEFAULT_LIMITS, type ScriptLimits, type Step } from "./worker.ts";
 
@@ -113,57 +114,7 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
   // A resumed script runs no new code: its code is the one it parked with.
   const code = input.resume?.code ?? input.code;
   // A resumed script's earlier calls count toward its limit; the parked one runs again here.
-  const before = input.resume === undefined ? 0 : Math.max(0, input.resume.calls.length - 1);
-  /** Saves the script suspended at an asking call: `{ resume }`, or `{ notParked }` saying why not. */
-  const park = async (
-    at: Extract<Step, { kind: "call" }>,
-    approvalId: string,
-  ): Promise<{ resume: string } | { notParked: string } | Record<string, never>> => {
-    const parking = input.parking;
-    if (parking === undefined) return {};
-    // Whatever goes wrong here, the agent still gets its pending answer and approval id.
-    try {
-      return await saveParked(parking, at, approvalId);
-    } catch (error) {
-      return {
-        notParked: `the script couldn't be saved: ${error instanceof Error ? error.message : String(error)}`,
-      };
-    }
-  };
-  const saveParked = async (
-    parking: NonNullable<RunScriptInput["parking"]>,
-    at: Extract<Step, { kind: "call" }>,
-    approvalId: string,
-  ): Promise<{ resume: string } | { notParked: string }> => {
-    const saved = await at.park();
-    if (saved.kind !== "parked") {
-      return { notParked: saved.kind === "failed" ? saved.error : "the script couldn't be saved" };
-    }
-    const row = parkScript(
-      parking.db,
-      parking.sealer,
-      {
-        orgId: input.agent.orgId,
-        agentId: input.agent.agentId,
-        approvalId,
-        runId: input.runId,
-        reason: input.reason,
-        scriptId,
-        code,
-        calls: [...(input.resume?.calls.slice(0, -1) ?? []), ...calls],
-        modules: input.modules,
-        snapshot: saved.snapshot,
-      },
-      parking.now(),
-    );
-    if (row.ok) return { resume: row.id };
-    return {
-      notParked:
-        row.reason === "limit"
-          ? "this agent already has the most scripts heel keeps waiting on approvals"
-          : "the approval was gone before the script could be saved",
-    };
-  };
+  const before = Math.max(0, (input.resume?.calls.length ?? 0) - 1);
 
   let step: Step = await input.worker.start(
     input.code,
@@ -175,11 +126,11 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
   if (input.resume !== undefined) {
     // A restored script is back at its parked call. Anything else means it didn't restore
     // (a worker that ignored the snapshot would run no code and "finish"): say so, and keep it.
+    if (step.kind === "failed") {
+      return finish({ status: "error", error: `the parked script didn't restore: ${step.error}` });
+    }
     if (step.kind !== "call") {
-      return finish({
-        status: "error",
-        error: `the parked script didn't restore${step.kind === "failed" ? `: ${step.error}` : ""}`,
-      });
+      return finish({ status: "error", error: "the parked script didn't restore" });
     }
     if (input.onRestored?.() === false) {
       return finish({ status: "error", error: "this parked script was already resumed" });
@@ -248,8 +199,8 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
       account: module.account,
       tool,
       args,
-      ...(input.runId === undefined ? {} : { runId: input.runId }),
-      ...(input.reason === undefined ? {} : { reason: input.reason }),
+      ...(input.runId !== undefined && { runId: input.runId }),
+      ...(input.reason !== undefined && { reason: input.reason }),
       scriptId,
       // The approver sees the script and what it already called.
       script: approvalScript(code, [...(input.resume?.calls.slice(0, -1) ?? []), ...calls]),
@@ -273,8 +224,7 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
         record("deny");
         step = await step.raise(
           "PermissionError",
-          `heel denied ${tool} on ${module.account} (${result.reason.replaceAll("_", " ")})` +
-            (result.detail === undefined ? "" : `: ${result.detail}`),
+          denialText(`${tool} on ${module.account}`, result),
         );
         break;
       case "expired":
@@ -295,10 +245,15 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
       case "pending": {
         record("ask");
         // A script with parallel calls still waiting isn't saved: their calls live only here.
-        const parked =
-          futures.size > 0
-            ? { notParked: "the script had parallel calls waiting, so it couldn't be saved" }
-            : await park(step, result.approvalId);
+        if (futures.size > 0) {
+          return finish({
+            status: "pending",
+            approvalId: result.approvalId,
+            error: null,
+            notParked: "the script had parallel calls waiting, so it couldn't be saved",
+          });
+        }
+        const parked = await parkAt({ input, scriptId, code, calls }, step, result.approvalId);
         return finish({ status: "pending", approvalId: result.approvalId, error: null, ...parked });
       }
       case "paused":
