@@ -10,12 +10,12 @@ import type {
   Normalized,
   PauseTarget,
 } from "../../gateway/pipeline/ports.ts";
-import { parseHostPort } from "../../runner/egress.ts";
 import {
   type CredentialAuth,
   newPlaceholder,
   parseCredentialAuth,
-} from "../../runner/intercept.ts";
+} from "../../runner/credential-auth.ts";
+import { parseHostPort } from "../../runner/egress.ts";
 import {
   type CredentialInjection,
   DEFAULT_LIMITS,

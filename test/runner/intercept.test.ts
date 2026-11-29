@@ -3,17 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSandboxCa, type SandboxCa } from "../../src/runner/ca.ts";
-import { EgressConfigError, startEgressProxy } from "../../src/runner/egress.ts";
 import {
   type CredentialAuth,
-  forwardHeaders,
-  hostMatches,
-  type InterceptEvent,
   newPlaceholder,
   PLACEHOLDER_PREFIX,
   parseCredentialAuth,
   rewriteAuth,
-} from "../../src/runner/intercept.ts";
+} from "../../src/runner/credential-auth.ts";
+import { EgressConfigError } from "../../src/runner/egress.ts";
+import { startEgressProxy } from "../../src/runner/egress-proxy.ts";
+import type { InterceptEvent } from "../../src/runner/tunnel.ts";
+import { forwardHeaders, hostMatches } from "../../src/runner/tunnel-headers.ts";
 import { headerOf, httpsUpstream } from "../helpers/https-upstream.ts";
 import { exchange, request, secure, tunnel } from "../helpers/proxy-client.ts";
 

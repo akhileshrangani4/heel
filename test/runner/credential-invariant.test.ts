@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
 import type { StartSandboxed } from "../../src/definitions/cli/definition.ts";
 import { sandboxLauncher } from "../../src/definitions/mcp/launch.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
-import type { CredentialAuth } from "../../src/runner/intercept.ts";
+import type { CredentialAuth } from "../../src/runner/credential-auth.ts";
 import { planSandbox, type SandboxHost, type SandboxSpec } from "../../src/runner/plan.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { connectAccount } from "../../src/vault/connect.ts";

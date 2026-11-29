@@ -15,13 +15,8 @@ import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
 import { createSandboxCa, trustBundle } from "./ca.ts";
-import {
-  type EgressDecision,
-  type EgressProxy,
-  parseEgressAllow,
-  startEgressProxy,
-} from "./egress.ts";
-import type { InterceptEvent } from "./intercept.ts";
+import { type EgressDecision, parseEgressAllow } from "./egress.ts";
+import { type EgressProxy, startEgressProxy } from "./egress-proxy.ts";
 import {
   ARGS_FD,
   planSandbox,
@@ -32,6 +27,7 @@ import {
 } from "./plan.ts";
 import { createScrubber, type Scrubber, scrubAll } from "./scrub.ts";
 import { buildSeccompFilter } from "./seccomp.ts";
+import type { InterceptEvent } from "./tunnel.ts";
 
 export interface SandboxRunOptions {
   /** Aborting kills the sandbox and everything in it. */

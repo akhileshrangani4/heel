@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { newPlaceholder, parseCredentialAuth } from "../../runner/intercept.ts";
+import { newPlaceholder, parseCredentialAuth } from "../../runner/credential-auth.ts";
 import { MAX_WALL_TIME_MS, type SandboxNetwork, type SandboxSpec } from "../../runner/plan.ts";
 import {
   CredentialDeliveryChoice,

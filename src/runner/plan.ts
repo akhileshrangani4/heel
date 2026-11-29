@@ -17,8 +17,8 @@
  *   no heel state, and no network unless egress is on.
  */
 import { posix } from "node:path";
+import { type CredentialAuth, PLACEHOLDER_PREFIX } from "./credential-auth.ts";
 import { EgressConfigError, isAllowlisted, parseEgressAllow, parseHostPort } from "./egress.ts";
-import { type CredentialAuth, PLACEHOLDER_PREFIX } from "./intercept.ts";
 import type { SeccompArch } from "./seccomp.ts";
 
 export const DEFAULT_LIMITS: SandboxLimits = {

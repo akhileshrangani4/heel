@@ -9,8 +9,8 @@ import type {
 } from "../definitions/credential-delivery.ts";
 import { OpenApiError, type Operation, parseOpenApi } from "../definitions/http/openapi.ts";
 import { credentialDelivery, isEnvName, upstreamSettings } from "../definitions/mcp/settings.ts";
+import { parseCredentialAuth } from "../runner/credential-auth.ts";
 import { EgressConfigError, isAllowlisted, parseEgressAllow } from "../runner/egress.ts";
-import { parseCredentialAuth } from "../runner/intercept.ts";
 import { isReservedEnv } from "../runner/plan.ts";
 import type { HeelDb } from "../store/db.ts";
 import { type AccountRecord, findAccount } from "../store/directory.ts";
