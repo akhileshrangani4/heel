@@ -14,6 +14,7 @@ import { request as httpsRequest } from "node:https";
 import { isIP, type Socket } from "node:net";
 import { Transform } from "node:stream";
 import { checkServerIdentity, type PeerCertificate } from "node:tls";
+import type { Failure } from "../util/result.ts";
 import { hostRoots, type SandboxCa } from "./ca.ts";
 import {
   authHeader,
@@ -73,30 +74,52 @@ export interface Tunnel {
 
 type Prepared =
   | { ok: true; headers: string[]; forms: string[]; injected: boolean; chunked: boolean }
-  | { ok: false; status: 400 | 403 | 503; reason: InterceptRefusal };
+  | (Failure<InterceptRefusal> & { status: 400 | 403 | 503 });
 
 /** The checks every request inside the tunnel passes, then its rewritten headers. */
 export async function prepare(req: IncomingMessage, tunnel: Tunnel): Promise<Prepared> {
   const { target, options } = tunnel;
   // Origin-form only: an absolute URL could name a host other than the tunnel's.
-  if (!(req.url ?? "").startsWith("/")) return { ok: false, status: 400, reason: "bad_target" };
+  if (!(req.url ?? "").startsWith("/")) {
+    return {
+      ok: false,
+      status: 400,
+      code: "bad_target",
+      message: "the request names an absolute URL, not a path",
+    };
+  }
   if (!hostMatches(singleHost(req.rawHeaders), target)) {
-    return { ok: false, status: 403, reason: "host_mismatch" };
+    return {
+      ok: false,
+      status: 403,
+      code: "host_mismatch",
+      message: "the request's Host isn't the tunnel's host",
+    };
   }
   // Node only accepts `chunked` as the last coding; anything layered under it heel won't re-create.
   const encoding = req.headers["transfer-encoding"];
   if (encoding !== undefined && encoding.trim().toLowerCase() !== "chunked") {
-    return { ok: false, status: 400, reason: "bad_framing" };
+    return {
+      ok: false,
+      status: 400,
+      code: "bad_framing",
+      message: "the request uses a transfer coding other than chunked",
+    };
   }
   let credential: string;
   try {
     credential = await options.credential();
   } catch {
     // Disconnected, revoked, paused, or a refresh that failed: nothing goes upstream.
-    return { ok: false, status: 503, reason: "credential_unavailable" };
+    return {
+      ok: false,
+      status: 503,
+      code: "credential_unavailable",
+      message: "the account's credential isn't available",
+    };
   }
   const rewritten = rewriteAuth(req.rawHeaders, options.auth, options.placeholder, credential);
-  if (!rewritten.ok) return { ok: false, status: 403, reason: rewritten.reason };
+  if (!rewritten.ok) return { ...rewritten, status: 403 };
   const sent = sentAuth(rewritten, options.auth);
   return {
     ok: true,

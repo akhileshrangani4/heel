@@ -15,9 +15,9 @@ const FACTS: HostFacts = {
   relay: "/opt/heel/src/runner/relay.ts",
 };
 
-function detailOf(detection: ReturnType<typeof decideSandboxHost>): string {
+function messageOf(detection: ReturnType<typeof decideSandboxHost>): string {
   if (detection.ok) return "";
-  return detection.detail;
+  return detection.message;
 }
 
 describe("decideSandboxHost", () => {
@@ -48,14 +48,14 @@ describe("decideSandboxHost", () => {
       ...FACTS,
       isExecutable: (path) => path === "/usr/bin/prlimit",
     });
-    expect(detection).toMatchObject({ ok: false, reason: "bwrap_missing" });
-    expect(detailOf(detection)).toMatch(/install the bubblewrap package/);
+    expect(detection).toMatchObject({ ok: false, code: "bwrap_missing" });
+    expect(messageOf(detection)).toMatch(/install the bubblewrap package/);
   });
 
   it("reports a configured bwrap that is relative or not there", () => {
-    expect(decideSandboxHost(FACTS, { bwrap: "bwrap" })).toMatchObject({ reason: "bwrap_missing" });
+    expect(decideSandboxHost(FACTS, { bwrap: "bwrap" })).toMatchObject({ code: "bwrap_missing" });
     expect(decideSandboxHost(FACTS, { bwrap: "/nowhere/bwrap" })).toMatchObject({
-      reason: "bwrap_missing",
+      code: "bwrap_missing",
     });
   });
 
@@ -64,15 +64,15 @@ describe("decideSandboxHost", () => {
       ...FACTS,
       isExecutable: (path) => path === "/usr/bin/bwrap",
     });
-    expect(detection).toMatchObject({ ok: false, reason: "prlimit_missing" });
+    expect(detection).toMatchObject({ ok: false, code: "prlimit_missing" });
   });
 
   it("refuses hosts it has no sandbox for", () => {
     expect(decideSandboxHost({ ...FACTS, platform: "darwin" })).toMatchObject({
-      reason: "unsupported_platform",
+      code: "unsupported_platform",
     });
     expect(decideSandboxHost({ ...FACTS, arch: "ia32" })).toMatchObject({
-      reason: "unsupported_platform",
+      code: "unsupported_platform",
     });
   });
 });
@@ -94,8 +94,8 @@ describe("classifyTrial", () => {
       "",
       noSysctls,
     );
-    expect(failure).toMatchObject({ ok: false, reason: "userns_unavailable" });
-    expect(failure?.detail).toMatch(/seccomp profile must allow unshare/);
+    expect(failure).toMatchObject({ ok: false, code: "userns_unavailable" });
+    expect(failure?.message).toMatch(/seccomp profile must allow unshare/);
   });
 
   it("names the sysctl that turned user namespaces off", () => {
@@ -104,8 +104,8 @@ describe("classifyTrial", () => {
       "",
       { maxUserNamespaces: 0 },
     );
-    expect(failure).toMatchObject({ reason: "userns_unavailable" });
-    expect(failure?.detail).toMatch(/user\.max_user_namespaces is 0/);
+    expect(failure).toMatchObject({ code: "userns_unavailable" });
+    expect(failure?.message).toMatch(/user\.max_user_namespaces is 0/);
   });
 
   it("reports any other sandbox error as is", () => {
@@ -117,8 +117,8 @@ describe("classifyTrial", () => {
       ),
     ).toEqual({
       ok: false,
-      reason: "sandbox_failed",
-      detail: "bwrap: Can't mount proc on /newroot/proc",
+      code: "sandbox_failed",
+      message: "bwrap: Can't mount proc on /newroot/proc",
     });
   });
 
@@ -127,18 +127,18 @@ describe("classifyTrial", () => {
       classifyTrial({ kind: "exited", code: 127 }, "prlimit: failed\nmore\n", noSysctls),
     ).toEqual({
       ok: false,
-      reason: "sandbox_failed",
-      detail: "the trial program exited with status 127: prlimit: failed",
+      code: "sandbox_failed",
+      message: "the trial program exited with status 127: prlimit: failed",
     });
   });
 
   it("reports a trial that hit a limit or was aborted", () => {
     expect(classifyTrial({ kind: "limit", limit: "time" }, "", noSysctls)).toMatchObject({
-      reason: "sandbox_failed",
-      detail: "the trial passed the time limit",
+      code: "sandbox_failed",
+      message: "the trial passed the time limit",
     });
     expect(classifyTrial({ kind: "aborted" }, "", noSysctls)).toMatchObject({
-      reason: "sandbox_failed",
+      code: "sandbox_failed",
     });
   });
 });

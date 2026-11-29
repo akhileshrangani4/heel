@@ -8,6 +8,7 @@
  * allowlist names that literal.
  */
 import { BlockList, isIP } from "node:net";
+import type { Failure } from "../util/result.ts";
 
 export interface EgressTarget {
   /** Lower-cased hostname or IP literal (IPv6 without brackets). */
@@ -23,20 +24,30 @@ export type EgressDecision =
       readonly reason: "bad_request" | "not_allowlisted" | "private_address" | "resolve_failed";
     };
 
+/** The sandbox was started with an allowlist it can't use. */
 export class EgressConfigError extends Error {
   override readonly name = "EgressConfigError";
 }
 
 const DEFAULT_PORT = 443;
 
-/** Parses allowlist entries; throws on anything that isn't `host[:port]`. */
-export function parseEgressAllow(entries: readonly string[]): EgressTarget[] {
-  return entries.map((entry) => {
+/** Parses allowlist entries, or names the first that isn't `host[:port]`. */
+export function parseEgressAllow(
+  entries: readonly string[],
+): { ok: true; targets: EgressTarget[] } | Failure<"bad_entry"> {
+  const targets: EgressTarget[] = [];
+  for (const entry of entries) {
     const target = parseHostPort(entry, DEFAULT_PORT);
-    if (target === undefined)
-      throw new EgressConfigError(`bad egress allowlist entry: ${JSON.stringify(entry)}`);
-    return target;
-  });
+    if (target === undefined) {
+      return {
+        ok: false,
+        code: "bad_entry",
+        message: `bad egress allowlist entry: ${JSON.stringify(entry)}`,
+      };
+    }
+    targets.push(target);
+  }
+  return { ok: true, targets };
 }
 
 export function isAllowlisted(allow: readonly EgressTarget[], target: EgressTarget): boolean {

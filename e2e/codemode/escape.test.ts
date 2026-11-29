@@ -28,7 +28,7 @@ import { probeSandbox } from "../../src/runner/index.ts";
 
 const probe = await probeSandbox();
 if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
-  throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.detail}`);
+  throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.message}`);
 }
 const INSTALL_DIR = fileURLToPath(new URL("../..", import.meta.url));
 

@@ -69,11 +69,8 @@ export function requireAgent(deps: {
       return c.json({ status: "denied", reason: "heel error" }, 503);
     }
     if (!result.ok) {
-      deps.log.warn(
-        { failure: result.failure, path: url.pathname },
-        "agent authentication rejected",
-      );
-      return unauthorized(result.failure);
+      deps.log.warn({ failure: result.code, path: url.pathname }, "agent authentication rejected");
+      return unauthorized(result.code);
     }
     c.set("agent", result.agent);
     return next();
