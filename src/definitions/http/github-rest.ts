@@ -4,9 +4,13 @@ import { paging, singleQuery } from "./rest-query.ts";
 /** A JSON object body with only the given keys, or null. */
 function bodyWith(json: unknown, allowed: readonly string[]): Record<string, unknown> | null {
   if (typeof json !== "object" || json === null || Array.isArray(json)) return null;
-  return Object.keys(json).every((k) => allowed.includes(k))
-    ? (json as Record<string, unknown>)
-    : null;
+  if (Object.keys(json).every((k) => allowed.includes(k))) return json as Record<string, unknown>;
+  return null;
+}
+
+function mergeBody(json: unknown): Record<string, unknown> | null {
+  if (json === undefined) return {};
+  return bodyWith(json, ["merge_method", "commit_title", "commit_message", "sha"]);
 }
 
 const REPO = "/repos/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})";
@@ -30,7 +34,7 @@ const listing =
     if (page === null) return null;
     return {
       tool,
-      args: without({ repo: repo(m), ...page, ...(withState ? { state: q["state"] } : {}) }),
+      args: without({ repo: repo(m), ...page, ...(withState && { state: q["state"] }) }),
     };
   };
 
@@ -47,7 +51,8 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     query: [],
     build: (m, _q, json) => {
       const b = bodyWith(json, ["title", "head", "base", "body", "draft"]);
-      return b === null ? null : { tool: "create_pull_request", args: { repo: repo(m), ...b } };
+      if (b === null) return null;
+      return { tool: "create_pull_request", args: { repo: repo(m), ...b } };
     },
   },
   {
@@ -62,9 +67,8 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     query: [],
     build: (m, _q, json) => {
       const b = bodyWith(json, ["title", "body", "state", "base"]);
-      return b === null
-        ? null
-        : { tool: "update_pull_request", args: { repo: repo(m), number: Number(m[3]), ...b } };
+      if (b === null) return null;
+      return { tool: "update_pull_request", args: { repo: repo(m), number: Number(m[3]), ...b } };
     },
   },
   {
@@ -73,12 +77,11 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     query: ["page", "per_page"],
     build: (m, q) => {
       const page = paging(q);
-      return page === null
-        ? null
-        : {
-            tool: "list_pull_request_files",
-            args: { repo: repo(m), number: Number(m[3]), ...page },
-          };
+      if (page === null) return null;
+      return {
+        tool: "list_pull_request_files",
+        args: { repo: repo(m), number: Number(m[3]), ...page },
+      };
     },
   },
   {
@@ -86,10 +89,7 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     path: new RegExp(`^${REPO}/pulls/${N}/merge$`),
     query: [],
     build: (m, _q, json) => {
-      const b =
-        json === undefined
-          ? {}
-          : bodyWith(json, ["merge_method", "commit_title", "commit_message", "sha"]);
+      const b = mergeBody(json);
       if (b === null) return null;
       return {
         tool: "merge_pull_request",
@@ -116,7 +116,8 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     query: [],
     build: (m, _q, json) => {
       const b = bodyWith(json, ["title", "body", "labels"]);
-      return b === null ? null : { tool: "create_issue", args: { repo: repo(m), ...b } };
+      if (b === null) return null;
+      return { tool: "create_issue", args: { repo: repo(m), ...b } };
     },
   },
   {
@@ -131,9 +132,8 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     query: [],
     build: (m, _q, json) => {
       const b = bodyWith(json, ["title", "body", "state", "labels"]);
-      return b === null
-        ? null
-        : { tool: "update_issue", args: { repo: repo(m), number: Number(m[3]), ...b } };
+      if (b === null) return null;
+      return { tool: "update_issue", args: { repo: repo(m), number: Number(m[3]), ...b } };
     },
   },
   {
@@ -142,9 +142,8 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     query: [],
     build: (m, _q, json) => {
       const b = bodyWith(json, ["body"]);
-      return b === null
-        ? null
-        : { tool: "add_comment", args: { repo: repo(m), number: Number(m[3]), ...b } };
+      if (b === null) return null;
+      return { tool: "add_comment", args: { repo: repo(m), number: Number(m[3]), ...b } };
     },
   },
   {
@@ -196,9 +195,8 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
     query: ["page", "per_page"],
     build: (m, q) => {
       const page = paging(q);
-      return page === null
-        ? null
-        : { tool: "list_check_runs", args: { repo: repo(m), ref: m[3], ...page } };
+      if (page === null) return null;
+      return { tool: "list_check_runs", args: { repo: repo(m), ref: m[3], ...page } };
     },
   },
 ];
@@ -226,7 +224,7 @@ export function githubRest(request: RestRequest): RestCall | null {
       method: request.method,
       path: request.path,
       query: q,
-      ...(request.json === undefined ? {} : { body: request.json }),
+      ...(request.json !== undefined && { body: request.json }),
     },
   };
 }

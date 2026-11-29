@@ -58,9 +58,9 @@ export function credentialSpec(
     const hosts = ghCredentialHosts(settings.egress);
     const placeholder = newPlaceholder();
     return {
-      ...(hosts.length === 0
-        ? {}
-        : { inject: { hosts, auth: GH_AUTH, placeholder, credential: current } }),
+      ...(hosts.length > 0 && {
+        inject: { hosts, auth: GH_AUTH, placeholder, credential: current },
+      }),
       env: {
         // Inert: heel's proxy swaps it for the token, in the Authorization header only.
         GH_TOKEN: placeholder,
@@ -72,7 +72,7 @@ export function credentialSpec(
         GIT_CONFIG_NOSYSTEM: "1",
         GIT_CONFIG_GLOBAL: "/dev/null",
         // The repo rules saw, not one gh would read from git remotes.
-        ...(repo === undefined ? {} : { GH_REPO: repo }),
+        ...(repo !== undefined && { GH_REPO: repo }),
       },
       // The sandbox never had it, but an upstream could still echo it back.
       secrets: [credential, ...encodings(credential)],
@@ -88,17 +88,15 @@ export function credentialSpec(
     return {
       inject: { hosts: settings.credentialHosts, auth, placeholder, credential: current },
       env: {
-        ...(credentialEnv === null ? {} : { [credentialEnv]: placeholder }),
+        ...(credentialEnv !== null && { [credentialEnv]: placeholder }),
         // After the operator's variable, so heel's own settings always win.
-        ...(npm ? NPM_ENV : {}),
+        ...(npm && NPM_ENV),
       },
-      ...(npm
-        ? {
-            files: [
-              { name: NPMRC_FILE, content: npmUserConfig(settings.credentialHosts, placeholder) },
-            ],
-          }
-        : {}),
+      ...(npm && {
+        files: [
+          { name: NPMRC_FILE, content: npmUserConfig(settings.credentialHosts, placeholder) },
+        ],
+      }),
       // The sandbox never had it, but an upstream could still echo it back.
       secrets: [credential, ...encodings(credential)],
     };

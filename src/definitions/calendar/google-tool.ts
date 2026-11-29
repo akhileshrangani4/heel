@@ -35,12 +35,11 @@ export type WhenInput = z.output<typeof When>;
 export const Text = z.string().max(8_000);
 
 export function toGoogleTime(when: WhenInput) {
-  return "date" in when
-    ? { date: when.date }
-    : {
-        dateTime: when.date_time,
-        ...(when.time_zone === undefined ? {} : { timeZone: when.time_zone }),
-      };
+  if ("date" in when) return { date: when.date };
+  return {
+    dateTime: when.date_time,
+    ...(when.time_zone !== undefined && { timeZone: when.time_zone }),
+  };
 }
 
 export function attendeeEmails(event: CalendarEvent): string[] {
@@ -50,7 +49,8 @@ export function attendeeEmails(event: CalendarEvent): string[] {
 }
 
 export function resolve(box: CalendarBox, calendarId: string): string {
-  return calendarId === "primary" ? box.address : calendarId.toLowerCase();
+  if (calendarId === "primary") return box.address;
+  return calendarId.toLowerCase();
 }
 
 /** An event as the agent reads it. */

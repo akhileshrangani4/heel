@@ -98,7 +98,10 @@ export class UpstreamPool {
       const tools: Tool[] = [];
       let cursor: string | undefined;
       for (let page = 0; page < MAX_TOOL_PAGES; page++) {
-        const result = await client.listTools(cursor === undefined ? {} : { cursor }, { signal });
+        const result = await client.listTools(
+          { ...(cursor !== undefined && { cursor }) },
+          { signal },
+        );
         tools.push(...result.tools);
         cursor = result.nextCursor;
         if (cursor === undefined) break;
@@ -127,7 +130,8 @@ export class UpstreamPool {
       const settings = upstreamSettings(account.settings);
       if (settings?.transport === "http" && settings.oauth) {
         const stored = this.#deps.vault.get(account.id);
-        return stored.type === "oauth" ? stored.accessToken : null;
+        if (stored.type === "oauth") return stored.accessToken;
+        return null;
       }
       return await this.#deps.vault.accessToken(account.id);
     } catch (error) {
@@ -190,11 +194,7 @@ export class UpstreamPool {
     account: AccountRecord,
     pending: Promise<Connection>,
   ): Promise<UpstreamError | null> {
-    const failure = await pending.then(
-      ({ transport, capped }) =>
-        transport instanceof SandboxStdioTransport ? transport.failure : (capped?.failure ?? null),
-      () => null,
-    );
+    const failure = await pending.then(failureOf, () => null);
     if (!(failure instanceof MessageTooLargeError)) return null;
     const megabytes = Math.round(failure.maxBytes / (1024 * 1024));
     this.#deps.log.warn(
@@ -212,15 +212,12 @@ export class UpstreamPool {
     const token = await this.credential(account);
     const client = new Client({ name: "heel", version: "0.1.0" });
     // A server that exits, or a connection heel drops, must not fail the next call too.
-    // A local server is a sandbox: it takes a place in the shared count until it stops.
-    const release =
-      upstream.transport === "stdio" ? (this.#deps.slots?.holdServer() ?? (() => {})) : () => {};
+    const release = this.#holdSlot(upstream);
     client.onclose = () => {
       release();
       onClose();
     };
-    const capped =
-      upstream.transport === "http" ? cappedFetch(this.#httpFetch(upstream)) : undefined;
+    const capped = this.#cappedFetch(upstream);
     if (capped !== undefined) {
       capped.onExceeded = () => {
         void client.close().catch(() => {});
@@ -238,7 +235,18 @@ export class UpstreamPool {
       { account: account.alias, transport: upstream.transport },
       "connected to upstream MCP server",
     );
-    return { client, transport, ...(capped === undefined ? {} : { capped }) };
+    return { client, transport, ...(capped !== undefined && { capped }) };
+  }
+
+  /** A local server is a sandbox: it takes a place in the shared count until it stops. */
+  #holdSlot(upstream: UpstreamSettings): () => void {
+    if (upstream.transport !== "stdio") return () => {};
+    return this.#deps.slots?.holdServer() ?? (() => {});
+  }
+
+  #cappedFetch(upstream: UpstreamSettings): CappedFetch | undefined {
+    if (upstream.transport !== "http") return undefined;
+    return cappedFetch(this.#httpFetch(upstream));
   }
 
   /** The fetch for a remote server: public hosts only, hop by hop, for one an agent asked for. */
@@ -268,9 +276,9 @@ export class UpstreamPool {
         });
       }
       return new StreamableHTTPClientTransport(new URL(upstream.url), {
-        ...(token === null
-          ? {}
-          : { requestInit: { headers: { authorization: `Bearer ${token.reveal()}` } } }),
+        ...(token !== null && {
+          requestInit: { headers: { authorization: `Bearer ${token.reveal()}` } },
+        }),
         ...fetch,
       });
     }
@@ -278,17 +286,30 @@ export class UpstreamPool {
     if (launch === undefined) {
       throw new Error("local MCP servers need the sandbox, which isn't available on this host");
     }
-    // Read per use, so the egress proxy injects a refreshed token and stops when it's revoked.
-    const current = async (): Promise<string> => {
+    const server = await launch(account, upstream, this.#credentialReader(account, token));
+    return new SandboxStdioTransport(server, (line) =>
+      this.#deps.log.info({ account: account.alias, stderr: line }, "upstream MCP server log"),
+    );
+  }
+
+  /**
+   * Reads the account's credential per use, so the egress proxy injects a
+   * refreshed token and stops when it's revoked. Null when the account
+   * connected without one.
+   */
+  #credentialReader(account: AccountRecord, token: Secret | null): (() => Promise<string>) | null {
+    if (token === null) return null;
+    return async () => {
       if (this.#deps.paused?.(account) === true)
         throw new Error(`account ${account.alias} is paused`);
       const fresh = await this.credential(account);
       if (fresh === null) throw new Error(`account ${account.alias} has no credential`);
       return fresh.reveal();
     };
-    const server = await launch(account, upstream, token === null ? null : current);
-    return new SandboxStdioTransport(server, (line) =>
-      this.#deps.log.info({ account: account.alias, stderr: line }, "upstream MCP server log"),
-    );
   }
+}
+
+function failureOf({ transport, capped }: Connection): Error | null {
+  if (transport instanceof SandboxStdioTransport) return transport.failure;
+  return capped?.failure ?? null;
 }

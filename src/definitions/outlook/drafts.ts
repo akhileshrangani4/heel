@@ -58,6 +58,14 @@ async function targetDraft(
 const recipients = (list: readonly string[]) =>
   list.map((address) => ({ emailAddress: { address } }));
 
+function draftBody(args: { body: string; html?: string | undefined }): {
+  contentType: string;
+  content: string;
+} {
+  if (args.html === undefined) return { contentType: "text", content: args.body };
+  return { contentType: "html", content: args.html };
+}
+
 const updateDraft = outlookTool({
   returns: '{"draft_id"}',
   description: "Replace a draft's addresses, subject and text.",
@@ -85,10 +93,7 @@ const updateDraft = outlookTool({
       args.draft_id,
       {
         subject: args.subject,
-        body:
-          args.html === undefined
-            ? { contentType: "text", content: args.body }
-            : { contentType: "html", content: args.html },
+        body: draftBody(args),
         toRecipients: recipients(args.to),
         ccRecipients: recipients(args.cc),
         bccRecipients: recipients(args.bcc),

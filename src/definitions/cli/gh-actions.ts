@@ -122,5 +122,6 @@ export const GH_MERGE_BYPASS_FLAGS: readonly string[] = ["admin", "auto"];
 export function ghCommandMapping(path: readonly string[]): GhCommandMapping | undefined {
   const key = path.join(" ");
   // Own keys only: a path like `constructor` must not reach Object.prototype.
-  return Object.hasOwn(GH_ACTIONS, key) ? GH_ACTIONS[key] : undefined;
+  if (Object.hasOwn(GH_ACTIONS, key)) return GH_ACTIONS[key];
+  return undefined;
 }

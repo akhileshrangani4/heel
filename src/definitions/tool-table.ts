@@ -74,7 +74,18 @@ export function toolRow<M>() {
 /** `outputSchema` for a tool whose `returns` describes an object; nothing otherwise. */
 function outputSchemaOf(returns: string): { outputSchema?: Tool["outputSchema"] } {
   const schema = returnsSchema(returns);
-  return schema === null ? {} : { outputSchema: schema as Tool["outputSchema"] };
+  if (schema === null) return {};
+  return { outputSchema: schema as Tool["outputSchema"] };
+}
+
+function annotationsOf(readOnly: boolean): Tool["annotations"] {
+  if (readOnly) return { readOnlyHint: true };
+  return { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
+}
+
+function kindOf(readOnly: boolean): "read" | "write" {
+  if (readOnly) return "read";
+  return "write";
 }
 
 /** The tools as MCP lists them. */
@@ -84,9 +95,7 @@ export function listedTools<M>(tools: Record<string, ToolRow<M>>): Tool[] {
     description: `${tool.description} Returns ${tool.returns}.`,
     inputSchema: z.toJSONSchema(tool.args, { io: "input" }) as Tool["inputSchema"],
     ...outputSchemaOf(tool.returns),
-    annotations: tool.readOnly
-      ? { readOnlyHint: true }
-      : { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    annotations: annotationsOf(tool.readOnly),
   }));
 }
 
@@ -118,7 +127,10 @@ export function toolTableDefinition<M>(input: {
   ) => Promise<"pass" | "fail">;
 }): Definition {
   const { tools, box } = input;
-  const toolNamed = (name: string) => (Object.hasOwn(tools, name) ? (tools[name] ?? null) : null);
+  const toolNamed = (name: string) => {
+    if (!Object.hasOwn(tools, name)) return null;
+    return tools[name] ?? null;
+  };
 
   return {
     tools: async () => [...input.listed],
@@ -145,15 +157,15 @@ export function toolTableDefinition<M>(input: {
         call: {
           ...base,
           args: prepared.args,
-          kind: tool.readOnly ? "read" : "write",
+          kind: kindOf(tool.readOnly),
           items: prepared.items ?? 1,
-          ...(prepared.action === undefined ? {} : { action: prepared.action }),
-          ...(prepared.persistence === undefined ? {} : { persistence: prepared.persistence }),
-          ...(prepared.calendar === undefined ? {} : { calendar: prepared.calendar }),
-          ...(prepared.repo === undefined ? {} : { repo: prepared.repo }),
-          ...(prepared.fields === undefined ? {} : { fields: prepared.fields }),
-          ...(prepared.recipients === undefined ? {} : { recipients: prepared.recipients }),
-          ...(prepared.targets === undefined ? {} : { targets: prepared.targets }),
+          ...(prepared.action !== undefined && { action: prepared.action }),
+          ...(prepared.persistence !== undefined && { persistence: prepared.persistence }),
+          ...(prepared.calendar !== undefined && { calendar: prepared.calendar }),
+          ...(prepared.repo !== undefined && { repo: prepared.repo }),
+          ...(prepared.fields !== undefined && { fields: prepared.fields }),
+          ...(prepared.recipients !== undefined && { recipients: prepared.recipients }),
+          ...(prepared.targets !== undefined && { targets: prepared.targets }),
         },
       };
     },

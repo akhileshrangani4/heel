@@ -43,9 +43,9 @@ export class GitHubClient {
         authorization: `Bearer ${await this.#token()}`,
         accept: options.accept ?? "application/vnd.github+json",
         "x-github-api-version": "2022-11-28",
-        ...(options.body === undefined ? {} : { "content-type": "application/json" }),
+        ...(options.body !== undefined && { "content-type": "application/json" }),
       },
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      ...(options.body !== undefined && { body: JSON.stringify(options.body) }),
       redirect: "error",
       signal,
     });
@@ -73,6 +73,6 @@ export class GitHubClient {
   }
 
   get(path: string, signal: AbortSignal, query?: Record<string, string | number | undefined>) {
-    return this.request("GET", path, signal, query === undefined ? {} : { query });
+    return this.request("GET", path, signal, { ...(query !== undefined && { query }) });
   }
 }

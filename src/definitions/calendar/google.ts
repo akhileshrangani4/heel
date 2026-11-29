@@ -6,7 +6,7 @@ import { type ApiDeps, accountToken } from "../api-deps.ts";
 import { Address, unique } from "../mail/compose.ts";
 import { mailboxSettings } from "../sign-in.ts";
 import { listedTools, type Preparation, toolTableDefinition } from "../tool-table.ts";
-import { type CalendarEvent, GoogleCalendarClient } from "./google-client.ts";
+import { type CalendarEvent, GoogleCalendarClient, type SendUpdates } from "./google-client.ts";
 import {
   attendeeEmails,
   type CalendarBox,
@@ -80,16 +80,16 @@ const listEvents = calendarTool({
       args.calendar_id,
       {
         maxResults: args.max_results,
-        ...(args.time_min === undefined ? {} : { timeMin: args.time_min }),
-        ...(args.time_max === undefined ? {} : { timeMax: args.time_max }),
-        ...(args.query === undefined ? {} : { q: args.query }),
-        ...(args.page_token === undefined ? {} : { pageToken: args.page_token }),
+        ...(args.time_min !== undefined && { timeMin: args.time_min }),
+        ...(args.time_max !== undefined && { timeMax: args.time_max }),
+        ...(args.query !== undefined && { q: args.query }),
+        ...(args.page_token !== undefined && { pageToken: args.page_token }),
       },
       signal,
     ),
   show: async (_box, page: { items: CalendarEvent[]; nextPageToken?: string | undefined }) => ({
     events: page.items.map(shown),
-    ...(page.nextPageToken === undefined ? {} : { next_page_token: page.nextPageToken }),
+    ...(page.nextPageToken !== undefined && { next_page_token: page.nextPageToken }),
   }),
 });
 
@@ -107,6 +107,11 @@ const getEvent = calendarTool({
   run: (box, args, signal) => box.client.getEvent(args.calendar_id, args.event_id, signal),
   show: async (_box, event: CalendarEvent) => shown(event),
 });
+
+function sendUpdates(notify: boolean): SendUpdates {
+  if (notify) return "all";
+  return "none";
+}
 
 interface CreateArgs {
   calendar_id: string;
@@ -150,11 +155,11 @@ const createEvent = calendarTool({
         summary: args.summary,
         start: toGoogleTime(args.start),
         end: toGoogleTime(args.end),
-        ...(args.description === undefined ? {} : { description: args.description }),
-        ...(args.location === undefined ? {} : { location: args.location }),
+        ...(args.description !== undefined && { description: args.description }),
+        ...(args.location !== undefined && { location: args.location }),
         attendees: args.attendees.map((email) => ({ email })),
       },
-      args.notify ? "all" : "none",
+      sendUpdates(args.notify),
       signal,
     ),
   show: created,
@@ -188,14 +193,14 @@ const updateEvent = calendarTool({
   async prepare(box, args, _hiding, signal): Promise<Preparation<UpdateArgs>> {
     const existing = await box.client.getEvent(args.calendar_id, args.event_id, signal);
     const patch: Record<string, unknown> = {
-      ...(args.summary === undefined ? {} : { summary: args.summary }),
-      ...(args.start === undefined ? {} : { start: toGoogleTime(args.start) }),
-      ...(args.end === undefined ? {} : { end: toGoogleTime(args.end) }),
-      ...(args.description === undefined ? {} : { description: args.description }),
-      ...(args.location === undefined ? {} : { location: args.location }),
-      ...(args.attendees === undefined
-        ? {}
-        : { attendees: args.attendees.map((email) => ({ email })) }),
+      ...(args.summary !== undefined && { summary: args.summary }),
+      ...(args.start !== undefined && { start: toGoogleTime(args.start) }),
+      ...(args.end !== undefined && { end: toGoogleTime(args.end) }),
+      ...(args.description !== undefined && { description: args.description }),
+      ...(args.location !== undefined && { location: args.location }),
+      ...(args.attendees !== undefined && {
+        attendees: args.attendees.map((email) => ({ email })),
+      }),
     };
     if (Object.keys(patch).length === 0) return { deny: "unsupported" };
     return {
@@ -211,7 +216,7 @@ const updateEvent = calendarTool({
       args.calendar_id,
       args.event_id,
       args.patch,
-      args.notify ? "all" : "none",
+      sendUpdates(args.notify),
       signal,
     ),
   show: created,
@@ -233,12 +238,7 @@ const deleteEvent = calendarTool({
     };
   },
   async run(box, args, signal) {
-    await box.client.deleteEvent(
-      args.calendar_id,
-      args.event_id,
-      args.notify ? "all" : "none",
-      signal,
-    );
+    await box.client.deleteEvent(args.calendar_id, args.event_id, sendUpdates(args.notify), signal);
     return { deleted: args.event_id };
   },
   show: async (_box, result: unknown) => result,

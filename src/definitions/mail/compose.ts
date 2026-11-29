@@ -71,7 +71,8 @@ export function notSent(reason: string, status = 409): UpstreamError {
 /** `Re:` or `Fwd:` in front of a subject, once. */
 export function prefixed(prefix: "Re" | "Fwd", subject: string | null): string {
   const text = (subject ?? "").replace(/[\r\n]+/g, " ");
-  return new RegExp(`^${prefix}:`, "i").test(text) ? text : `${prefix}: ${text}`;
+  if (new RegExp(`^${prefix}:`, "i").test(text)) return text;
+  return `${prefix}: ${text}`;
 }
 
 /** An RFC 5322 message id, angle brackets included. */

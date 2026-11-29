@@ -44,7 +44,8 @@ export function openPageToken(token: string): string | null {
   const expected = Buffer.from(pageMac(link));
   const given = Buffer.from(mac);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-  return link.startsWith(`${GRAPH_API_BASE}me/messages`) ? link : null;
+  if (link.startsWith(`${GRAPH_API_BASE}me/messages`)) return link;
+  return null;
 }
 
 export interface SearchResult {
@@ -74,11 +75,10 @@ const search = outlookTool({
     if (nextLink === null) return { deny: "unsupported" as const };
     return { args: { nextLink } };
   },
-  run: (mailbox, args: { query: string; top: number } | { nextLink: string }, signal) =>
-    mailbox.client.listMessages(
-      "nextLink" in args ? { nextLink: args.nextLink } : { search: args.query, top: args.top },
-      signal,
-    ),
+  run(mailbox, args: { query: string; top: number } | { nextLink: string }, signal) {
+    if ("nextLink" in args) return mailbox.client.listMessages({ nextLink: args.nextLink }, signal);
+    return mailbox.client.listMessages({ search: args.query, top: args.top }, signal);
+  },
   async show(mailbox, page, hiding, signal): Promise<SearchResult> {
     const hidden = await mapLimit(page.messages, READ_CONCURRENCY, (m) =>
       mailbox.isHidden(m, hiding, signal),
@@ -88,7 +88,7 @@ const search = outlookTool({
       messages: await Promise.all(
         visible.map(async (m) => messageSummary(m, await mailbox.labels(m, signal))),
       ),
-      ...(page.nextLink === undefined ? {} : { next_page_token: sealPageToken(page.nextLink) }),
+      ...(page.nextLink !== undefined && { next_page_token: sealPageToken(page.nextLink) }),
       hidden: { count: page.messages.length - visible.length },
     };
   },

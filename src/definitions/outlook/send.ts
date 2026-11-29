@@ -16,7 +16,7 @@ import {
 } from "../mail/compose.ts";
 import { NotFoundError, type Preparation } from "../tool-table.ts";
 import { OutlookError } from "./graph.ts";
-import { messageBody, type OutlookMailbox, plainRecipients } from "./messages.ts";
+import { messageBody, type OutlookBody, type OutlookMailbox, plainRecipients } from "./messages.ts";
 import type { OutlookMessage } from "./schemas.ts";
 import { OutlookId, type OutlookTool, outlookTool } from "./tool.ts";
 
@@ -46,7 +46,8 @@ export function checkSender(
   mailbox: OutlookMailbox,
   from: string,
 ): { deny: "sender_not_allowed" } | null {
-  return from === mailbox.address ? null : { deny: "sender_not_allowed" };
+  if (from === mailbox.address) return null;
+  return { deny: "sender_not_allowed" };
 }
 
 /** Reads `run` makes before sending fail as "not sent", never as "outcome unknown". */
@@ -60,15 +61,16 @@ export async function beforeSending<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-function threading(original: OutlookMessage) {
+function threading(original: OutlookMessage): {
+  message_id: string;
+  thread_id: string;
+  in_reply_to?: string;
+  references: string[];
+} {
+  const base = { message_id: original.id, thread_id: original.conversationId };
   const id = original.internetMessageId?.trim() ?? null;
-  const valid = id !== null && MESSAGE_ID.test(id) ? id : null;
-  return {
-    message_id: original.id,
-    thread_id: original.conversationId,
-    ...(valid === null ? {} : { in_reply_to: valid }),
-    references: valid === null ? [] : [valid],
-  };
+  if (id === null || !MESSAGE_ID.test(id)) return { ...base, references: [] };
+  return { ...base, in_reply_to: id, references: [id] };
 }
 
 async function sendComposed(
@@ -83,6 +85,11 @@ async function sendComposed(
   return { sent: true };
 }
 
+function readableText(body: OutlookBody): string {
+  if (body.unreadable === undefined) return body.body;
+  return `[heel couldn't read this body: ${body.unreadable}]`;
+}
+
 /**
  * A message's readable text and the hash of its MIME, read so the two
  * describe the same version: MIME, then text, then MIME again. Null when it
@@ -93,11 +100,7 @@ export async function pinnedText(mailbox: OutlookMailbox, id: string, signal: Ab
   const body = messageBody(await mailbox.client.getMessage(id, signal));
   const after = await mailbox.client.getMime(id, signal);
   if (sha256(before) !== sha256(after)) return null;
-  const text =
-    body.unreadable === undefined
-      ? body.body
-      : `[heel couldn't read this body: ${body.unreadable}]`;
-  return { text, sha256: sha256(after), mime: after };
+  return { text: readableText(body), sha256: sha256(after), mime: after };
 }
 
 const send = outlookTool({
@@ -118,12 +121,42 @@ const send = outlookTool({
   show: sent,
 });
 
+function replyDescription(all: boolean): string {
+  if (all) {
+    return "Reply to everyone on a message: its sender (or Reply-To) and its To and Cc, minus this mailbox.";
+  }
+  return "Reply to a message's sender, or its Reply-To when set. Replying to your own sent message goes to its To.";
+}
+
+function senderOf(message: OutlookMessage): OutlookMessage["toRecipients"] {
+  const from = message.from;
+  if (from) return [from];
+  return [];
+}
+
+function replyRecipients(
+  ownMessage: boolean,
+  lists: { origTo: string[]; replyTo: string[]; sender: string[] },
+): string[] {
+  if (ownMessage) return lists.origTo;
+  if (lists.replyTo.length > 0) return lists.replyTo;
+  return lists.sender;
+}
+
+function replyAudience(
+  all: boolean,
+  lists: { to: string[]; origTo: string[]; origCc: string[] },
+  mine: string,
+): { to: string[]; cc: string[] } {
+  const others = (list: string[]) => unique(list).filter((a) => a !== mine);
+  if (all) return { to: others([...lists.to, ...lists.origTo]), cc: others(lists.origCc) };
+  return { to: others(lists.to), cc: [] };
+}
+
 function replyTool(all: boolean) {
   return outlookTool({
     returns: '{"sent"}',
-    description: all
-      ? "Reply to everyone on a message: its sender (or Reply-To) and its To and Cc, minus this mailbox."
-      : "Reply to a message's sender, or its Reply-To when set. Replying to your own sent message goes to its To.",
+    description: replyDescription(all),
     args: z.strictObject({
       message_id: OutlookId,
       from: Address,
@@ -136,25 +169,16 @@ function replyTool(all: boolean) {
       if (hidden) return { deny: "not_available" };
       const denied = checkSender(mailbox, args.from);
       if (denied !== null) return denied;
-      const sender = plainRecipients(message.from ? [message.from] : []);
+      const sender = plainRecipients(senderOf(message));
       const replyTo = plainRecipients(message.replyTo);
       const origTo = plainRecipients(message.toRecipients);
       const origCc = plainRecipients(message.ccRecipients);
       if (sender === null || replyTo === null || origTo === null || origCc === null) {
         return { deny: "address_unparseable" };
       }
-      const own = (a: string) => a === mailbox.address;
-      const to = (await mailbox.sentByMailbox(message, signal))
-        ? origTo
-        : replyTo.length > 0
-          ? replyTo
-          : sender;
-      const everyone = all
-        ? {
-            to: unique([...to, ...origTo]).filter((a) => !own(a)),
-            cc: unique(origCc).filter((a) => !own(a)),
-          }
-        : { to: unique(to).filter((a) => !own(a)), cc: [] };
+      const ownMessage = await mailbox.sentByMailbox(message, signal);
+      const to = replyRecipients(ownMessage, { origTo, replyTo, sender });
+      const everyone = replyAudience(all, { to, origTo, origCc }, mailbox.address);
       const cc = everyone.cc.filter((a) => !everyone.to.includes(a));
       if (everyone.to.length === 0 && cc.length === 0) return { deny: "unsupported" };
       const prepared: ThreadedArgs = {
@@ -164,7 +188,7 @@ function replyTool(all: boolean) {
         bcc: [],
         subject: prefixed("Re", message.subject),
         body: args.body,
-        ...(args.html === undefined ? {} : { html: args.html }),
+        ...(args.html !== undefined && { html: args.html }),
         ...threading(message),
       };
       return {
@@ -258,5 +282,6 @@ export async function allInThread(
       for (const address of plainRecipients(list) ?? []) allowed.add(address);
     }
   }
-  return wanted.every((r) => allowed.has(r)) ? "pass" : "fail";
+  if (wanted.every((r) => allowed.has(r))) return "pass";
+  return "fail";
 }
