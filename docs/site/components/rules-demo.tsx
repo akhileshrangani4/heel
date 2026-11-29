@@ -41,19 +41,16 @@ const TAB: Record<View, string> = { words: 'in words', yaml: 'rules/owner.yaml' 
 const STEP_MS = 450;
 const HOLD_MS = 2200;
 
-/** Where the call stops: the rule that decides it, or past the last rule when none does. */
 function stopAt(target: number): number {
   if (target === -1) return RULES.length;
   return target;
 }
 
-/** With reduced motion, the call sits where it stops; otherwise it steps down the rules. */
 function shownAt(reduced: boolean, stop: number, at: number): number {
   if (reduced) return stop;
   return at;
 }
 
-/** A call that has stopped holds there long enough to read. */
 function delay(settled: boolean): number {
   if (settled) return HOLD_MS;
   return STEP_MS;
@@ -66,14 +63,12 @@ function tabLook(selected: boolean): string {
   return 'border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white';
 }
 
-/** A rule lights up in its verdict's colours when it decides, and outlines while the call is on it. */
 function ruleLook(decided: boolean, here: boolean, decision: Verdict): string {
   if (decided) return `${STYLE[decision]} scale-[1.01] shadow-sm`;
   if (here) return 'border-black/25 bg-white dark:border-white/30 dark:bg-white/10';
   return 'border-black/10 bg-white/70 dark:border-white/10 dark:bg-white/[0.03]';
 }
 
-/** Rules the call has passed fade. */
 function faded(passed: boolean): string {
   if (passed) return 'opacity-45';
   return '';
@@ -85,13 +80,11 @@ function Outcome({ passed, decided, decision }: { passed: boolean; decided: bool
   return <span className="text-neutral-400">{WORD[decision]}</span>;
 }
 
-/** "anything else" turns red when the call falls past every rule. */
 function fallLook(fell: boolean): string {
   if (fell) return `${STYLE.deny} border-solid`;
   return 'border-black/15 text-neutral-400 dark:border-white/15';
 }
 
-/** The verdict line shows once the call has stopped. */
 function verdictOpacity(settled: boolean): string {
   if (settled) return 'opacity-100';
   return 'opacity-0';

@@ -11,7 +11,6 @@ export const metadata: Metadata = {
   alternates: { canonical: '/roadmap' },
 };
 
-/** A phase's card in the row at the top; the current phase stands out. */
 function cardLook(isCurrent: boolean): string {
   if (isCurrent) {
     return 'border-amber-300 bg-white shadow-[0_12px_30px_-18px_rgba(180,120,0,0.5)] dark:border-amber-800 dark:bg-white/10';
@@ -19,20 +18,17 @@ function cardLook(isCurrent: boolean): string {
   return 'border-black/10 bg-white/70 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10';
 }
 
-/** A phase's dot on the line above the cards: filled when done, amber when current. */
 function dotLook(status: Status, isCurrent: boolean): string {
   if (status === 'done') return 'border-emerald-500 bg-emerald-500';
   if (isCurrent) return 'border-amber-500 bg-white dark:bg-neutral-900';
   return 'border-black/20 bg-white dark:border-white/25 dark:bg-neutral-900';
 }
 
-/** The current phase's sticker sits at a slant. */
 function tilt(isCurrent: boolean): string {
   if (isCurrent) return '-rotate-3';
   return '';
 }
 
-/** What a phase's gate is called: the last phase's ends the roadmap. */
 function gateLabel(isLast: boolean, status: Status): string {
   if (isLast) return 'done when';
   if (status === 'done') return 'gate · met';

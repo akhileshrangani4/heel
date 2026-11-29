@@ -14,10 +14,8 @@ import { Wire } from '@/components/flow-wire';
  * Respects reduced motion: the final frame of the chosen scenario, no timer.
  */
 
-/** The last stage under the cards: a blocked call ends blocked, any other ends done. */
 const LAST_STAGE: Record<Verdict, string> = { allow: 'done', ask: 'done', deny: 'blocked' };
 
-/** The step on screen; with reduced motion, always the final frame. */
 function currentStep(steps: Scenario['steps'], stepIndex: number, reduced: boolean): Step {
   if (reduced) return 'done';
   return steps[stepIndex]?.[0] ?? 'done';
@@ -28,13 +26,11 @@ function tabLook(selected: boolean, verdict: Verdict): string {
   return 'border-black/10 bg-white/70 text-neutral-500 hover:text-neutral-900 dark:border-white/10 dark:bg-white/5 dark:hover:text-white';
 }
 
-/** The call turns red on its way back from heel. */
 function wireTone(step: Step): 'red' | 'neutral' {
   if (step === 'bounce') return 'red';
   return 'neutral';
 }
 
-/** A stage not reached yet is faint. */
 function stageOpacity(on: boolean): string {
   if (on) return 'opacity-100';
   return 'opacity-40';
@@ -46,7 +42,6 @@ function barColor(label: string): string {
   return 'bg-emerald-500';
 }
 
-/** How far a stage's bar fills: all the way once done, partly while under way. */
 function fill(on: boolean, full: boolean): number {
   if (full) return 1;
   if (on) return 0.45;

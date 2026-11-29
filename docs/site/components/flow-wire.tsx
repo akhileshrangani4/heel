@@ -27,7 +27,6 @@ function axis(vertical: boolean) {
   return AXIS.across;
 }
 
-/** A call bouncing back runs the travel animation in reverse. */
 function direction(back: boolean) {
   if (back) return 'reverse';
   return 'normal';

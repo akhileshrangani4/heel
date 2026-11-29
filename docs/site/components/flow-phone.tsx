@@ -1,25 +1,21 @@
 import { Check, Fingerprint, Smartphone } from 'lucide-react';
 import type { Step } from '@/components/flow-scenarios';
 
-/** The phone lights up while it holds the call, and is a dashed outline otherwise. */
 function phoneLook(phoneOn: boolean): string {
   if (phoneOn) return 'border-black/15 bg-neutral-950 shadow-lg dark:border-white/15';
   return 'border-dashed border-black/15 bg-transparent dark:border-white/15';
 }
 
-/** The approve button turns green once you approve. */
 function buttonLook(approved: boolean): string {
   if (approved) return 'bg-emerald-500 text-white';
   return 'bg-white/10 text-white/80';
 }
 
-/** What the dark phone says: only the call that asks will reach it. */
 function idleLabel(asks: boolean): string {
   if (asks) return 'your phone';
   return 'your phone stays quiet';
 }
 
-/** The fingerprint pulses while the phone waits for you. */
 function pulse(step: Step): string {
   if (step === 'phone') return 'animate-pulse';
   return '';

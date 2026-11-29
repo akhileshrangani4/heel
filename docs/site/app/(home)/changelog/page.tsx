@@ -25,7 +25,6 @@ const underline =
 /** `0.2.1` as an anchor id: `v0-2-1`. */
 const anchor = (version: string) => `v${version.replaceAll('.', '-')}`;
 
-/** The change's scope, such as `web`, when it has one. */
 function scopeTag(scope: string | null) {
   if (!scope) return null;
   return (
@@ -35,7 +34,6 @@ function scopeTag(scope: string | null) {
   );
 }
 
-/** A link to the change's pull request, when it has one. */
 function prLink(pr: Change['pr']) {
   if (pr === null) return null;
   return (
@@ -60,7 +58,6 @@ function ChangeRow({ change }: { change: Change }) {
   );
 }
 
-/** The changes past the first SHOWN, folded away. */
 function folded(rest: Change[]) {
   if (rest.length === 0) return null;
   return (
@@ -99,7 +96,6 @@ function Group({ kind, changes }: { kind: Exclude<ChangeKind, 'other'>; changes:
   );
 }
 
-/** The sticker on the newest release. */
 function latestSticker(latest: boolean) {
   if (!latest) return null;
   return (
@@ -109,7 +105,6 @@ function latestSticker(latest: boolean) {
   );
 }
 
-/** The link to every commit in the release, when release-please gave one. */
 function everyCommit(compareUrl: string | null) {
   if (!compareUrl) return null;
   return (
@@ -119,7 +114,6 @@ function everyCommit(compareUrl: string | null) {
   );
 }
 
-/** The release's changes by kind, or a line saying there are none to notice. */
 function releaseChanges(groups: Release['groups']) {
   if (groups.length === 0) {
     return <p className="text-neutral-500">nothing you’d notice: a release to set up publishing.</p>;
@@ -153,7 +147,6 @@ function ReleaseEntry({ release, latest }: { release: Release; latest: boolean }
   );
 }
 
-/** Every release, newest first, or a line saying there are none yet. */
 function releaseList(all: Release[]) {
   if (all.length === 0) return <p className="text-neutral-500">no releases yet.</p>;
   return all.map((release, i) => (

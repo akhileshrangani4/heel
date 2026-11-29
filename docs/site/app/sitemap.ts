@@ -2,7 +2,6 @@ import type { MetadataRoute } from 'next';
 import { siteUrl } from '@/lib/shared';
 import { source } from '@/lib/source';
 
-/** The docs home ranks above the other docs pages. */
 function docsPriority(url: string): number {
   if (url === '/docs') return 0.9;
   return 0.7;

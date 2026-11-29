@@ -21,13 +21,11 @@ function font(file: string): Promise<Buffer> {
   return readFile(join(process.cwd(), 'lib', 'fonts', file));
 }
 
-/** A long title gets a smaller size, to stay on two lines. */
 function titleSize(title: string): number {
   if (title.length > 34) return 58;
   return 68;
 }
 
-/** A description past 150 characters is cut at 147, with an ellipsis. */
 function clip(description: string): string {
   if (description.length <= 150) return description;
   return `${description.slice(0, 147).trimEnd()}…`;

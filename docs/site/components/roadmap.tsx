@@ -45,13 +45,11 @@ const SQUARE: Record<ItemState | 'planned', string> = {
   planned: 'ring-1 ring-black/15 ring-inset dark:ring-white/20',
 };
 
-/** A phase's own section shows its squares a little larger than its card does. */
 function squareSize(large: boolean): string {
   if (large) return 'size-3';
   return 'size-2.5';
 }
 
-/** ` · 2 under way`, when any item has started. */
 function underWay(started: number): string {
   if (started === 0) return '';
   return ` · ${started} under way`;
@@ -100,7 +98,6 @@ function Row({ item: [title, detail, state] }: { item: Item }) {
   );
 }
 
-/** The items still to ship, when there are any. */
 function openList(open: Item[]) {
   if (open.length === 0) return null;
   return (
@@ -112,7 +109,6 @@ function openList(open: Item[]) {
   );
 }
 
-/** A line between the open items and the shipped fold, when open items sit above it. */
 function foldLine(openCount: number): string {
   if (openCount === 0) return '';
   return 'border-t border-black/[0.06] dark:border-white/[0.08]';
@@ -154,25 +150,22 @@ export function Items({ items }: { items: Item[] }) {
   );
 }
 
-/** `+ 2 more new`, when the release added more than the four listed. */
 function moreNew(added: number): string {
   if (added <= 4) return '';
   return `+ ${added - 4} more new`;
 }
 
-/** The comma between more new and fixed, when both show. */
 function comma(added: number, fixed: number): string {
   if (added > 4 && fixed > 0) return ', ';
   return '';
 }
 
-/** `3 fixed`, when the release fixed anything. */
 function fixedCount(fixed: number): string {
   if (fixed === 0) return '';
   return `${fixed} fixed`;
 }
 
-/** What the list of new changes leaves out, when it leaves anything out. */
+/** `+ 2 more new, 3 fixed`: what the list of new changes leaves out. */
 function leftOut(added: number, fixed: number) {
   if (added <= 4 && fixed === 0) return null;
   return (

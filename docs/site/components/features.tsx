@@ -42,7 +42,6 @@ function Passkey() {
   );
 }
 
-/** A row's subject, or a striped bar where heel hid it. */
 function subjectCell(subject: string, hidden: boolean) {
   if (!hidden) return <span className="flex-1 truncate text-neutral-500">{subject}</span>;
   return (
@@ -76,7 +75,7 @@ function Inbox() {
 const ON = { label: 'font-medium', track: 'justify-end bg-indigo-500' };
 const OFF = { label: 'text-neutral-500', track: 'bg-black/10 dark:bg-white/15' };
 
-/** Pause switches: everything, an account and an agent. Only the first is on. */
+/** Pause switches for everything, an account and an agent. */
 const SWITCHES: [what: string, label: string, look: typeof ON][] = [
   ['everything', 'pause everything', ON],
   ['gmail-work', 'gmail-work', OFF],

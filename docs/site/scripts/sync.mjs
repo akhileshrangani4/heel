@@ -63,13 +63,11 @@ const TITLES = new Map(
   }),
 );
 
-/** `#hash` for a link's fragment, or nothing when it has none. */
 function fragment(hash) {
   if (!hash) return "";
   return `#${hash}`;
 }
 
-/** A page's path on the site; `index` is the docs home. */
 function pageUrl(slug) {
   if (slug === "index") return "/docs";
   return `/docs/${slug}`;

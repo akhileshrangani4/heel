@@ -44,7 +44,6 @@ const tone: Record<Tone, string> = {
   paused: 'text-indigo-300',
 };
 
-/** A comment in the quick start is dim and set apart from the commands above it. */
 const QUICKSTART_LINE: Record<'#' | '$', string> = { '#': 'mt-2 text-white/35 first:mt-0', $: '' };
 
 function Window({ title, children }: { title: string; children: React.ReactNode }) {
@@ -61,7 +60,6 @@ function Window({ title, children }: { title: string; children: React.ReactNode 
   );
 }
 
-/** A comment in the rules file is dim. */
 function rulesLineLook(line: string): string {
   if (line.trim().startsWith('#')) return 'text-white/35';
   return '';
@@ -97,13 +95,11 @@ export function RulesFile() {
   );
 }
 
-/** A command starts with its prompt. */
 function prompt(kind: '#' | '$') {
   if (kind === '#') return null;
   return <span className="text-white/35">$ </span>;
 }
 
-/** Words are joined by a space, so a long command wraps between them. */
 function spaceBefore(i: number) {
   if (i === 0) return null;
   return ' ';

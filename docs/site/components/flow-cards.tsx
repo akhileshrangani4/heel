@@ -11,7 +11,6 @@ export const VERDICT_STYLE: Record<Verdict, string> = {
 };
 const VERDICT_WORD: Record<Verdict, string> = { allow: 'allowed', deny: 'blocked', ask: 'asks you' };
 
-/** How the call sits with what you asked for: red when it doesn't fit. */
 const FITS_COLOR: Record<Verdict, string> = {
   allow: 'text-emerald-700 dark:text-emerald-400',
   ask: 'text-emerald-700 dark:text-emerald-400',
@@ -23,7 +22,6 @@ const FITS_ICON: Record<Verdict, LucideIcon> = { allow: Check, ask: Check, deny:
 const card =
   'relative z-10 rounded-xl border border-black/10 bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[opacity,transform,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-white/10 dark:bg-neutral-900';
 
-/** The note under the agent's call, shown once heel bounces it back. */
 function blockedNote(bounced: boolean): string {
   if (bounced) return 'text-red-600 opacity-100 dark:text-red-400';
   return 'opacity-0';
@@ -50,19 +48,16 @@ export function AgentCard({ scenario, bounced }: { scenario: Scenario; bounced: 
   );
 }
 
-/** heel's card lifts once it has checked the call. */
 function lifted(checked: boolean): string {
   if (checked) return 'shadow-[0_12px_30px_-18px_rgba(0,0,0,0.45)]';
   return '';
 }
 
-/** Whether the call fits what you asked shows once heel has checked it. */
 function fitsOpacity(checked: boolean): string {
   if (checked) return 'opacity-100';
   return 'opacity-0';
 }
 
-/** The rule box is a dashed placeholder until a rule decides. */
 function ruleLook(checked: boolean, verdict: Verdict): string {
   if (checked) return VERDICT_STYLE[verdict];
   return 'border-dashed border-black/10 text-neutral-400 dark:border-white/15';
@@ -107,13 +102,11 @@ export function HeelCard({ scenario, step, checked }: { scenario: Scenario; step
   );
 }
 
-/** The account dims once heel has blocked the call to it. */
 function dimmed(verdict: Verdict, checked: boolean): string {
   if (verdict === 'deny' && checked) return 'opacity-50';
   return '';
 }
 
-/** What the account shows: waiting, then what the call did, or that heel spared it. */
 function AccountState({ verdict, result, settled, checked }: { verdict: Verdict; result: string; settled: boolean; checked: boolean }) {
   if (settled && verdict === 'deny') return <span className="text-neutral-500">untouched</span>;
   if (settled) {

@@ -36,7 +36,6 @@ function plain(text: string): string {
   return text.replace(/^[AD]\d+[a-z]?(?:-\d+)?\s+/, '').replaceAll(' — ', ': ');
 }
 
-/** The pull request a changelog line links to, when it links one. */
 function pullRequest(body: string): Change['pr'] {
   const link = /\(\[#(\d+)\]\(([^)]+)\)\)/.exec(body);
   if (!link) return null;

@@ -4,7 +4,6 @@ import { createMDX } from 'fumadocs-mdx/next';
 
 const withMDX = createMDX();
 
-/** A page's markdown twin, for agents; the docs home's is llms.txt. */
 function markdownTwin(page) {
   if (page === '/docs') return '/llms.txt';
   return `${page}.md`;
