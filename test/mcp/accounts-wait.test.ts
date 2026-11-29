@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { rejectRequest } from "../../src/requests/connection.ts";
+import { rejectRequest } from "../../src/store/agent-requests.ts";
 import { newId } from "../../src/store/ids.ts";
 import { accounts } from "../../src/store/schema/org.ts";
 import { agentRequests } from "../../src/store/schema/proposals.ts";

@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
 import type { Logger } from "../log.ts";
 import { findProposal } from "../proposals/rules.ts";
-import { findRequest, serviceLabel } from "../requests/connection.ts";
+import { serviceLabel } from "../requests/connection.ts";
+import { findRequest } from "../store/agent-requests.ts";
 import { getApproval } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
+import { agentNameOf } from "../store/directory.ts";
 import {
   type DeliveryRow,
   dueDeliveries,
@@ -11,11 +12,10 @@ import {
   enqueueProposalNotifications,
   enqueueRequestNotifications,
   findPushSubscription,
+  type NotifyChannel,
   removePushSubscription,
   updateDelivery,
 } from "../store/notifications.ts";
-import type { NotifyChannel } from "../store/schema/notifications.ts";
-import { agents } from "../store/schema/org.ts";
 import { errorShape } from "../util/error-shape.ts";
 import type { ChannelSender, DeliveryTarget } from "./channels.ts";
 import { approvalUrl, type Notice, nextAttemptAfter, proposalUrl, requestUrl } from "./message.ts";
@@ -219,14 +219,9 @@ export class Notifier {
     if (delivery.requestId !== null) {
       const request = findRequest(db, delivery.orgId, delivery.requestId);
       if (request === null || request.status !== "pending" || request.expiresAt < now) return null;
-      const agent = db
-        .select({ name: agents.name })
-        .from(agents)
-        .where(eq(agents.id, request.agentId))
-        .get();
       return {
         kind: "connection",
-        agent: agent?.name ?? "An agent",
+        agent: agentNameOf(db, request.agentId) ?? "An agent",
         service: serviceLabel(request.details),
         reason: request.why,
         url: requestUrl(publicUrl, request.id),
@@ -238,14 +233,9 @@ export class Notifier {
       const proposal = findProposal(db, delivery.orgId, delivery.proposalId);
       if (proposal === null || proposal.status !== "pending" || proposal.expiresAt < now)
         return null;
-      const agent = db
-        .select({ name: agents.name })
-        .from(agents)
-        .where(eq(agents.id, proposal.agentId))
-        .get();
       return {
         kind: "proposal",
-        agent: agent?.name ?? "An agent",
+        agent: agentNameOf(db, proposal.agentId) ?? "An agent",
         rules: proposal.rules.length,
         hide: proposal.hide.length,
         workdirs: proposal.workdirs.length,

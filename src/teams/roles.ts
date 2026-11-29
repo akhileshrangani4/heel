@@ -1,5 +1,5 @@
 import type { RoleGroups } from "../config/resolve.ts";
-import type { UserRole } from "../store/schema/org.ts";
+import type { UserRole } from "../store/directory.ts";
 
 /**
  * Group-to-role mapping. Pure, so sign-in can
