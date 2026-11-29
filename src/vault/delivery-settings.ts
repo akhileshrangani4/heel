@@ -156,5 +156,6 @@ export function sandboxCredentialDelivery(
   if (upstream?.transport === "stdio") return credentialDelivery(upstream);
   if (upstream !== null) return null;
   const cli = cliSettings(settings);
-  return cli === null ? null : cliCredentialDelivery(cli);
+  if (cli === null) return null;
+  return cliCredentialDelivery(cli);
 }

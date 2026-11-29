@@ -1,9 +1,13 @@
-import { cliSettings } from "../definitions/cli/settings.ts";
+import { type CliSettings, cliSettings } from "../definitions/cli/settings.ts";
 import type {
   CredentialDeliveryChoice,
   SandboxCredentialDelivery,
 } from "../definitions/credential-delivery.ts";
-import { upstreamSettings } from "../definitions/mcp/settings.ts";
+import {
+  type StdioUpstream,
+  type UpstreamSettings,
+  upstreamSettings,
+} from "../definitions/mcp/settings.ts";
 import { setAccountSettings } from "../store/accounts.ts";
 import type { HeelDb } from "../store/db.ts";
 import { ConnectError, requireAccount } from "./connect-error.ts";
@@ -39,6 +43,34 @@ export interface ConfiguredAccount {
   rotate: boolean;
 }
 
+/** A CLI account's settings; null for an MCP server, whatever its settings hold. */
+function cliOf(
+  settings: Record<string, unknown>,
+  upstream: UpstreamSettings | null,
+): CliSettings | null {
+  if (upstream !== null) return null;
+  return cliSettings(settings);
+}
+
+/** The settings of the program that runs in the sandbox: a local MCP server or a CLI. */
+function sandboxedOf(
+  upstream: UpstreamSettings | null,
+  cli: CliSettings | null,
+): StdioUpstream | CliSettings | null {
+  if (upstream?.transport === "stdio") return upstream;
+  return cli;
+}
+
+/** With env delivery only an auth given now counts; otherwise an unset one keeps the current. */
+function nextCredentialAuth(
+  delivery: CredentialDeliveryChoice | null,
+  given: string | null,
+  current: string | null,
+): string | null {
+  if (delivery === "env") return given;
+  return given ?? current;
+}
+
 /**
  * `heel account set <alias> --credential-host …` (or `--credential-delivery
  * env`): changes how a local MCP server's or a CLI's credential reaches its
@@ -55,14 +87,18 @@ export function configureAccount(
 ): ConfiguredAccount {
   const row = requireAccount(db, orgId, alias);
   const upstream = upstreamSettings(row.settings);
-  const cli = upstream === null ? cliSettings(row.settings) : null;
-  const current = upstream?.transport === "stdio" ? upstream : cli;
-  if (current === null || cli?.command === "gh" || cli?.command === "kubectl") {
+  const cli = cliOf(row.settings, upstream);
+  const current = sandboxedOf(upstream, cli);
+  if (cli?.command === "gh") {
     throw new ConnectError(
       "invalid_settings",
-      cli?.command === "gh"
-        ? "gh accounts already get their token at heel's egress proxy; there is nothing to set"
-        : "only local MCP servers (heel connect mcp --command) and CLIs (heel connect cli) have credential hosts",
+      "gh accounts already get their token at heel's egress proxy; there is nothing to set",
+    );
+  }
+  if (current === null || cli?.command === "kubectl") {
+    throw new ConnectError(
+      "invalid_settings",
+      "only local MCP servers (heel connect mcp --command) and CLIs (heel connect cli) have credential hosts",
     );
   }
   // An account stored before these checks may name a variable the runner sets; say so now, not at run time.
@@ -83,10 +119,7 @@ export function configureAccount(
         egress: current.egress,
         credentialEnv: current.credentialEnv,
         credentialHosts: input.credentialHosts,
-        credentialAuth:
-          delivery === "env"
-            ? input.credentialAuth
-            : (input.credentialAuth ?? current.credentialAuth),
+        credentialAuth: nextCredentialAuth(delivery, input.credentialAuth, current.credentialAuth),
         credentialDelivery: delivery,
       },
       { npm: cli?.command === "npm" },
