@@ -1,12 +1,11 @@
 import { AUDIT_KINDS, type AuditKind } from "../../core/audit.ts";
 import type { Suggestion } from "../../core/suggestions.ts";
 import type { ActivityRow } from "../../store/activity.ts";
-import { formatUtc } from "./format.ts";
-import { type Html, html, trusted } from "./html.ts";
-import { CHEVRON_DOWN, X_ICON } from "./icons.ts";
-import { badge, scrollRegion, time } from "./layout.ts";
+import { COLUMNS, dayKey, KIND_LABEL, rowsByDay } from "./activity-rows.ts";
+import { flag, type Html, html, trusted } from "./html.ts";
+import { X_ICON } from "./icons.ts";
+import { scrollRegion } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
-import { actionPhrase } from "./summary.ts";
 
 /**
  * The observability pages: what agents did, as heel decided it. Every
@@ -15,158 +14,8 @@ import { actionPhrase } from "./summary.ts";
  * admin.
  */
 
-const KIND_TONE: Record<string, "ok" | "warn" | "error" | "muted"> = {
-  allow: "ok",
-  executed: "ok",
-  approved: "ok",
-  deny: "error",
-  approval_denied: "error",
-  ask: "warn",
-  paused: "warn",
-  expired: "muted",
-  would_allow: "muted",
-  would_deny: "warn",
-  would_ask: "warn",
-};
-
-/** Each decision in words, for its pill and the Decision filter. */
-const KIND_LABEL: Record<AuditKind, string> = {
-  allow: "allowed",
-  deny: "denied",
-  ask: "asked",
-  paused: "paused",
-  expired: "expired",
-  approved: "approved",
-  approval_denied: "you denied",
-  executed: "ran",
-  would_allow: "would allow",
-  would_deny: "would deny",
-  would_ask: "would ask",
-};
-
-/**
- * What happened, as a sentence built only from the audit row: who, the
- * action in heel's own words, and the account. Never the agent's text.
- */
-export function activitySentence(row: ActivityRow, agent: string): string {
-  const what = actionPhrase(row.action, row.tool);
-  const on = `on ${row.account}`;
-  switch (row.kind) {
-    case "allow":
-      return `${agent} was allowed to ${what} ${on}`;
-    case "deny":
-      return `${agent} was stopped from trying to ${what} ${on}`;
-    case "ask":
-      return `${agent} asked to ${what} ${on}`;
-    case "paused":
-      return `${agent} tried to ${what} ${on} while paused`;
-    case "expired":
-      return `${agent}'s request to ${what} ${on} expired`;
-    case "approved":
-      return `${agent}'s request to ${what} ${on} was approved`;
-    case "approval_denied":
-      return `${agent}'s request to ${what} ${on} was denied`;
-    case "executed":
-      return `${agent}'s approved request to ${what} ${on} ran`;
-    case "would_allow":
-      return `${agent} would have been allowed to ${what} ${on}`;
-    case "would_deny":
-      return `${agent} would have been stopped from trying to ${what} ${on}`;
-    case "would_ask":
-      return `${agent} would have had to ask to ${what} ${on}`;
-  }
-}
-
-/** The UTC day a row falls on, as `YYYY-MM-DD`; headings and the live stream group by it. */
-function dayKey(at: Date): string {
-  return at.toISOString().slice(0, 10);
-}
-
-function dayLabel(day: string, now: Date): string {
-  const today = dayKey(now);
-  if (day === today) return "Today";
-  if (day === dayKey(new Date(now.getTime() - 86_400_000))) return "Yesterday";
-  const date = new Date(`${day}T00:00:00Z`);
-  return date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: date.getUTCFullYear() === now.getUTCFullYear() ? undefined : "numeric",
-    timeZone: "UTC",
-  });
-}
-
-const COLUMNS = 3;
-
 /** lucide's download. */
 const DOWNLOAD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>`;
-
-function dayRow(day: string, now: Date, count: number): Html {
-  return html`<tr class="day" data-day="${day}"><th colspan="${String(COLUMNS)}" scope="colgroup">${dayLabel(day, now)} <span class="day-count">${String(count)}</span></th></tr>`;
-}
-
-/** The time of day, `HH:MM` UTC; the full instant is in the tooltip, the datetime and Details. */
-function timeOfDay(at: Date): Html {
-  return html`<time datetime="${at.toISOString()}" title="${formatUtc(at)}">${at.toISOString().slice(11, 16)}</time>`;
-}
-
-function ruleText(row: ActivityRow): string | null {
-  if (row.rule === null) return null;
-  return row.rule.name ?? `${row.rule.file}:${row.rule.line}`;
-}
-
-export function activityRow(row: ActivityRow, agentName?: string): Html {
-  const watch = row.mode !== null && row.mode !== "enforce";
-  const rule = ruleText(row);
-  return html`<tr data-id="${String(row.id)}" data-day="${dayKey(row.at)}">
-    <td class="act-kind">${badge(KIND_LABEL[row.kind] ?? row.kind.replaceAll("_", " "), KIND_TONE[row.kind] ?? "muted")}${
-      watch ? html`<span class="muted act-watch">watch</span>` : ""
-    }</td>
-    <td class="act-what">
-      <p class="act-sentence">${activitySentence(row, agentName ?? "An agent")}</p>
-      <p class="act-meta">
-        <code class="act-chip">${row.action ?? row.tool}</code>
-        ${rule === null ? html`<span class="muted">no rule matched</span>` : html`<span class="muted">rule <span class="mono">${rule}</span></span>`}
-        ${row.reason === null ? "" : html`<span class="muted act-reason">${row.reason}</span>`}
-      </p>
-      <details class="act-details">
-        <summary>Details${trusted(CHEVRON_DOWN)}</summary>
-        <dl class="facts">
-          <dt>Account</dt><dd class="mono">${row.account} <span class="muted">(${row.provider})</span></dd>
-          <dt>When</dt><dd>${time(row.at)}</dd>
-          <dt>Tool</dt><dd class="mono">${row.tool}</dd>
-          <dt>Rule</dt><dd>${row.rule === null ? html`<span class="muted">none</span>` : html`<span class="mono">${row.rule.name ?? ""} ${row.rule.file}:${String(row.rule.line)}</span>`}</dd>
-          ${row.reason === null ? "" : html`<dt>Reason</dt><dd>${row.reason}</dd>`}
-          ${watch ? html`<dt>Mode</dt><dd>${row.mode ?? ""} (the call ran; this is what your rules would have done)</dd>` : ""}
-          ${row.approvalId === null ? "" : html`<dt>Approval</dt><dd><a class="mono" href="/approvals/${encodeURIComponent(row.approvalId)}">${row.approvalId}</a></dd>`}
-          ${row.scriptId === null ? "" : html`<dt>Script</dt><dd><a href="/activity?script=${encodeURIComponent(row.scriptId)}">This script's calls</a></dd>`}
-        </dl>
-      </details>
-    </td>
-    <td class="act-when">${timeOfDay(row.at)}</td>
-  </tr>`;
-}
-
-/** Rows with a heading before each new day, newest first. */
-function rowsByDay(
-  rows: readonly ActivityRow[],
-  names: ReadonlyMap<string, string>,
-  now: Date,
-): Html[] {
-  const out: Html[] = [];
-  const perDay = new Map<string, number>();
-  for (const row of rows) perDay.set(dayKey(row.at), (perDay.get(dayKey(row.at)) ?? 0) + 1);
-  let current: string | null = null;
-  for (const row of rows) {
-    const day = dayKey(row.at);
-    if (day !== current) {
-      out.push(dayRow(day, now, perDay.get(day) ?? 0));
-      current = day;
-    }
-    out.push(activityRow(row, names.get(row.agentId)));
-  }
-  return out;
-}
 
 type ActivityFilter = {
   agent?: string | undefined;
@@ -180,6 +29,11 @@ const FILTER_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 /** lucide's check, shown on the chosen option. */
 const OPTION_CHECK = `<svg class="act-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
 
+function activityUrl(query: string): string {
+  if (query === "") return "/activity";
+  return `/activity?${query}`;
+}
+
 /** `/activity` with the filter's params, minus `drop`. */
 function activityHref(filter: ActivityFilter, drop?: keyof ActivityFilter): string {
   const query = new URLSearchParams(
@@ -187,11 +41,43 @@ function activityHref(filter: ActivityFilter, drop?: keyof ActivityFilter): stri
       (e): e is [string, string] => e[1] !== undefined && e[0] !== drop,
     ),
   ).toString();
-  return query === "" ? "/activity" : `/activity?${query}`;
+  return activityUrl(query);
+}
+
+/** The filter's params, and any extra ones, as a query string. */
+function filterQuery(filter: ActivityFilter, extra: Record<string, string>): string {
+  return new URLSearchParams(
+    Object.entries({ ...filter, ...extra }).filter(
+      (e): e is [string, string] => e[1] !== undefined,
+    ),
+  ).toString();
 }
 
 function option(name: string, value: string, label: string, checked: boolean): Html {
-  return html`<label class="act-option"><input type="radio" name="${name}" value="${value}"${checked ? html` checked` : ""} /><span>${label}</span>${trusted(OPTION_CHECK)}</label>`;
+  return html`<label class="act-option"><input type="radio" name="${name}" value="${value}"${flag("checked", checked)} /><span>${label}</span>${trusted(OPTION_CHECK)}</label>`;
+}
+
+/** The accounts to choose from, with the filtered one first when the log doesn't list it. */
+function accountChoices(
+  chosen: string | undefined,
+  accounts: readonly string[],
+): readonly string[] {
+  if (chosen === undefined || accounts.includes(chosen)) return accounts;
+  return [chosen, ...accounts];
+}
+
+/** A text box when no accounts are known; otherwise one choice per account. */
+function accountOptions(filter: ActivityFilter, choices: readonly string[]): Html {
+  if (choices.length === 0) {
+    return html`<label class="visually-hidden" for="f-account">Account</label><input id="f-account" name="account" placeholder="Any account" value="${filter.account ?? ""}" />`;
+  }
+  return html`${option("account", "", "Any account", filter.account === undefined)}${choices.map((name) => option("account", name, name, name === filter.account))}`;
+}
+
+/** Clearing the filters keeps a script's calls in view. */
+function clearHref(script: string | undefined): string {
+  if (script === undefined) return "/activity";
+  return `/activity?script=${encodeURIComponent(script)}`;
 }
 
 /**
@@ -204,14 +90,10 @@ function filterMenu(
   agents: readonly { id: string; name: string }[],
   accounts: readonly string[],
 ): Html {
-  const accountChoices =
-    filter.account !== undefined && !accounts.includes(filter.account)
-      ? [filter.account, ...accounts]
-      : accounts;
   return html`<details class="act-filter">
     <summary class="${btn("outline", "sm")}">${trusted(FILTER_ICON)}Filter</summary>
     <form method="get" action="/activity" class="act-filter-panel">
-      ${filter.script === undefined ? "" : html`<input type="hidden" name="script" value="${filter.script}" />`}
+      ${filter.script !== undefined && html`<input type="hidden" name="script" value="${filter.script}" />`}
       <div class="act-filter-groups">
         <fieldset class="act-filter-group">
           <legend>Agent</legend>
@@ -220,11 +102,7 @@ function filterMenu(
         </fieldset>
         <fieldset class="act-filter-group">
           <legend>Account</legend>
-          ${
-            accountChoices.length === 0
-              ? html`<label class="visually-hidden" for="f-account">Account</label><input id="f-account" name="account" placeholder="Any account" value="${filter.account ?? ""}" />`
-              : html`${option("account", "", "Any account", filter.account === undefined)}${accountChoices.map((name) => option("account", name, name, name === filter.account))}`
-          }
+          ${accountOptions(filter, accountChoices(filter.account, accounts))}
         </fieldset>
         <fieldset class="act-filter-group">
           <legend>Decision</legend>
@@ -233,7 +111,7 @@ function filterMenu(
         </fieldset>
       </div>
       <div class="act-filter-actions">
-        <a class="${btn("ghost", "sm")}" href="${filter.script === undefined ? "/activity" : `/activity?script=${encodeURIComponent(filter.script)}`}">Clear</a>
+        <a class="${btn("ghost", "sm")}" href="${clearHref(filter.script)}">Clear</a>
         <button type="submit" class="${btn("default", "sm")}">Apply</button>
       </div>
     </form>
@@ -251,10 +129,11 @@ function filterChips(filter: ActivityFilter, names: ReadonlyMap<string, string>)
   if (filter.account !== undefined) chip("Account", filter.account, "account");
   if (filter.kind !== undefined)
     chip("Decision", KIND_LABEL[filter.kind as AuditKind] ?? filter.kind, "kind");
-  return chips.length === 0 ? "" : html`${chips}`;
+  if (chips.length === 0) return "";
+  return html`${chips}`;
 }
 
-export function activityPage(props: {
+export interface ActivityPageProps {
   rows: readonly ActivityRow[];
   agents: readonly { id: string; name: string }[];
   /** Account names seen in the audit log, for the filter; a text box without them. */
@@ -276,16 +155,12 @@ export function activityPage(props: {
   learned?: Html | "";
   /** An admin: they may download the whole audit log. */
   canExport?: boolean;
-}): Html {
+}
+
+export function activityPage(props: ActivityPageProps): Html {
   const now = props.now ?? new Date();
   const latest = props.rows[0]?.id ?? 0;
   const names = new Map(props.agents.map((a) => [a.id, a.name]));
-  const params = (extra: Record<string, string>) =>
-    new URLSearchParams(
-      Object.entries({ ...props.filter, ...extra }).filter(
-        (e): e is [string, string] => e[1] !== undefined,
-      ),
-    ).toString();
   const filtered =
     props.filter.agent !== undefined ||
     props.filter.account !== undefined ||
@@ -293,14 +168,12 @@ export function activityPage(props: {
   const accounts = props.accounts ?? [];
   return html`<h1>Activity</h1>
     ${
-      props.filter.script === undefined
-        ? ""
-        : html`<p>One script's calls. <a href="/activity">All activity</a></p>`
+      props.filter.script !== undefined &&
+      html`<p>One script's calls. <a href="/activity">All activity</a></p>`
     }
     ${
-      props.hidden === null
-        ? ""
-        : html`<p class="muted">
+      props.hidden !== null &&
+      html`<p class="muted">
             Hidden from agents since heel started: ${String(props.hidden["matched"] ?? 0)} by a hide
             entry, ${String(props.hidden["uncertain"] ?? 0)} because looks_like wasn't sure,
             ${String(props.hidden["unparseable"] ?? 0)} because an address didn't parse.
@@ -309,8 +182,8 @@ export function activityPage(props: {
     <div class="act-toolbar">
       <div class="act-filter-bar">${filterMenu(props.filter, props.agents, accounts)} ${filterChips(props.filter, names)}</div>
       ${
-        props.canExport === true
-          ? html`<details class="audit-export">
+        props.canExport === true &&
+        html`<details class="audit-export">
           <summary class="${btn("outline", "icon-sm")}" title="Download the audit log"><span class="visually-hidden">Download the audit log</span>${trusted(DOWNLOAD_ICON)}</summary>
           <div class="audit-export-panel">
             <p class="audit-export-title">Download the audit log</p>
@@ -328,24 +201,21 @@ export function activityPage(props: {
             </form>
           </div>
         </details>`
-          : ""
       }
     </div>
     ${
-      props.paged === true
-        ? ""
-        : html`<p class="act-live-note" id="activity-live-note" role="status" hidden>Signed out. <a href="/sign-in?next=${encodeURIComponent(activityHref(props.filter))}">Sign in</a> to see new activity.</p>`
+      props.paged !== true &&
+      html`<p class="act-live-note" id="activity-live-note" role="status" hidden>Signed out. <a href="/sign-in?next=${encodeURIComponent(activityHref(props.filter))}">Sign in</a> to see new activity.</p>`
     }
     ${
-      props.rows.length === 0
-        ? html`<div class="card req-empty">
-            <p><strong>${filtered ? "Nothing matches these filters." : "No decisions yet."}</strong></p>
+      props.rows.length === 0 &&
+      html`<div class="card req-empty">
+            <p><strong>${emptyWords(filtered)}</strong></p>
           </div>`
-        : ""
     }
     ${scrollRegion(
       "Decisions",
-      html`<table class="data act-table" id="activity" data-latest="${String(latest)}" data-today="${dayKey(now)}" data-filter="${params({})}"${props.paged === true ? "" : html` data-live`}${props.rows.length === 0 ? html` hidden` : ""}>
+      html`<table class="data act-table" id="activity" data-latest="${String(latest)}" data-today="${dayKey(now)}" data-filter="${filterQuery(props.filter, {})}"${props.paged !== true && html` data-live`}${props.rows.length === 0 && html` hidden`}>
         <caption class="visually-hidden">Decisions</caption>
         <thead class="visually-hidden">
           <tr>
@@ -359,32 +229,51 @@ export function activityPage(props: {
         </tbody>
       </table>`,
     )}
-    ${
-      props.rows.length === 0 || (props.nextBefore === null && props.paged !== true)
-        ? ""
-        : html`<nav class="act-pages" aria-label="Pages">
-            <span class="muted">Showing ${String(props.rows.length)} ${props.paged === true ? "older " : ""}${props.rows.length === 1 ? "decision" : "decisions"}</span>
-            <span class="act-pages-buttons">
-              ${
-                props.paged === true
-                  ? html`<a class="${btn("outline", "sm")}" href="/activity${params({}) ? `?${params({})}` : ""}">Newer</a>`
-                  : html`<span class="${btn("outline", "sm")}" aria-disabled="true">Newer</span>`
-              }
-              ${
-                props.nextBefore === null
-                  ? html`<span class="${btn("outline", "sm")}" aria-disabled="true">Older</span>`
-                  : html`<a class="${btn("outline", "sm")}" href="/activity?${params({ before: String(props.nextBefore) })}">Older</a>`
-              }
-            </span>
-          </nav>`
-    }
+    ${pagesNav(props)}
     ${props.learned ?? ""}
     <h2>Suggested from Watch mode</h2>
-    ${
-      props.suggestions.length === 0
-        ? html`<p class="muted">Nothing yet.</p>`
-        : html`<pre class="mono">${props.suggestions.map((s) => s.yaml).join("\n")}</pre>`
-    }`;
+    ${suggestionsView(props.suggestions)}`;
+}
+
+function emptyWords(filtered: boolean): string {
+  if (filtered) return "Nothing matches these filters.";
+  return "No decisions yet.";
+}
+
+/** Newer and Older, once there is more than one page. */
+function pagesNav(props: ActivityPageProps): Html | "" {
+  const paged = props.paged === true;
+  if (props.rows.length === 0 || (props.nextBefore === null && !paged)) return "";
+  return html`<nav class="act-pages" aria-label="Pages">
+            <span class="muted">Showing ${String(props.rows.length)} ${paged && "older "}${decisionWord(props.rows.length)}</span>
+            <span class="act-pages-buttons">
+              ${newerLink(paged, filterQuery(props.filter, {}))}
+              ${olderLink(props.filter, props.nextBefore)}
+            </span>
+          </nav>`;
+}
+
+function decisionWord(n: number): string {
+  if (n === 1) return "decision";
+  return "decisions";
+}
+
+/** An older page links back to the latest; the latest has nothing newer. */
+function newerLink(paged: boolean, query: string): Html {
+  if (!paged) return html`<span class="${btn("outline", "sm")}" aria-disabled="true">Newer</span>`;
+  return html`<a class="${btn("outline", "sm")}" href="${activityUrl(query)}">Newer</a>`;
+}
+
+function olderLink(filter: ActivityFilter, nextBefore: number | null): Html {
+  if (nextBefore === null) {
+    return html`<span class="${btn("outline", "sm")}" aria-disabled="true">Older</span>`;
+  }
+  return html`<a class="${btn("outline", "sm")}" href="/activity?${filterQuery(filter, { before: String(nextBefore) })}">Older</a>`;
+}
+
+function suggestionsView(suggestions: readonly Suggestion[]): Html {
+  if (suggestions.length === 0) return html`<p class="muted">Nothing yet.</p>`;
+  return html`<pre class="mono">${suggestions.map((s) => s.yaml).join("\n")}</pre>`;
 }
 
 /**
