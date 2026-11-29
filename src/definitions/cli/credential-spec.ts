@@ -1,10 +1,10 @@
-import { parseHostPort } from "../../runner/egress.ts";
 import {
   type CredentialAuth,
   newPlaceholder,
   parseCredentialAuth,
-} from "../../runner/intercept.ts";
-import type { CredentialInjection, SandboxSpec } from "../../runner/plan.ts";
+} from "../../runner/credential-auth.ts";
+import { parseHostPort } from "../../runner/egress.ts";
+import type { CredentialInjection, SandboxSpec } from "../../runner/spec.ts";
 import { CredentialDeliveryRefused } from "../credential-delivery.ts";
 import { NPM_ENV, NPMRC_FILE, npmUserConfig } from "./npm.ts";
 import { type CliSettings, cliCredentialDelivery, GH_EGRESS, GH_UPLOAD_HOSTS } from "./settings.ts";

@@ -1,5 +1,5 @@
 import { parseHostPort } from "../../runner/egress.ts";
-import { SANDBOX_CA_PATH, SANDBOX_RUN } from "../../runner/plan.ts";
+import { SANDBOX_CA_PATH, SANDBOX_RUN } from "../../runner/layout.ts";
 
 /**
  * What heel gives `npm` in the sandbox when its account has credential hosts.

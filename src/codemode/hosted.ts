@@ -1,12 +1,25 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { hoistedDependencies } from "./install.ts";
+import {
+  endHelper,
+  type HelperExit,
+  helperReads,
+  helperStoppedError,
+  spawnHelper,
+} from "./helper-process.ts";
+import {
+  deliver,
+  endWith,
+  type HostedScript,
+  nextStep,
+  STOP_SLACK_MS,
+  timerMs,
+} from "./hosted-script.ts";
 import {
   fromWire,
   isFinal,
-  lineReader,
   MAX_LINE,
   parseFromHost,
   type ToHost,
@@ -65,85 +78,6 @@ export interface CodemodeHostOptions {
   onExit?: (exit: HelperExit) => void;
 }
 
-export interface HelperExit {
-  code: number | null;
-  signal: NodeJS.Signals | null;
-  /** The last few KB of the helper's stderr, or a spawn error. */
-  detail: string;
-}
-
-/** What heel keeps about one script while the helper runs it. */
-interface HostedScript {
-  stdout: (text: string) => void;
-  /** Settles the step heel is waiting for, if it is waiting for one. */
-  awaitingStep: ((step: WireStep) => void) | null;
-  /** Set once the script is over; every later step asked of it is this one. */
-  finalStep: WireStep | null;
-  /**
-   * The final step came from the helper, so the helper is already discarding
-   * the script's idle worker and `stop` has nothing to ask it or wait for.
-   */
-  endedInHelper: boolean;
-  /** The script's own time limit: a stopped script's worker is gone by then. */
-  timeLimitMs: number;
-  /** Set once heel stops the script; settles when its worker is gone. */
-  stopping: Promise<void> | null;
-  /** Settles `stopping`: the helper said `ended`, the helper died, or heel is closing. */
-  workerGone: (() => void) | null;
-}
-
-/** How long past a script's time limit heel waits for its worker to go before restarting the helper. */
-const STOP_SLACK_MS = 10_000;
-/** How long past a script's time limit heel waits for any one step before giving up on the script. */
-const STEP_SLACK_MS = 10_000;
-/** The longest delay a Node timer takes; past it, setTimeout fires at once. */
-const MAX_TIMER_MS = 2 ** 31 - 1;
-/** How much of the helper's stderr heel keeps for the log. */
-const STDERR_TAIL = 4096;
-/** What the helper may read of heel's install: the parts it runs, as the bubblewrap worker mounts. */
-const INSTALL_PARTS = ["bin", "src", "dist", "node_modules", "package.json"] as const;
-
-const timerMs = (ms: number) => Math.min(Math.max(0, ms), MAX_TIMER_MS);
-/** How long a closing heel waits for the helper to exit before killing it. */
-const CLOSE_GRACE_MS = 2000;
-/** The most of a helper's startup error a script's error carries. */
-const MAX_REASON = 300;
-
-const failed = (error: string): WireStep => ({ kind: "failed", error });
-
-/**
- * Pure: why a helper that never got going stopped, from its stderr, for the
- * error every script on it gets. Node's own startup errors are one line, or
- * a heading ending in a colon and then the line that says what failed
- * ("OpenSSL configuration error:", then the file it couldn't open). Cut to
- * `MAX_REASON` characters; null when there's nothing to say.
- */
-export function startupReason(stderr: string): string | null {
-  const lines = stderr
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  const [first, second] = lines;
-  if (first === undefined) return null;
-  const reason = first.endsWith(":") && second !== undefined ? `${first} ${second}` : first;
-  return reason.length > MAX_REASON ? `${reason.slice(0, MAX_REASON - 1)}…` : reason;
-}
-
-/**
- * Pure: the error a script gets when its helper stopped. A helper that
- * stopped before it wrote heel anything didn't get going: its stderr is the
- * error Node or heel's code hit on the way up, and it can't hold a
- * credential, since the helper runs with an empty environment and never
- * gets one. So the reason goes with the error. Once the helper has answered,
- * its stderr could hold what scripts were doing, so that stays in heel's log.
- */
-export function helperStoppedError(answered: boolean, detail: string): string {
-  const reason = answered ? null : startupReason(detail);
-  return reason === null
-    ? "the code-mode helper stopped; heel's log says why (heel logs)"
-    : `the code-mode helper couldn't start: ${reason} (more in heel's log: heel logs)`;
-}
-
 export class CodemodeHost {
   readonly #installDir: string;
   readonly #node: string;
@@ -178,7 +112,7 @@ export class CodemodeHost {
    */
   args(): string[] {
     const install = this.#installDir;
-    const reads = this.#reads();
+    const reads = helperReads(install);
     return [
       "--permission",
       ...reads.map((p) => `--allow-fs-read=${p}`),
@@ -189,19 +123,6 @@ export class CodemodeHost {
     ];
   }
 
-  /** What the helper may read: the parts of heel's install it runs, and hoisted dependencies. */
-  #reads(): string[] {
-    const install = this.#installDir;
-    const reads = [
-      ...INSTALL_PARTS.map((part) => join(install, part)).filter((p) => existsSync(p)),
-      hoistedDependencies(install),
-    ].filter((p) => p !== null);
-    if ([install, ...reads].some((p) => p.includes("*"))) {
-      throw new Error(`code mode can't run from a path with "*" in it: ${install}`);
-    }
-    return reads;
-  }
-
   /** The program heel starts: Node with `args()`, inside Seatbelt where that's on. */
   command(): { file: string; args: string[] } {
     const args = this.args();
@@ -209,7 +130,7 @@ export class CodemodeHost {
     const profile = seatbeltProfile({
       node: this.#node,
       install: this.#installDir,
-      reads: this.#reads(),
+      reads: helperReads(this.#installDir),
     });
     return { file: SANDBOX_EXEC, args: ["-p", profile, this.#node, ...args] };
   }
@@ -217,47 +138,23 @@ export class CodemodeHost {
   /** The running helper, started now if there isn't one. */
   #helper(): ChildProcess {
     if (this.#child !== null) return this.#child;
-    const { file, args } = this.command();
-    const child = spawn(file, args, {
-      cwd: this.#installDir,
-      env: {},
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    const child = spawnHelper(
+      this.command(),
+      this.#installDir,
+      (raw, broken) => this.#receive(raw, broken),
+      (exit, answered) => {
+        if (this.#child !== child) return;
+        this.#child = null;
+        this.#onExit?.(exit);
+        // Every script it ran is over, and so are their workers.
+        const why = helperStoppedError(answered, exit.detail);
+        for (const [id, script] of [...this.#scripts]) {
+          endWith(this.#scripts, id, why);
+          script.workerGone?.();
+        }
+      },
+    );
     this.#child = child;
-    let stderr = "";
-    // Whether the helper has sent heel anything: until then, it hasn't started.
-    let answered = false;
-    child.stderr?.setEncoding("utf8");
-    child.stderr?.on("data", (text: string) => {
-      stderr = (stderr + text).slice(-STDERR_TAIL);
-    });
-    child.stdin?.on("error", () => {});
-    // A line heel can't read, or one past the protocol's longest, means the helper is broken
-    // (or broken into): it goes, and every script on it fails.
-    const broken = () => this.#kill(child);
-    const read = lineReader((raw) => this.#receive(raw, broken), {
-      maxLine: MAX_LINE + 1024,
-      onOverflow: broken,
-    });
-    child.stdout?.on("data", (chunk: Buffer) => {
-      answered = true;
-      read(chunk);
-    });
-    const onExit = (code: number | null, signal: NodeJS.Signals | null, error?: Error) => {
-      if (this.#child !== child) return;
-      this.#child = null;
-      const detail = error?.message ?? stderr.trim();
-      this.#onExit?.({ code, signal, detail });
-      // Every script it ran is over, and so are their workers.
-      const why = helperStoppedError(answered, detail);
-      for (const [id, script] of [...this.#scripts]) {
-        this.#endWith(id, why);
-        script.workerGone?.();
-      }
-    };
-    // `close`, not `exit`: by then heel has read all the helper wrote, stdout and stderr.
-    child.on("close", (code, signal) => onExit(code, signal));
-    child.on("error", (error) => onExit(null, null, error));
     return child;
   }
 
@@ -274,7 +171,7 @@ export class CodemodeHost {
     else if (message.type === "stdout") script.stdout(message.text);
     else {
       if (isFinal(message.step)) script.endedInHelper = true;
-      this.#deliver(message.id, message.step);
+      deliver(this.#scripts, message.id, message.step);
     }
   }
 
@@ -295,26 +192,9 @@ export class CodemodeHost {
     this.#helper().stdin?.write(`${line}\n`);
   }
 
-  #kill(child: ChildProcess): void {
-    child.kill("SIGKILL");
-  }
-
-  /** Hands a step to whoever is waiting for it; a step that isn't a call is the script's last. */
-  #deliver(id: string, step: WireStep): void {
-    const script = this.#scripts.get(id);
-    if (script === undefined) return;
-    if (isFinal(step)) script.finalStep = step;
-    const settle = script.awaitingStep;
-    script.awaitingStep = null;
-    settle?.(step);
-  }
-
-  /** Ends a script from heel's side. One that already ended keeps the step it ended with. */
-  #endWith(id: string, error: string): void {
-    const script = this.#scripts.get(id);
-    if (script === undefined) return;
-    script.finalStep ??= failed(error);
-    this.#deliver(id, script.finalStep);
+  /** Sends one message for a script and waits for the step that answers it (`nextStep`). */
+  next(id: string, message: ToHost): Promise<WireStep> {
+    return nextStep(this.#scripts, id, () => this.#send(message));
   }
 
   /** Registers a script and gives it the id its messages carry. Nothing is sent yet. */
@@ -334,35 +214,6 @@ export class CodemodeHost {
   }
 
   /**
-   * Sends one message for a script and waits for the step that answers it.
-   * A step that doesn't come within the script's time limit (plus slack) ends
-   * the script: whoever made it then stops it, which frees its worker.
-   */
-  next(id: string, message: ToHost): Promise<WireStep> {
-    const script = this.#scripts.get(id);
-    if (script === undefined) return Promise.resolve(failed("the script was stopped"));
-    return new Promise<WireStep>((resolve) => {
-      if (script.finalStep !== null) return resolve(script.finalStep);
-      const deadline = setTimeout(
-        () => this.#endWith(id, "the script didn't answer in time"),
-        timerMs(script.timeLimitMs + STEP_SLACK_MS),
-      );
-      script.awaitingStep = (step) => {
-        clearTimeout(deadline);
-        resolve(step);
-      };
-      try {
-        this.#send(message);
-      } catch (error) {
-        this.#endWith(
-          id,
-          `code mode couldn't start: ${error instanceof Error ? error.message : error}`,
-        );
-      }
-    });
-  }
-
-  /**
    * Ends a script and settles once its worker is gone, so the caller holds the
    * script's slot until then. Safe to call again: every call gets the same wait.
    */
@@ -374,7 +225,7 @@ export class CodemodeHost {
       this.#scripts.delete(id);
       return Promise.resolve();
     }
-    this.#endWith(id, "the script was stopped");
+    endWith(this.#scripts, id, "the script was stopped");
     script.stopping = this.#untilWorkerGone(id, script).finally(() => this.#scripts.delete(id));
     return script.stopping;
   }
@@ -418,7 +269,7 @@ export class CodemodeHost {
 
   /** Kills the helper (tests use this to check heel survives it). */
   kill(): void {
-    if (this.#child !== null) this.#kill(this.#child);
+    this.#child?.kill("SIGKILL");
   }
 
   /** Ends every script and the helper, for good: no script starts after this. */
@@ -426,25 +277,14 @@ export class CodemodeHost {
     this.#closed = true;
     // Closing ends the helper, and every worker with it: nothing to wait for per script.
     for (const [id, script] of [...this.#scripts]) {
-      this.#endWith(id, "code mode is shut down");
+      endWith(this.#scripts, id, "code mode is shut down");
       script.workerGone?.();
       this.#scripts.delete(id);
     }
     const child = this.#child;
     this.#child = null;
     if (child === null) return;
-    // The helper exits when its stdin ends.
-    child.stdin?.end();
-    await new Promise<void>((done) => {
-      const timer = setTimeout(() => {
-        child.kill("SIGKILL");
-        done();
-      }, CLOSE_GRACE_MS);
-      child.once("exit", () => {
-        clearTimeout(timer);
-        done();
-      });
-    });
+    await endHelper(child);
   }
 }
 

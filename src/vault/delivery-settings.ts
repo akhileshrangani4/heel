@@ -5,9 +5,9 @@ import type {
   SandboxCredentialDelivery,
 } from "../definitions/credential-delivery.ts";
 import { credentialDelivery, isEnvName, upstreamSettings } from "../definitions/mcp/settings.ts";
+import { parseCredentialAuth } from "../runner/credential-auth.ts";
 import { EgressConfigError, isAllowlisted, parseEgressAllow } from "../runner/egress.ts";
-import { parseCredentialAuth } from "../runner/intercept.ts";
-import { isReservedEnv } from "../runner/plan.ts";
+import { isReservedEnv } from "../runner/validate-spec.ts";
 import { ConnectError } from "./connect-error.ts";
 
 export function checkEgress(egress: readonly string[]): void {
