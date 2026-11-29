@@ -42,11 +42,13 @@ export function hoistedDependencies(
   const at = parts.indexOf("node_modules");
   if (at >= 0) {
     const dir = parts.slice(0, at + 1).join(sep);
-    return within(dir, entry) ? dir : null;
+    if (within(dir, entry)) return dir;
+    return null;
   }
   // A workspace: heel's own folder holds no `node_modules` above it, and its dependencies are
   // hoisted to the workspace's. The outermost `node_modules` above Monty's entry holds them.
   const entryParts = entry.split(sep);
   const outer = entryParts.indexOf("node_modules");
-  return outer < 0 ? null : entryParts.slice(0, outer + 1).join(sep);
+  if (outer < 0) return null;
+  return entryParts.slice(0, outer + 1).join(sep);
 }

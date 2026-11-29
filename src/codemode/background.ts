@@ -6,6 +6,7 @@ import { approvalStatusById } from "../store/approvals.ts";
 import {
   type ActiveScript,
   activeScriptOf,
+  type BackgroundScriptStatus,
   deleteExpiredScripts,
   endRunningScripts,
   insertBackgroundScript,
@@ -114,7 +115,7 @@ export class BackgroundRunner {
     if (active !== null) {
       return {
         ok: false,
-        message: `you already have a background script ${active.status === "parked" ? "waiting for approval" : "running"} (${active.id}); follow it with heel_status, or wait for it to end`,
+        message: `you already have a background script ${activityOf(active.status)} (${active.id}); follow it with heel_status, or wait for it to end`,
       };
     }
     const slot = this.#deps.slots?.tryAcquire(agent.agentId) ?? UNLIMITED_SLOT;
@@ -160,21 +161,14 @@ export class BackgroundRunner {
     if (row === undefined || row.parkedId === null) return;
     const approval = approvalStatusById(this.#deps.db, approvalId);
     if (approval === undefined) return;
-    // Approvals expire lazily: a pending one past its time is expired.
-    const status =
-      approval.status === "pending" && approval.expiresAt.getTime() <= this.#deps.now().getTime()
-        ? "expired"
-        : approval.status;
+    const status = statusNow(approval, () => this.#deps.now());
     if (status === "pending") return;
     if (status !== "approved") {
       stopParked(this.#deps.db, row.orgId, approvalId);
       finishScript(this.#deps, row.id, row.agentId, "stopped", {
         stdout: "",
         calls: [],
-        error:
-          status === "denied"
-            ? "the owner denied the call the script was waiting on"
-            : "the approval the script was waiting on expired",
+        error: endedBecause(status),
       });
       return;
     }
@@ -274,4 +268,24 @@ export class BackgroundRunner {
     for (const r of running) r.stopped = "heel shut down";
     await Promise.all(running.map((r) => r.worker.stop().catch(() => {})));
   }
+}
+
+function activityOf(status: BackgroundScriptStatus): string {
+  if (status === "parked") return "waiting for approval";
+  return "running";
+}
+
+type ApprovalState = NonNullable<ReturnType<typeof approvalStatusById>>;
+
+/** Approvals expire lazily: a pending one past its time is expired. */
+function statusNow(approval: ApprovalState, now: () => Date): ApprovalState["status"] | "expired" {
+  if (approval.status === "pending" && approval.expiresAt.getTime() <= now().getTime()) {
+    return "expired";
+  }
+  return approval.status;
+}
+
+function endedBecause(status: ApprovalState["status"] | "expired"): string {
+  if (status === "denied") return "the owner denied the call the script was waiting on";
+  return "the approval the script was waiting on expired";
 }

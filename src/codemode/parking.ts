@@ -40,7 +40,10 @@ const context = (id: string, agentId: string) => `parked-script:${id}:${agentId}
 export function modulesHash(modules: readonly StubModule[]): string {
   const shape = modules
     .map((m) => [m.module, m.stubs, [...m.functions].sort()] as const)
-    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    .sort((a, b) => {
+      if (a[0] < b[0]) return -1;
+      return 1;
+    });
   return createHash("sha256").update(JSON.stringify(shape)).digest("hex");
 }
 

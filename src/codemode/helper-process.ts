@@ -39,9 +39,18 @@ export function startupReason(stderr: string): string | null {
     .filter((line) => line !== "");
   const [first, second] = lines;
   if (first === undefined) return null;
-  const reason = first.endsWith(":") && second !== undefined ? `${first} ${second}` : first;
-  return reason.length > MAX_REASON ? `${reason.slice(0, MAX_REASON - 1)}…` : reason;
+  const reason = headingAndLine(first, second);
+  if (reason.length > MAX_REASON) return `${reason.slice(0, MAX_REASON - 1)}…`;
+  return reason;
 }
+
+/** A heading ending in a colon reads with the line after it. */
+function headingAndLine(first: string, second: string | undefined): string {
+  if (first.endsWith(":") && second !== undefined) return `${first} ${second}`;
+  return first;
+}
+
+const HELPER_STOPPED = "the code-mode helper stopped; heel's log says why (heel logs)";
 
 /**
  * Pure: the error a script gets when its helper stopped. A helper that
@@ -52,10 +61,10 @@ export function startupReason(stderr: string): string | null {
  * its stderr could hold what scripts were doing, so that stays in heel's log.
  */
 export function helperStoppedError(answered: boolean, detail: string): string {
-  const reason = answered ? null : startupReason(detail);
-  return reason === null
-    ? "the code-mode helper stopped; heel's log says why (heel logs)"
-    : `the code-mode helper couldn't start: ${reason} (more in heel's log: heel logs)`;
+  if (answered) return HELPER_STOPPED;
+  const reason = startupReason(detail);
+  if (reason === null) return HELPER_STOPPED;
+  return `the code-mode helper couldn't start: ${reason} (more in heel's log: heel logs)`;
 }
 
 /** What the helper may read: the parts of heel's install it runs, and hoisted dependencies. */

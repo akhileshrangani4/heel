@@ -33,6 +33,27 @@ export interface FutureRun {
   calls: CallRecord[];
 }
 
+function deniedMessage(
+  what: string,
+  plain: string,
+  result: { reason: string; detail?: string | undefined },
+): string {
+  if (result.reason === "approval_needed") {
+    return `${what} needs approval, which a parallel call can't wait for; call ${plain}() to ask`;
+  }
+  return denialText(what, result);
+}
+
+/** The message of the PermissionError a denied call raises in the script. */
+export function denialText(
+  what: string,
+  result: { reason: string; detail?: string | undefined },
+): string {
+  const message = `heel denied ${what} (${result.reason.replaceAll("_", " ")})`;
+  if (result.detail === undefined) return message;
+  return `${message}: ${result.detail}`;
+}
+
 /**
  * Runs the script's pending futures through the pipeline, a few at a time,
  * as calls that can't open a request (`noAsk`). Every one settles and is
@@ -65,8 +86,8 @@ export async function settleFutures(
       account: call.account,
       tool: call.tool,
       args: call.args,
-      ...(input.runId === undefined ? {} : { runId: input.runId }),
-      ...(input.reason === undefined ? {} : { reason: input.reason }),
+      ...(input.runId !== undefined && { runId: input.runId }),
+      ...(input.reason !== undefined && { reason: input.reason }),
       scriptId,
       noAsk: true,
     });
@@ -91,11 +112,7 @@ export async function settleFutures(
         results.push({
           callId,
           errorType: "PermissionError",
-          message:
-            result.reason === "approval_needed"
-              ? `${call.tool} on ${call.account} needs approval, which a parallel call can't wait for; call ${plain}() to ask`
-              : `heel denied ${call.tool} on ${call.account} (${result.reason.replaceAll("_", " ")})` +
-                (result.detail === undefined ? "" : `: ${result.detail}`),
+          message: deniedMessage(`${call.tool} on ${call.account}`, plain, result),
         });
         return;
       case "expired":
