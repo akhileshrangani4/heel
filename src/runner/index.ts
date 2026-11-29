@@ -30,8 +30,9 @@ export type { DetectHostOptions, HostUnavailableReason } from "./host.ts";
 export { detectSandboxHost } from "./host.ts";
 export type { ProbeOptions, SandboxProbe, SandboxUnavailableReason } from "./probe.ts";
 export { probeSandbox } from "./probe.ts";
-export type { SandboxOutcome, SandboxProcess, SandboxResult, SandboxRunOptions } from "./run.ts";
+export type { SandboxProcess, SandboxResult, SandboxRunOptions } from "./run.ts";
 export { runSandboxed, startSandboxed } from "./run.ts";
+export type { SandboxOutcome } from "./run-state.ts";
 export { REDACTED } from "./scrub.ts";
 export type {
   SandboxFile,

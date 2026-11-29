@@ -4,13 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EgressConfigError } from "../../src/runner/egress.ts";
-import {
-  exitCode,
-  runSandboxed,
-  sandboxErrorDetail,
-  startSandboxed,
-  statusShowsStarted,
-} from "../../src/runner/run.ts";
+import { runSandboxed, startSandboxed } from "../../src/runner/run.ts";
+import { exitCode, sandboxErrorDetail, statusShowsStarted } from "../../src/runner/run-state.ts";
 import { type SandboxHost, type SandboxSpec, SandboxSpecError } from "../../src/runner/spec.ts";
 
 // These tests stand a shell script in for bwrap: it sees the same argv, options

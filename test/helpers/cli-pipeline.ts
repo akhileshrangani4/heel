@@ -13,7 +13,7 @@ import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import type { PauseTarget } from "../../src/gateway/pipeline/ports.ts";
 import { handleRun } from "../../src/gateway/run-route.ts";
 import type { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
-import type { SandboxOutcome } from "../../src/runner/run.ts";
+import type { SandboxOutcome } from "../../src/runner/run-state.ts";
 import type { SandboxHost, SandboxSpec } from "../../src/runner/spec.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
