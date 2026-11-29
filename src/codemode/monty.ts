@@ -136,8 +136,8 @@ export class MontyWorker implements CodeWorker {
       if (!output.ok) return { kind: "failed", error: output.message };
       return { kind: "done", output: output.value };
     }
-    const kwargs = kwargsOf(snap);
-    if (!kwargs.ok) return { kind: "failed", error: kwargs.message };
+    const args = kwargsOf(snap);
+    if (!args.ok) return { kind: "failed", error: args.message };
     if (snap instanceof FutureSnapshot) {
       const waiting = snap;
       return {
@@ -169,7 +169,7 @@ export class MontyWorker implements CodeWorker {
       kind: "call",
       module,
       fn,
-      kwargs: kwargs.value,
+      kwargs: args.kwargs,
       positional: call.args.length,
       callId: call.callId,
       resume: (value) => this.#step(() => call.resume(value)),
@@ -235,9 +235,9 @@ function resumeOsCall(os: FunctionSnapshot): Promise<Snapshot> {
 /** A call's keyword arguments; a snapshot that isn't a call has none. */
 function kwargsOf(
   snap: Snapshot,
-): { ok: true; value: Record<string, unknown> } | Failure<"not_sendable"> {
-  if (!(snap instanceof FunctionSnapshot)) return { ok: true, value: {} };
-  const kwargs = plainValue(snap.kwargs, "argument");
-  if (!kwargs.ok) return kwargs;
-  return { ok: true, value: kwargs.value as Record<string, unknown> };
+): { ok: true; kwargs: Record<string, unknown> } | Failure<"not_sendable"> {
+  if (!(snap instanceof FunctionSnapshot)) return { ok: true, kwargs: {} };
+  const plain = plainValue(snap.kwargs, "argument");
+  if (!plain.ok) return plain;
+  return { ok: true, kwargs: plain.value as Record<string, unknown> };
 }
