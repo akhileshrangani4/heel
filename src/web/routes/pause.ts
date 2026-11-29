@@ -2,9 +2,9 @@ import { Hono } from "hono";
 import { PAUSE_SCOPES, type PauseScope } from "../../core/call.ts";
 import { findPause, listPauses, pause, resume } from "../../store/pauses.ts";
 import { resumeBinding, resumeFromBinding } from "../decisions.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,

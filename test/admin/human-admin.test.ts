@@ -5,7 +5,7 @@ import { pauseParams } from "../../src/cli/commands/pause.ts";
 import { UsageError } from "../../src/cli/common.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
 import { listPauses } from "../../src/store/pauses.ts";
-import { findEnrollment } from "../../src/web/passkeys.ts";
+import { findEnrollment } from "../../src/web/enrollments.ts";
 import { type ApprovalHarness, approvalHarness, pendingId, SEND } from "../helpers/approvals.ts";
 import { oneRule } from "../helpers/pipeline.ts";
 

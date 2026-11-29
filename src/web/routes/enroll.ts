@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
+import { findEnrollment } from "../enrollments.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   renderPage,
   requireSession,
@@ -10,7 +11,8 @@ import {
   stringField,
   viewerOf,
 } from "../http.ts";
-import { findEnrollment, type PasskeyRefusal } from "../passkeys.ts";
+import { finishRegistration, registrationOptions } from "../passkey-registration.ts";
+import type { PasskeyRefusal } from "../passkeys.ts";
 import { startSession } from "../sessions.ts";
 import { clientScript } from "../ui/client.ts";
 import { enrollPage } from "../ui/enroll.ts";
@@ -61,7 +63,7 @@ export function enrollRoutes(deps: HumanPlaneDeps): Hono {
   });
 
   app.post("/enroll/:token/options", async (c) => {
-    const options = await deps.passkeys.registrationOptions({
+    const options = await registrationOptions(deps.db, deps.passkeys.relyingParty, {
       token: c.req.param("token"),
       now: deps.now(),
     });
@@ -73,7 +75,7 @@ export function enrollRoutes(deps: HumanPlaneDeps): Hono {
 
   app.post("/enroll/:token", async (c) => {
     const body = await jsonBody(c);
-    const finished = await deps.passkeys.finishRegistration({
+    const finished = await finishRegistration(deps.db, deps.passkeys.relyingParty, {
       token: c.req.param("token"),
       challengeId: stringField(body, "challengeId") ?? "",
       response: body?.["response"],

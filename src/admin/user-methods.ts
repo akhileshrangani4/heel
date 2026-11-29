@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { setUserEmail } from "../store/notifications.ts";
 import { addPerson } from "../store/people.ts";
 import { users } from "../store/schema/org.ts";
-import { createEnrollment } from "../web/passkeys.ts";
+import { createEnrollment } from "../web/enrollments.ts";
 import { type AdminDeps, type AdminMethodHandlers, Refused } from "./deps.ts";
 
 /** `heel user`. */
