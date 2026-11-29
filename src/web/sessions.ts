@@ -24,7 +24,8 @@ export function hashSessionCookie(value: string): string {
  * path `/`, which browsers allow only on `https://`.
  */
 export function sessionCookieName(publicUrl: URL): string {
-  return publicUrl.protocol === "https:" ? "__Host-heel_session" : "heel_session";
+  if (publicUrl.protocol === "https:") return "__Host-heel_session";
+  return "heel_session";
 }
 
 /** Pure: constant-time comparison of a submitted CSRF token with the session's. */

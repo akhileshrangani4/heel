@@ -52,8 +52,8 @@ export function renderPage(
   if (!c.res.headers.has("cache-control")) c.header("Cache-Control", "no-cache");
   const full = {
     ...props,
-    ...(waiting === undefined ? {} : { waiting }),
-    ...(version === undefined ? {} : { waitingVersion: version }),
+    ...(waiting !== undefined && { waiting }),
+    ...(version !== undefined && { waitingVersion: version }),
   };
   return c.html(toHtmlString(page(full)), status);
 }
@@ -111,19 +111,17 @@ export function errorResponse(
 export function requireSession(deps: HumanPlaneDeps): MiddlewareHandler<SignedInEnv> {
   return async (c, next) => {
     const cookie = getCookie(c, sessionCookieName(deps.publicUrl));
-    const session = cookie === undefined ? null : readSession(deps.db, cookie, deps.now());
+    const session = cookieSession(deps, cookie);
     if (session === null || session.orgId !== deps.orgId) {
-      // A cookie that no longer opens a session: say so on the sign-in page.
-      const expired = cookie === undefined ? "" : "&expired";
       if (c.req.method === "GET") {
         // Path and query: an OAuth authorize request needs its parameters back after sign-in.
         const url = new URL(c.req.url);
         const next = encodeURIComponent(url.pathname + url.search);
-        return c.redirect(`/sign-in?next=${next}${expired}`, 303);
+        return c.redirect(signInPath(next, cookie), 303);
       }
       // A plain form post (sign out, pause, revoke) is a page load: go sign in
       // instead of showing JSON. Nothing was done; the post isn't replayed.
-      if (wantsPage(c)) return c.redirect(`/sign-in?next=%2F${expired}`, 303);
+      if (wantsPage(c)) return c.redirect(signInPath("%2F", cookie), 303);
       return c.json({ error: "signed_out" }, 401);
     }
     c.set("session", session);
@@ -135,6 +133,17 @@ export function requireSession(deps: HumanPlaneDeps): MiddlewareHandler<SignedIn
     }
     return next();
   };
+}
+
+function cookieSession(deps: HumanPlaneDeps, cookie: string | undefined): SessionView | null {
+  if (cookie === undefined) return null;
+  return readSession(deps.db, cookie, deps.now());
+}
+
+function signInPath(next: string, cookie: string | undefined): string {
+  if (cookie === undefined) return `/sign-in?next=${next}`;
+  // A cookie that no longer opens a session: say so on the sign-in page.
+  return `/sign-in?next=${next}&expired`;
 }
 
 export function setSessionCookie(c: Context, deps: HumanPlaneDeps, started: StartedSession): void {
@@ -209,8 +218,7 @@ export function requireCsrfHeader(): MiddlewareHandler<SignedInEnv> {
 export function requireCsrfField(): MiddlewareHandler<SignedInEnv> {
   return async (c, next) => {
     const form = await c.req.parseBody();
-    const submitted = typeof form["csrf"] === "string" ? form["csrf"] : undefined;
-    if (!csrfMatches(c.get("session").csrfToken, submitted)) {
+    if (!csrfMatches(c.get("session").csrfToken, stringField(form, "csrf"))) {
       return errorResponse(
         c,
         403,
@@ -224,17 +232,17 @@ export function requireCsrfField(): MiddlewareHandler<SignedInEnv> {
 
 /** A text field of a form post (Hono caches the parsed body after `requireCsrfField`). */
 export async function formField(c: Context, name: string): Promise<string | undefined> {
-  const value = (await c.req.parseBody())[name];
-  return typeof value === "string" ? value : undefined;
+  return stringField(await c.req.parseBody(), name);
 }
 
 /** Reads a JSON body; null when it is missing or isn't JSON. */
 export async function jsonBody(c: Context): Promise<Record<string, unknown> | null> {
   try {
     const body: unknown = await c.req.json();
-    return typeof body === "object" && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : null;
+    if (typeof body === "object" && body !== null && !Array.isArray(body)) {
+      return body as Record<string, unknown>;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -243,7 +251,8 @@ export async function jsonBody(c: Context): Promise<Record<string, unknown> | nu
 /** A string field from a parsed body, or undefined. */
 export function stringField(body: Record<string, unknown> | null, key: string): string | undefined {
   const value = body?.[key];
-  return typeof value === "string" ? value : undefined;
+  if (typeof value === "string") return value;
+  return undefined;
 }
 
 /** What a signed-in person confirms with a passkey; sign-in has its own routes. */
@@ -290,7 +299,8 @@ export async function verifiedBinding(
     response: body?.["response"],
     now: now ?? deps.now(),
   });
-  return verified.ok ? verified.binding : null;
+  if (verified.ok) return verified.binding;
+  return null;
 }
 
 export function passkeyFailed(c: Context): Response {

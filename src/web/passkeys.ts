@@ -7,7 +7,13 @@ import {
 import { z } from "zod";
 import { type ChallengeRow, claimChallenge } from "../store/challenges.ts";
 import type { HeelDb } from "../store/db.ts";
-import { findPasskey, orgPasskeys, recordPasskeyUse, userPasskeys } from "../store/passkeys.ts";
+import {
+  findPasskey,
+  orgPasskeys,
+  type PasskeyDescriptor,
+  recordPasskeyUse,
+  userPasskeys,
+} from "../store/passkeys.ts";
 import { type ChallengeBinding, issueChallenge } from "./challenges.ts";
 
 /** The WebAuthn relying party: the human plane's public origin. */
@@ -108,8 +114,7 @@ export class Passkeys {
   async assertionOptions(
     request: AssertionRequest,
   ): Promise<OptionsResult<PublicKeyCredentialRequestOptionsJSON>> {
-    const allow =
-      request.userId === null ? [] : userPasskeys(this.#db, request.orgId, request.userId);
+    const allow = namedPasskeys(this.#db, request);
     if (request.userId !== null && allow.length === 0) return { ok: false, reason: "no_passkey" };
     const issued = issueChallenge(this.#db, request);
     return {
@@ -144,9 +149,9 @@ export class Passkeys {
       challenge: new Uint8Array(challenge),
       userVerification: "required",
       timeout: 120_000,
-      ...(allow.length === 0
-        ? {}
-        : { allowCredentials: allow.map((p) => ({ id: p.id, transports: p.transports })) }),
+      ...(allow.length !== 0 && {
+        allowCredentials: allow.map((p) => ({ id: p.id, transports: p.transports })),
+      }),
     });
     if (options.challenge !== challenge.toString("base64url")) {
       throw new Error("WebAuthn options do not carry the issued challenge");
@@ -210,7 +215,7 @@ export class Passkeys {
       return {
         ok: false,
         reason: "invalid_assertion",
-        detail: error instanceof Error ? error.message : String(error),
+        detail: errorText(error),
       };
     }
     if (!verified.verified || !verified.authenticationInfo.userVerified) {
@@ -230,4 +235,15 @@ export class Passkeys {
       binding: claimed.row.binding,
     };
   }
+}
+
+/** The passkeys a challenge names: the person's own, or none for an open sign-in. */
+function namedPasskeys(db: HeelDb, request: AssertionRequest): PasskeyDescriptor[] {
+  if (request.userId === null) return [];
+  return userPasskeys(db, request.orgId, request.userId);
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }
