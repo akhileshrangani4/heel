@@ -1,9 +1,9 @@
 'use client';
 
-import { Bot, Check, Mail, ShieldX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { AccountCard, AgentCard, HeelCard, VERDICT_STYLE } from '@/components/flow-cards';
 import { Phone } from '@/components/flow-phone';
-import { INTENT, reached, SCENARIOS, type Step, type Verdict } from '@/components/flow-scenarios';
+import { INTENT, reached, SCENARIOS, type Scenario, type Step, type Verdict } from '@/components/flow-scenarios';
 import { Wire } from '@/components/flow-wire';
 
 /**
@@ -14,17 +14,44 @@ import { Wire } from '@/components/flow-wire';
  * Respects reduced motion: the final frame of the chosen scenario, no timer.
  */
 
-const VERDICT_STYLE: Record<Verdict, string> = {
-  allow:
-    'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-  deny: 'border-red-300 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300',
-  ask: 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300',
-};
-const VERDICT_WORD: Record<Verdict, string> = { allow: 'allowed', deny: 'blocked', ask: 'asks you' };
+/** The last stage under the cards: a blocked call ends blocked, any other ends done. */
+const LAST_STAGE: Record<Verdict, string> = { allow: 'done', ask: 'done', deny: 'blocked' };
 
-// z-10: a travelling dot passes under the cards, never over their edges.
-const card =
-  'relative z-10 rounded-xl border border-black/10 bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[opacity,transform,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-white/10 dark:bg-neutral-900';
+/** The step on screen; with reduced motion, always the final frame. */
+function currentStep(steps: Scenario['steps'], stepIndex: number, reduced: boolean): Step {
+  if (reduced) return 'done';
+  return steps[stepIndex]?.[0] ?? 'done';
+}
+
+function tabLook(selected: boolean, verdict: Verdict): string {
+  if (selected) return VERDICT_STYLE[verdict];
+  return 'border-black/10 bg-white/70 text-neutral-500 hover:text-neutral-900 dark:border-white/10 dark:bg-white/5 dark:hover:text-white';
+}
+
+/** The call turns red on its way back from heel. */
+function wireTone(step: Step): 'red' | 'neutral' {
+  if (step === 'bounce') return 'red';
+  return 'neutral';
+}
+
+/** A stage not reached yet is faint. */
+function stageOpacity(on: boolean): string {
+  if (on) return 'opacity-100';
+  return 'opacity-40';
+}
+
+function barColor(label: string): string {
+  if (label === 'blocked') return 'bg-red-500';
+  if (label === 'you approve') return 'bg-amber-500';
+  return 'bg-emerald-500';
+}
+
+/** How far a stage's bar fills: all the way once done, partly while under way. */
+function fill(on: boolean, full: boolean): number {
+  if (full) return 1;
+  if (on) return 0.45;
+  return 0;
+}
 
 export function FlowDemo() {
   const [index, setIndex] = useState(0);
@@ -43,7 +70,7 @@ export function FlowDemo() {
 
   const scenario = SCENARIOS[index] ?? SCENARIOS[0];
   const steps = scenario?.steps ?? [];
-  const step: Step = reduced ? 'done' : (steps[stepIndex]?.[0] ?? 'done');
+  const step = currentStep(steps, stepIndex, reduced);
 
   useEffect(() => {
     if (reduced || paused) return;
@@ -74,7 +101,7 @@ export function FlowDemo() {
     ['your agent asks', true, reached(step, 'travel')],
     ['heel checks', reached(step, 'travel'), checked],
     ['you approve', asks && reached(step, 'check'), approved],
-    [verdict === 'deny' ? 'blocked' : 'done', ran || bounced, done],
+    [LAST_STAGE[verdict], ran || bounced, done],
   ];
 
   return (
@@ -105,11 +132,7 @@ export function FlowDemo() {
                 setIndex(i);
                 setStepIndex(0);
               }}
-              className={`rounded-md border px-2.5 py-1 font-mono text-xs font-medium transition-colors ${
-                i === index
-                  ? VERDICT_STYLE[s.verdict]
-                  : 'border-black/10 bg-white/70 text-neutral-500 hover:text-neutral-900 dark:border-white/10 dark:bg-white/5 dark:hover:text-white'
-              }`}
+              className={`rounded-md border px-2.5 py-1 font-mono text-xs font-medium transition-colors ${tabLook(i === index, s.verdict)}`}
             >
               {s.tab}
             </button>
@@ -120,68 +143,24 @@ export function FlowDemo() {
       <div className="rounded-2xl border border-black/10 bg-white/60 p-4 shadow-[0_24px_60px_-32px_rgba(0,0,0,0.35)] sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
         <div className="grid grid-cols-1 items-start gap-y-3 md:grid-cols-[minmax(0,1fr)_104px_minmax(0,1.1fr)_104px_minmax(0,1fr)] md:gap-y-0">
           {/* the agent */}
-          <div className={card}>
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <span className="grid size-7 place-items-center rounded-lg bg-neutral-100 dark:bg-white/10">
-                <Bot className="size-4" />
-              </span>
-              your agent
-            </div>
-            <div className="mt-3 rounded-lg bg-neutral-50 px-3 py-2 text-xs dark:bg-white/5">
-              <div className="text-[10px] text-neutral-400">wants to</div>
-              <div className="font-medium">{scenario.call}</div>
-              <div className="mt-0.5 truncate text-neutral-500">{scenario.detail}</div>
-            </div>
-            <div
-              className={`mt-2 flex items-center gap-1.5 text-xs transition-opacity duration-300 ${
-                bounced ? 'text-red-600 opacity-100 dark:text-red-400' : 'opacity-0'
-              }`}
-            >
-              <ShieldX className="size-3.5" /> blocked by heel
-            </div>
-          </div>
+          <AgentCard scenario={scenario} bounced={bounced} />
 
           <div className="md:hidden">
             <Wire
               label={scenario.call}
               moving={step === 'travel' || step === 'bounce'}
               back={step === 'bounce'}
-              tone={step === 'bounce' ? 'red' : 'neutral'}
+              tone={wireTone(step)}
               vertical
             />
           </div>
           <div className="hidden md:block md:self-start md:pt-[60px]">
-            <Wire label={scenario.call} moving={step === 'travel' || step === 'bounce'} back={step === 'bounce'} tone={step === 'bounce' ? 'red' : 'neutral'} />
+            <Wire label={scenario.call} moving={step === 'travel' || step === 'bounce'} back={step === 'bounce'} tone={wireTone(step)} />
           </div>
 
           {/* heel */}
           <div className="flex flex-col">
-            <div className={`${card} ${checked ? 'shadow-[0_12px_30px_-18px_rgba(0,0,0,0.45)]' : ''}`}>
-              <div className="flex items-center gap-2 text-sm font-medium">
-                {/* biome-ignore lint/performance/noImgElement: a static SVG logo */}
-                <img src="/heel-icon.svg" alt="" width={28} height={28} className="rounded-lg" />
-                heel
-                <span className="ml-auto font-mono text-[10px] text-neutral-400">
-                  {step === 'travel' ? 'checking…' : ''}
-                </span>
-              </div>
-              <div
-                className={`mt-3 flex items-center gap-1.5 text-[11px] transition-opacity duration-500 ${
-                  checked ? 'opacity-100' : 'opacity-0'
-                } ${verdict === 'deny' ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}
-              >
-                {verdict === 'deny' ? <ShieldX className="size-3.5" /> : <Check className="size-3.5" />}
-                {scenario.fits}
-              </div>
-              <div
-                className={`mt-1.5 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-all duration-500 ${
-                  checked ? VERDICT_STYLE[verdict] : 'border-dashed border-black/10 text-neutral-400 dark:border-white/15'
-                }`}
-              >
-                <span className="whitespace-nowrap">{checked ? scenario.rule : 'your rules'}</span>
-                <span className="shrink-0 font-semibold">{checked ? VERDICT_WORD[verdict] : '…'}</span>
-              </div>
-            </div>
+            <HeelCard scenario={scenario} step={step} checked={checked} />
 
             {/* the phone: it buzzes only when a rule asks */}
             <Phone asks={asks} phoneOn={phoneOn} approved={approved} step={step} />
@@ -195,41 +174,18 @@ export function FlowDemo() {
           </div>
 
           {/* the account */}
-          <div className={`${card} ${verdict === 'deny' && checked ? 'opacity-50' : ''}`}>
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <span className="grid size-7 place-items-center rounded-lg bg-neutral-100 dark:bg-white/10">
-                <Mail className="size-4" />
-              </span>
-              Gmail
-            </div>
-            <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-neutral-50 px-3 py-2 text-xs dark:bg-white/5">
-              {done || (ran && step !== 'run') ? (
-                verdict === 'deny' ? (
-                  <span className="text-neutral-500">untouched</span>
-                ) : (
-                  <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                    <Check className="size-3.5" /> {scenario.result}
-                  </span>
-                )
-              ) : (
-                <span className="text-neutral-400">{verdict === 'deny' && checked ? 'untouched' : 'waiting'}</span>
-              )}
-            </div>
-            <p className="mt-2 text-[11px] text-neutral-400">heel holds the login; your agent never sees it.</p>
-          </div>
+          <AccountCard scenario={scenario} checked={checked} settled={done || (ran && step !== 'run')} />
         </div>
 
         {/* where we are */}
         <ol className="mt-4 grid grid-cols-4 gap-2" aria-label="steps">
           {stages.map(([label, on, full]) => (
-            <li key={label} className={`transition-opacity duration-300 ${on ? 'opacity-100' : 'opacity-40'}`}>
+            <li key={label} className={`transition-opacity duration-300 ${stageOpacity(on)}`}>
               <div className="h-1 overflow-hidden rounded-full bg-black/[0.07] dark:bg-white/10">
                 <div
-                  className={`h-full w-full origin-left rounded-full transition-transform duration-700 ease-out ${
-                    label === 'blocked' ? 'bg-red-500' : label === 'you approve' ? 'bg-amber-500' : 'bg-emerald-500'
-                  }`}
+                  className={`h-full w-full origin-left rounded-full transition-transform duration-700 ease-out ${barColor(label)}`}
                   // scaleX, not width: a transform animates on the GPU, with no layout per frame
-                  style={{ transform: `scaleX(${full ? 1 : on ? 0.45 : 0})` }}
+                  style={{ transform: `scaleX(${fill(on, full)})` }}
                 />
               </div>
               <span className="mt-1.5 block text-center font-mono text-[10px] text-neutral-500 sm:text-[11px]">
