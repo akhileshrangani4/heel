@@ -29,7 +29,7 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
   /** The ids of what this agent asked for that still waits for its owner, as one string. */
   function waitingKey(agent: AuthenticatedAgent): string {
     // Read-only and narrow, as it runs every poll; marking rows expired is left to heelAccounts.
-    return waitingAskIds(deps.db, agent.agentId, now()).sort().join(",");
+    return waitingAskIds(deps.db, agent.orgId, agent.agentId, now()).sort().join(",");
   }
 
   /**
@@ -82,7 +82,12 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
   /** The accounts this agent asked for that its owner connected in the last day. */
   function justConnected(agent: AuthenticatedAgent, at: Date): Set<string> {
     return new Set(
-      connectedAccountIds(deps.db, agent.agentId, new Date(at.getTime() - CONNECTED_NOTE_MS)),
+      connectedAccountIds(
+        deps.db,
+        agent.orgId,
+        agent.agentId,
+        new Date(at.getTime() - CONNECTED_NOTE_MS),
+      ),
     );
   }
 
@@ -102,14 +107,14 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
         return { ...entry, next };
       }),
       waiting: {
-        connections: pendingRequests(deps.db, agent.ownerId, at)
+        connections: pendingRequests(deps.db, agent.orgId, agent.ownerId, at)
           .filter((r) => r.agentId === agent.agentId)
           .map((r) => ({
             alias: r.details.alias,
             service: r.details.provider,
             expiresAt: r.expiresAt.toISOString(),
           })),
-        ruleProposals: pendingProposals(deps.db, agent.ownerId, at)
+        ruleProposals: pendingProposals(deps.db, agent.orgId, agent.ownerId, at)
           // Only its own: heel's suggestions about it aren't the agent's to see.
           .filter((p) => p.agentId === agent.agentId && p.origin === "agent")
           .map((p) => ({ proposalId: p.id, expiresAt: p.expiresAt.toISOString() })),

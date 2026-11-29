@@ -244,6 +244,7 @@ export class Passkeys {
       };
     }
     const recorded = recordPasskeyUse(this.#db, {
+      orgId: input.orgId,
       id: passkey.id,
       verifiedCounter: passkey.counter,
       newCounter: verified.authenticationInfo.newCounter,

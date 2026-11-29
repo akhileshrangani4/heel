@@ -59,6 +59,7 @@ export function listPeople(db: HeelQuery, orgId: string): PersonView[] {
     db
       .select({ userId: passkeys.userId, n: count() })
       .from(passkeys)
+      .where(eq(passkeys.orgId, orgId))
       .groupBy(passkeys.userId)
       .all()
       .map((row) => [row.userId, row.n]),
@@ -121,26 +122,6 @@ export function activePeople(db: HeelDb, orgId: string): { id: string; name: str
     .from(users)
     .where(and(eq(users.orgId, orgId), isNull(users.disabledAt)))
     .all();
-}
-
-/** Every user's id and name, in any org. */
-export function allUserNames(db: HeelDb): { id: string; name: string }[] {
-  return db.select({ id: users.id, name: users.name }).from(users).all();
-}
-
-/** A user's name by id alone, in any org; null when the id is unknown. */
-export function userNameById(db: HeelDb, userId: string): string | null {
-  return (
-    db.select({ name: users.name }).from(users).where(eq(users.id, userId)).get()?.name ?? null
-  );
-}
-
-/** Whether a user has registered at least one passkey. */
-export function hasPasskey(db: HeelDb, userId: string): boolean {
-  return (
-    db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, userId)).get() !==
-    undefined
-  );
 }
 
 /** How many passkeys people on this heel have: none means nobody can approve yet. */

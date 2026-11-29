@@ -52,7 +52,7 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         ${pushControl({
           vapidPublicKey: deps.vapidPublicKey,
           devices: {
-            count: pushSubscriptionsOf(deps.db, session.userId).length,
+            count: pushSubscriptionsOf(deps.db, deps.orgId, session.userId).length,
             turnOff: { action: "/push/unsubscribe-all", csrfToken: session.csrfToken },
             turnedOff: turnedOffCount(off),
           },

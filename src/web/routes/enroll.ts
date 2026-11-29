@@ -104,7 +104,7 @@ export function enrollRoutes(deps: HumanPlaneDeps): Hono {
       current: "home",
       body: welcomePage({
         vapidPublicKey: deps.vapidPublicKey,
-        devices: pushSubscriptionsOf(deps.db, session.userId).length,
+        devices: pushSubscriptionsOf(deps.db, deps.orgId, session.userId).length,
       }),
       script: clientScript(session.csrfToken),
     });

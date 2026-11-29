@@ -5,10 +5,9 @@ import { compileGrant } from "../../grants/compile.ts";
 import { serviceActions } from "../../requests/actions.ts";
 import { KEY_HINTS, needsKey, serviceLabel } from "../../requests/connection.ts";
 import { coverage } from "../../requests/coverage.ts";
-import { accountState } from "../../store/accounts.ts";
 import type { RequestRow } from "../../store/agent-requests.ts";
 import { agentIsLive } from "../../store/agents.ts";
-import { type AccountStatus, aliasTaken } from "../../store/directory.ts";
+import { type AccountStatus, aliasTaken, ownedAccountById } from "../../store/directory.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -23,7 +22,7 @@ export function requestHash(row: RequestRow): string {
 
 /** Why it can't be connected as asked; checked when the page loads and again on confirm. */
 export function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null {
-  if (!agentIsLive(deps.db, row.agentId)) {
+  if (!agentIsLive(deps.db, deps.orgId, row.agentId)) {
     return "The agent that asked has been revoked. Reject this request.";
   }
   if (!aliasTaken(deps.db, deps.orgId, row.details.alias)) return null;
@@ -33,7 +32,7 @@ export function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null 
 /** The status of the account an approved request connected; null before there is one. */
 function statusOfConnected(deps: HumanPlaneDeps, row: RequestRow): AccountStatus | null {
   if (row.accountId === null) return null;
-  return accountState(deps.db, row.accountId)?.status ?? null;
+  return ownedAccountById(deps.db, deps.orgId, row.ownerId, row.accountId)?.status ?? null;
 }
 
 /**

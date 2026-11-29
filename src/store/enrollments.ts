@@ -20,7 +20,12 @@ export interface NewEnrollment {
 export function saveEnrollment(db: HeelDb, input: NewEnrollment): void {
   db.transaction((tx) => {
     tx.delete(enrollments)
-      .where(or(lt(enrollments.expiresAt, input.now), eq(enrollments.userId, input.userId)))
+      .where(
+        or(
+          lt(enrollments.expiresAt, input.now),
+          and(eq(enrollments.orgId, input.orgId), eq(enrollments.userId, input.userId)),
+        ),
+      )
       .run();
     tx.insert(enrollments)
       .values({
@@ -50,6 +55,7 @@ export interface OpenEnrollment {
  * The unused, unexpired enrollment with this token hash, for a person who
  * isn't disabled; null otherwise. A recovery link that doesn't work yet is
  * returned with `waitingUntil` set.
+ * Any org's: the link's token is how heel learns the org.
  */
 export function findOpenEnrollment(
   db: HeelDb,

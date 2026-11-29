@@ -65,14 +65,14 @@ export type CountWindow = { per: "hour" } | { per: "run"; runId: string };
  */
 export function readCountWindow(
   db: Query,
-  agentId: string,
+  agent: { orgId: string; agentId: string },
   window: CountWindow,
   now: Date,
 ): CountEvent[] {
   const rows = db
     .select()
     .from(countEvents)
-    .where(windowCondition(agentId, window, now))
+    .where(and(eq(countEvents.orgId, agent.orgId), windowCondition(agent.agentId, window, now)))
     .orderBy(asc(countEvents.at), asc(countEvents.id))
     .all();
   return liveEvents(rows, window, now).map((row) => {

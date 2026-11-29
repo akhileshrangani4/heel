@@ -87,7 +87,7 @@ export function replaceAgentToken(
 ): AgentRow {
   return db.transaction((tx) => {
     const agent = requireLiveAgent(tx, orgId, name);
-    revokeAgentTokens(tx, agent.id, now);
+    revokeAgentTokens(tx, agent, now);
     insertAgentToken(tx, { orgId, agentId: agent.id, ...token }, now);
     return agent;
   });
@@ -98,7 +98,7 @@ export function revokeAgent(db: HeelDb, orgId: string, name: string, now: Date):
   db.transaction((tx) => {
     const agent = requireLiveAgent(tx, orgId, name);
     tx.update(agents).set({ revokedAt: now }).where(eq(agents.id, agent.id)).run();
-    revokeAgentTokens(tx, agent.id, now);
+    revokeAgentTokens(tx, agent, now);
   });
 }
 
@@ -187,7 +187,7 @@ export function checkWorkRootsFree(
 export function saveWorkRoots(db: HeelDb, orgId: string, name: string, workRoots: string[]): void {
   db.transaction((tx) => {
     const agentId = checkWorkRootsFree(tx, orgId, name, workRoots);
-    saveWorkRootsUnchecked(tx, agentId, workRoots);
+    saveWorkRootsUnchecked(tx, orgId, agentId, workRoots);
   });
 }
 
@@ -195,16 +195,24 @@ export function saveWorkRoots(db: HeelDb, orgId: string, name: string, workRoots
  * Replaces an agent's work roots as given, without `checkWorkRootsFree`: for
  * removing one, which only takes power away, or roots already checked.
  */
-export function saveWorkRootsUnchecked(db: HeelQuery, agentId: string, workRoots: string[]): void {
-  db.update(agents).set({ workRoots }).where(eq(agents.id, agentId)).run();
+export function saveWorkRootsUnchecked(
+  db: HeelQuery,
+  orgId: string,
+  agentId: string,
+  workRoots: string[],
+): void {
+  db.update(agents)
+    .set({ workRoots })
+    .where(and(eq(agents.orgId, orgId), eq(agents.id, agentId)))
+    .run();
 }
 
-/** An agent's work roots; empty for an unknown agent. */
-export function workRootsOf(db: HeelDb, agentId: string): string[] {
+/** An agent's work roots; empty for an agent the org doesn't have. */
+export function workRootsOf(db: HeelDb, orgId: string, agentId: string): string[] {
   const row = db
     .select({ workRoots: agents.workRoots })
     .from(agents)
-    .where(eq(agents.id, agentId))
+    .where(and(eq(agents.orgId, orgId), eq(agents.id, agentId)))
     .get();
   return row?.workRoots ?? [];
 }
@@ -239,12 +247,12 @@ export function agentOwner(db: HeelDb, orgId: string, agentId: string): string |
   return row?.ownerId ?? null;
 }
 
-/** Whether an agent exists, by id, and isn't revoked. */
-export function agentIsLive(db: HeelDb, agentId: string): boolean {
+/** Whether an org has an agent with this id that isn't revoked. */
+export function agentIsLive(db: HeelDb, orgId: string, agentId: string): boolean {
   const agent = db
     .select({ revokedAt: agents.revokedAt })
     .from(agents)
-    .where(eq(agents.id, agentId))
+    .where(and(eq(agents.orgId, orgId), eq(agents.id, agentId)))
     .get();
   return agent !== undefined && agent.revokedAt === null;
 }

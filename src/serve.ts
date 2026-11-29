@@ -149,7 +149,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
         // The pool exists only once the agent plane is up; until then nothing is running to stop.
         onAccountConfigured: (accountId) => agentPlane.evictLocalServer(accountId),
         backgroundScripts: {
-          list: () => agentPlane.backgroundRunner?.list(null) ?? [],
+          list: () => agentPlane.backgroundRunner?.list(orgId, null) ?? [],
           stopAgent: (agentId) => agentPlane.backgroundRunner?.stopAgent(orgId, agentId),
         },
         codeMode: () => agentPlane.codeModeCheck?.health() ?? null,
