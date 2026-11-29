@@ -129,7 +129,8 @@ const weights: LooksLikeModelFile = {
     crossValidation,
   },
 };
-parseLooksLikeModel(weights);
+const check = parseLooksLikeModel(weights);
+if (!check.ok) throw new Error(check.message);
 
 const write = (path: string, text: string) => {
   mkdirSync(dirname(path), { recursive: true });

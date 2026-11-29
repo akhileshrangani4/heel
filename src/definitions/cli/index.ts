@@ -36,15 +36,21 @@ export function normalizeCliArgv(argv: CliArgv): CliNormalization {
 export function readCommand(argv: CliArgv): CommandReading {
   const normalized = normalizeCliArgv(argv);
   const [refusal] = normalized.refusals;
-  if (refusal !== undefined) return { ok: false, message: describeRefusal(refusal) };
+  if (refusal !== undefined) {
+    return { ok: false, code: "refused", message: describeRefusal(refusal) };
+  }
   if (normalized.takesRepo === true && normalized.repo === undefined) {
-    return { ok: false, message: "gh commands need -R <owner>/<repo>" };
+    return { ok: false, code: "refused", message: "gh commands need -R <owner>/<repo>" };
   }
   if (
     normalized.action === "github.merge" &&
     (normalized.pull === undefined || normalized.dashDash === true)
   ) {
-    return { ok: false, message: "gh pr merge needs a pull request number or URL" };
+    return {
+      ok: false,
+      code: "refused",
+      message: "gh pr merge needs a pull request number or URL",
+    };
   }
   return {
     ok: true,

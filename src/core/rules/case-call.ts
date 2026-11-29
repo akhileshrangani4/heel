@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Failure } from "../../util/result.ts";
 import type { CliFields, HttpFields } from "../call.ts";
 import { PROVIDER_FIELDS } from "../call.ts";
 import type { RuleFacts } from "./facts.ts";
@@ -83,40 +84,64 @@ export type CommandReading =
       repo?: string;
       persistence?: true;
     }
-  | { ok: false; message: string };
+  | Failure<"refused">;
 
 /** Reads a command line as `heel run` does; supplied by the caller, since parsers live with the definitions. */
 export type ReadCommand = (argv: readonly [string, ...string[]]) => CommandReading;
 
-/** The case asks for something its own input doesn't supply. */
-export class CaseInputError extends Error {
-  override readonly name = "CaseInputError";
-}
+/** The case's call asks for something its own input doesn't supply. */
+type CallInputFailure = Failure<"argv_empty" | "no_command_parsers" | "command_refused">;
 
-export function caseFacts(call: CaseCallInput, readCommand?: ReadCommand): RuleFacts {
+export function caseFacts(
+  call: CaseCallInput,
+  readCommand?: ReadCommand,
+): { ok: true; facts: RuleFacts } | CallInputFailure {
   const facts = givenFacts(call);
-  if (call.argv !== undefined) return { ...facts, ...commandFacts(call.argv, readCommand) };
+  if (call.argv !== undefined) {
+    const command = commandFacts(call.argv, readCommand);
+    if (!command.ok) return command;
+    return { ok: true, facts: { ...facts, ...command.facts } };
+  }
   // An HTTP call's tool is its method and path, the OpenAPI template when one matched.
   if (call.http !== undefined && facts.tool === undefined && facts.http !== undefined) {
-    return { ...facts, tool: `${facts.http.method} ${facts.http.pathTemplate ?? facts.http.path}` };
+    const tool = `${facts.http.method} ${facts.http.pathTemplate ?? facts.http.path}`;
+    return { ok: true, facts: { ...facts, tool } };
   }
-  return facts;
+  return { ok: true, facts };
 }
 
-function commandFacts(argv: readonly string[], readCommand?: ReadCommand): Partial<RuleFacts> {
+function commandFacts(
+  argv: readonly string[],
+  readCommand?: ReadCommand,
+): { ok: true; facts: Partial<RuleFacts> } | CallInputFailure {
   const [command, ...rest] = argv;
-  if (command === undefined) throw new CaseInputError("argv is empty");
-  if (readCommand === undefined) throw new CaseInputError("argv cases need heel's command parsers");
+  if (command === undefined) return { ok: false, code: "argv_empty", message: "argv is empty" };
+  if (readCommand === undefined) {
+    return {
+      ok: false,
+      code: "no_command_parsers",
+      message: "argv cases need heel's command parsers",
+    };
+  }
   const read = readCommand([command, ...rest]);
-  if (!read.ok) throw new CaseInputError(`heel run refuses this command: ${read.message}`);
+  if (!read.ok) {
+    return {
+      ok: false,
+      code: "command_refused",
+      message: `heel run refuses this command: ${read.message}`,
+    };
+  }
   const { cli } = read;
   return {
-    cli,
-    tool: [cli.command, cli.verb, cli.subcommand].filter((p) => p !== undefined).join(" "),
-    ...(read.action !== undefined && { action: read.action }),
-    ...(read.kind !== undefined && { kind: read.kind }),
-    ...(read.repo !== undefined && { repo: read.repo }),
-    ...(read.persistence !== undefined && { persistence: true }),
+    ok: true,
+    facts: {
+      cli,
+      tool: [cli.command, cli.verb, cli.subcommand].filter((p) => p !== undefined).join(" "),
+      ...(read.action !== undefined && { action: read.action }),
+      ...(read.kind !== undefined && { kind: read.kind }),
+      ...(read.repo !== undefined && { repo: read.repo }),
+      ...(read.persistence !== undefined && { persistence: true }),
+    },
   };
 }
 

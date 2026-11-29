@@ -1,5 +1,7 @@
 # Errors are values, and `catch` lives only at boundaries
 
+Accepted 2026-11-28, with the shape settled by [0007](0007-the-result-shape.md).
+
 2026-11-28, Avi: "I don't want to use a lot of try catch." Proposed: the exact shape is settled by a pilot on `src/core` before other areas convert.
 
 A function that can fail in an expected way (not found, invalid input, denied, an upstream refusal) returns that failure as a value, so the caller sees it in the type and has to handle it. heel already does this in 273 places with `{ ok: false, ... }`, but the failure field has six names (`message`, `reason`, `problem`, `why`, `failure`, `error`). The pilot settles one shape for the failure side: a stable `code` callers branch on and a `message` for people.

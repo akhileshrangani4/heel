@@ -73,13 +73,9 @@ export function senderLocalPart(from: string): string {
 }
 
 function addUrlFeatures(into: Set<string>, raw: string): void {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    // prepareMessage only collects http(s) URLs, but a malformed one adds no features.
-    return;
-  }
+  const url = URL.parse(raw);
+  // prepareMessage only collects http(s) URLs, but a malformed one adds no features.
+  if (url === null) return;
   // The host is left out on purpose: it names the sender's brand, not what the link does.
   const segments = [...url.pathname.split("/"), ...url.hash.slice(1).split(/[/?&=]/)];
   for (const segment of segments) {

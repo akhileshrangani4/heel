@@ -7,6 +7,7 @@
  * weights file is the caller's job (`src/lookslike/load.ts`).
  */
 import { z } from "zod";
+import type { Failure } from "../../util/result.ts";
 import { FEATURE_VERSION, type HashedFeatures } from "./features.ts";
 import type { LooksLikeCategory } from "./types.ts";
 
@@ -46,8 +47,6 @@ const HeadFileSchema = z
     message: "noMatchBelow must not exceed matchAt",
   });
 
-export type LooksLikeHeadFile = z.infer<typeof HeadFileSchema>;
-
 const ModelFileSchema = z
   .object({
     format: z.literal(LOOKS_LIKE_MODEL_FORMAT),
@@ -66,38 +65,47 @@ const ModelFileSchema = z
 
 export type LooksLikeModelFile = z.infer<typeof ModelFileSchema>;
 
-function decodeWeights(head: LooksLikeHeadFile, dims: number, category: string): Float32Array {
-  const bytes = Buffer.from(head.weights, "base64");
-  if (bytes.length !== dims * 2) {
-    throw new Error(
-      `looks_like model: ${category} has ${bytes.length} weight bytes, expected ${dims * 2}`,
-    );
-  }
-  const weights = new Float32Array(dims);
-  for (let i = 0; i < dims; i += 1) weights[i] = bytes.readInt16LE(i * 2) * head.scale;
-  return weights;
-}
-
 /**
- * Validates a parsed weights file. Throws on any mismatch, including weights
- * trained for another FEATURE_VERSION, so a stale file is "not loaded"
+ * Validates a parsed weights file. Any mismatch, including weights trained
+ * for another FEATURE_VERSION, is a failure, so a stale file is "not loaded"
  * rather than silently scoring the wrong features.
  */
-export function parseLooksLikeModel(input: unknown): LooksLikeModel {
-  const file = ModelFileSchema.parse(input);
-  const head = (category: LooksLikeCategory): LooksLikeHead => {
-    const stored = file.heads[category];
+export function parseLooksLikeModel(
+  input: unknown,
+): { ok: true; model: LooksLikeModel } | Failure<"invalid_model"> {
+  const parsed = ModelFileSchema.safeParse(input);
+  if (!parsed.success) {
     return {
-      bias: stored.bias,
-      weights: decodeWeights(stored, file.dims, category),
-      matchAt: stored.matchAt,
-      noMatchBelow: stored.noMatchBelow,
+      ok: false,
+      code: "invalid_model",
+      message: `looks_like model: ${z.prettifyError(parsed.error)}`,
     };
-  };
-  return {
-    dims: file.dims,
-    heads: { password_reset: head("password_reset"), login_code: head("login_code") },
-  };
+  }
+  const passwordReset = decodeHead(parsed.data, "password_reset");
+  if (!passwordReset.ok) return passwordReset;
+  const loginCode = decodeHead(parsed.data, "login_code");
+  if (!loginCode.ok) return loginCode;
+  const heads = { password_reset: passwordReset.head, login_code: loginCode.head };
+  return { ok: true, model: { dims: parsed.data.dims, heads } };
+}
+
+function decodeHead(
+  file: LooksLikeModelFile,
+  category: LooksLikeCategory,
+): { ok: true; head: LooksLikeHead } | Failure<"invalid_model"> {
+  const stored = file.heads[category];
+  const bytes = Buffer.from(stored.weights, "base64");
+  if (bytes.length !== file.dims * 2) {
+    return {
+      ok: false,
+      code: "invalid_model",
+      message: `looks_like model: ${category} has ${bytes.length} weight bytes, expected ${file.dims * 2}`,
+    };
+  }
+  const weights = new Float32Array(file.dims);
+  for (let i = 0; i < file.dims; i += 1) weights[i] = bytes.readInt16LE(i * 2) * stored.scale;
+  const { bias, matchAt, noMatchBelow } = stored;
+  return { ok: true, head: { bias, weights, matchAt, noMatchBelow } };
 }
 
 /** Quantizes float weights to the stored int16 form. Exported for the trainer. */
