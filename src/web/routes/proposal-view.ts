@@ -19,22 +19,13 @@ export function proposalView(
   query: Record<string, string>,
   now: Date,
 ): ProposalPageProps {
-  const ownRules =
-    effect.ok && deps.rules.set !== null
-      ? (deps.rules.set.owners.get(nameOf(deps, "user", row.ownerId))?.rules ?? [])
-      : [];
+  const ownRules = currentRules(deps, row, effect);
   const existingNames = ownRules
     .map((rule) => rule.ref.name)
     .filter((name): name is string => name !== null);
   // heel's suggestions go right before the rule that asked.
-  const anchor = ownRules.find((rule) => rule.hash === row.rules[0]?.before);
-  const placedBefore =
-    anchor === undefined
-      ? null
-      : {
-          rule: anchor.ref.name ?? `the rule on line ${anchor.ref.line}`,
-          above: anchor.index - 1,
-        };
+  const placedBefore = placement(ownRules.find((rule) => rule.hash === row.rules[0]?.before));
+  const stored = storedWorkdirs(effect);
   return {
     id: row.id,
     agent: where?.agent ?? nameOf(deps, "agent", row.agentId),
@@ -52,37 +43,68 @@ export function proposalView(
       words: hideInWords(h.entry),
       why: h.why,
     })),
-    workdirs: row.workdirs.map((w, i) => ({
-      ...w,
-      stored: effect.ok ? (effect.added[i] ?? null) : null,
-    })),
+    workdirs: row.workdirs.map((w, i) => ({ ...w, stored: stored[i] ?? null })),
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
-    decision:
-      row.decidedBy === null || row.decidedAt === null
-        ? null
-        : { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt },
+    decision: decisionOf(deps, row),
     now,
-    effect: effect.ok
-      ? {
-          ok: true,
-          sha: effect.sha,
-          existing: effect.existing,
-          existingNames,
-          placedBefore,
-          diff: lineDiff(effect.before, effect.after),
-        }
-      : effect,
+    effect: effectView(effect, existingNames, placedBefore),
     reject: {
       action: `/proposals/${encodeURIComponent(row.id)}/reject`,
       csrfToken: session.csrfToken,
     },
-    // Only the outcome the proposal actually had, whatever the link says.
-    outcome:
-      "applied" in query && row.status === "applied"
-        ? "applied"
-        : "rejected" in query && row.status === "rejected"
-          ? "rejected"
-          : null,
+    outcome: outcomeOf(query, row),
   };
+}
+
+/** The owner's rules as they are now, when the change could be previewed. */
+function currentRules(deps: HumanPlaneDeps, row: ProposalRow, effect: ProposalPreview) {
+  if (effect.ok && deps.rules.set !== null) {
+    return deps.rules.set.owners.get(nameOf(deps, "user", row.ownerId))?.rules ?? [];
+  }
+  return [];
+}
+
+function placement(anchor: ReturnType<typeof currentRules>[number] | undefined) {
+  if (anchor === undefined) return null;
+  return {
+    rule: anchor.ref.name ?? `the rule on line ${anchor.ref.line}`,
+    above: anchor.index - 1,
+  };
+}
+
+/** Where each proposed workdir would be stored; none when the change can't be made. */
+function storedWorkdirs(effect: ProposalPreview): readonly string[] {
+  if (effect.ok) return effect.added;
+  return [];
+}
+
+function decisionOf(deps: HumanPlaneDeps, row: ProposalRow): ProposalPageProps["decision"] {
+  if (row.decidedBy === null || row.decidedAt === null) return null;
+  return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
+}
+
+function effectView(
+  effect: ProposalPreview,
+  existingNames: string[],
+  placedBefore: ReturnType<typeof placement>,
+): ProposalPageProps["effect"] {
+  if (effect.ok) {
+    return {
+      ok: true,
+      sha: effect.sha,
+      existing: effect.existing,
+      existingNames,
+      placedBefore,
+      diff: lineDiff(effect.before, effect.after),
+    };
+  }
+  return effect;
+}
+
+/** Only the outcome the proposal actually had, whatever the link says. */
+function outcomeOf(query: Record<string, string>, row: ProposalRow): ProposalPageProps["outcome"] {
+  if ("applied" in query && row.status === "applied") return "applied";
+  if ("rejected" in query && row.status === "rejected") return "rejected";
+  return null;
 }

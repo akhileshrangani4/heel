@@ -44,9 +44,21 @@ import { proposalView } from "./proposal-view.ts";
  */
 
 /** The proposal, if it exists and this person owns the file it targets. */
-function ownProposal(deps: HumanPlaneDeps, session: SessionView, id: string): ProposalRow | null {
+function ownProposal(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  id: string | undefined,
+): ProposalRow | null {
+  if (id === undefined) return null;
   const row = findProposal(deps.db, deps.orgId, id);
-  return row !== null && row.ownerId === session.userId ? row : null;
+  if (row !== null && row.ownerId === session.userId) return row;
+  return null;
+}
+
+/** Whose rule changes the history shows: everyone's for an admin, else your own. */
+function historyOwners(session: SessionView): string[] | null {
+  if (session.role === "admin") return null;
+  return [session.userId];
 }
 
 export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -63,19 +75,20 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const fits = row.rules.every((r) =>
       stillSuggested(learning, row.ownerId, row.agentId, r.rule, deps.now()),
     );
-    return fits
-      ? null
-      : "heel wouldn't suggest this now: you decided a request it covers differently since, or your rules changed. Reject it.";
+    if (fits) return null;
+    return "heel wouldn't suggest this now: you decided a request it covers differently since, or your rules changed. Reject it.";
   }
 
   function target(row: ProposalRow) {
     const files = deps.ruleFiles;
     if (files === undefined) return null;
     const owner = userNameById(deps.db, row.ownerId);
-    const file = owner === null ? null : ownerRulesFile(files.paths, owner);
-    if (owner === null || file === null) return null;
+    if (owner === null) return null;
+    const file = ownerRulesFile(files.paths, owner);
+    if (file === null) return null;
     return {
       file,
+      home: files.paths.home,
       display: `rules/${owner}.yaml`,
       agent: nameOf(deps, "agent", row.agentId),
     };
@@ -95,7 +108,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const workdirs = {
       db: deps.db,
       orgId: deps.orgId,
-      protectedPaths: deps.ruleFiles === undefined ? [] : [deps.ruleFiles.paths.home],
+      protectedPaths: [where.home],
     };
     return {
       where,
@@ -130,7 +143,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       viewer: viewerOf(session),
       current: "rule-history",
       body: ruleHistoryPage({
-        changes: listRuleChanges(deps.db, deps.orgId, everyone ? null : [session.userId]),
+        changes: listRuleChanges(deps.db, deps.orgId, historyOwners(session)),
         now: deps.now(),
         everyone,
       }),
@@ -178,19 +191,15 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (binding === null) return passkeyFailed(c);
     // What to add comes from the signed challenge, never from this body.
     const { proposal, sha } = binding;
-    const row = typeof proposal === "string" ? ownProposal(deps, session, proposal) : null;
+    const row = ownProposal(deps, session, proposal);
     if (row === null || typeof sha !== "string") {
       return c.json({ ok: false, message: "That proposal isn't waiting for you." }, 409);
     }
     const stale = staleSuggestion(row);
     if (stale !== null) return c.json({ ok: false, message: stale }, 409);
     const { where, effect } = preview(row);
-    if (where === null || !effect.ok) {
-      return c.json(
-        { ok: false, message: effect.ok ? "heel can't write rules here." : effect.problem },
-        409,
-      );
-    }
+    if (!effect.ok) return c.json({ ok: false, message: effect.problem }, 409);
+    if (where === null) return c.json({ ok: false, message: "heel can't write rules here." }, 409);
     const applied = applyProposal(
       deps.db,
       row,
