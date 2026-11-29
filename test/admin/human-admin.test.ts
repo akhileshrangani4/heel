@@ -111,7 +111,7 @@ describe("admin socket: pause", () => {
 });
 
 describe("admin socket: standing approvals", () => {
-  it("I-16: heel approvals revoke stops a standing approval at the next call", async () => {
+  it("heel approvals revoke stops a standing approval at the next call", async () => {
     const h = approvalHarness({ owner: oneRule("{ action: email.send }", "ask") });
     const admin = adminFor(h);
     const id = pendingId(await h.call({ args: SEND }));
