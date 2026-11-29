@@ -5,7 +5,8 @@ import { setWorkRoots, workRootsByName } from "../../src/gateway/agents.ts";
 import { applyProposal } from "../../src/proposals/decide.ts";
 import { describeProposal } from "../../src/proposals/describe.ts";
 import { previewProposal } from "../../src/proposals/preview.ts";
-import { findProposal, proposeRules } from "../../src/proposals/rules.ts";
+import { proposeRules } from "../../src/proposals/rules.ts";
+import { findProposal } from "../../src/store/proposals.ts";
 import { tempDir } from "../helpers/store.ts";
 import { ASKS, NOW, setUp } from "./helpers.ts";
 

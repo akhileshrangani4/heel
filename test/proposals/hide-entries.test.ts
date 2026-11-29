@@ -5,7 +5,8 @@ import { compileRulesText } from "../../src/config/rules.ts";
 import { applyProposal } from "../../src/proposals/decide.ts";
 import { describeProposal } from "../../src/proposals/describe.ts";
 import { previewProposal } from "../../src/proposals/preview.ts";
-import { findProposal, ProposeRulesInput, proposeRules } from "../../src/proposals/rules.ts";
+import { ProposeRulesInput, proposeRules } from "../../src/proposals/rules.ts";
+import { findProposal } from "../../src/store/proposals.ts";
 import { ASKS, NOW, readRepos, setUp } from "./helpers.ts";
 
 describe("proposing hide entries", () => {

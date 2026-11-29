@@ -13,7 +13,8 @@ import { describe, expect, it } from "vitest";
 import { compileRulesText, loadRuleSet, rulesPaths } from "../../src/config/rules.ts";
 import { applyProposal, rejectProposal } from "../../src/proposals/decide.ts";
 import { ownerRulesFile, previewProposal } from "../../src/proposals/preview.ts";
-import { findProposal, pendingProposals, proposeRules } from "../../src/proposals/rules.ts";
+import { proposeRules } from "../../src/proposals/rules.ts";
+import { findProposal, pendingProposals } from "../../src/store/proposals.ts";
 import { tempDir } from "../helpers/store.ts";
 import { ASKS, NOW, readRepos, ruleOf, setUp } from "./helpers.ts";
 

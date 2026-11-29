@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import type { Logger } from "../log.ts";
-import { findProposal } from "../proposals/rules.ts";
 import { findRequest, serviceLabel } from "../requests/connection.ts";
 import { getApproval } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
@@ -14,6 +13,7 @@ import {
   removePushSubscription,
   updateDelivery,
 } from "../store/notifications.ts";
+import { findProposal } from "../store/proposals.ts";
 import type { NotifyChannel } from "../store/schema/notifications.ts";
 import { agents } from "../store/schema/org.ts";
 import { errorShape } from "../util/error-shape.ts";

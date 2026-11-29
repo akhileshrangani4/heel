@@ -9,8 +9,8 @@ import type { CompiledRulesFile } from "../core/rules/compile.ts";
 import { checkedWorkRoots } from "../gateway/agents.ts";
 import { AgentError, findAgentByName } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
+import type { ProposalRow } from "../store/proposals.ts";
 import { hasErrnoCode } from "../util/errno.ts";
-import type { ProposalRow } from "./rules.ts";
 
 /** The owner's rules file: where it is, and what applying a proposal would make it. */
 

@@ -1,12 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { and, eq } from "drizzle-orm";
 import type { HeelDb } from "../store/db.ts";
+import { markProposalApplied, markProposalRejected, type ProposalRow } from "../store/proposals.ts";
 import { recordProposalChange } from "../store/rule-changes.ts";
-import { agents } from "../store/schema/org.ts";
-import { ruleProposals } from "../store/schema/proposals.ts";
 import type { ProposalPreview } from "./preview.ts";
-import type { ProposalRow } from "./rules.ts";
 
 /**
  * Writes the previewed file, if it is still what the passkey signed, and
@@ -59,25 +56,13 @@ export function applyProposal(
       now,
     });
   }
-  const workRoots = preview.workRoots;
-  db.transaction((tx) => {
-    if (workRoots !== null) {
-      tx.update(agents).set({ workRoots }).where(eq(agents.id, proposal.agentId)).run();
-    }
-    tx.update(ruleProposals)
-      .set({ status: "applied", decidedBy: by, decidedAt: now })
-      .where(eq(ruleProposals.id, proposal.id))
-      .run();
-  });
+  markProposalApplied(db, proposal, preview.workRoots, by, now);
   return { ok: true };
 }
 
 /** Rejecting only tightens, so it needs no passkey. */
 export function rejectProposal(db: HeelDb, proposal: ProposalRow, by: string, now: Date): boolean {
   if (proposal.status !== "pending") return false;
-  db.update(ruleProposals)
-    .set({ status: "rejected", decidedBy: by, decidedAt: now })
-    .where(and(eq(ruleProposals.id, proposal.id), eq(ruleProposals.status, "pending")))
-    .run();
+  markProposalRejected(db, proposal.id, by, now);
   return true;
 }
