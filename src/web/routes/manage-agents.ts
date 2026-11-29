@@ -2,15 +2,14 @@ import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import {
-  AgentError,
   addAgent,
   checkedWorkRoots,
   isValidAgentName,
-  revokeAgent,
   rotateAgentToken,
   setWorkRoots,
   workRootsByName,
 } from "../../gateway/agents.ts";
+import { AgentError, revokeAgent } from "../../store/agents.ts";
 import { agents } from "../../store/schema/org.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {

@@ -1,15 +1,14 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { and, eq } from "drizzle-orm";
 import { Document, isMap, isNode, isSeq, parse, parseDocument, YAMLSeq } from "yaml";
 import { compileRulesText, type RulesPaths } from "../config/rules.ts";
 import { formatYamlIssue, YamlValidationError } from "../config/yaml.ts";
 import { canonicalHash } from "../core/canonical.ts";
 import type { CompiledRulesFile } from "../core/rules/compile.ts";
-import { AgentError, checkedWorkRoots } from "../gateway/agents.ts";
+import { checkedWorkRoots } from "../gateway/agents.ts";
+import { AgentError, findAgentByName } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
-import { agents } from "../store/schema/org.ts";
 import { hasErrnoCode } from "../util/errno.ts";
 import type { ProposalRow } from "./rules.ts";
 
@@ -250,12 +249,7 @@ export function previewProposal(
 
 /** The directories an agent's `heel run` may use now. */
 function currentWorkRoots(db: HeelDb, orgId: string, agentName: string): string[] {
-  const row = db
-    .select({ workRoots: agents.workRoots })
-    .from(agents)
-    .where(and(eq(agents.orgId, orgId), eq(agents.name, agentName)))
-    .get();
-  return row?.workRoots ?? [];
+  return findAgentByName(db, orgId, agentName)?.workRoots ?? [];
 }
 
 /** A proposed rule or hide entry as YAML, for the approval page. */

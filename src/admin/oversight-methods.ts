@@ -1,10 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { exportAuditPage } from "../audit/export.ts";
-import { agentIdByName, listAgents } from "../gateway/agents.ts";
+import { agentIdByName } from "../gateway/agents.ts";
 import { describeProposal } from "../proposals/describe.ts";
 import { orgPendingProposals } from "../proposals/rules.ts";
 import { orgPendingRequests, serviceLabel } from "../requests/connection.ts";
 import { readActivity } from "../store/activity.ts";
+import { listAgents } from "../store/agents.ts";
 import { listOrgApprovals } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import { ADMIN_SOCKET_ACTOR, listPauses, type PauseKey, pause } from "../store/pauses.ts";

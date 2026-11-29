@@ -1,12 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import {
-  addAgent,
-  listAgents,
-  revokeAgent,
-  rotateAgentToken,
-  setWorkRoots,
-  workRootsByName,
-} from "../gateway/agents.ts";
+import { addAgent, rotateAgentToken, setWorkRoots, workRootsByName } from "../gateway/agents.ts";
+import { listAgents, revokeAgent } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
 import { agents } from "../store/schema/org.ts";
 import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";

@@ -2,7 +2,8 @@ import { mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hashAgentToken } from "../../src/gateway/agent-tokens.ts";
-import { addAgent, setWorkRoots, workRootsOf } from "../../src/gateway/agents.ts";
+import { addAgent, setWorkRoots } from "../../src/gateway/agents.ts";
+import { workRootsOf } from "../../src/store/agents.ts";
 import { agents, agentTokens, users } from "../../src/store/schema/org.ts";
 import {
   type Browser,

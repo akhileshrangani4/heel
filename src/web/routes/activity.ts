@@ -5,13 +5,13 @@ import { AUDIT_EXPORT_MAX_PAGE } from "../../admin/protocol.ts";
 import { exportAuditPage } from "../../audit/export.ts";
 import { AUDIT_KINDS, type AuditKind } from "../../core/audit.ts";
 import { suggestRules } from "../../core/suggestions.ts";
-import { listAgents, workRootsOf } from "../../gateway/agents.ts";
 import {
   accountsSeen,
   agentInventory,
   readActivity,
   wouldHaveStopped,
 } from "../../store/activity.ts";
+import { listAgents, workRootsOf } from "../../store/agents.ts";
 import { agents } from "../../store/schema/org.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {

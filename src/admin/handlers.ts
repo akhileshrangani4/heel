@@ -1,5 +1,5 @@
 import { count, eq } from "drizzle-orm";
-import { AgentError, type AgentErrorCode } from "../gateway/agents.ts";
+import { AgentError, type AgentErrorCode } from "../store/agents.ts";
 import { pushSubscriptions } from "../store/schema/notifications.ts";
 import { passkeys } from "../store/schema/org.ts";
 import { SharingError } from "../store/sharing.ts";
