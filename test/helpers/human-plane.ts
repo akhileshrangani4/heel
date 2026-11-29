@@ -7,7 +7,7 @@ import type { GoogleClient } from "../../src/definitions/google/oauth.ts";
 import { UpstreamSignIns } from "../../src/definitions/mcp/upstream-oauth.ts";
 import type { MicrosoftClient } from "../../src/definitions/microsoft/oauth.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
-import type { OidcClient } from "../../src/teams/oidc.ts";
+import type { OidcDiscovery } from "../../src/teams/oidc.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import type { KeyCheck } from "../../src/vault/key-check.ts";
 import { Vault } from "../../src/vault/vault.ts";
@@ -105,7 +105,7 @@ export function humanPlaneHarness(
     /** Turns on built-in mail sign-in; needs `upstreamOAuth` for its fetch. */
     providerClients?: { google?: GoogleClient; microsoft?: MicrosoftClient };
     /** Turns on team sign-in (D13b). */
-    oidc?: { client: () => Promise<OidcClient>; name: string };
+    oidc?: { client: () => Promise<OidcDiscovery>; name: string };
     /** Turns on adding proposed rules (roadmap 2.1), to the owner files under this home. */
     rulesHome?: string;
     /** Checks pasted keys (roadmap T12); none when absent, as in every other test. */

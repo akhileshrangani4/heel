@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   OidcClient,
-  OidcError,
+  type OidcClientOptions,
   type OidcErrorCode,
+  type OidcFailure,
+  type OidcIdentity,
   type OidcSettings,
   SIGN_IN_TTL_MS,
 } from "../../src/teams/oidc.ts";
@@ -24,16 +26,27 @@ function settingsFor(issuer: MockIssuer, overrides: Partial<OidcSettings> = {}):
   };
 }
 
-async function expectOidcError(promise: Promise<unknown>, code: OidcErrorCode): Promise<OidcError> {
-  const error = await promise.then(
-    () => {
-      throw new Error(`expected OidcError ${code}, but the call succeeded`);
-    },
-    (caught: unknown) => caught,
-  );
-  expect(error).toBeInstanceOf(OidcError);
-  expect((error as OidcError).code).toBe(code);
-  return error as OidcError;
+async function discover(settings: OidcSettings, options?: OidcClientOptions): Promise<OidcClient> {
+  const discovered = await OidcClient.discover(settings, options);
+  if (!discovered.ok) throw new Error(`expected discovery to succeed: ${discovered.message}`);
+  return discovered.client;
+}
+
+async function identityOf(
+  completed: Promise<{ ok: true; identity: OidcIdentity } | OidcFailure>,
+): Promise<OidcIdentity> {
+  const result = await completed;
+  if (!result.ok) throw new Error(`expected the sign-in to succeed: ${result.code}`);
+  return result.identity;
+}
+
+async function expectOidcError(
+  promise: Promise<{ ok: true } | OidcFailure>,
+  code: OidcErrorCode,
+): Promise<OidcFailure> {
+  const result = await promise;
+  expect(result).toMatchObject({ ok: false, code });
+  return result as OidcFailure;
 }
 
 describe("OIDC client against a mock issuer", () => {
@@ -47,7 +60,7 @@ describe("OIDC client against a mock issuer", () => {
   });
 
   it("PKCE is used: the authorization request carries an S256 challenge of the stored verifier", async () => {
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
     const params = authorizationUrl.searchParams;
 
@@ -69,7 +82,7 @@ describe("OIDC client against a mock issuer", () => {
   });
 
   it("each sign-in gets a fresh verifier, state and nonce", async () => {
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const first = (await client.beginSignIn()).pending;
     const second = (await client.beginSignIn()).pending;
     expect(second.codeVerifier).not.toBe(first.codeVerifier);
@@ -84,10 +97,12 @@ describe("OIDC client against a mock issuer", () => {
       email: "alice@example.com",
       email_verified: true,
     };
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
 
-    const identity = await client.completeSignIn(issuer.authorize(authorizationUrl), pending);
+    const identity = await identityOf(
+      client.completeSignIn(issuer.authorize(authorizationUrl), pending),
+    );
 
     expect(identity).toEqual({
       issuer: issuer.url.origin,
@@ -106,7 +121,7 @@ describe("OIDC client against a mock issuer", () => {
 
   it("PKCE is validated: the issuer refuses a verifier that doesn't match the challenge", async () => {
     issuer.idTokenClaims = { groups: ["heel-admins"] };
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
     const callback = issuer.authorize(authorizationUrl);
 
@@ -134,7 +149,7 @@ describe("OIDC client against a mock issuer", () => {
   });
 
   it("rejects a callback whose state doesn't match, before any token request", async () => {
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
     const callback = issuer.authorize(authorizationUrl);
     callback.searchParams.set("state", "forged");
@@ -144,7 +159,7 @@ describe("OIDC client against a mock issuer", () => {
   });
 
   it("rejects a callback for another sign-in's pending state", async () => {
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const first = await client.beginSignIn();
     const second = await client.beginSignIn();
     await expectOidcError(
@@ -172,7 +187,7 @@ describe("OIDC client against a mock issuer", () => {
     it(`rejects an ID token with ${label}`, async () => {
       issuer.idTokenClaims = { groups: ["heel-admins"] };
       tamper(issuer);
-      const client = await OidcClient.discover(settingsFor(issuer));
+      const client = await discover(settingsFor(issuer));
       const { authorizationUrl, pending } = await client.beginSignIn();
       await expectOidcError(
         client.completeSignIn(issuer.authorize(authorizationUrl), pending),
@@ -182,7 +197,7 @@ describe("OIDC client against a mock issuer", () => {
   }
 
   it("reports an IdP error redirect (the person declined)", async () => {
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
     const error = await expectOidcError(
       client.completeSignIn(issuer.deny(authorizationUrl), pending),
@@ -193,7 +208,7 @@ describe("OIDC client against a mock issuer", () => {
 
   it("refuses a pending sign-in older than its TTL without contacting the IdP", async () => {
     let now = new Date("2026-11-13T12:00:00Z");
-    const client = await OidcClient.discover(settingsFor(issuer), { now: () => now });
+    const client = await discover(settingsFor(issuer), { now: () => now });
     const { authorizationUrl, pending } = await client.beginSignIn();
     expect(pending.expiresAt.getTime()).toBe(now.getTime() + SIGN_IN_TTL_MS);
     const callback = issuer.authorize(authorizationUrl);
@@ -205,50 +220,58 @@ describe("OIDC client against a mock issuer", () => {
 
   it("a code can't be redeemed twice", async () => {
     issuer.idTokenClaims = { groups: ["engineering"] };
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
     const callback = issuer.authorize(authorizationUrl);
-    await client.completeSignIn(callback, pending);
+    await identityOf(client.completeSignIn(callback, pending));
     await expectOidcError(client.completeSignIn(callback, pending), "token_exchange_failed");
   });
 
   it("roles come from groups: a member group grants member", async () => {
     issuer.idTokenClaims = { groups: ["support"] };
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
-    const identity = await client.completeSignIn(issuer.authorize(authorizationUrl), pending);
+    const identity = await identityOf(
+      client.completeSignIn(issuer.authorize(authorizationUrl), pending),
+    );
     expect(identity.role).toBe("member");
   });
 
   it("roles come from groups: no mapped group grants no role", async () => {
     issuer.idTokenClaims = { groups: ["marketing"] };
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
-    const identity = await client.completeSignIn(issuer.authorize(authorizationUrl), pending);
+    const identity = await identityOf(
+      client.completeSignIn(issuer.authorize(authorizationUrl), pending),
+    );
     expect(identity.groups).toEqual(["marketing"]);
     expect(identity.role).toBeNull();
   });
 
   it("reads groups from userinfo when the ID token omits them", async () => {
     issuer.userinfoClaims = { groups: ["engineering"] };
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
-    const identity = await client.completeSignIn(issuer.authorize(authorizationUrl), pending);
+    const identity = await identityOf(
+      client.completeSignIn(issuer.authorize(authorizationUrl), pending),
+    );
     expect(identity.groups).toEqual(["engineering"]);
     expect(identity.role).toBe("member");
   });
 
   it("with groups in neither the ID token nor userinfo, grants no role", async () => {
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
-    const identity = await client.completeSignIn(issuer.authorize(authorizationUrl), pending);
+    const identity = await identityOf(
+      client.completeSignIn(issuer.authorize(authorizationUrl), pending),
+    );
     expect(identity.groups).toEqual([]);
     expect(identity.role).toBeNull();
   });
 
   it("refuses a groups claim that isn't a list of names", async () => {
     issuer.idTokenClaims = { groups: { admin: true } };
-    const client = await OidcClient.discover(settingsFor(issuer));
+    const client = await discover(settingsFor(issuer));
     const { authorizationUrl, pending } = await client.beginSignIn();
     await expectOidcError(
       client.completeSignIn(issuer.authorize(authorizationUrl), pending),
@@ -258,11 +281,11 @@ describe("OIDC client against a mock issuer", () => {
 
   it("follows a configured nested groups claim", async () => {
     issuer.idTokenClaims = { realm_access: { roles: ["heel-admins"] } };
-    const client = await OidcClient.discover(
-      settingsFor(issuer, { groupsClaim: "realm_access.roles" }),
-    );
+    const client = await discover(settingsFor(issuer, { groupsClaim: "realm_access.roles" }));
     const { authorizationUrl, pending } = await client.beginSignIn();
-    const identity = await client.completeSignIn(issuer.authorize(authorizationUrl), pending);
+    const identity = await identityOf(
+      client.completeSignIn(issuer.authorize(authorizationUrl), pending),
+    );
     expect(identity.role).toBe("admin");
   });
 
@@ -270,17 +293,19 @@ describe("OIDC client against a mock issuer", () => {
     await issuer.close();
     issuer = await MockIssuer.start({ clientSecret: "s3cret/with:chars" });
     issuer.idTokenClaims = { groups: ["engineering"] };
-    const client = await OidcClient.discover(
+    const client = await discover(
       settingsFor(issuer, { clientSecret: new Secret("s3cret/with:chars") }),
     );
     const { authorizationUrl, pending } = await client.beginSignIn();
-    const identity = await client.completeSignIn(issuer.authorize(authorizationUrl), pending);
+    const identity = await identityOf(
+      client.completeSignIn(issuer.authorize(authorizationUrl), pending),
+    );
     expect(identity.role).toBe("member");
     expect(issuer.tokenRequests[0]?.authorization).toMatch(/^Basic /);
     // PKCE is still sent by a confidential client.
     expect(issuer.tokenRequests[0]?.form.get("code_verifier")).toBe(pending.codeVerifier);
 
-    const wrong = await OidcClient.discover(
+    const wrong = await discover(
       settingsFor(issuer, { clientSecret: new Secret("not-the-secret") }),
     );
     const second = await wrong.beginSignIn();
