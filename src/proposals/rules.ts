@@ -2,7 +2,7 @@ import { isAbsolute, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
 import { compileRulesText } from "../config/rules.ts";
-import { YamlValidationError } from "../config/yaml.ts";
+import { type YamlIssue, YamlValidationError } from "../config/yaml.ts";
 import { Rule } from "../core/rules/schema.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
@@ -101,7 +101,13 @@ function oneLine(text: string | undefined, max: number): string | null {
   if (text === undefined) return null;
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this removes.
   const flat = text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
-  return flat === "" ? null : flat.slice(0, max);
+  if (flat === "") return null;
+  return flat.slice(0, max);
+}
+
+function issueText(issue: YamlIssue): string {
+  if (issue.path === "") return issue.message;
+  return `${issue.path}: ${issue.message}`;
 }
 
 /** The proposal as a rules file of its own, which is how heel checks it. */
@@ -138,7 +144,7 @@ export function proposeRules(
   const rules: ProposedRule[] = (input.rules ?? []).map((r) => ({
     rule: JSON.parse(JSON.stringify(r.rule)) as Record<string, unknown>,
     why: oneLine(r.why, MAX_WHY_CHARS),
-    ...(origin.by === "heel" ? { before: origin.before } : {}),
+    ...(origin.by === "heel" && { before: origin.before }),
   }));
   const hide: ProposedHide[] = (input.hide ?? []).map((h) => ({
     entry: JSON.parse(JSON.stringify(h.entry)) as Record<string, unknown>,
@@ -166,11 +172,7 @@ export function proposeRules(
     compileRulesText(proposalText(rules, hide), "proposal", "proposal", "owner");
   } catch (error) {
     if (!(error instanceof YamlValidationError)) throw error;
-    problems.push(
-      ...error.issues.map((issue) =>
-        issue.path === "" ? issue.message : `${issue.path}: ${issue.message}`,
-      ),
-    );
+    problems.push(...error.issues.map(issueText));
   }
   if (problems.length > 0) return { ok: false, problems };
 

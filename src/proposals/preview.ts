@@ -76,6 +76,35 @@ function proposalSha(after: string, workRoots: readonly string[] | null): string
  * comment naming the agent and its why, and checks the result compiles.
  * Comments and layout already in the file stay as they are.
  */
+/** A comment that was on the list, above the first rule's own. */
+function joinComments(above: string, own: string | null | undefined): string {
+  if (own) return `${above}\n${own}`;
+  return above;
+}
+
+/** The node of the rule with this hash; undefined when it has changed or gone. */
+function ruleNode(list: YAMLSeq, current: CompiledRulesFile | null, hash: string): unknown {
+  const target = current?.rules.find((rule) => rule.hash === hash);
+  if (target === undefined) return undefined;
+  return list.items[target.index - 1];
+}
+
+/** heel's own suggestions say so: the agent didn't ask for them. */
+function proposedBy(origin: ProposalRow["origin"] | undefined, agentName: string): string {
+  if (origin === "heel") return `Suggested by heel for ${agentName}`;
+  return `Proposed by ${agentName}`;
+}
+
+function proposedComment(by: string, why: string | null): string {
+  if (why === null) return ` ${by}`;
+  return ` ${by}: ${why}`;
+}
+
+function anchorFor(anchors: Map<string, unknown>, before: string | undefined): unknown {
+  if (before === undefined) return undefined;
+  return anchors.get(before);
+}
+
 export function previewProposal(
   proposal: Pick<ProposalRow, "rules" | "hide" | "workdirs"> & Partial<Pick<ProposalRow, "origin">>,
   file: string,
@@ -149,17 +178,14 @@ export function previewProposal(
   // that rule, rather than above the new ones.
   const first = list.items[0];
   if (isNode(first) && list.commentBefore) {
-    first.commentBefore = first.commentBefore
-      ? `${list.commentBefore}\n${first.commentBefore}`
-      : list.commentBefore;
+    first.commentBefore = joinComments(list.commentBefore, first.commentBefore);
     list.commentBefore = null;
   }
   // Where each `before` rule sits, found before anything moves.
   const anchors = new Map<string, unknown>();
   for (const r of proposal.rules) {
     if (r.before === undefined) continue;
-    const target = current?.rules.find((rule) => rule.hash === r.before);
-    const node = target === undefined ? undefined : list.items[target.index - 1];
+    const node = ruleNode(list, current, r.before);
     if (node === undefined) {
       return {
         ok: false,
@@ -174,13 +200,8 @@ export function previewProposal(
     .reverse()
     .forEach((r) => {
       const node = doc.createNode(r.rule);
-      // heel's own suggestions say so: the agent didn't ask for them.
-      const by =
-        proposal.origin === "heel"
-          ? `Suggested by heel for ${agentName}`
-          : `Proposed by ${agentName}`;
-      node.commentBefore = ` ${by}${r.why === null ? "" : `: ${r.why}`}`;
-      const anchor = r.before === undefined ? undefined : anchors.get(r.before);
+      node.commentBefore = proposedComment(proposedBy(proposal.origin, agentName), r.why);
+      const anchor = anchorFor(anchors, r.before);
       if (anchor === undefined) list.items.unshift(node);
       else list.items.splice(list.items.indexOf(anchor as never), 0, node);
     });
@@ -192,7 +213,7 @@ export function previewProposal(
     }
     for (const h of proposal.hide) {
       const node = doc.createNode(h.entry);
-      node.commentBefore = ` Proposed by ${agentName}${h.why === null ? "" : `: ${h.why}`}`;
+      node.commentBefore = proposedComment(`Proposed by ${agentName}`, h.why);
       (hideSeq as YAMLSeq).items.push(node);
     }
   }
@@ -221,9 +242,10 @@ export function previewProposal(
     merged.rules.length === layout.length &&
     layout.every((hash, i) => hash === null || merged.rules[i]?.hash === hash);
   const hideOf = (text: string | null): string[] => {
-    const parsed = text === null ? null : (parse(text) as { hide?: unknown } | null);
-    const list = Array.isArray(parsed?.hide) ? parsed.hide : [];
-    return list.map((entry) => canonicalHash(entry));
+    if (text === null) return [];
+    const parsed = parse(text) as { hide?: unknown } | null;
+    if (!Array.isArray(parsed?.hide)) return [];
+    return parsed.hide.map((entry) => canonicalHash(entry));
   };
   const hideBefore = hideOf(before);
   const hideAfter = hideOf(after);
