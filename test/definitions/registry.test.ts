@@ -11,7 +11,7 @@ import { definitionRegistry } from "../../src/definitions/registry.ts";
 import { SLACK_TOOLS } from "../../src/definitions/slack/definition.ts";
 import { STRIPE_TOOLS } from "../../src/definitions/stripe/definition.ts";
 import type { Definition } from "../../src/gateway/pipeline/ports.ts";
-import type { SandboxHost } from "../../src/runner/plan.ts";
+import type { SandboxHost } from "../../src/runner/spec.ts";
 import type { AccountRecord } from "../../src/store/directory.ts";
 import type { Vault } from "../../src/vault/vault.ts";
 

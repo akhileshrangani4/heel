@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Logger } from "../../log.ts";
-import type { SandboxHost } from "../../runner/plan.ts";
+import type { SandboxHost } from "../../runner/spec.ts";
 import type { StartSandboxed } from "../cli/definition.ts";
 import { stdioSandboxSpec } from "./settings.ts";
 import type { StdioLauncher } from "./upstream.ts";

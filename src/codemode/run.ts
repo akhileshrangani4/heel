@@ -3,29 +3,14 @@ import type { Pipeline } from "../gateway/pipeline/pipeline.ts";
 import { approvalScript } from "../gateway/pipeline/ports.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
+import { type FutureCall, settleFutures } from "./futures.ts";
 import { type ClaimedScript, parkScript, type Sealer } from "./parking.ts";
 import type { StubModule } from "./stubs.ts";
-import {
-  type CodeWorker,
-  DEFAULT_LIMITS,
-  type FutureResult,
-  type ScriptLimits,
-  type Step,
-} from "./worker.ts";
+import { type CodeWorker, DEFAULT_LIMITS, type ScriptLimits, type Step } from "./worker.ts";
 
 /** Why a script stopped when its agent was revoked, its owner disabled, or its token ran out mid-script. */
 const AGENT_GONE =
   "the agent's access was revoked or expired while the script ran; the script was stopped";
-
-/** How many of a script's parallel calls heel runs at once. */
-export const MAX_PARALLEL = 8;
-/**
- * The most of one parallel result, and of one batch, heel hands back, as
- * JSON: a batch goes to the worker as one line (MAX_LINE). Past either, the
- * result is a RuntimeError at its `await` instead.
- */
-export const MAX_FUTURE_RESULT_CHARS = 4 * 1024 * 1024;
-export const MAX_FUTURE_BATCH_CHARS = 12 * 1024 * 1024;
 
 /**
  * Runs one code-mode script. Each host call in the
@@ -180,131 +165,6 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
     };
   };
 
-  /**
-   * Runs the script's pending futures through the pipeline, a few at a time,
-   * as calls that can't open a request (`noAsk`). Every one settles and is
-   * recorded before the script goes on or stops: one that's paused, ran with
-   * its result withheld, or whose outcome is unknown stops the script, as the
-   * same call made the plain way would.
-   */
-  const settleFutures = async (
-    pending: readonly number[],
-  ): Promise<{ results: FutureResult[]; stop: Omit<ScriptResult, "stdout" | "calls"> | null }> => {
-    const unknown = pending.filter((id) => !futures.has(id));
-    if (unknown.length > 0) {
-      return {
-        results: [],
-        stop: { status: "error", error: "the script waited on a call heel didn't start" },
-      };
-    }
-    const results: FutureResult[] = [];
-    let stop: Omit<ScriptResult, "stdout" | "calls"> | null = null;
-    const queue = [...pending];
-    const one = async (callId: number): Promise<void> => {
-      const call = futures.get(callId);
-      if (call === undefined) return;
-      futures.delete(callId);
-      const result = await input.pipeline.run({
-        agent: input.agent,
-        surface: "code",
-        account: call.account,
-        tool: call.tool,
-        args: call.args,
-        ...(input.runId === undefined ? {} : { runId: input.runId }),
-        ...(input.reason === undefined ? {} : { reason: input.reason }),
-        scriptId,
-        noAsk: true,
-      });
-      const record = (decision: CallRecord["decision"]) =>
-        calls.push({ account: call.account, tool: call.tool, decision });
-      const plain = call.fn.replace(/_async$/, "");
-      switch (result.status) {
-        case "allowed":
-          record("allow");
-          // JSON drops `undefined`; null reaches the script as None either way.
-          results.push({ callId, value: result.result ?? null });
-          return;
-        case "denied":
-          record("deny");
-          if (result.executed === true) {
-            stop ??= {
-              status: "error",
-              error: `${call.tool} on ${call.account} ran, but heel withheld its result; the script was stopped`,
-            };
-            return;
-          }
-          results.push({
-            callId,
-            errorType: "PermissionError",
-            message:
-              result.reason === "approval_needed"
-                ? `${call.tool} on ${call.account} needs approval, which a parallel call can't wait for; call ${plain}() to ask`
-                : `heel denied ${call.tool} on ${call.account} (${result.reason.replaceAll("_", " ")})` +
-                  (result.detail === undefined ? "" : `: ${result.detail}`),
-          });
-          return;
-        case "expired":
-        case "pending":
-          record("deny");
-          results.push({
-            callId,
-            errorType: "PermissionError",
-            message: `${call.tool} on ${call.account} needs approval; call ${plain}() to ask`,
-          });
-          return;
-        case "upstream_error":
-          record("error");
-          results.push({
-            callId,
-            errorType: "RuntimeError",
-            message:
-              result.message ??
-              `${call.account} answered ${call.tool} with an error (${result.upstreamStatus})`,
-          });
-          return;
-        case "paused":
-          record("paused");
-          stop ??= { status: "paused", error: null };
-          return;
-        case "upstream_outcome_unknown":
-          record("unknown");
-          stop ??= {
-            status: "error",
-            error: `heel doesn't know whether ${call.tool} on ${call.account} took effect; the script was stopped`,
-          };
-          return;
-      }
-    };
-    // Once one call stops the script, no queued call starts; those already running settle.
-    const lane = async (): Promise<void> => {
-      for (let id = queue.shift(); id !== undefined && stop === null; id = queue.shift()) {
-        await one(id);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL, queue.length) }, lane));
-    // In the script's own order, so which results a cap cuts doesn't depend on network timing.
-    const order = new Map(pending.map((id, i) => [id, i]));
-    results.sort((a, b) => (order.get(a.callId) ?? 0) - (order.get(b.callId) ?? 0));
-    return { results: capped(results), stop };
-  };
-
-  /** Results too large to hand back become errors at their `await`; so do those past the batch cap. */
-  const capped = (results: FutureResult[]): FutureResult[] => {
-    let total = 0;
-    return results.map((r) => {
-      const size = JSON.stringify(r).length;
-      if (size <= MAX_FUTURE_RESULT_CHARS && total + size <= MAX_FUTURE_BATCH_CHARS) {
-        total += size;
-        return r;
-      }
-      return {
-        callId: r.callId,
-        errorType: "RuntimeError",
-        message: "the result is too large for code mode",
-      };
-    });
-  };
-
   let step: Step = await input.worker.start(
     input.code,
     input.modules,
@@ -328,14 +188,11 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
   // Calls made as futures (`_async` twins), by Monty's call id. They run when the script
   // next waits: Monty then lists every unresolved one, awaited or not, as a JavaScript promise
   // starts when it's made. One made just before the script ends, with no wait after, never runs.
-  const futures = new Map<
-    number,
-    { account: string; tool: string; fn: string; args: Record<string, unknown> }
-  >();
+  const futures = new Map<number, FutureCall>();
   while (step.kind === "call" || step.kind === "await") {
     if (step.kind === "await") {
       if (input.stillLive?.() === false) return finish({ status: "error", error: AGENT_GONE });
-      const settled = await settleFutures(step.pending);
+      const settled = await settleFutures({ input, scriptId, futures, calls }, step.pending);
       if (settled.stop !== null) return finish(settled.stop);
       step = await step.resolve(settled.results);
       continue;

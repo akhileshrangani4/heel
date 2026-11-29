@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { PauseTarget } from "../../src/gateway/pipeline/ports.ts";
 import { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
-import type { SandboxOutcome } from "../../src/runner/run.ts";
+import type { SandboxOutcome } from "../../src/runner/run-state.ts";
 import { approvals } from "../../src/store/schema/approvals.ts";
 import { cliPipeline, GH_TEST_TOKEN } from "../helpers/cli-pipeline.ts";
 

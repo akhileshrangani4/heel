@@ -16,13 +16,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { newPlaceholder } from "../../src/runner/credential-auth.ts";
 import {
   probeSandbox,
   runSandboxed,
   type SandboxSpec,
   startSandboxed,
 } from "../../src/runner/index.ts";
-import { type InterceptEvent, newPlaceholder } from "../../src/runner/intercept.ts";
+import type { InterceptEvent } from "../../src/runner/tunnel.ts";
 import { cliPipeline } from "../../test/helpers/cli-pipeline.ts";
 import { headerOf, httpsUpstream } from "../../test/helpers/https-upstream.ts";
 import { leakedForms } from "../../test/helpers/token-forms.ts";
