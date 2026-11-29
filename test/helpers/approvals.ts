@@ -1,16 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import type { ApprovalTtls } from "../../src/core/approvals.ts";
 import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
-import {
-  type Approver,
-  type DecideResult,
-  decideApproval,
-  SqliteApprovalStore,
-  type StandingChoice,
-} from "../../src/store/approvals.ts";
+import { type Approver, SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { type DecideResult, decideApproval } from "../../src/store/decide-approval.ts";
 import { newId } from "../../src/store/ids.ts";
 import { type PauseKey, pause, resume, SqlitePauseStore } from "../../src/store/pauses.ts";
-import { approvals, type UserRole, users } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
+import { type UserRole, users } from "../../src/store/schema/org.ts";
+import type { StandingChoice } from "../../src/store/standing.ts";
 import { type HarnessOptions, type PipelineHarness, pipelineHarness } from "./pipeline.ts";
 
 export const MINUTE = 60_000;

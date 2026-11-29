@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createAdminHandler } from "../../src/admin/handlers.ts";
-import { type ApprovalItem, type ProposalItem, withProposals } from "../../src/cli/tui.ts";
+import { type ApprovalItem, type ProposalItem, withProposals } from "../../src/cli/tui-state.ts";
 import { addAgent } from "../../src/gateway/agents.ts";
 import {
   type ChannelSender,
@@ -10,16 +10,17 @@ import {
 } from "../../src/notify/channels.ts";
 import { type Notice, noticeText } from "../../src/notify/message.ts";
 import { Notifier } from "../../src/notify/notifier.ts";
-import { findProposal, proposeRules, rejectProposal } from "../../src/proposals/rules.ts";
+import { rejectProposal } from "../../src/proposals/decide.ts";
+import { findProposal, proposeRules } from "../../src/proposals/rules.ts";
 import { findRequest, rejectRequest, requestConnection } from "../../src/requests/connection.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
 import { savePushSubscription, setUserEmail } from "../../src/store/notifications.ts";
 import {
-  agentRequests,
-  agents,
   type NotifyChannel,
   notificationDeliveries,
-} from "../../src/store/schema.ts";
+} from "../../src/store/schema/notifications.ts";
+import { agents } from "../../src/store/schema/org.ts";
+import { agentRequests } from "../../src/store/schema/proposals.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
 import { oneRule } from "../helpers/pipeline.ts";

@@ -12,13 +12,13 @@ import {
   type WatchedRule,
 } from "../../core/rules/evaluate.ts";
 import type { RuleFacts } from "../../core/rules/facts.ts";
+import { accountApproverIds } from "../../store/account-access.ts";
 import { appendAudit } from "../../store/audit.ts";
 import { readCountWindow } from "../../store/counts.ts";
 import type { HeelTx } from "../../store/db.ts";
 import { findAccount } from "../../store/directory.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
-import { accountApproverIds } from "../../store/sharing.ts";
 import { withDeadline } from "../../util/deadline.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { AdaptersNeeded, adapterVerdict, consultAdapters } from "./adapters.ts";

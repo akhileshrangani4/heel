@@ -1,7 +1,7 @@
 import { and, eq, or } from "drizzle-orm";
 import type { PauseScope } from "../core/call.ts";
 import type { HeelQuery, PauseStore, PauseTarget } from "../gateway/pipeline/ports.ts";
-import { pauses } from "./schema.ts";
+import { pauses } from "./schema/controls.ts";
 
 export type PauseRow = typeof pauses.$inferSelect;
 

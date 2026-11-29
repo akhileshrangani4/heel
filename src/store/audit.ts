@@ -2,7 +2,7 @@ import { and, asc, count, eq, gt, gte, lt, lte, max, min, type SQL, sql } from "
 import type { StoredAuditRow } from "../audit/jsonl.ts";
 import { type AuditEvent, type AuditRecord, toAuditRecord } from "../core/audit.ts";
 import type { HeelDb, HeelTx } from "./db.ts";
-import { auditLog, siemCursors } from "./schema.ts";
+import { auditLog, siemCursors } from "./schema/audit.ts";
 
 /**
  * The only write path into the audit log. Pass the decision's transaction so

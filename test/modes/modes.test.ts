@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { strictest } from "../../src/core/modes.ts";
 import { ORG_DEFAULT, setMode } from "../../src/store/modes.ts";
-import { modeChanges } from "../../src/store/schema.ts";
+import { modeChanges } from "../../src/store/schema/controls.ts";
 import { pipelineHarness } from "../helpers/pipeline.ts";
 
 /**

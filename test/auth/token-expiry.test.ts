@@ -13,7 +13,7 @@ import {
 } from "../../src/gateway/agents.ts";
 import { withExpiryNote } from "../../src/gateway/mcp/results.ts";
 import { refusalBody } from "../../src/gateway/require-agent.ts";
-import { agentTokens } from "../../src/store/schema.ts";
+import { agentTokens } from "../../src/store/schema/org.ts";
 import { testStore } from "../helpers/store.ts";
 
 /** Roadmap 1.6: agent tokens expire, by default after 90 days, with warnings first. */

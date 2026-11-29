@@ -13,7 +13,7 @@ import type { PauseStore } from "../gateway/pipeline/ports.ts";
 import type { Logger } from "../log.ts";
 import type { SqliteApprovalStore } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
-import { agents, users } from "../store/schema.ts";
+import { agents, users } from "../store/schema/org.ts";
 import type { OidcClient } from "../teams/oidc.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
 import type { Vault } from "../vault/vault.ts";

@@ -11,7 +11,8 @@ import { createLogger } from "../../src/log.ts";
 import { startHeel } from "../../src/serve.ts";
 import type { HeelDb } from "../../src/store/db.ts";
 import { newId } from "../../src/store/ids.ts";
-import { approvals, countEvents, pauses, standingApprovals } from "../../src/store/schema.ts";
+import { approvals, standingApprovals } from "../../src/store/schema/approvals.ts";
+import { countEvents, pauses } from "../../src/store/schema/controls.ts";
 import { encodeMasterKey, MASTER_KEY_ENV } from "../../src/vault/key.ts";
 import { reopen, type TestStore, testStore } from "../helpers/store.ts";
 
@@ -167,7 +168,8 @@ describe("store restart", () => {
     const script = `
       import { writeSync } from "node:fs";
       import { openStore } from ${JSON.stringify(pathToFileURL(join(SRC, "store", "db.ts")).href)};
-      import { approvals, countEvents, pauses } from ${JSON.stringify(pathToFileURL(join(SRC, "store", "schema.ts")).href)};
+      import { approvals } from ${JSON.stringify(pathToFileURL(join(SRC, "store", "schema", "approvals.ts")).href)};
+      import { countEvents, pauses } from ${JSON.stringify(pathToFileURL(join(SRC, "store", "schema", "controls.ts")).href)};
       const seed = JSON.parse(process.env.HEEL_TEST_SEED);
       const now = new Date(seed.now);
       const store = openStore(seed.path);

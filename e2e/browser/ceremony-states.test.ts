@@ -4,7 +4,8 @@ import { approvalRequest } from "../../src/web/ui/approval-request.ts";
 import { clientScript } from "../../src/web/ui/client.ts";
 import { toHtmlString } from "../../src/web/ui/html.ts";
 import { page as layout } from "../../src/web/ui/layout.ts";
-import { NOW, PENDING_REQUEST } from "../../src/web/ui/preview/fixtures.ts";
+import { PENDING_REQUEST } from "../../src/web/ui/preview/call-fixtures.ts";
+import { NOW } from "../../src/web/ui/preview/fixtures.ts";
 
 /**
  * A passkey button keeps its size while the passkey prompt is open: the

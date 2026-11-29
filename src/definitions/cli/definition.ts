@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { sep } from "node:path";
 import { z } from "zod";
-import type { Call, CliFields } from "../../core/call.ts";
+import type { Call } from "../../core/call.ts";
 import type { StateCheck } from "../../core/rules/compile.ts";
 import type {
   Definition,
@@ -10,12 +10,6 @@ import type {
   Normalized,
   PauseTarget,
 } from "../../gateway/pipeline/ports.ts";
-import { parseHostPort } from "../../runner/egress.ts";
-import {
-  type CredentialAuth,
-  newPlaceholder,
-  parseCredentialAuth,
-} from "../../runner/intercept.ts";
 import {
   type CredentialInjection,
   DEFAULT_LIMITS,
@@ -27,21 +21,13 @@ import type { SandboxProcess, SandboxRunOptions } from "../../runner/run.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { accountToken } from "../api-deps.ts";
-import { CredentialDeliveryRefused, deliveryRefusedMessage } from "../credential-delivery.ts";
-import { GitHubApi } from "../github/api.ts";
-import { isMergeAction, isWorkflowPath } from "../github/definition.ts";
+import { deliveryRefusedMessage } from "../credential-delivery.ts";
+import { isMergeAction } from "../github/writes.ts";
 import type { FetchFn } from "../sign-in.ts";
-import { NotFoundError } from "../tool-table.ts";
-import { GH_MERGE_BYPASS_FLAGS } from "./gh-actions.ts";
+import { credentialSpec } from "./credential-spec.ts";
+import { mergeChecksPass, pinMerge } from "./gh-merge.ts";
 import { normalizeCliArgv } from "./index.ts";
-import { NPM_ENV, NPMRC_FILE, npmUserConfig } from "./npm.ts";
-import {
-  type CliSettings,
-  cliCredentialDelivery,
-  cliSettings,
-  GH_EGRESS,
-  GH_UPLOAD_HOSTS,
-} from "./settings.ts";
+import { cliCredentialDelivery, cliSettings } from "./settings.ts";
 import type { CliRefusal } from "./types.ts";
 
 /** What an agent is told when heel run's directory isn't one of its workdirs. */
@@ -75,11 +61,9 @@ const WORKDIR_HINT =
  *   (`credential_delivery`), with the fix in the answer.
  * - Only the `/run` surface reaches it; an MCP call naming the account is
  *   refused.
- * - `gh pr merge` is pinned: heel reads the pull request's head
- *   commit and adds `--match-head-commit <sha>`, so GitHub refuses the merge
- *   if the head moves after the decision. `checks: passing` is read on that
- *   same commit, and fails when `--admin` or `--auto` would skip checks. A
- *   merge heel can't pin (no PR number or repo) is refused.
+ * - `gh pr merge` is pinned to the pull request's head commit (see
+ *   `gh-merge.ts`). A merge heel can't pin (no PR number or repo) is refused.
+ * - How the credential reaches each CLI is in `credential-spec.ts`.
  */
 
 export const CliArgsSchema = z.strictObject({
@@ -165,60 +149,6 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
   const sandbox = deps.sandbox;
   const credential = () => accountToken(deps, account);
 
-  /** `gh pr merge`, pinned to the pull request's current head. */
-  async function pinMerge(
-    normalized: ReturnType<typeof normalizeCliArgv>,
-    argv: readonly string[],
-    signal: AbortSignal,
-  ): Promise<
-    | {
-        ok: true;
-        cli: CliFields;
-        argv: string[];
-        targets: string[];
-        base: string;
-        persistence: boolean;
-      }
-    | { ok: false; reason: HardDenyReason }
-  > {
-    const { pull, repo } = normalized;
-    if (pull === undefined || repo === undefined || normalized.dashDash === true) {
-      return { ok: false, reason: "unsupported" };
-    }
-    let sha: string;
-    let base: string;
-    let persistence: boolean;
-    try {
-      const api = new GitHubApi(credential, deps.fetch);
-      const head = await api.pullHead(repo, pull.number, signal);
-      if (head.state !== "open" || head.merged) return { ok: false, reason: "unsupported" };
-      sha = head.sha;
-      base = head.base;
-      // Merging lands its files on the base branch: a workflow among them is persistence (I-70).
-      persistence = (await api.pullFiles(repo, pull.number, signal)).some(isWorkflowPath);
-    } catch (error) {
-      return {
-        ok: false,
-        reason: error instanceof NotFoundError ? "not_available" : "lookup_unavailable",
-      };
-    }
-    const given = normalized.cli.flags["match-head-commit"];
-    if (given !== undefined && given !== sha) return { ok: false, reason: "unsupported" };
-    const pinned = given === undefined ? [...argv, "--match-head-commit", sha] : [...argv];
-    return {
-      ok: true,
-      cli: {
-        ...normalized.cli,
-        flags: { ...normalized.cli.flags, "match-head-commit": sha },
-        argv: pinned,
-      },
-      argv: pinned,
-      targets: [`${repo}#${pull.number}`],
-      base,
-      persistence,
-    };
-  }
-
   /**
    * The agent's roots that are still what was configured. Roots are stored
    * resolved, so one whose path now resolves elsewhere (a parent renamed, a
@@ -267,7 +197,7 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
       let mergeBase: string | undefined;
       let mergePersistence = false;
       if (settings.command === "gh" && normalized.action === "github.merge") {
-        const pinned = await pinMerge(normalized, argv, ctx.signal);
+        const pinned = await pinMerge(normalized, argv, credential, deps.fetch, ctx.signal);
         if (!pinned.ok) return pinned;
         ({ cli, argv: runArgv, targets, base: mergeBase } = pinned);
         if (pinned.persistence) mergePersistence = true;
@@ -307,15 +237,7 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
       if (check !== "checks" || settings.command !== "gh" || !isMergeAction(call.action)) {
         return "fail";
       }
-      const flags = call.cli?.flags ?? {};
-      if (GH_MERGE_BYPASS_FLAGS.some((flag) => flags[flag] === true)) return "fail";
-      const sha = flags["match-head-commit"];
-      if (typeof sha !== "string" || call.repo === undefined) return "fail";
-      const number = Number(call.targets?.[0]?.split("#")[1]);
-      const api = new GitHubApi(credential, deps.fetch);
-      // The base branch decides which checks are required; the head stays the one pinned.
-      const { base } = await api.pullHead(call.repo, number, signal);
-      return (await api.checksPass(call.repo, sha, base, signal)) ? "pass" : "fail";
+      return mergeChecksPass(call, credential, deps.fetch, signal);
     },
 
     async execute(call, signal): Promise<CliResult> {
@@ -391,110 +313,10 @@ export function namesSandboxInternals(arg: string): boolean {
   return /(^|[=@:,]|\/)(\.\.\/)*\/?(proc|heel|dev\/fd|dev\/std(in|out|err))(\/|$)/.test(arg);
 }
 
-/** The base64 forms of a secret, so a command that encodes it is still scrubbed. */
-function encodings(secret: string): string[] {
-  const bytes = Buffer.from(secret, "utf8");
-  return [bytes.toString("base64"), bytes.toString("base64url"), bytes.toString("hex")];
-}
-
-/** `gh` sends `Authorization: token <GH_TOKEN>`; GitHub also takes `bearer`. */
-const GH_AUTH: CredentialAuth = { type: "authorization", schemes: ["token", "bearer"] };
-
-const GH_CREDENTIAL_HOSTS: ReadonlySet<string> = new Set([...GH_EGRESS, ...GH_UPLOAD_HOSTS]);
-
-/**
- * The account's egress entries heel's proxy adds gh's token on: those naming
- * one of a fixed list of GitHub's hosts on port 443, and nothing else, so an
- * operator who allows another host never sends it the token.
- */
-export function ghCredentialHosts(egress: readonly string[]): string[] {
-  const seen = new Set<string>();
-  const hosts: string[] = [];
-  for (const entry of egress) {
-    const target = parseHostPort(entry, 443);
-    if (target === undefined || target.port !== 443) continue;
-    if (!GH_CREDENTIAL_HOSTS.has(target.host) || seen.has(target.host)) continue;
-    seen.add(target.host);
-    hosts.push(entry);
-  }
-  return hosts;
-}
-
 function cliNetwork(
   egress: readonly string[],
   inject: CredentialInjection | undefined,
 ): SandboxNetwork {
   if (egress.length === 0) return { kind: "none" };
   return { kind: "egress", allow: egress, ...(inject === undefined ? {} : { inject }) };
-}
-
-/**
- * How the credential reaches each CLI. `credential` is its value now, for the
- * host-side output scrub; `current` reads it again for each request heel's
- * proxy injects it into. Throws `CredentialDeliveryRefused` for an account
- * whose delivery is refused; `normalize` refuses those calls first.
- */
-export function credentialSpec(
-  settings: CliSettings,
-  credential: string,
-  current: () => Promise<string>,
-  repo: string | undefined,
-  alias: string,
-): Pick<SandboxSpec, "env" | "secretEnv" | "files" | "secrets"> & {
-  inject?: CredentialInjection;
-} {
-  if (settings.command === "gh") {
-    // Only GitHub's own hosts get the token; any other --egress host gets the placeholder at most.
-    const hosts = ghCredentialHosts(settings.egress);
-    const placeholder = newPlaceholder();
-    return {
-      ...(hosts.length === 0
-        ? {}
-        : { inject: { hosts, auth: GH_AUTH, placeholder, credential: current } }),
-      env: {
-        // Inert: heel's proxy swaps it for the token, in the Authorization header only.
-        GH_TOKEN: placeholder,
-        // Never wait on a terminal, and no update check over the network.
-        GH_PROMPT_DISABLED: "1",
-        GH_NO_UPDATE_NOTIFIER: "1",
-        // git never reads the agent's checkout: its config and hooks could run code with GH_TOKEN set.
-        GIT_DIR: "/dev/null",
-        GIT_CONFIG_NOSYSTEM: "1",
-        GIT_CONFIG_GLOBAL: "/dev/null",
-        // The repo rules saw, not one gh would read from git remotes.
-        ...(repo === undefined ? {} : { GH_REPO: repo }),
-      },
-      // The sandbox never had it, but an upstream could still echo it back.
-      secrets: [credential, ...encodings(credential)],
-    };
-  }
-  const credentialEnv = settings.credentialEnv;
-  const delivery = cliCredentialDelivery(settings);
-  if (delivery === "proxy") {
-    const auth = parseCredentialAuth(settings.credentialAuth ?? "bearer");
-    if (auth === null) throw new Error(`bad credentialAuth ${settings.credentialAuth}`);
-    const placeholder = newPlaceholder();
-    const npm = settings.command === "npm";
-    return {
-      inject: { hosts: settings.credentialHosts, auth, placeholder, credential: current },
-      env: {
-        ...(credentialEnv === null ? {} : { [credentialEnv]: placeholder }),
-        // After the operator's variable, so heel's own settings always win.
-        ...(npm ? NPM_ENV : {}),
-      },
-      ...(npm
-        ? {
-            files: [
-              { name: NPMRC_FILE, content: npmUserConfig(settings.credentialHosts, placeholder) },
-            ],
-          }
-        : {}),
-      // The sandbox never had it, but an upstream could still echo it back.
-      secrets: [credential, ...encodings(credential)],
-    };
-  }
-  if (delivery !== "env" || credentialEnv === null) {
-    throw new CredentialDeliveryRefused(alias, "cli");
-  }
-  return { secretEnv: { [credentialEnv]: credential }, secrets: encodings(credential) };
 }

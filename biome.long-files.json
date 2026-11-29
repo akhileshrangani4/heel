@@ -1,81 +1,6 @@
 {
   "overrides": [
     {
-      "includes": ["src/admin/handlers.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 492
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/cli/approve-from.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 539
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/cli/main.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 1594
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/cli/rules.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 333
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/cli/tui.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 557
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/codemode/background.ts"],
       "linter": {
         "rules": {
@@ -83,7 +8,7 @@
             "noExcessiveLinesPerFile": {
               "level": "error",
               "options": {
-                "maxLines": 578
+                "maxLines": 574
               }
             }
           }
@@ -196,171 +121,6 @@
       }
     },
     {
-      "includes": ["src/definitions/calendar/google.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 321
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/cli/cobra.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 434
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/cli/definition.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 443
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/github/definition.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 493
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/gmail/client.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 384
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/gmail/send.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 444
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/http/definition.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 340
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/http/rest.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 365
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/linear/definition.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 378
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/outlook/client.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 423
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/definitions/outlook/send.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 411
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/gateway/agents.ts"],
       "linter": {
         "rules": {
@@ -451,36 +211,6 @@
       }
     },
     {
-      "includes": ["src/oauth/store.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 326
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/proposals/rules.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 552
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/runner/egress.ts"],
       "linter": {
         "rules": {
@@ -556,51 +286,6 @@
       }
     },
     {
-      "includes": ["src/store/approvals.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 512
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/store/schema.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 1020
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/store/sharing.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 317
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/vault/connect.ts"],
       "linter": {
         "rules": {
@@ -668,7 +353,7 @@
             "noExcessiveLinesPerFile": {
               "level": "error",
               "options": {
-                "maxLines": 345
+                "maxLines": 344
               }
             }
           }
@@ -706,21 +391,6 @@
       }
     },
     {
-      "includes": ["src/web/routes/proposals.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 302
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/web/routes/requests.ts"],
       "linter": {
         "rules": {
@@ -729,126 +399,6 @@
               "level": "error",
               "options": {
                 "maxLines": 304
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/ui/approval-request.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 750
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/ui/connections.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 368
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/ui/preview/fixtures.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 533
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/ui/preview/settings-stories.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 423
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/ui/preview/stories.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 1581
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/ui/requests.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 385
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/ui/rule-words.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 314
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/ui/summary.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 391
               }
             }
           }

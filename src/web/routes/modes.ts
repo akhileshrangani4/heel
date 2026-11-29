@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { isMode, type Mode } from "../../core/modes.ts";
 import { modeFor, ORG_DEFAULT, setMode, storedMode } from "../../store/modes.ts";
-import { users } from "../../store/schema.ts";
+import { users } from "../../store/schema/org.ts";
 import {
   formField,
   type HumanPlaneDeps,

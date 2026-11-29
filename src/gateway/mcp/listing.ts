@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/server";
+import { accountsUsableBy } from "../../store/account-access.ts";
 import type { AccountRecord } from "../../store/directory.ts";
-import { accountsUsableBy } from "../../store/sharing.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { isBuiltInProvider } from "../../vault/connect.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";

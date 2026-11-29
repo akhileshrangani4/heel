@@ -1,3 +1,5 @@
+import { adminCall } from "../admin/client.ts";
+import type { AdminMethod, AdminRequestOf, AdminResults } from "../admin/protocol.ts";
 import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/schema.ts";
 import { YamlValidationError } from "../config/yaml.ts";
@@ -123,4 +125,43 @@ export function formatTable(
 export function shortTime(iso: string | null | undefined): string {
   if (iso === null || iso === undefined) return "";
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+}
+
+/** Sends one admin request; a refusal becomes a RefusedError carrying heel's message. */
+export async function admin<M extends AdminMethod>(
+  config: HeelConfig,
+  request: AdminRequestOf<M>,
+): Promise<AdminResults[M]> {
+  const response = await adminCall(config.adminSocketPath, request);
+  if (!response.ok) throw new RefusedError(`${response.error.message} (${response.error.code})`);
+  return response.result;
+}
+
+/** A list command's output: the admin result as JSON with --json, else a table of its rows. */
+export function printList<T>(
+  io: CliIo,
+  json: boolean | undefined,
+  listed: readonly T[],
+  table: { headers: string[]; row: (item: T) => string[]; empty: string },
+): number {
+  io.stdout.write(
+    json === true
+      ? `${JSON.stringify(listed, null, 2)}\n`
+      : formatTable(table.headers, listed.map(table.row), table.empty),
+  );
+  return EXIT.ok;
+}
+
+export async function readAll(stdin: AsyncIterable<string | Buffer>): Promise<string> {
+  let text = "";
+  for await (const chunk of stdin)
+    text += typeof chunk === "string" ? chunk : chunk.toString("utf8");
+  return text;
+}
+
+/** `--credential-delivery env|proxy`, or null when it wasn't given. */
+export function deliveryFlag(value: string | undefined): "env" | "proxy" | null {
+  if (value === undefined) return null;
+  if (value === "env" || value === "proxy") return value;
+  throw new UsageError("--credential-delivery is env or proxy");
 }

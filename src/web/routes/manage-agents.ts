@@ -11,7 +11,7 @@ import {
   setWorkRoots,
   workRootsByName,
 } from "../../gateway/agents.ts";
-import { agents } from "../../store/schema.ts";
+import { agents } from "../../store/schema/org.ts";
 import {
   formField,
   type HumanPlaneDeps,

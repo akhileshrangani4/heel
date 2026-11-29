@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { HeelDb } from "./db.ts";
-import { foldPreferences } from "./schema.ts";
+import { foldPreferences } from "./schema/approvals.ts";
 
 /**
  * Remembered folds on the approval page: per person and kind of request,

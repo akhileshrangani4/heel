@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { type Mode, strictest } from "../core/modes.ts";
 import type { HeelDb, HeelTx } from "./db.ts";
-import { modeChanges, modes } from "./schema.ts";
+import { modeChanges, modes } from "./schema/controls.ts";
 
 /**
  * Rollout modes in SQLite. The org default is the row with an empty

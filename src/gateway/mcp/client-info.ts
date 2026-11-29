@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { HeelDb } from "../../store/db.ts";
-import { agentTokens } from "../../store/schema.ts";
+import { agentTokens } from "../../store/schema/org.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 
 /**

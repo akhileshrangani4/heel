@@ -5,7 +5,7 @@ import type { StateCheck } from "../../core/rules/compile.ts";
 import type { StandingApprovals } from "../../core/rules/evaluate.ts";
 import type { HeelDb, HeelTx } from "../../store/db.ts";
 import type { AccountRecord } from "../../store/directory.ts";
-import type { ApprovalOrigin } from "../../store/schema.ts";
+import type { ApprovalOrigin } from "../../store/schema/approvals.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 
 /**

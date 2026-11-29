@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { mapLimit } from "../mail/map-limit.ts";
-import type { GmailLabel, GmailMessage } from "./client.ts";
 import {
   type MessageDetail,
   type MessageSummary,
   messageDetail,
   messageSummary,
 } from "./messages.ts";
+import type { GmailLabel, GmailMessage } from "./schemas.ts";
 import { GmailId, type GmailTool, gmailTool } from "./tool.ts";
 
 /**

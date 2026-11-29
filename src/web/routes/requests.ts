@@ -19,7 +19,7 @@ import {
 import { coverage } from "../../requests/coverage.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
-import { accounts, agents } from "../../store/schema.ts";
+import { accounts, agents } from "../../store/schema/org.ts";
 import { ConnectError, connectAccount } from "../../vault/connect.ts";
 import {
   type HumanPlaneDeps,

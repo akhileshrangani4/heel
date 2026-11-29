@@ -18,7 +18,7 @@ import {
 } from "../../src/gateway/agents.ts";
 import { type AgentPlaneEnv, refusalBody, requireAgent } from "../../src/gateway/require-agent.ts";
 import { createLogger } from "../../src/log.ts";
-import { agentTokens, users } from "../../src/store/schema.ts";
+import { agentTokens, users } from "../../src/store/schema/org.ts";
 import { type TestStore, testStore } from "../helpers/store.ts";
 
 const NOW = new Date("2026-11-13T12:00:00Z");

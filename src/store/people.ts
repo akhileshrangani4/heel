@@ -2,7 +2,7 @@ import { count, eq } from "drizzle-orm";
 import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
-import { passkeys, users } from "./schema.ts";
+import { passkeys, users } from "./schema/org.ts";
 
 /**
  * The people on one heel. With a sign-in provider, people

@@ -1,6 +1,6 @@
 import { type Browser, chromium, type Page } from "@playwright/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { allowLabel, STANDING_DURATIONS } from "../../src/web/ui/approval-request.ts";
+import { allowLabel, STANDING_DURATIONS } from "../../src/web/ui/approval-decide.ts";
 import { CEREMONY_SCRIPT } from "../../src/web/ui/ceremony.ts";
 import { toHtmlString } from "../../src/web/ui/html.ts";
 import { findStory, renderStory } from "../../src/web/ui/preview/stories.ts";

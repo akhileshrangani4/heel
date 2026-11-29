@@ -4,7 +4,8 @@ import {
   GoogleCalendarClient,
 } from "../../src/definitions/calendar/google-client.ts";
 import { GmailClient, GmailError } from "../../src/definitions/gmail/client.ts";
-import { OutlookClient, OutlookError } from "../../src/definitions/outlook/client.ts";
+import { OutlookClient } from "../../src/definitions/outlook/client.ts";
+import { OutlookError } from "../../src/definitions/outlook/graph.ts";
 import type { FetchFn } from "../../src/definitions/sign-in.ts";
 import { NotFoundError } from "../../src/definitions/tool-table.ts";
 import { UpstreamError } from "../../src/gateway/pipeline/ports.ts";
