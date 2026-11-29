@@ -3,7 +3,7 @@ import type { CompiledRule } from "../core/rules/compile.ts";
 import { type RuleSet, rulesFor } from "../core/rules/evaluate.ts";
 import { type RuleFacts, resolveField } from "../core/rules/facts.ts";
 import { evalCondition } from "../core/rules/match.ts";
-import type { ConnectionRequestDetails } from "../store/schema.ts";
+import type { ConnectionRequestDetails } from "../store/schema/proposals.ts";
 import { mcpProvider } from "../vault/connect.ts";
 import type { ServiceAction } from "./actions.ts";
 

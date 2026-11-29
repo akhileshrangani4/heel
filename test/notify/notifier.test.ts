@@ -12,7 +12,7 @@ import {
   savePushSubscription,
   setUserEmail,
 } from "../../src/store/notifications.ts";
-import type { NotifyChannel } from "../../src/store/schema.ts";
+import type { NotifyChannel } from "../../src/store/schema/notifications.ts";
 import { type ApprovalHarness, approvalHarness, pendingId, SEND } from "../helpers/approvals.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { oneRule } from "../helpers/pipeline.ts";

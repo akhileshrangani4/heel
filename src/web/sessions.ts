@@ -1,7 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import type { HeelDb } from "../store/db.ts";
-import { type SessionMethod, sessions, type UserRole, users } from "../store/schema.ts";
+import { type UserRole, users } from "../store/schema/org.ts";
+import { type SessionMethod, sessions } from "../store/schema/sign-in.ts";
 
 /** Sessions last at most 12 h. */
 export const SESSION_TTL_MS = 12 * 60 * 60_000;

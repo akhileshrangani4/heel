@@ -1,5 +1,5 @@
 import type { RoleGroups } from "../config/schema.ts";
-import type { UserRole } from "../store/schema.ts";
+import type { UserRole } from "../store/schema/org.ts";
 
 /**
  * Group-to-role mapping. Pure, so sign-in can

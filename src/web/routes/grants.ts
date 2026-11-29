@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { isStandingDuration, STANDING_DURATIONS } from "../../core/approvals.ts";
 import { compileGrant, GrantError } from "../../grants/compile.ts";
 import { createGrant, listGrants, revokeGrant } from "../../store/grants.ts";
-import { agents, users } from "../../store/schema.ts";
+import { agents, users } from "../../store/schema/org.ts";
 import {
   formField,
   type HumanPlaneDeps,

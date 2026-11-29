@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { sessions, users } from "../../src/store/schema.ts";
+import { users } from "../../src/store/schema/org.ts";
+import { sessions } from "../../src/store/schema/sign-in.ts";
 import {
   csrfMatches,
   endSession,

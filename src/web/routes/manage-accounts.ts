@@ -7,7 +7,7 @@ import {
   publicHostProblem,
   REQUESTABLE_SERVICES,
 } from "../../requests/connection.ts";
-import { accounts, users } from "../../store/schema.ts";
+import { accounts, users } from "../../store/schema/org.ts";
 import {
   type Principal,
   SharingError,

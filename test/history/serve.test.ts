@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openStore } from "../../src/store/db.ts";
-import { ruleChanges, ruleFileSnapshots } from "../../src/store/schema.ts";
+import { ruleChanges, ruleFileSnapshots } from "../../src/store/schema/rules.ts";
 import { MASTER_KEY_ENV } from "../../src/vault/key.ts";
 import { boot, configIn, newKey } from "../helpers/serve.ts";
 import { tempDir } from "../helpers/store.ts";

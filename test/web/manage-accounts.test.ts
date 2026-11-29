@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accounts, credentials } from "../../src/store/schema.ts";
+import { accounts, credentials } from "../../src/store/schema/org.ts";
 import { type Browser, type HumanPlaneHarness, humanPlaneHarness } from "../helpers/human-plane.ts";
 
 /**

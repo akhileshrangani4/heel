@@ -36,7 +36,9 @@ import {
 import type { AdminAlert } from "../../src/notify/admin-alerts.ts";
 import { newId } from "../../src/store/ids.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
-import { accounts, agents, auditLog, countEvents } from "../../src/store/schema.ts";
+import { auditLog } from "../../src/store/schema/audit.ts";
+import { countEvents } from "../../src/store/schema/controls.ts";
+import { accounts, agents } from "../../src/store/schema/org.ts";
 import { captureLogger } from "./log.ts";
 import { addAccount, type TestStore, testStore } from "./store.ts";
 

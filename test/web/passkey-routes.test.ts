@@ -6,7 +6,7 @@ import { textHash } from "../../src/proposals/edit.ts";
 import { proposeRules } from "../../src/proposals/rules.ts";
 import { requestConnection } from "../../src/requests/connection.ts";
 import { ORG_DEFAULT } from "../../src/store/modes.ts";
-import { passkeys } from "../../src/store/schema.ts";
+import { passkeys } from "../../src/store/schema/org.ts";
 import { Passkeys, relyingPartyFor } from "../../src/web/passkeys.ts";
 import {
   AGENT_URL,

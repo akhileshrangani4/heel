@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rulesPaths } from "../../src/config/rules.ts";
-import { learningDismissals, ruleProposals } from "../../src/store/schema.ts";
+import { ruleProposals } from "../../src/store/schema/proposals.ts";
+import { learningDismissals } from "../../src/store/schema/rules.ts";
 import { pendingId, SEND } from "../helpers/approvals.ts";
 import type { SoftAuthenticator } from "../helpers/authenticator.ts";
 import {

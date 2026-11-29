@@ -5,13 +5,9 @@ import { type SandboxSlots, UNLIMITED_SLOT } from "../gateway/sandbox-slots.ts";
 import type { Logger } from "../log.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import {
-  agents,
-  agentTokens,
-  approvals,
-  type BackgroundScriptStatus,
-  backgroundScripts,
-} from "../store/schema.ts";
+import { approvals } from "../store/schema/approvals.ts";
+import { agents, agentTokens } from "../store/schema/org.ts";
+import { type BackgroundScriptStatus, backgroundScripts } from "../store/schema/scripts.ts";
 import { modulesHash, openParked, releaseParked, type Sealer, stopParked } from "./parking.ts";
 import { type CallRecord, runScript, type ScriptResult } from "./run.ts";
 import type { StubModule } from "./stubs.ts";

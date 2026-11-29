@@ -1,5 +1,5 @@
 import type { RuleRef } from "../../core/call.ts";
-import type { StandingScope } from "../../store/schema.ts";
+import type { StandingScope } from "../../store/schema/approvals.ts";
 import { formatRelative, formatRule } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import {
