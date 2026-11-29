@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { StandingChoice } from "../../src/store/approvals.ts";
-import { listStanding, revokeStanding } from "../../src/store/approvals.ts";
+import type { StandingChoice } from "../../src/store/standing.ts";
+import { listStanding, revokeStanding } from "../../src/store/standing.ts";
 import {
   type ApprovalHarness,
   approvalHarness,

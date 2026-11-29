@@ -1,21 +1,6 @@
 {
   "overrides": [
     {
-      "includes": ["src/admin/handlers.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 492
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/cli/approve-from.ts"],
       "linter": {
         "rules": {
@@ -83,7 +68,7 @@
             "noExcessiveLinesPerFile": {
               "level": "error",
               "options": {
-                "maxLines": 578
+                "maxLines": 574
               }
             }
           }
@@ -451,36 +436,6 @@
       }
     },
     {
-      "includes": ["src/oauth/store.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 326
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/proposals/rules.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 552
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/runner/egress.ts"],
       "linter": {
         "rules": {
@@ -556,51 +511,6 @@
       }
     },
     {
-      "includes": ["src/store/approvals.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 512
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/store/schema.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 1020
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/store/sharing.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 317
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/vault/connect.ts"],
       "linter": {
         "rules": {
@@ -668,7 +578,7 @@
             "noExcessiveLinesPerFile": {
               "level": "error",
               "options": {
-                "maxLines": 345
+                "maxLines": 344
               }
             }
           }
@@ -699,21 +609,6 @@
               "level": "error",
               "options": {
                 "maxLines": 411
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/web/routes/proposals.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 302
               }
             }
           }

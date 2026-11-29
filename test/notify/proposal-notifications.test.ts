@@ -10,7 +10,8 @@ import {
 } from "../../src/notify/channels.ts";
 import { type Notice, noticeText } from "../../src/notify/message.ts";
 import { Notifier } from "../../src/notify/notifier.ts";
-import { findProposal, proposeRules, rejectProposal } from "../../src/proposals/rules.ts";
+import { rejectProposal } from "../../src/proposals/decide.ts";
+import { findProposal, proposeRules } from "../../src/proposals/rules.ts";
 import { findRequest, rejectRequest, requestConnection } from "../../src/requests/connection.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
 import { savePushSubscription, setUserEmail } from "../../src/store/notifications.ts";

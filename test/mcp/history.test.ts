@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { addAgent } from "../../src/gateway/agents.ts";
-import { decideApproval, SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { decideApproval } from "../../src/store/decide-approval.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
 import { approvals } from "../../src/store/schema/approvals.ts";
 import { ruleProposals } from "../../src/store/schema/proposals.ts";

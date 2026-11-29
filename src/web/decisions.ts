@@ -1,7 +1,7 @@
 import { type DecisionIntent, isStandingDuration } from "../core/approvals.ts";
 import { PAUSE_SCOPES, type PauseScope } from "../core/call.ts";
-import type { StandingChoice } from "../store/approvals.ts";
 import { STANDING_SCOPES } from "../store/schema/approvals.ts";
+import type { StandingChoice } from "../store/standing.ts";
 import type { ChallengeBinding } from "./challenges.ts";
 
 /**

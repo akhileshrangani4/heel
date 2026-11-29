@@ -6,7 +6,13 @@ import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { definitionRegistry } from "../../src/definitions/registry.ts";
 import { addAgent } from "../../src/gateway/agents.ts";
 import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
-import { approverIds, decideApproval, SqliteApprovalStore } from "../../src/store/approvals.ts";
+import {
+  accountApproverIds,
+  accountsUsableBy,
+  mayUseAccount,
+} from "../../src/store/account-access.ts";
+import { approverIds, SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { decideApproval } from "../../src/store/decide-approval.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { createGrant } from "../../src/store/grants.ts";
 import { newId } from "../../src/store/ids.ts";
@@ -17,9 +23,6 @@ import { approvals } from "../../src/store/schema/approvals.ts";
 import { notificationDeliveries } from "../../src/store/schema/notifications.ts";
 import { users } from "../../src/store/schema/org.ts";
 import {
-  accountApproverIds,
-  accountsUsableBy,
-  mayUseAccount,
   SharingError,
   setApprovers,
   shareAccount,

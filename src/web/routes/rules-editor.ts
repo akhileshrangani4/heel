@@ -11,7 +11,7 @@ import {
   textHash,
   viewRules,
 } from "../../proposals/edit.ts";
-import { ownerRulesFile } from "../../proposals/rules.ts";
+import { ownerRulesFile } from "../../proposals/preview.ts";
 import { noticeRuleFiles, recordWebChange } from "../../store/rule-changes.ts";
 import { users } from "../../store/schema/org.ts";
 import { hasErrnoCode } from "../../util/errno.ts";
