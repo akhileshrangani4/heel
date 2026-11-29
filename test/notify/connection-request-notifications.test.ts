@@ -33,7 +33,7 @@ describe("connection request notifications", () => {
       { service: "gmail", alias: "inbox-new", why: "so I can triage your mail" },
       NOW,
     );
-    if (!asked.ok) throw new Error(asked.problem);
+    if (!asked.ok) throw new Error(asked.message);
     const email = fakeSender("email");
     const notifier = notifierWith([email.sender]);
     notifier.agentRequested(asked.requestId);
@@ -60,7 +60,7 @@ describe("connection request notifications", () => {
       { service: "outlook", alias: "outlook-new" },
       NOW,
     );
-    if (!second.ok) throw new Error(second.problem);
+    if (!second.ok) throw new Error(second.message);
     const row = findRequest(t.db, t.orgId, second.requestId);
     if (row === null) throw new Error("stored");
     rejectRequest(t.db, row, t.ownerId, NOW);
@@ -87,7 +87,7 @@ describe("one connection request, one notification", () => {
       { service: "linear", alias: "notify-test", why: "Notification test only." },
       NOW,
     );
-    if (!asked.ok) throw new Error(asked.problem);
+    if (!asked.ok) throw new Error(asked.message);
     const push = fakeSender("web_push");
     const email = fakeSender("email");
     const slack = fakeSender("slack");
@@ -128,7 +128,7 @@ describe("one connection request, one notification", () => {
     const who = { orgId: t.orgId, ownerId: t.ownerId, agentId };
     const ask = (alias: string) => {
       const asked = requestConnection(t.db, who, { service: "linear", alias }, NOW);
-      if (!asked.ok) throw new Error(asked.problem);
+      if (!asked.ok) throw new Error(asked.message);
       notifier.agentRequested(asked.requestId);
       return asked.requestId;
     };

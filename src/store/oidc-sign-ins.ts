@@ -1,4 +1,5 @@
 import { and, count, eq, gt, isNull, lt } from "drizzle-orm";
+import type { Failure } from "../util/result.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
 import { type UserRole, users } from "./schema/org.ts";
@@ -13,22 +14,24 @@ import { oidcSignIns, sessions } from "./schema/sign-in.ts";
 /** Sign-ins in progress at once, so unauthenticated requests can't grow the table without bound. */
 export const MAX_PENDING = 1_000;
 
-export class TooManySignIns extends Error {
-  override readonly name = "TooManySignIns";
-}
-
 export type PendingSignInRow = typeof oidcSignIns.$inferSelect;
 
 /**
  * Stores a pending sign-in under `row.id`, the hash of the cookie that binds
- * it to one browser, after removing expired ones. Throws TooManySignIns when
- * MAX_PENDING are already in progress, and stores nothing.
+ * it to one browser, after removing expired ones. Refused, storing nothing,
+ * when MAX_PENDING are already in progress.
  */
-export function savePendingSignIn(db: HeelDb, row: PendingSignInRow, now: Date): void {
-  db.transaction((tx) => {
+export function savePendingSignIn(
+  db: HeelDb,
+  row: PendingSignInRow,
+  now: Date,
+): { ok: true } | Failure<"too_many_sign_ins"> {
+  return db.transaction((tx): { ok: true } | Failure<"too_many_sign_ins"> => {
     tx.delete(oidcSignIns).where(lt(oidcSignIns.expiresAt, now)).run();
     const live = tx.select({ n: count() }).from(oidcSignIns).get()?.n ?? 0;
-    if (live >= MAX_PENDING) throw new TooManySignIns("too many sign-ins in progress");
+    if (live >= MAX_PENDING) {
+      return { ok: false, code: "too_many_sign_ins", message: "too many sign-ins in progress" };
+    }
     tx.insert(oidcSignIns)
       .values({
         id: row.id,
@@ -39,6 +42,7 @@ export function savePendingSignIn(db: HeelDb, row: PendingSignInRow, now: Date):
         expiresAt: row.expiresAt,
       })
       .run();
+    return { ok: true };
   });
 }
 
@@ -95,6 +99,8 @@ function emailIfMissing(stored: string | null, fromIdp: string | null): { email?
   return { email: fromIdp };
 }
 
+type SignedInUser = { ok: true; userId: string } | Failure<"disabled" | "name_unavailable">;
+
 /**
  * The user for a signed-in identity, with its role and groups read again,
  * or created on first sign-in. Refused when that user is disabled, or when a
@@ -105,16 +111,18 @@ export function signInUser(
   orgId: string,
   identity: SignedInIdentity,
   now: Date,
-): { ok: true; userId: string } | { ok: false; reason: "disabled" | "name_unavailable" } {
+): SignedInUser {
   const { subject, role } = identity;
-  return db.transaction((tx) => {
+  return db.transaction((tx): SignedInUser => {
     const existing = tx
       .select({ id: users.id, disabledAt: users.disabledAt, email: users.email })
       .from(users)
       .where(and(eq(users.orgId, orgId), eq(users.oidcSubject, subject)))
       .get();
     if (existing !== undefined) {
-      if (existing.disabledAt !== null) return { ok: false as const, reason: "disabled" as const };
+      if (existing.disabledAt !== null) {
+        return { ok: false, code: "disabled", message: "this person is disabled on heel" };
+      }
       tx.update(users)
         .set({
           role,
@@ -124,17 +132,26 @@ export function signInUser(
         })
         .where(eq(users.id, existing.id))
         .run();
-      return { ok: true as const, userId: existing.id };
+      return { ok: true, userId: existing.id };
     }
     const name = identity.name;
-    if (name === null) return { ok: false as const, reason: "name_unavailable" as const };
+    if (name === null) {
+      const message = "the sign-in provider gave no name heel can use";
+      return { ok: false, code: "name_unavailable", message };
+    }
     const taken = tx
       .select({ name: users.name })
       .from(users)
       .where(eq(users.orgId, orgId))
       .all()
       .some((u) => u.name.toLowerCase() === name);
-    if (taken) return { ok: false as const, reason: "name_unavailable" as const };
+    if (taken) {
+      return {
+        ok: false,
+        code: "name_unavailable",
+        message: `someone here is already named ${name}`,
+      };
+    }
     const id = newId("user");
     tx.insert(users)
       .values({
@@ -149,6 +166,6 @@ export function signInUser(
         createdAt: now,
       })
       .run();
-    return { ok: true as const, userId: id };
+    return { ok: true, userId: id };
   });
 }

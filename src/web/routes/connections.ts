@@ -8,7 +8,7 @@ import { needsKey } from "../../requests/connection.ts";
 import { lastUsedByAccount } from "../../store/activity.ts";
 import { accountsOwnedBy } from "../../store/directory.ts";
 import { activePeople } from "../../store/people.ts";
-import { sharingOf } from "../../store/sharing.ts";
+import { sharingById } from "../../store/sharing.ts";
 import { accountNotes } from "../account-notes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { renderPage, requireSession, type SignedInEnv, viewerOf } from "../http.ts";
@@ -80,7 +80,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         providers.has(account.provider) || (oauth !== null && isOAuthUpstream(account.settings)),
       // From the config, not `providers`: that's also empty when the vault is closed.
       holdsKey: needsKey(account.provider),
-      sharing: sharingOf(deps.db, session.orgId, account.alias),
+      sharing: sharingById(deps.db, session.orgId, account.id),
       setup: missingSignInSetup(account.provider, {
         google: deps.providerClients.google !== null || builtIn != null,
         microsoft: deps.providerClients.microsoft !== null,

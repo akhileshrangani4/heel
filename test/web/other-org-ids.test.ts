@@ -27,7 +27,7 @@ function requestFrom(h: ReturnType<typeof humanPlaneHarness>, agentId: string): 
     { service: "gmail", alias: "inbox-new", why: "so I can triage your mail" },
     h.clock.now,
   );
-  if (!asked.ok) throw new Error(asked.problem);
+  if (!asked.ok) throw new Error(asked.message);
   return asked.requestId;
 }
 

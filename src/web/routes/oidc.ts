@@ -1,7 +1,6 @@
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { OIDC_CALLBACK_PATH } from "../../config/integrations.ts";
-import { TooManySignIns } from "../../store/oidc-sign-ins.ts";
 import { OidcError, type OidcIdentity, type SignInStart } from "../../teams/oidc.ts";
 import { savePending, takePending, userForIdentity } from "../../teams/sign-in.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -95,19 +94,14 @@ export function oidcRoutes(deps: HumanPlaneDeps): Hono {
       deps.log.warn({ err: error }, "OIDC sign-in couldn't start");
       return failed(c, "unavailable");
     }
-    let cookie: string;
-    try {
-      cookie = savePending(
-        deps.db,
-        start.pending,
-        safeNext(c.req.query("next"), deps.publicUrl),
-        now,
-      );
-    } catch (error) {
-      if (error instanceof TooManySignIns) return failed(c, "busy");
-      throw error;
-    }
-    setCookie(c, BINDING_COOKIE, cookie, {
+    const saved = savePending(
+      deps.db,
+      start.pending,
+      safeNext(c.req.query("next"), deps.publicUrl),
+      now,
+    );
+    if (!saved.ok) return failed(c, "busy");
+    setCookie(c, BINDING_COOKIE, saved.cookie, {
       path: "/",
       httpOnly: true,
       secure,

@@ -77,12 +77,18 @@ class DecisionPipeline implements Pipeline {
   #grantRule(row: GrantRow): CompiledRule | null {
     let rule = this.#grantRules.get(row.id);
     if (rule === undefined) {
+      // Validated when signed; one that no longer compiles allows nothing.
+      rule = null;
       try {
-        rule = compileGrant(row.match, { id: row.id }).rule;
+        const compiled = compileGrant(row.match, { id: row.id });
+        if (compiled.ok) rule = compiled.rule;
+        else
+          this.#deps.log.error(
+            { grant: row.id, code: compiled.code, problem: compiled.message },
+            "grant didn't compile",
+          );
       } catch (error) {
-        // Validated when signed; one that no longer compiles allows nothing.
         this.#deps.log.error({ grant: row.id, error: errorShape(error) }, "grant didn't compile");
-        rule = null;
       }
       this.#grantRules.set(row.id, rule);
     }

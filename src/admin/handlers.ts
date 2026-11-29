@@ -1,7 +1,6 @@
 import { AgentError, type AgentErrorCode } from "../store/agents.ts";
 import { countPushDevices } from "../store/notifications.ts";
 import { countPasskeys } from "../store/people.ts";
-import { SharingError } from "../store/sharing.ts";
 import { ConnectError, type ConnectErrorCode } from "../vault/connect-error.ts";
 import { accountMethods } from "./account-methods.ts";
 import { agentMethods } from "./agent-methods.ts";
@@ -25,12 +24,6 @@ const CONNECT_ERROR_CODES: Record<ConnectErrorCode, AdminErrorCode> = {
   alias_taken: "conflict",
   not_found: "not_found",
   vault_unavailable: "vault_unavailable",
-};
-
-const SHARING_ERROR_CODES: Record<SharingError["code"], AdminErrorCode> = {
-  unknown_account: "not_found",
-  unknown_user: "not_found",
-  invalid: "invalid",
 };
 
 function vaultState(deps: AdminDeps): "open" | "unavailable" {
@@ -83,9 +76,6 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
       }
       if (error instanceof ConnectError) {
         return adminError(CONNECT_ERROR_CODES[error.code], error.message);
-      }
-      if (error instanceof SharingError) {
-        return adminError(SHARING_ERROR_CODES[error.code], error.message);
       }
       throw error;
     }

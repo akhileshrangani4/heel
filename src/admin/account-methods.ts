@@ -1,9 +1,18 @@
 import { missingSignInSetup, signInSetupFor } from "../definitions/sign-in-setup.ts";
-import { setApprovers, shareAccount, sharingOf, unshareAccount } from "../store/sharing.ts";
+import type { HeelDb } from "../store/db.ts";
+import {
+  type SharingChanged,
+  type SharingRefusal,
+  setApprovers,
+  shareAccount,
+  sharingOf,
+  unshareAccount,
+} from "../store/sharing.ts";
 import { configureAccount } from "../vault/configure.ts";
 import { connectAccount, listAccounts } from "../vault/connect.ts";
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
-import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";
+import { type AdminDeps, type AdminMethodHandlers, Refused, resolveOwner } from "./deps.ts";
+import type { AdminErrorCode } from "./protocol.ts";
 
 /**
  * Gmail, Calendar and Outlook sign in from the Connections page, which needs
@@ -16,6 +25,24 @@ function signInState(deps: AdminDeps, provider: string): "ready" | "needs_setup"
   }
   if (missingSignInSetup(provider, deps.signIns) === null) return "ready";
   return "needs_setup";
+}
+
+const SHARING_REFUSALS: Record<SharingRefusal, AdminErrorCode> = {
+  unknown_account: "not_found",
+  unknown_user: "not_found",
+  invalid: "invalid",
+};
+
+/** A sharing change the store refused, as the admin error it answers with. */
+function changed(result: SharingChanged): void {
+  if (!result.ok) throw new Refused(SHARING_REFUSALS[result.code], result.message);
+}
+
+/** An account's sharing, by its alias; refused when there is no such account. */
+function sharingNamed(db: HeelDb, orgId: string, alias: string) {
+  const found = sharingOf(db, orgId, alias);
+  if (!found.ok) throw new Refused("not_found", found.message);
+  return found.sharing;
 }
 
 /** `heel connect` and `heel account`. */
@@ -68,19 +95,19 @@ export function accountMethods(deps: AdminDeps, now: Date) {
     },
     "account.share": (request) => {
       const { alias, kind, name } = request.params;
-      shareAccount(db, orgId, alias, { kind, name }, now);
-      return sharingOf(db, orgId, alias);
+      changed(shareAccount(db, orgId, alias, { kind, name }, now));
+      return sharingNamed(db, orgId, alias);
     },
     "account.unshare": (request) => {
       const { alias, kind, name } = request.params;
-      unshareAccount(db, orgId, alias, { kind, name });
-      return sharingOf(db, orgId, alias);
+      changed(unshareAccount(db, orgId, alias, { kind, name }));
+      return sharingNamed(db, orgId, alias);
     },
     "account.approvers": (request) => {
       const { alias, repo, approvers } = request.params;
-      setApprovers(db, orgId, alias, repo, approvers, now);
-      return sharingOf(db, orgId, alias);
+      changed(setApprovers(db, orgId, alias, repo, approvers, now));
+      return sharingNamed(db, orgId, alias);
     },
-    "account.sharing": (request) => sharingOf(db, orgId, request.params.alias),
+    "account.sharing": (request) => sharingNamed(db, orgId, request.params.alias),
   } satisfies Partial<AdminMethodHandlers>;
 }
