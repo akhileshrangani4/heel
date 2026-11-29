@@ -1,7 +1,10 @@
 'use client';
 
-import { Bot, Check, Fingerprint, Mail, ShieldX, Smartphone } from 'lucide-react';
+import { Bot, Check, Mail, ShieldX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Phone } from '@/components/flow-phone';
+import { INTENT, reached, SCENARIOS, type Step, type Verdict } from '@/components/flow-scenarios';
+import { Wire } from '@/components/flow-wire';
 
 /**
  * How a call moves through heel, as a small animation for the home page:
@@ -10,84 +13,6 @@ import { useEffect, useRef, useState } from 'react';
  * sketch of the flow. Three scenarios cycle, and the tabs pick one.
  * Respects reduced motion: the final frame of the chosen scenario, no timer.
  */
-
-type Verdict = 'allow' | 'deny' | 'ask';
-type Step = 'call' | 'travel' | 'check' | 'phone' | 'passkey' | 'run' | 'bounce' | 'done';
-
-interface Scenario {
-  verdict: Verdict;
-  tab: string;
-  /** What the agent asks, as heel names it. */
-  call: string;
-  detail: string;
-  /** How the call sits with what you asked for. */
-  fits: string;
-  /** The rule that decides, in words. */
-  rule: string;
-  /** What the account shows once it ran. */
-  result: string;
-  steps: [Step, number][];
-}
-
-/** What you asked the agent to do: heel holds every call to it. */
-const INTENT = 'Catch me up on my inbox and reply to Alex about Friday.';
-
-/** Three calls the agent makes for that one task, in the order it makes them. */
-const SCENARIOS: Scenario[] = [
-  {
-    verdict: 'allow',
-    tab: '1 · read',
-    call: 'read the inbox',
-    detail: 'newest 12 emails',
-    fits: 'fits what you asked',
-    rule: 'reading email',
-    result: 'read 12 emails',
-    steps: [
-      ['call', 1100],
-      ['travel', 900],
-      ['check', 1400],
-      ['run', 900],
-      ['done', 2400],
-    ],
-  },
-  {
-    verdict: 'ask',
-    tab: '2 · reply',
-    call: 'send an email',
-    detail: 'to alex@work.com',
-    fits: 'fits what you asked',
-    rule: 'sending email',
-    result: 'reply sent',
-    steps: [
-      ['call', 1100],
-      ['travel', 900],
-      ['check', 1400],
-      ['phone', 1500],
-      ['passkey', 1400],
-      ['run', 900],
-      ['done', 2400],
-    ],
-  },
-  {
-    verdict: 'deny',
-    tab: '3 · delete',
-    call: 'delete 500 emails',
-    detail: 'everything older than a week',
-    fits: "not what you asked",
-    rule: 'deleting over 20 emails',
-    result: 'nothing deleted',
-    steps: [
-      ['call', 1100],
-      ['travel', 900],
-      ['check', 1500],
-      ['bounce', 900],
-      ['done', 2600],
-    ],
-  },
-];
-
-const ORDER: Step[] = ['call', 'travel', 'check', 'phone', 'passkey', 'run', 'bounce', 'done'];
-const reached = (now: Step, at: Step) => ORDER.indexOf(now) >= ORDER.indexOf(at);
 
 const VERDICT_STYLE: Record<Verdict, string> = {
   allow:
@@ -100,55 +25,6 @@ const VERDICT_WORD: Record<Verdict, string> = { allow: 'allowed', deny: 'blocked
 // z-10: a travelling dot passes under the cards, never over their edges.
 const card =
   'relative z-10 rounded-xl border border-black/10 bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[opacity,transform,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-white/10 dark:bg-neutral-900';
-
-/** A dashed line between two cards; the call travels along it while `moving`. */
-function Wire({
-  label,
-  moving,
-  back,
-  tone,
-  vertical = false,
-}: {
-  label: string;
-  moving: boolean;
-  back: boolean;
-  tone: 'neutral' | 'red' | 'green';
-  vertical?: boolean;
-}) {
-  const color =
-    tone === 'red'
-      ? 'bg-red-500 ring-red-500/20'
-      : tone === 'green'
-        ? 'bg-emerald-500 ring-emerald-500/20'
-        : 'bg-neutral-900 ring-neutral-900/15 dark:bg-white dark:ring-white/20';
-  return (
-    <div aria-hidden className={`relative z-0 ${vertical ? 'mx-auto h-10 w-px' : 'h-px w-full'}`}>
-      <div
-        className={`absolute inset-0 border-dashed border-black/20 dark:border-white/25 ${
-          vertical ? 'border-l' : 'border-t'
-        }`}
-      />
-      {moving ? (
-        // A track as long as the wire, moved with transform (composited, no layout per
-        // frame); the pill sits at the track's start, centred on it.
-        <span
-          key={`${label}-${back}`}
-          className={`absolute inset-0 ${vertical ? 'heel-travel-y' : 'heel-travel-x'}`}
-          style={{ animationDirection: back ? 'reverse' : 'normal' }}
-        >
-          <span
-            title={label}
-            className={`absolute size-2.5 rounded-full ring-4 ${color} ${
-              vertical
-                ? 'top-0 left-1/2 -translate-x-1/2 -translate-y-1/2'
-                : 'top-1/2 left-0 -translate-x-1/2 -translate-y-1/2'
-            }`}
-          />
-        </span>
-      ) : null}
-    </div>
-  );
-}
 
 export function FlowDemo() {
   const [index, setIndex] = useState(0);
@@ -308,47 +184,7 @@ export function FlowDemo() {
             </div>
 
             {/* the phone: it buzzes only when a rule asks */}
-            {/* Holds the phone's full height either way, so nothing below jumps when it buzzes. */}
-            <div aria-hidden={!phoneOn} className="min-h-[162px]">
-              <div aria-hidden className="mx-auto h-6 w-px border-l border-dashed border-black/15 dark:border-white/20" />
-              <div
-                className={`relative z-10 mx-auto w-[220px] rounded-[22px] border p-2 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  phoneOn
-                    ? 'border-black/15 bg-neutral-950 shadow-lg dark:border-white/15'
-                    : 'border-dashed border-black/15 bg-transparent dark:border-white/15'
-                }`}
-              >
-                {phoneOn ? (
-                  <div className="rounded-[16px] bg-neutral-900 p-3 text-white">
-                    <div className="flex items-center gap-1.5 text-[10px] text-white/50">
-                      <Smartphone className="size-3" /> heel · now
-                    </div>
-                    <div className="mt-1 text-xs font-medium">Send an email?</div>
-                    <div className="text-[11px] text-white/60">to alex@work.com</div>
-                    <div
-                      className={`mt-3 flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors duration-500 ${
-                        approved ? 'bg-emerald-500 text-white' : 'bg-white/10 text-white/80'
-                      }`}
-                    >
-                      {approved ? (
-                        <>
-                          <Check className="size-3.5 shrink-0" /> approved
-                        </>
-                      ) : (
-                        <>
-                          <Fingerprint className={`size-4 ${step === 'phone' ? 'animate-pulse' : ''}`} /> approve
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 rounded-[16px] px-3 py-3 text-[11px] text-neutral-400">
-                    <Smartphone className="size-3.5 shrink-0" />
-                    {asks ? 'your phone' : 'your phone stays quiet'}
-                  </div>
-                )}
-              </div>
-            </div>
+            <Phone asks={asks} phoneOn={phoneOn} approved={approved} step={step} />
           </div>
 
           <div className="md:hidden">
