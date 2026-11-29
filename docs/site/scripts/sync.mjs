@@ -59,25 +59,35 @@ const PAGES = GROUPS.flatMap(([, pages]) => pages);
 const TITLES = new Map(
   PAGES.map(([, file]) => {
     const h1 = /^# (.+)$/m.exec(readFileSync(join(repo, "docs", file), "utf8"));
-    return [file, h1 ? h1[1].trim() : file];
+    return [file, h1?.[1].trim() ?? file];
   }),
 );
+
+function fragment(hash) {
+  if (!hash) return "";
+  return `#${hash}`;
+}
+
+function pageUrl(slug) {
+  if (slug === "index") return "/docs";
+  return `/docs/${slug}`;
+}
 
 /** Rewrites links for the site. `from` is the page's directory in the repo. */
 function links(markdown, from) {
   // Link text that is just a file name ([docs/running.md](...)) reads as the page's title.
-  const named = markdown.replace(
-    /\[(?:docs\/)?([a-z-]+\.md)\]\(/g,
-    (whole, file) => (TITLES.has(file) ? `[${TITLES.get(file)}](` : whole),
-  );
+  const named = markdown.replace(/\[(?:docs\/)?([a-z-]+\.md)\]\(/g, (whole, file) => {
+    if (!TITLES.has(file)) return whole;
+    return `[${TITLES.get(file)}](`;
+  });
   return named.replace(/\]\(([^)\s]+)\)/g, (whole, target) => {
     if (/^(https?:|mailto:|#|\/)/.test(target)) return whole;
     const [path, hash] = target.split("#");
     const resolved = relative(repo, join(from, path));
-    const anchor = hash ? `#${hash}` : "";
+    const anchor = fragment(hash);
     if (resolved === "README.md") return `](/docs${anchor})`;
     const page = PAGES.find(([, file]) => resolved === `docs/${file}`);
-    if (page) return `](${page[0] === "index" ? "/docs" : `/docs/${page[0]}`}${anchor})`;
+    if (page) return `](${pageUrl(page[0])}${anchor})`;
     if (resolved.startsWith("docs/images/")) return `](/docs-images/${resolved.split("/").pop()})`;
     if (resolved.startsWith("assets/")) return `](/${resolved.split("/").pop()})`;
     return `](${GITHUB}${resolved}${anchor})`;
@@ -93,17 +103,19 @@ function images(markdown) {
 function page(markdown, from, fallbackTitle) {
   let text = markdown.replace(/^\[README\]\([^\n]*\n\n/m, "");
   const h1 = /^# (.+)\n+/m.exec(text);
-  const title = h1 ? h1[1].trim() : fallbackTitle;
+  const title = h1?.[1].trim() ?? fallbackTitle;
   if (h1) text = text.slice(0, h1.index) + text.slice(h1.index + h1[0].length);
   const first = text
     .split(/\n{2,}/)
     .find((p) => p.trim() && !/^[#|`!<\-\d[]/.test(p.trim()));
   // The first full sentence, for metadata and the prev/next cards.
-  const plain = first
-    ? first.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").trim()
-    : "";
+  const plain = (first ?? "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[`*]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   const sentence = /^.*?[.!?](?=\s|$)/.exec(plain);
-  const description = sentence ? sentence[0] : "";
+  const description = sentence?.[0] ?? "";
   const yaml = (s) => JSON.stringify(s);
   return `---\ntitle: ${yaml(title)}\ndescription: ${yaml(description)}\n---\n\n${images(links(text.trim(), from))}\n`;
 }

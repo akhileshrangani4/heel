@@ -36,6 +36,12 @@ function plain(text: string): string {
   return text.replace(/^[AD]\d+[a-z]?(?:-\d+)?\s+/, '').replaceAll(' — ', ': ');
 }
 
+function pullRequest(body: string): Change['pr'] {
+  const link = /\(\[#(\d+)\]\(([^)]+)\)\)/.exec(body);
+  if (!link) return null;
+  return { number: Number(link[1]), url: link[2] ?? '' };
+}
+
 export function parseChangelog(markdown: string): Release[] {
   const releases: Release[] = [];
   let release: Release | null = null;
@@ -62,7 +68,6 @@ export function parseChangelog(markdown: string): Release[] {
     const item = /^\* (?:\*\*([^*]+):\*\* )?(.+)$/.exec(line);
     if (item && group) {
       const body = item[2] ?? '';
-      const prLink = /\(\[#(\d+)\]\(([^)]+)\)\)/.exec(body);
       const text = body
         .replace(/\s*\(\[#\d+\]\([^)]+\)\)/g, '')
         .replace(/\s*\(\[[0-9a-f]{7,}\]\([^)]+\)\)/g, '')
@@ -70,7 +75,7 @@ export function parseChangelog(markdown: string): Release[] {
       group.changes.push({
         scope: item[1] ?? null,
         text: plain(text),
-        pr: prLink ? { number: Number(prLink[1]), url: prLink[2] ?? '' } : null,
+        pr: pullRequest(body),
       });
     }
   }

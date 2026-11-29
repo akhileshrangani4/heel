@@ -12,10 +12,14 @@ import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { getPageImageUrl, githubUrl, gitConfig } from '@/lib/shared';
 
+function sourceFile(path: string): string {
+  if (path === 'index.md') return 'README.md';
+  return `docs/${path}`;
+}
+
 /** Pages are built from the repo (scripts/sync.mjs): link to what they're built from. */
 function sourceUrl(path: string): string {
-  const file = path === 'index.md' ? 'README.md' : `docs/${path}`;
-  return `${githubUrl}/blob/${gitConfig.branch}/${encodeURI(file)}`;
+  return `${githubUrl}/blob/${gitConfig.branch}/${encodeURI(sourceFile(path))}`;
 }
 
 export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {

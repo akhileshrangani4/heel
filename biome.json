@@ -241,8 +241,7 @@
         "test/**",
         "e2e/**",
         "scripts/**",
-        "bin/**",
-        "docs/site/**"
+        "bin/**"
       ],
       "linter": {
         "rules": {
