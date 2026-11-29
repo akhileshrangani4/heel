@@ -134,7 +134,7 @@ export function signInRoutes(deps: HumanPlaneDeps): Hono {
       now,
     });
     if (!verified.ok) {
-      deps.log.info({ reason: verified.reason }, "passkey sign-in refused");
+      deps.log.info({ reason: verified.code }, "passkey sign-in refused");
       return c.json({ ok: false, message: "That passkey didn't sign you in." }, 401);
     }
     const started = startSession(deps.db, {

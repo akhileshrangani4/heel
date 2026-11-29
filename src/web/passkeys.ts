@@ -5,7 +5,7 @@ import {
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
 import { z } from "zod";
-import { type ChallengeRow, claimChallenge } from "../store/challenges.ts";
+import { type ChallengeRefusal, type ChallengeRow, claimChallenge } from "../store/challenges.ts";
 import type { HeelDb } from "../store/db.ts";
 import {
   findPasskey,
@@ -14,6 +14,7 @@ import {
   recordPasskeyUse,
   userPasskeys,
 } from "../store/passkeys.ts";
+import type { Failure } from "../util/result.ts";
 import { type ChallengeBinding, issueChallenge } from "./challenges.ts";
 
 /** The WebAuthn relying party: the human plane's public origin. */
@@ -60,7 +61,14 @@ export type PasskeyRefusal =
 
 export type OptionsResult<T> =
   | { ok: true; challengeId: string; options: T }
-  | { ok: false; reason: PasskeyRefusal };
+  | Failure<PasskeyRefusal>;
+
+/** The message for a refusal the store's `claimChallenge` returns. */
+export const CHALLENGE_REFUSALS: Record<ChallengeRefusal, string> = {
+  unknown_challenge: "heel issued no such challenge for this",
+  challenge_used: "the challenge was already used",
+  challenge_expired: "the challenge expired",
+};
 
 /**
  * Who must answer an assertion. Sign-in names nobody (the passkey names the
@@ -115,7 +123,9 @@ export class Passkeys {
     request: AssertionRequest,
   ): Promise<OptionsResult<PublicKeyCredentialRequestOptionsJSON>> {
     const allow = namedPasskeys(this.#db, request);
-    if (request.userId !== null && allow.length === 0) return { ok: false, reason: "no_passkey" };
+    if (request.userId !== null && allow.length === 0) {
+      return { ok: false, code: "no_passkey", message: "this person has no passkey" };
+    }
     const issued = issueChallenge(this.#db, request);
     return {
       ok: true,
@@ -174,7 +184,7 @@ export class Passkeys {
     },
   ): Promise<
     | { ok: true; userId: string; passkeyId: string; binding: ChallengeBinding }
-    | { ok: false; reason: PasskeyRefusal; detail?: string }
+    | Failure<PasskeyRefusal>
   > {
     const claimed = claimChallenge(this.#db, {
       orgId: input.orgId,
@@ -183,18 +193,26 @@ export class Passkeys {
       userId: input.userId,
       now: input.now,
     });
-    if (!claimed.ok) return claimed;
+    if (!claimed.ok) {
+      return { ok: false, code: claimed.reason, message: CHALLENGE_REFUSALS[claimed.reason] };
+    }
     const parsed = AuthenticationResponseSchema.safeParse(input.response);
-    if (!parsed.success) return { ok: false, reason: "malformed_response" };
+    if (!parsed.success) {
+      return { ok: false, code: "malformed_response", message: "the answer isn't an assertion" };
+    }
     const response: AuthenticationResponseJSON = parsed.data;
 
     const passkey = findPasskey(this.#db, input.orgId, response.id);
-    if (passkey === null) return { ok: false, reason: "unknown_passkey" };
+    if (passkey === null) {
+      return { ok: false, code: "unknown_passkey", message: "heel has no such passkey" };
+    }
     // A decision challenge names its person: another person's passkey can't answer it.
     if (claimed.row.userId !== null && passkey.userId !== claimed.row.userId) {
-      return { ok: false, reason: "unknown_passkey" };
+      return { ok: false, code: "unknown_passkey", message: "the passkey is someone else's" };
     }
-    if (passkey.disabledAt !== null) return { ok: false, reason: "user_disabled" };
+    if (passkey.disabledAt !== null) {
+      return { ok: false, code: "user_disabled", message: "the passkey's person is disabled" };
+    }
 
     let verified: Awaited<ReturnType<typeof verifyAuthenticationResponse>>;
     try {
@@ -214,12 +232,16 @@ export class Passkeys {
     } catch (error) {
       return {
         ok: false,
-        reason: "invalid_assertion",
-        detail: errorText(error),
+        code: "invalid_assertion",
+        message: `the assertion didn't verify: ${errorText(error)}`,
       };
     }
     if (!verified.verified || !verified.authenticationInfo.userVerified) {
-      return { ok: false, reason: "invalid_assertion" };
+      return {
+        ok: false,
+        code: "invalid_assertion",
+        message: "the assertion didn't verify with user verification",
+      };
     }
     const recorded = recordPasskeyUse(this.#db, {
       id: passkey.id,
@@ -227,7 +249,13 @@ export class Passkeys {
       newCounter: verified.authenticationInfo.newCounter,
       now: input.now,
     });
-    if (!recorded) return { ok: false, reason: "invalid_assertion" };
+    if (!recorded) {
+      return {
+        ok: false,
+        code: "invalid_assertion",
+        message: "another assertion used the passkey's counter first",
+      };
+    }
     return {
       ok: true,
       userId: passkey.userId,

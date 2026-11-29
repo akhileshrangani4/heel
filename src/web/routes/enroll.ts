@@ -65,7 +65,7 @@ export function enrollRoutes(deps: HumanPlaneDeps): Hono {
       now: deps.now(),
     });
     if (!options.ok) {
-      return c.json({ ok: false, message: REFUSALS[options.reason] ?? "Enrollment failed." }, 400);
+      return c.json({ ok: false, message: REFUSALS[options.code] ?? "Enrollment failed." }, 400);
     }
     return c.json(options);
   });
@@ -79,8 +79,8 @@ export function enrollRoutes(deps: HumanPlaneDeps): Hono {
       now: deps.now(),
     });
     if (!finished.ok) {
-      deps.log.info({ reason: finished.reason }, "passkey enrollment refused");
-      return c.json({ ok: false, message: REFUSALS[finished.reason] ?? "Enrollment failed." }, 400);
+      deps.log.info({ reason: finished.code }, "passkey enrollment refused");
+      return c.json({ ok: false, message: REFUSALS[finished.code] ?? "Enrollment failed." }, 400);
     }
     deps.log.info({ userId: finished.userId }, "passkey enrolled");
     if (deps.oidc != null) return c.json({ ok: true, next: "/sign-in?enrolled" });

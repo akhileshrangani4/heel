@@ -30,7 +30,7 @@ describe("passkey enrollment (Q-N2)", () => {
 
     const token = tokenOf(link.url);
     const options = await registrationOptions(t.db, pk.relyingParty, { token, now: T0 });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     expect(options.options.rp).toEqual({ id: "heel.example.com", name: "heel" });
     expect(options.options.authenticatorSelection).toMatchObject({
       residentKey: "required",
@@ -50,7 +50,8 @@ describe("passkey enrollment (Q-N2)", () => {
     // Only the token's hash is stored; the link is spent.
     expect(await registrationOptions(t.db, pk.relyingParty, { token, now: T0 })).toEqual({
       ok: false,
-      reason: "enrollment_invalid",
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
     });
   });
 
@@ -69,7 +70,11 @@ describe("passkey enrollment (Q-N2)", () => {
         token: tokenOf(link.url),
         now: at(ENROLLMENT_TTL_MS),
       }),
-    ).toEqual({ ok: false, reason: "enrollment_invalid" });
+    ).toEqual({
+      ok: false,
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
+    });
   });
 
   it("a new link replaces the user's older one (recovery and new devices)", async () => {
@@ -87,7 +92,8 @@ describe("passkey enrollment (Q-N2)", () => {
       await registrationOptions(t.db, pk.relyingParty, { token: tokenOf(first.url), now: T0 }),
     ).toEqual({
       ok: false,
-      reason: "enrollment_invalid",
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
     });
     // A second device, from a link made after confirming with the first passkey.
     await enroll(t, pk, "owner", T0, true);
@@ -111,7 +117,8 @@ describe("passkey enrollment (Q-N2)", () => {
       await registrationOptions(t.db, pk.relyingParty, { token: tokenOf(recovery.url), now: T0 }),
     ).toEqual({
       ok: false,
-      reason: "enrollment_waiting",
+      code: "enrollment_waiting",
+      message: "the recovery link doesn't work yet",
     });
     expect(findEnrollment(t.db, tokenOf(recovery.url), T0)?.waitingUntil).toEqual(
       at(RECOVERY_DELAY_MS),
@@ -160,7 +167,11 @@ describe("passkey enrollment (Q-N2)", () => {
         token: tokenOf(recovery.url),
         now: at(RECOVERY_DELAY_MS + 1),
       }),
-    ).toEqual({ ok: false, reason: "enrollment_invalid" });
+    ).toEqual({
+      ok: false,
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
+    });
     expect(pendingRecoveries(t.db, t.orgId, T0)).toEqual([]);
   });
 
@@ -193,14 +204,14 @@ describe("passkey enrollment (Q-N2)", () => {
     if (!link.ok) throw new Error(link.message);
     const token = tokenOf(link.url);
     const options = await registrationOptions(t.db, pk.relyingParty, { token, now: T0 });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     const result = await finishRegistration(t.db, pk.relyingParty, {
       token,
       challengeId: options.challengeId,
       response: new SoftAuthenticator().register(options.options, "https://evil.example.com"),
       now: T0,
     });
-    expect(result).toMatchObject({ ok: false, reason: "invalid_assertion" });
+    expect(result).toMatchObject({ ok: false, code: "invalid_assertion" });
     expect(t.db.select().from(passkeys).all()).toEqual([]);
   });
 });

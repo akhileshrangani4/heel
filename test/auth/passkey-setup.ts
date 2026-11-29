@@ -35,7 +35,7 @@ export async function enroll(
   if (!link.ok) throw new Error(link.message);
   const token = tokenOf(link.url);
   const options = await registrationOptions(t.db, pk.relyingParty, { token, now });
-  if (!options.ok) throw new Error(`registration options refused: ${options.reason}`);
+  if (!options.ok) throw new Error(`registration options refused: ${options.code}`);
   const authenticator = new SoftAuthenticator();
   const finished = await finishRegistration(t.db, pk.relyingParty, {
     token,
@@ -43,7 +43,7 @@ export async function enroll(
     response: authenticator.register(options.options, ORIGIN),
     now,
   });
-  if (!finished.ok) throw new Error(`registration refused: ${finished.reason}`);
+  if (!finished.ok) throw new Error(`registration refused: ${finished.code}`);
   return authenticator;
 }
 
