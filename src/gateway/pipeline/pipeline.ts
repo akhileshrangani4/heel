@@ -82,7 +82,11 @@ class DecisionPipeline implements Pipeline {
       try {
         const compiled = compileGrant(row.match, { id: row.id });
         if (compiled.ok) rule = compiled.rule;
-        else this.#deps.log.error({ grant: row.id, code: compiled.code, problem: compiled.message }, "grant didn't compile");
+        else
+          this.#deps.log.error(
+            { grant: row.id, code: compiled.code, problem: compiled.message },
+            "grant didn't compile",
+          );
       } catch (error) {
         this.#deps.log.error({ grant: row.id, error: errorShape(error) }, "grant didn't compile");
       }
