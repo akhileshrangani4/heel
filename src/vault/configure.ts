@@ -1,12 +1,11 @@
-import { eq } from "drizzle-orm";
 import { cliSettings } from "../definitions/cli/settings.ts";
 import type {
   CredentialDeliveryChoice,
   SandboxCredentialDelivery,
 } from "../definitions/credential-delivery.ts";
 import { upstreamSettings } from "../definitions/mcp/settings.ts";
+import { setAccountSettings } from "../store/accounts.ts";
 import type { HeelDb } from "../store/db.ts";
-import { accounts } from "../store/schema/org.ts";
 import { ConnectError, requireAccount } from "./connect-error.ts";
 import type { CredentialPayload } from "./credential.ts";
 import {
@@ -103,7 +102,7 @@ export function configureAccount(
   const after = sandboxCredentialDelivery(settings);
   // The new credential first: if storing it fails, the account still runs as it did.
   if (input.credential !== undefined) vault?.put(row.id, input.credential);
-  db.update(accounts).set({ settings }).where(eq(accounts.id, row.id)).run();
+  setAccountSettings(db, row.id, settings);
   return {
     alias,
     accountId: row.id,

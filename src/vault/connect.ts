@@ -1,8 +1,13 @@
-import { and, eq } from "drizzle-orm";
 import type { SandboxCredentialDelivery } from "../definitions/credential-delivery.ts";
+import {
+  type AccountStatus,
+  accountState,
+  accountsInOrg,
+  addAccount,
+  unregisterAccount,
+} from "../store/accounts.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { type AccountStatus, accounts, users } from "../store/schema/org.ts";
 import { ConnectError } from "./connect-error.ts";
 import type { ConnectInput } from "./connect-input.ts";
 import { sandboxCredentialDelivery } from "./delivery-settings.ts";
@@ -117,47 +122,34 @@ export function connectAccount(
     );
   }
   const accountId = newId("account");
-  db.transaction((tx) => {
-    const existing = tx
-      .select({ id: accounts.id })
-      .from(accounts)
-      .where(and(eq(accounts.orgId, input.orgId), eq(accounts.alias, input.alias)))
-      .get();
-    if (existing) {
-      throw new ConnectError("alias_taken", `an account named "${input.alias}" already exists`);
-    }
-    tx.insert(accounts)
-      .values({
-        id: accountId,
-        orgId: input.orgId,
-        ownerId: input.ownerId,
-        alias: input.alias,
-        provider,
-        settings,
-        // A built-in provider needs its credential first; an MCP server may need none,
-        // unless its owner still has to sign in to it (OAuth).
-        status:
-          passthrough === PASSTHROUGHS.mcp && settings["oauth"] !== true
-            ? "active"
-            : "reconnect_required",
-        createdAt: now,
-      })
-      .run();
+  const added = addAccount(db, {
+    id: accountId,
+    orgId: input.orgId,
+    ownerId: input.ownerId,
+    alias: input.alias,
+    provider,
+    settings,
+    // A built-in provider needs its credential first; an MCP server may need none,
+    // unless its owner still has to sign in to it (OAuth).
+    status:
+      passthrough === PASSTHROUGHS.mcp && settings["oauth"] !== true
+        ? "active"
+        : "reconnect_required",
+    createdAt: now,
   });
+  if (!added) {
+    throw new ConnectError("alias_taken", `an account named "${input.alias}" already exists`);
+  }
   if (input.credential && vault) {
     try {
       vault.put(accountId, input.credential);
     } catch (error) {
       // Do not leave an alias behind that looks connected but has no credential.
-      db.delete(accounts).where(eq(accounts.id, accountId)).run();
+      unregisterAccount(db, accountId);
       throw error;
     }
   }
-  const row = db
-    .select({ status: accounts.status })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .get();
+  const row = accountState(db, accountId);
   if (!row) throw new Error(`account ${accountId} vanished while connecting`);
   return {
     accountId,
@@ -184,23 +176,8 @@ export interface AccountSummary {
 }
 
 export function listAccounts(db: HeelDb, orgId: string): AccountSummary[] {
-  return db
-    .select({
-      id: accounts.id,
-      alias: accounts.alias,
-      provider: accounts.provider,
-      ownerId: accounts.ownerId,
-      owner: users.name,
-      status: accounts.status,
-      settings: accounts.settings,
-    })
-    .from(accounts)
-    .innerJoin(users, eq(users.id, accounts.ownerId))
-    .where(eq(accounts.orgId, orgId))
-    .orderBy(accounts.alias)
-    .all()
-    .map(({ settings, ...row }) => ({
-      ...row,
-      credentialDelivery: sandboxCredentialDelivery(settings),
-    }));
+  return accountsInOrg(db, orgId).map(({ settings, ...row }) => ({
+    ...row,
+    credentialDelivery: sandboxCredentialDelivery(settings),
+  }));
 }

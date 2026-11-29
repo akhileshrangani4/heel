@@ -1,8 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
-import type { HeelDb, HeelTx } from "../store/db.ts";
-import { newId } from "../store/ids.ts";
-import { accounts, credentials } from "../store/schema/org.ts";
+import { accountState, setAccountStatus } from "../store/accounts.ts";
+import {
+  type SealedCredential,
+  sealedCredential,
+  storeSealedCredential,
+} from "../store/credentials.ts";
+import type { HeelDb } from "../store/db.ts";
 import {
   type Credential,
   type CredentialPayload,
@@ -100,16 +103,13 @@ export class Vault {
   put(accountId: string, payload: CredentialPayload): void {
     const parsed = parsePayload(payload);
     if (!parsed.ok) throw new TypeError(`invalid credential fields: ${parsed.fields}`);
-    this.#db.transaction((tx) => {
-      const account = tx
-        .select({ orgId: accounts.orgId })
-        .from(accounts)
-        .where(eq(accounts.id, accountId))
-        .get();
-      if (!account) throw new VaultError("no_credential", `account ${accountId} does not exist`);
-      this.#write(tx, account.orgId, accountId, parsed.payload);
-      tx.update(accounts).set({ status: "active" }).where(eq(accounts.id, accountId)).run();
-    });
+    const stored = storeSealedCredential(
+      this.#db,
+      accountId,
+      (credentialId) => this.#seal(credentialId, accountId, parsed.payload),
+      { activate: true },
+    );
+    if (!stored) throw new VaultError("no_credential", `account ${accountId} does not exist`);
   }
 
   /** Decrypts an account's credential. */
@@ -125,11 +125,7 @@ export class Vault {
    * reconnects.
    */
   async accessToken(accountId: string, options: { force?: boolean } = {}): Promise<Secret> {
-    const account = this.#db
-      .select({ provider: accounts.provider, status: accounts.status })
-      .from(accounts)
-      .where(eq(accounts.id, accountId))
-      .get();
+    const account = accountState(this.#db, accountId);
     if (!account) throw new VaultError("no_credential", `account ${accountId} does not exist`);
     if (account.status === "reconnect_required") {
       throw new VaultError("reconnect_required", `account ${accountId} must be reconnected`);
@@ -188,39 +184,28 @@ export class Vault {
     }
     // Persist before handing out the new token: a rotated refresh token that
     // was used but never stored would strand the account.
-    this.#db.transaction((tx) => {
-      const account = tx
-        .select({ orgId: accounts.orgId })
-        .from(accounts)
-        .where(eq(accounts.id, accountId))
-        .get();
-      if (!account) throw new VaultError("no_credential", `account ${accountId} does not exist`);
-      this.#write(tx, account.orgId, accountId, next.payload);
-    });
+    const stored = storeSealedCredential(
+      this.#db,
+      accountId,
+      (credentialId) => this.#seal(credentialId, accountId, next.payload),
+      { activate: false },
+    );
+    if (!stored) throw new VaultError("no_credential", `account ${accountId} does not exist`);
     return new Secret(tokens.accessToken);
   }
 
   #markReconnectRequired(accountId: string): void {
-    this.#db
-      .update(accounts)
-      .set({ status: "reconnect_required" })
-      .where(eq(accounts.id, accountId))
-      .run();
+    setAccountStatus(this.#db, accountId, "reconnect_required");
     this.#onReconnectRequired(accountId);
   }
 
-  #write(tx: HeelTx, orgId: string, accountId: string, payload: CredentialPayload): void {
-    const existing = tx
-      .select({ id: credentials.id })
-      .from(credentials)
-      .where(eq(credentials.accountId, accountId))
-      .get();
-    const id = existing?.id ?? newId("credential");
+  /** Seals a credential for the row `id`; the store writes it. */
+  #seal(id: string, accountId: string, payload: CredentialPayload): SealedCredential {
     const keyVersion = CURRENT_KEY_VERSION;
     const dataKey = randomBytes(KEY_BYTES);
     const plaintext = Buffer.from(JSON.stringify(payload), "utf8");
     try {
-      const values = {
+      return {
         keyVersion,
         wrappedKey: seal(this.#key, dataKey, dataKeyContext(id, keyVersion)),
         ciphertext: seal(dataKey, plaintext, payloadContext(id, accountId, keyVersion)),
@@ -230,13 +215,6 @@ export class Vault {
             : null,
         updatedAt: this.#now(),
       };
-      if (existing) {
-        tx.update(credentials).set(values).where(eq(credentials.id, id)).run();
-      } else {
-        tx.insert(credentials)
-          .values({ id, orgId, accountId, createdAt: values.updatedAt, ...values })
-          .run();
-      }
     } finally {
       dataKey.fill(0);
       plaintext.fill(0);
@@ -244,11 +222,7 @@ export class Vault {
   }
 
   #read(accountId: string): CredentialPayload {
-    const row = this.#db
-      .select()
-      .from(credentials)
-      .where(eq(credentials.accountId, accountId))
-      .get();
+    const row = sealedCredential(this.#db, accountId);
     if (!row) throw new VaultError("no_credential", `account ${accountId} has no credential`);
     let dataKey: Buffer | undefined;
     let plaintext: Buffer | undefined;
