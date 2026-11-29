@@ -29,7 +29,7 @@ import type { Vault } from "../../vault/vault.ts";
 import { accountToken } from "../api-deps.ts";
 import { CredentialDeliveryRefused, deliveryRefusedMessage } from "../credential-delivery.ts";
 import { GitHubApi } from "../github/api.ts";
-import { isMergeAction, isWorkflowPath } from "../github/definition.ts";
+import { isMergeAction, isWorkflowPath } from "../github/writes.ts";
 import type { FetchFn } from "../sign-in.ts";
 import { NotFoundError } from "../tool-table.ts";
 import { GH_MERGE_BYPASS_FLAGS } from "./gh-actions.ts";
