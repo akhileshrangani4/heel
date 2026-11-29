@@ -1,4 +1,5 @@
 import { and, eq, isNull, lt } from "drizzle-orm";
+import type { Failure } from "../util/result.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
 import { type ChallengePurpose, webauthnChallenges } from "./schema/sign-in.ts";
@@ -70,7 +71,7 @@ export function openChallenge(
 
 export type ChallengeRefusal = "unknown_challenge" | "challenge_used" | "challenge_expired";
 
-export type ClaimResult = { ok: true; row: ChallengeRow } | { ok: false; reason: ChallengeRefusal };
+export type ClaimResult = { ok: true; row: ChallengeRow } | Failure<ChallengeRefusal>;
 
 export interface ClaimInput {
   orgId: string;
@@ -98,21 +99,27 @@ export function claimChallenge(db: HeelDb, input: ClaimInput): ClaimResult {
         .where(and(eq(webauthnChallenges.orgId, input.orgId), eq(webauthnChallenges.id, input.id)))
         .get();
       // A challenge for another purpose or person reads as unknown: it isn't this caller's.
-      if (row === undefined || row.purpose !== input.purpose) {
-        return { ok: false, reason: "unknown_challenge" };
+      if (
+        row === undefined ||
+        row.purpose !== input.purpose ||
+        (row.userId !== null && row.userId !== input.userId)
+      ) {
+        const message = "heel issued no such challenge for this";
+        return { ok: false, code: "unknown_challenge", message };
       }
-      if (row.userId !== null && row.userId !== input.userId) {
-        return { ok: false, reason: "unknown_challenge" };
+      if (row.usedAt !== null) {
+        return { ok: false, code: "challenge_used", message: "the challenge was already used" };
       }
-      if (row.usedAt !== null) return { ok: false, reason: "challenge_used" };
       const claimed = tx
         .update(webauthnChallenges)
         .set({ usedAt: input.now })
         .where(and(eq(webauthnChallenges.id, row.id), isNull(webauthnChallenges.usedAt)))
         .run();
-      if (claimed.changes !== 1) return { ok: false, reason: "challenge_used" };
+      if (claimed.changes !== 1) {
+        return { ok: false, code: "challenge_used", message: "the challenge was already used" };
+      }
       if (row.expiresAt.getTime() <= input.now.getTime()) {
-        return { ok: false, reason: "challenge_expired" };
+        return { ok: false, code: "challenge_expired", message: "the challenge expired" };
       }
       return { ok: true, row: { ...row, usedAt: input.now } };
     },

@@ -75,6 +75,7 @@ describe("coverage of a requested account", () => {
 
   it("includes the agent's grants, and says when the owner's mode is Watch", () => {
     const grant = compileGrant("{ action: email.send }", { id: "grt_1" });
+    if (!grant.ok) throw new Error(grant.message);
     const result = coverage(
       ruleSet("rules: []\n"),
       "owner",

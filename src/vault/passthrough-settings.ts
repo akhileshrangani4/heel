@@ -1,5 +1,5 @@
 import { isLoopbackUrl } from "../config/schema.ts";
-import { OpenApiError, type Operation, parseOpenApi } from "../definitions/http/openapi.ts";
+import { parseOpenApi } from "../definitions/http/openapi.ts";
 import type { ConnectInput } from "./connect-input.ts";
 import {
   checkCredentialEnv,
@@ -34,16 +34,6 @@ const RESERVED_AUTH_HEADERS = new Set([
   "trailer",
 ]);
 
-/** `parseOpenApi`, with a file it can't read returned as a failure. */
-function openApiOperations(text: string): { ok: true; operations: Operation[] } | SettingsFailure {
-  try {
-    return { ok: true, operations: parseOpenApi(text) };
-  } catch (error) {
-    if (!(error instanceof OpenApiError)) throw error;
-    return { ok: false, code: "invalid_settings", message: error.message };
-  }
-}
-
 /** The settings an HTTP account stores: its base URL, how it authenticates, and its operations. */
 export function httpAccountSettings(input: ConnectInput): CheckedSettings {
   const http = input.http;
@@ -66,8 +56,8 @@ export function httpAccountSettings(input: ConnectInput): CheckedSettings {
       message: "--auth is bearer, basic, header:<name> or query:<name>",
     };
   }
-  const parsed = openApiOperations(http.openapi);
-  if (!parsed.ok) return parsed;
+  const parsed = parseOpenApi(http.openapi);
+  if (!parsed.ok) return { ok: false, code: "invalid_settings", message: parsed.message };
   if (input.credential === undefined) {
     return {
       ok: false,

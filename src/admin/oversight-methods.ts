@@ -166,14 +166,10 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
       const { id } = request.params;
       const revoked = revokeStanding(db, orgId, id, null, now);
       if (revoked.ok) return { id, revoked: true };
-      if (revoked.reason === "not_found") {
-        return { ok: false, code: "not_found", message: `no standing approval "${id}"` };
+      if (revoked.code === "not_found") {
+        return { ok: false, code: "not_found", message: revoked.message };
       }
-      return {
-        ok: false,
-        code: "conflict",
-        message: `standing approval "${id}" is already revoked`,
-      };
+      return { ok: false, code: "conflict", message: revoked.message };
     },
     "standing.list": () =>
       listStanding(db, orgId).map(({ row, agentName, account, covers }) => ({

@@ -208,7 +208,8 @@ describe("standing approvals", () => {
     });
     expect(revokeStanding(h.t.db, h.t.orgId, standingId, h.t.ownerId, h.clock.now)).toEqual({
       ok: false,
-      reason: "already_revoked",
+      code: "already_revoked",
+      message: `standing approval "${standingId}" is already revoked`,
     });
     expect((await h.call({ args: { ...SEND, subject: "Q4" } })).status).toBe("pending");
   });
@@ -236,7 +237,8 @@ describe("standing approvals", () => {
 
     expect(h.decide(id, "approve", { standing: RULE_DAY })).toEqual({
       ok: false,
-      reason: "org_ask_cannot_stand",
+      code: "org_ask_cannot_stand",
+      message: "an organization ask can't be approved as standing",
     });
     expect(h.status(id)).toBe("pending");
     expect(listStanding(h.t.db, h.t.orgId)).toEqual([]);

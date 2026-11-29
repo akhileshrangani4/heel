@@ -1,3 +1,4 @@
+import { strictUtf8 } from "../decode.ts";
 import type { RestCall, RestRequest } from "./rest.ts";
 import { paging, singleQuery } from "./rest-query.ts";
 
@@ -168,14 +169,8 @@ const GITHUB_ROUTES: readonly GitHubRoute[] = [
       ) {
         return null;
       }
-      let content: string;
-      try {
-        content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-          Buffer.from(b["content"], "base64"),
-        );
-      } catch {
-        return null;
-      }
+      const content = strictUtf8(Buffer.from(b["content"], "base64"), { keepBom: true });
+      if (content === null) return null;
       return {
         tool: "put_file",
         args: without({

@@ -98,12 +98,10 @@ function repoNamesOtherHost(value: ParsedArgs["flags"][string] | undefined): boo
 /** The host a gh `--repo` value names, lower-cased; undefined for plain `OWNER/REPO`. */
 export function repoHost(repo: string): string | undefined {
   if (repo.includes("://")) {
-    try {
-      return new URL(repo).hostname.toLowerCase();
-    } catch {
-      // Not a URL gh could use either; treat the whole value as a foreign host.
-      return repo.toLowerCase();
-    }
+    const url = URL.parse(repo);
+    // Not a URL gh could use either; treat the whole value as a foreign host.
+    if (url === null) return repo.toLowerCase();
+    return url.hostname.toLowerCase();
   }
   const parts = repo.split("/");
   if (parts.length >= 3) return (parts[0] as string).toLowerCase();

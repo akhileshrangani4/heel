@@ -32,7 +32,7 @@ export function setUp(
     details,
     h.clock.now,
   );
-  if (!asked.ok) throw new Error(asked.problem);
+  if (!asked.ok) throw new Error(asked.message);
   return { h, id: asked.requestId, fetched: () => fetched };
 }
 

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { filterResponse, parseHideMapping } from "../../src/definitions/http/hide-map.ts";
-import { OpenApiError, parseOpenApi } from "../../src/definitions/http/openapi.ts";
+import { parseOpenApi } from "../../src/definitions/http/openapi.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { definitionRegistry } from "../../src/definitions/registry.ts";
 import { addAgent } from "../../src/gateway/agents.ts";
@@ -101,10 +101,18 @@ function setUp(answer: (path: string) => Response) {
     });
 }
 
+/** A mapping the test expects to parse. */
+function checkedMapping(raw: unknown, where: string) {
+  const parsed = parseHideMapping(raw, where);
+  if (!parsed.ok) throw new Error(parsed.message);
+  return parsed.mapping;
+}
+
 describe("x-heel-hide mappings", () => {
   it("are read from the OpenAPI file", () => {
-    const ops = parseOpenApi(OPENAPI);
-    expect(ops.find((o) => o.template === "/messages")?.hide).toEqual({
+    const parsed = parseOpenApi(OPENAPI);
+    if (!parsed.ok) throw new Error(parsed.message);
+    expect(parsed.operations.find((o) => o.template === "/messages")?.hide).toEqual({
       items: "$.messages[*]",
       from: "$.sender.email",
       to: "$.recipients[*]",
@@ -120,17 +128,20 @@ describe("x-heel-hide mappings", () => {
     ["an unknown field", { items: "$", from: "$.from", cc: "$.cc" }],
     ["no field at all", { items: "$" }],
   ])("refuse %s", (_label, mapping) => {
-    expect(() => parseHideMapping(mapping, "GET /x")).toThrow();
+    expect(parseHideMapping(mapping, "GET /x")).toMatchObject({
+      ok: false,
+      code: "invalid_hide_mapping",
+    });
   });
 
   it("refuse a bad mapping as a bad OpenAPI file", () => {
-    expect(() =>
+    expect(
       parseOpenApi(`openapi: 3.0.0\npaths:\n  /x:\n    get: { x-heel-hide: { items: "$..x" } }\n`),
-    ).toThrow(OpenApiError);
+    ).toMatchObject({ ok: false, code: "invalid_openapi" });
   });
 
   it("drop hidden items and leave everything else as it was", () => {
-    const mapping = parseHideMapping(
+    const mapping = checkedMapping(
       { items: "$.messages[*]", from: "$.sender.email" },
       "GET /messages",
     );
@@ -144,7 +155,7 @@ describe("x-heel-hide mappings", () => {
   });
 
   it("call a response whose items path isn't a list unreadable", () => {
-    const mapping = parseHideMapping({ items: "$.messages[*]", from: "$.from" }, "GET /m");
+    const mapping = checkedMapping({ items: "$.messages[*]", from: "$.from" }, "GET /m");
     expect(filterResponse({ messages: "nope" }, mapping, () => false, false)).toEqual({
       kind: "unreadable",
     });
@@ -152,7 +163,7 @@ describe("x-heel-hide mappings", () => {
 });
 
 describe("hiding when a mapped field can't be read", () => {
-  const mapping = parseHideMapping(
+  const mapping = checkedMapping(
     { items: "$.messages[*]", from: "$.from", to: "$.to", body: "$.parts[*].text" },
     "GET /messages",
   );
@@ -242,13 +253,13 @@ describe("hiding through the HTTP proxy", () => {
   });
 
   it("refuses a mapping on an operation that isn't a read", () => {
-    expect(() =>
+    expect(
       parseOpenApi(`openapi: 3.0.0
 paths:
   /m/{id}:
     delete: { x-heel-hide: { items: $, from: $.from } }
 `),
-    ).toThrow(/only for x-heel-kind: read/);
+    ).toMatchObject({ ok: false, message: expect.stringMatching(/only for x-heel-kind: read/) });
   });
 
   it("leaves an operation with no mapping as it is (I-46)", async () => {

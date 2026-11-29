@@ -1,5 +1,6 @@
 import { parse } from "yaml";
-import { type HideMapping, HideMappingError, parseHideMapping } from "./hide-map.ts";
+import type { Failure } from "../../util/result.ts";
+import { type HideMapping, parseHideMapping } from "./hide-map.ts";
 
 /**
  * The parts of an OpenAPI 3.0 or 3.1 file heel uses for an HTTP account:
@@ -34,28 +35,33 @@ export interface Operation {
   hide?: HideMapping;
 }
 
-export class OpenApiError extends Error {
-  override readonly name = "OpenApiError";
-}
+type OpenApiFailure = Failure<"invalid_openapi">;
 
 const ACTION = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 
 /** Parses an OpenAPI document (YAML or JSON) into its operations. */
-export function parseOpenApi(text: string): Operation[] {
+export function parseOpenApi(text: string): { ok: true; operations: Operation[] } | OpenApiFailure {
   let doc: unknown;
   try {
     doc = parse(text);
   } catch {
-    throw new OpenApiError("the OpenAPI file isn't valid YAML or JSON");
+    return {
+      ok: false,
+      code: "invalid_openapi",
+      message: "the OpenAPI file isn't valid YAML or JSON",
+    };
   }
-  if (typeof doc !== "object" || doc === null) throw new OpenApiError("the OpenAPI file is empty");
+  if (typeof doc !== "object" || doc === null) {
+    return { ok: false, code: "invalid_openapi", message: "the OpenAPI file is empty" };
+  }
   const version = (doc as Record<string, unknown>)["openapi"];
   if (typeof version !== "string" || !/^3\.[01]\.\d+$/.test(version)) {
-    throw new OpenApiError("heel reads OpenAPI 3.0 and 3.1 files");
+    return { ok: false, code: "invalid_openapi", message: "heel reads OpenAPI 3.0 and 3.1 files" };
   }
   const paths = (doc as Record<string, unknown>)["paths"];
-  if (typeof paths !== "object" || paths === null)
-    throw new OpenApiError("the OpenAPI file has no paths");
+  if (typeof paths !== "object" || paths === null) {
+    return { ok: false, code: "invalid_openapi", message: "the OpenAPI file has no paths" };
+  }
   const operations: Operation[] = [];
   for (const [template, item] of Object.entries(paths)) {
     if (!template.startsWith("/") || typeof item !== "object" || item === null) continue;
@@ -68,39 +74,61 @@ export function parseOpenApi(text: string): Operation[] {
       ) {
         continue;
       }
-      const o = op as Record<string, unknown>;
-      const action = o["x-heel-action"];
-      const kind = o["x-heel-kind"];
-      if (action !== undefined && (typeof action !== "string" || !ACTION.test(action))) {
-        throw new OpenApiError(`${method} ${template}: x-heel-action must look like service.verb`);
-      }
-      if (kind !== undefined && kind !== "read" && kind !== "write") {
-        throw new OpenApiError(`${method} ${template}: x-heel-kind must be read or write`);
-      }
-      let hide: HideMapping | undefined;
-      if (o["x-heel-hide"] !== undefined && kind !== "read") {
-        // A write aimed at a hidden item would run before its answer could be hidden (I-42).
-        throw new OpenApiError(`${method} ${template}: x-heel-hide is only for x-heel-kind: read`);
-      }
-      if (o["x-heel-hide"] !== undefined) {
-        try {
-          hide = parseHideMapping(o["x-heel-hide"], `${method} ${template}`);
-        } catch (error) {
-          if (error instanceof HideMappingError) throw new OpenApiError(error.message);
-          throw error;
-        }
-      }
-      operations.push({
-        method: method as HttpMethod,
-        template,
-        ...(hide !== undefined && { hide }),
-        ...(typeof o["operationId"] === "string" && { operationId: o["operationId"] }),
-        ...(typeof action === "string" && { action }),
-        ...((kind === "read" || kind === "write") && { kind }),
-      });
+      const read = readOperation(method as HttpMethod, template, op as Record<string, unknown>);
+      if (!read.ok) return read;
+      operations.push(read.operation);
     }
   }
-  return operations;
+  return { ok: true, operations };
+}
+
+/** One operation's heel extensions, checked. */
+function readOperation(
+  method: HttpMethod,
+  template: string,
+  o: Record<string, unknown>,
+): { ok: true; operation: Operation } | OpenApiFailure {
+  const action = o["x-heel-action"];
+  const kind = o["x-heel-kind"];
+  if (action !== undefined && (typeof action !== "string" || !ACTION.test(action))) {
+    return {
+      ok: false,
+      code: "invalid_openapi",
+      message: `${method} ${template}: x-heel-action must look like service.verb`,
+    };
+  }
+  if (kind !== undefined && kind !== "read" && kind !== "write") {
+    return {
+      ok: false,
+      code: "invalid_openapi",
+      message: `${method} ${template}: x-heel-kind must be read or write`,
+    };
+  }
+  let hide: HideMapping | undefined;
+  if (o["x-heel-hide"] !== undefined && kind !== "read") {
+    // A write aimed at a hidden item would run before its answer could be hidden (I-42).
+    return {
+      ok: false,
+      code: "invalid_openapi",
+      message: `${method} ${template}: x-heel-hide is only for x-heel-kind: read`,
+    };
+  }
+  if (o["x-heel-hide"] !== undefined) {
+    const parsed = parseHideMapping(o["x-heel-hide"], `${method} ${template}`);
+    if (!parsed.ok) return { ok: false, code: "invalid_openapi", message: parsed.message };
+    hide = parsed.mapping;
+  }
+  return {
+    ok: true,
+    operation: {
+      method,
+      template,
+      ...(hide !== undefined && { hide }),
+      ...(typeof o["operationId"] === "string" && { operationId: o["operationId"] }),
+      ...(typeof action === "string" && { action }),
+      ...((kind === "read" || kind === "write") && { kind }),
+    },
+  };
 }
 
 /** Whether a template segment is one `{param}`. */

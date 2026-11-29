@@ -1,4 +1,5 @@
 import { CredentialRejectedError, UpstreamError } from "../../gateway/pipeline/ports.ts";
+import { parseJson } from "../decode.ts";
 import type { FetchFn } from "../sign-in.ts";
 import { NotFoundError } from "../tool-table.ts";
 export const GITHUB_API = "https://api.github.com";
@@ -52,11 +53,8 @@ export class GitHubClient {
     const text = await response.text();
     let body: unknown = text;
     if ((response.headers.get("content-type") ?? "").includes("json")) {
-      try {
-        body = JSON.parse(text);
-      } catch {
-        body = text;
-      }
+      const read = parseJson(text);
+      if (read.ok) body = read.parsed;
     }
     if (response.ok) return body;
     // A bad token: GitHub turned it down before doing anything.

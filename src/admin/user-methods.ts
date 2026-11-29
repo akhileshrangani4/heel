@@ -23,7 +23,7 @@ export function userMethods(deps: AdminDeps, now: Date) {
         };
       }
       const added = addPerson(db, orgId, request.params.name, now);
-      if (!added.ok) return { ok: false, code: "invalid", message: added.problem };
+      if (!added.ok) return { ok: false, code: "invalid", message: added.message };
       return { name: request.params.name };
     },
     "user.enroll": (

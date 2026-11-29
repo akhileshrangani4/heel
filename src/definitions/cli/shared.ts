@@ -26,6 +26,6 @@ export function unparseable(
   return {
     cli: { command: argv[0], flags: {}, argv: [...argv] },
     help: false,
-    refusals: [{ kind: "unparseable", reason: failure.reason, detail: failure.detail }],
+    refusals: [{ kind: "unparseable", reason: failure.code, detail: failure.message }],
   };
 }

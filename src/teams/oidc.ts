@@ -46,8 +46,11 @@ export type OidcErrorCode =
   /** A request to the IdP failed in a way openid-client doesn't classify (a network fault). */
   | "unavailable";
 
-/** Messages name the IdP or the claim, never a token or the client secret. */
-export type OidcFailure = Failure<OidcErrorCode>;
+/**
+ * Messages name the IdP or the claim, never a token or the client secret. A
+ * failed request keeps the error it came from in `cause`, for the log only.
+ */
+export type OidcFailure = Failure<OidcErrorCode> & { cause?: unknown };
 
 /** A client ready to sign people in, or why the issuer can't be used. */
 export type OidcDiscovery = { ok: true; client: OidcClient } | OidcFailure;
@@ -174,7 +177,8 @@ function grantFailure(error: unknown): OidcFailure {
   if (error instanceof oidc.ClientError) {
     return { ok: false, code: "response_invalid", message: error.message };
   }
-  return { ok: false, code: "unavailable", message: `the IdP request failed: ${messageOf(error)}` };
+  const message = `the IdP request failed: ${messageOf(error)}`;
+  return { ok: false, code: "unavailable", message, cause: error };
 }
 
 export class OidcClient {
@@ -214,6 +218,7 @@ export class OidcClient {
         ok: false,
         code: "discovery_failed",
         message: `could not discover ${settings.issuer.href}: ${messageOf(error)}`,
+        cause: error,
       };
     }
     if (!config.serverMetadata().supportsPKCE("S256")) {

@@ -31,7 +31,7 @@ describe("run-scoped standing approvals", () => {
     const id = pendingId(await h.call({ args: SEND }));
     expect(h.decide(id, "approve", { standing: { scope: "run", duration: "1d" } })).toMatchObject({
       ok: false,
-      reason: "no_run",
+      code: "no_run",
     });
   });
 

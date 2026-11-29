@@ -1,7 +1,6 @@
 import { AgentError, type AgentErrorCode } from "../store/agents.ts";
 import { countPushDevices } from "../store/notifications.ts";
 import { countPasskeys } from "../store/people.ts";
-import { SharingError } from "../store/sharing.ts";
 import { accountMethods } from "./account-methods.ts";
 import { agentMethods } from "./agent-methods.ts";
 import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
@@ -15,12 +14,6 @@ const AGENT_ERROR_CODES: Record<AgentErrorCode, AdminErrorCode> = {
   name_taken: "conflict",
   not_found: "not_found",
   revoked: "conflict",
-};
-
-const SHARING_ERROR_CODES: Record<SharingError["code"], AdminErrorCode> = {
-  unknown_account: "not_found",
-  unknown_user: "not_found",
-  invalid: "invalid",
 };
 
 function vaultState(deps: AdminDeps): "open" | "unavailable" {
@@ -77,9 +70,6 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
       // The store's expected failures still arrive thrown.
       if (error instanceof AgentError) {
         return adminError(AGENT_ERROR_CODES[error.code], error.message);
-      }
-      if (error instanceof SharingError) {
-        return adminError(SHARING_ERROR_CODES[error.code], error.message);
       }
       throw error;
     }

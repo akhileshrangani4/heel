@@ -163,11 +163,13 @@ describe("the proxy, against the review's attacks", () => {
   });
 
   it("prefers the template whose literal comes first, whatever the file order", () => {
-    const ops = parseOpenApi(`openapi: 3.0.0
+    const parsed = parseOpenApi(`openapi: 3.0.0
 paths:
   /a/{x}/c: { get: { operationId: second } }
   /a/b/{y}: { get: { operationId: first } }
 `);
+    if (!parsed.ok) throw new Error(parsed.message);
+    const ops = parsed.operations;
     expect(matchOperation(ops, "GET", "/a/b/c")?.operationId).toBe("first");
   });
 

@@ -30,6 +30,11 @@ export interface RequestLimits {
   perHour: number;
 }
 
+/** A stored request, or why the agent can't ask now. */
+export type AddedRequest =
+  | { ok: true; requestId: string; expiresAt: Date }
+  | Failure<"too_many_requests" | "too_many_waiting">;
+
 /**
  * Stores a waiting request. An earlier waiting request from the same agent
  * for the same alias is replaced. Refused when the agent has already asked
@@ -41,9 +46,9 @@ export function addConnectionRequest(
   request: NewConnectionRequest,
   limits: RequestLimits,
   now: Date,
-): { ok: true; requestId: string; expiresAt: Date } | { ok: false; problem: string } {
+): AddedRequest {
   const { id, details, expiresAt } = request;
-  return db.transaction((tx) => {
+  return db.transaction((tx): AddedRequest => {
     const waiting = tx
       .select({ id: agentRequests.id, details: agentRequests.details })
       .from(agentRequests)
@@ -69,15 +74,17 @@ export function addConnectionRequest(
         .get()?.n ?? 0;
     if (lastHour >= limits.perHour) {
       return {
-        ok: false as const,
-        problem: `you've asked ${limits.perHour} times in the last hour; wait for your owner`,
+        ok: false,
+        code: "too_many_requests",
+        message: `you've asked ${limits.perHour} times in the last hour; wait for your owner`,
       };
     }
     const replaced = waiting.filter((r) => r.details.alias === details.alias).map((r) => r.id);
     if (waiting.length - replaced.length >= limits.pending) {
       return {
-        ok: false as const,
-        problem: `you already have ${limits.pending} requests waiting for your owner; wait for them to decide`,
+        ok: false,
+        code: "too_many_waiting",
+        message: `you already have ${limits.pending} requests waiting for your owner; wait for them to decide`,
       };
     }
     for (const old of replaced) {
@@ -100,7 +107,7 @@ export function addConnectionRequest(
         expiresAt,
       })
       .run();
-    return { ok: true as const, requestId: id, expiresAt };
+    return { ok: true, requestId: id, expiresAt };
   });
 }
 
@@ -179,6 +186,8 @@ export function rejectRequest(db: HeelDb, row: RequestRow, by: string, now: Date
   );
 }
 
+type ApprovedRequest = { ok: true; accountId: string } | Failure<"not_waiting">;
+
 /**
  * Approves a waiting request and makes its account, all or nothing: one
  * transaction claims the request (only if it still waits and hasn't
@@ -193,10 +202,10 @@ export function approveRequest<Refused extends Failure<string>>(
   by: string,
   now: Date,
   connect: () => { ok: true; accountId: string } | Refused,
-): { ok: true; accountId: string } | Failure<"not_waiting"> | Refused {
+): ApprovedRequest | Refused {
   let refused: Refused | undefined;
   try {
-    return db.transaction((tx) => {
+    return db.transaction((tx): ApprovedRequest => {
       const claimed =
         tx
           .update(agentRequests)
@@ -211,11 +220,7 @@ export function approveRequest<Refused extends Failure<string>>(
           )
           .run().changes === 1;
       if (!claimed) {
-        return {
-          ok: false as const,
-          code: "not_waiting" as const,
-          message: "That request isn't waiting for you.",
-        };
+        return { ok: false, code: "not_waiting", message: "That request isn't waiting for you." };
       }
       // `connect` writes through heel's db; better-sqlite3 nests its transaction as a savepoint.
       const connected = connect();
@@ -229,7 +234,7 @@ export function approveRequest<Refused extends Failure<string>>(
         .set({ accountId })
         .where(and(eq(agentRequests.orgId, row.orgId), eq(agentRequests.id, row.id)))
         .run();
-      return { ok: true as const, accountId };
+      return { ok: true, accountId };
     });
   } catch (error) {
     if (refused === undefined) throw error;
