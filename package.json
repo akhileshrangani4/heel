@@ -58,8 +58,6 @@
     "schema:drift": "node ./scripts/gen-rules-schema.ts --check",
     "gen:ui-css": "node ./scripts/gen-ui-css.ts",
     "ui-css:drift": "node ./scripts/gen-ui-css.ts --check",
-    "gen:long-files": "node ./scripts/gen-long-files.ts",
-    "long-files:drift": "node ./scripts/gen-long-files.ts --check",
     "gen:looks-like": "node ./scripts/gen-looks-like.ts",
     "eval:looks-like": "node ./scripts/eval-looks-like.ts",
     "gen:cli-tables": "node ./scripts/gen-cli-tables.ts",

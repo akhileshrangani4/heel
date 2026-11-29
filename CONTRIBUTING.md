@@ -26,7 +26,6 @@ pnpm test:invariants
 pnpm db:drift        # migrations match the schema (after a schema change: pnpm db:generate)
 pnpm schema:drift    # the rules JSON Schema matches the Zod schema
 pnpm ui-css:drift    # the committed web UI stylesheet matches scripts/ui/tailwind.css
-pnpm long-files:drift # biome.long-files.json is current (after shortening a listed file: pnpm gen:long-files)
 pnpm test:browser    # the approval page in a real browser
 pnpm package:smoke   # the npm package installs and serves
 ```
@@ -36,7 +35,7 @@ pnpm package:smoke   # the npm package installs and serves
 - **The setup prompt:** the prompt an agent reads at useheel.dev/setup.md lives in `src/gateway/mcp/setup-prompt.ts`, and `docs/quickstart.md` prints it whole under "The prompt". Change the code, then paste it into the quickstart; `pnpm test` fails until they match.
 - **The web UI:** pages are server-rendered HTML in `src/web/ui/`, styled with shadcn/ui's Tailwind classes (`src/web/ui/shadcn/`) and no React. After changing a class or `scripts/ui/tailwind.css`, run `pnpm gen:ui-css`. `pnpm ui:preview` serves every page and state with fixture data at desktop and phone sizes.
 - **Decisions:** a choice about how heel is built goes in [`docs/adr/`](docs/adr/README.md) as a short dated record, in the PR that makes it. Never edit a landed record; write a new one that replaces it.
-- **File size:** a file in `src/` has at most 300 lines, as Biome counts them, so a reader can hold it in their head. The files that were already longer are listed in `biome.long-files.json`, each capped at its size then: it may shrink but not grow. When you shorten one, run `pnpm gen:long-files`, which lowers its cap or drops it once it is under 300. Never raise a cap or add a file by hand; split the file instead. Biome also refuses import cycles, and `process.env` outside `src/serve.ts` and `src/cli/tui.ts`.
+- **File size:** a file in `src/` has at most 300 lines, as Biome counts them, so a reader can hold it in their head (ADR 0001). When a file grows past it, split it by meaning, never by line count. Biome also refuses import cycles, and `process.env` outside `src/serve.ts` and `src/cli/tui.ts`.
 - **Screenshots:** after a UI change, run `pnpm docs:screenshots` to regenerate `docs/images/`, and update the README phones in `assets/readme/` too.
 
 ## PR titles
