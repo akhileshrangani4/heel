@@ -41,7 +41,10 @@ export function saveSession(db: HeelDb, input: NewSession): void {
     .run();
 }
 
-/** The session with this id; null when it is unknown, ended, expired or its user is disabled. */
+/**
+ * The session with this id; null when it is unknown, ended, expired or its user is disabled.
+ * Any org's: the session cookie is how heel learns the org.
+ */
 export function findLiveSession(db: HeelDb, id: string, now: Date): LiveSession | null {
   const row = db
     .select({
@@ -63,7 +66,10 @@ export function findLiveSession(db: HeelDb, id: string, now: Date): LiveSession 
   return session;
 }
 
-/** Ends the session with this id. Ending an unknown or ended session is a no-op. */
+/**
+ * Ends the session with this id. Ending an unknown or ended session is a no-op.
+ * Any org's: the session cookie is how heel learns the org.
+ */
 export function endSessionById(db: HeelDb, id: string, now: Date): void {
   db.update(sessions)
     .set({ endedAt: now })

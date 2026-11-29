@@ -110,7 +110,7 @@ function runApproved(
   at: Date,
 ): Decided {
   const { call, hash, facts } = input;
-  ctx.deps.approvals.consume(tx, approvalId, at);
+  ctx.deps.approvals.consume(tx, call.orgId, approvalId, at);
   reserve(tx, call, facts, at);
   appendAudit(tx, { kind: "executed", call, callHash: hash, approvalId, rule: rule.ref }, at);
   return { kind: "execute", via: { kind: "approval", rule: rule.ref, approvalId } };

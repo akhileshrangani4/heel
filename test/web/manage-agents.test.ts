@@ -110,7 +110,7 @@ describe("agents in the web app (2.9)", () => {
     const dir = tempDir("heel-web-wd-");
     const done = await manage(h, owner, { op: "workdir", name: h.agent.agentName, path: dir });
     expect(done.status).toBe(200);
-    const [root] = workRootsOf(h.t.db, h.agent.agentId);
+    const [root] = workRootsOf(h.t.db, h.t.orgId, h.agent.agentId);
     expect(root).toBeDefined();
     expect(
       (await manage(h, owner, { op: "workdir", name: h.agent.agentName, path: "relative" })).status,
@@ -122,7 +122,7 @@ describe("agents in the web app (2.9)", () => {
       form(owner, { path: root ?? "" }),
     );
     expect(removed.status).toBe(303);
-    expect(workRootsOf(h.t.db, h.agent.agentId)).toEqual([]);
+    expect(workRootsOf(h.t.db, h.t.orgId, h.agent.agentId)).toEqual([]);
   });
 
   it("adds the workdir that was signed, not one a symlink swapped in during the passkey", async () => {
@@ -155,7 +155,7 @@ describe("agents in the web app (2.9)", () => {
       }),
     });
     expect(done.status).toBe(409);
-    expect(workRootsOf(h.t.db, h.agent.agentId)).toEqual([]);
+    expect(workRootsOf(h.t.db, h.t.orgId, h.agent.agentId)).toEqual([]);
   });
 
   it("lets an admin revoke a member's agent but not take a token for it, and stops scripts on a new token", async () => {
@@ -211,13 +211,13 @@ describe("agents in the web app (2.9)", () => {
     const keepDir = tempDir("heel-web-keep-");
     const goneDir = tempDir("heel-web-gone-");
     setWorkRoots(h.t.db, h.t.orgId, h.agent.agentName, [keepDir, goneDir]);
-    const [kept, gone] = workRootsOf(h.t.db, h.agent.agentId);
+    const [kept, gone] = workRootsOf(h.t.db, h.t.orgId, h.agent.agentId);
     rmSync(goneDir, { recursive: true });
     const removed = await h.fetch(
       `/agents/${h.agent.agentName}/workdirs/remove`,
       form(owner, { path: kept ?? "" }),
     );
     expect(removed.status).toBe(303);
-    expect(workRootsOf(h.t.db, h.agent.agentId)).toEqual([gone]);
+    expect(workRootsOf(h.t.db, h.t.orgId, h.agent.agentId)).toEqual([gone]);
   });
 });

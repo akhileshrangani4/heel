@@ -47,9 +47,15 @@ function rulesFiles(paths: RulesPaths): { path: string; file: string; owner: str
 }
 
 /** Whose rules file it is: null for the org file, which has no owner name. */
-function userIdOf(db: HeelDb, name: string | null | undefined): string | null {
+function userIdOf(db: HeelDb, orgId: string, name: string | null | undefined): string | null {
   if (name === null || name === undefined) return null;
-  return db.select({ id: users.id }).from(users).where(eq(users.name, name)).get()?.id ?? null;
+  return (
+    db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.orgId, orgId), eq(users.name, name)))
+      .get()?.id ?? null
+  );
 }
 
 function saveSnapshot(db: HeelDb, file: string, text: string, now: Date): void {
@@ -76,7 +82,7 @@ export function noticeRuleFiles(db: HeelDb, orgId: string, paths: RulesPaths, no
         .values({
           id: newId("ruleChange"),
           orgId,
-          userId: userIdOf(db, owner),
+          userId: userIdOf(db, orgId, owner),
           file,
           at: now,
           source: "outside",
@@ -94,7 +100,7 @@ export function noticeRuleFiles(db: HeelDb, orgId: string, paths: RulesPaths, no
       .values({
         id: newId("ruleChange"),
         orgId,
-        userId: userIdOf(db, name),
+        userId: userIdOf(db, orgId, name),
         file: snapshot.file,
         at: now,
         source: "outside",

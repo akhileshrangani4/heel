@@ -68,6 +68,6 @@ export function applyProposal(
 /** Rejecting only tightens, so it needs no passkey. */
 export function rejectProposal(db: HeelDb, proposal: ProposalRow, by: string, now: Date): boolean {
   if (proposal.status !== "pending") return false;
-  markProposalRejected(db, proposal.id, by, now);
+  markProposalRejected(db, proposal, by, now);
   return true;
 }

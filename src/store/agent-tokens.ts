@@ -35,16 +35,27 @@ export function insertAgentToken(db: HeelQuery, token: NewAgentToken, now: Date)
     .run();
 }
 
-export function revokeAgentTokens(tx: HeelTx, agentId: string, now: Date): void {
+export function revokeAgentTokens(
+  tx: HeelTx,
+  agent: { orgId: string; id: string },
+  now: Date,
+): void {
   tx.update(agentTokens)
     .set({ revokedAt: now })
-    .where(and(eq(agentTokens.agentId, agentId), isNull(agentTokens.revokedAt)))
+    .where(
+      and(
+        eq(agentTokens.orgId, agent.orgId),
+        eq(agentTokens.agentId, agent.id),
+        isNull(agentTokens.revokedAt),
+      ),
+    )
     .run();
 }
 
 /**
  * The token with this hash, with its agent and the agent's owner, revoked or
  * not; undefined for a hash heel never issued.
+ * Any org's: the token is how heel learns the org.
  */
 export function findTokenByHash(db: HeelDb, tokenHash: string) {
   return db
@@ -71,6 +82,7 @@ export function findTokenByHash(db: HeelDb, tokenHash: string) {
 /**
  * When a token, its agent and the agent's owner were revoked or disabled,
  * and when the token expires.
+ * Any org's: the id is of a token heel already found by its hash.
  */
 export function tokenRevocations(db: HeelDb, tokenId: string) {
   return db
@@ -87,7 +99,10 @@ export function tokenRevocations(db: HeelDb, tokenId: string) {
     .get();
 }
 
-/** Records the MCP client a token last connected with, as the client names itself. */
+/**
+ * Records the MCP client a token last connected with, as the client names itself.
+ * Any org's: the id is of a token heel already found by its hash.
+ */
 export function setTokenClientName(db: HeelDb, tokenId: string, clientName: string): void {
   db.update(agentTokens).set({ clientName }).where(eq(agentTokens.id, tokenId)).run();
 }
@@ -102,7 +117,10 @@ export interface TokenAgent {
   clientName: string | null;
 }
 
-/** The agent a stored token belongs to, revoked or not; null for an unknown token. */
+/**
+ * The agent a stored token belongs to, revoked or not; null for an unknown token.
+ * Any org's: the id is of a token heel already found by its hash.
+ */
 export function agentOfToken(db: HeelDb, tokenId: string): TokenAgent | null {
   const row = db
     .select({
