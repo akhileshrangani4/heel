@@ -180,6 +180,7 @@ export function updateDelivery(db: HeelQuery, id: string, update: DeliveryUpdate
   db.update(notificationDeliveries).set(set).where(eq(notificationDeliveries.id, id)).run();
 }
 
+/** Any org's: only tests read a request's deliveries, by its id. */
 export function deliveriesFor(db: HeelQuery, approvalId: string): DeliveryRow[] {
   return db
     .select()

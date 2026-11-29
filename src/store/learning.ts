@@ -37,7 +37,7 @@ export interface LearningDeps {
   threshold: LearningThreshold | null;
 }
 
-/** A person, in the org whose decisions, proposals and approvals are theirs. */
+/** A person, and the org they belong to. */
 export interface Person {
   orgId: string;
   userId: string;

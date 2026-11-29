@@ -43,11 +43,11 @@ export function hasCredential(db: HeelDb, accountId: string): boolean {
 }
 
 /**
- * Any org's: its callers hold an account id already resolved in its org.
  * Stores (or replaces) an account's credential in one transaction. `seal` gets
  * the row's id, the stored one or a new one, since the seals bind it, and
  * returns the sealed columns. With `activate` the account is marked active too.
  * False, with nothing written, when the account doesn't exist.
+ * Any org's: its callers hold an account id already resolved in its org.
  */
 export function storeSealedCredential(
   db: HeelDb,
