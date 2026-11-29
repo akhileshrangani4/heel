@@ -1,70 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   RELAY_PORT,
-  SANDBOX_CA_PATH,
   SANDBOX_EGRESS_SOCKET,
   SANDBOX_HOME,
   SANDBOX_RELAY,
-  TRUST_ENV,
 } from "../../src/runner/layout.ts";
-import {
-  ARGS_FD,
-  planSandbox,
-  sandboxEnv,
-  sandboxNoProxy,
-  secretsOf,
-} from "../../src/runner/plan.ts";
-import {
-  type CredentialInjection,
-  DEFAULT_LIMITS,
-  MAX_WALL_TIME_MS,
-  type SandboxHost,
-  type SandboxSpec,
-  SandboxSpecError,
-} from "../../src/runner/spec.ts";
+import { ARGS_FD, sandboxEnv, sandboxNoProxy, secretsOf } from "../../src/runner/plan.ts";
+import { DEFAULT_LIMITS } from "../../src/runner/spec.ts";
 import { isUnder } from "../../src/runner/validate-spec.ts";
 
-const HOST: SandboxHost = {
-  bwrap: "/usr/bin/bwrap",
-  prlimit: "/usr/bin/prlimit",
-  node: "/opt/node/bin/node",
-  relay: "/opt/heel/src/runner/relay.ts",
-  arch: "x64",
-  systemDirs: [
-    { path: "/bin", kind: "symlink", target: "usr/bin" },
-    { path: "/lib64", kind: "dir" },
-  ],
-};
-const SECCOMP = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
-const TOKEN = "ghp_planTestCredential0123456789";
-const SPEC: SandboxSpec = {
-  binary: "/usr/bin/gh",
-  args: ["pr", "view", "12"],
-  workRoot: "/srv/agents/ci-bot",
-  cwd: "/srv/agents/ci-bot/web",
-  secretEnv: { GH_TOKEN: TOKEN },
-};
-
-function plan(spec: Partial<SandboxSpec>, egressSocket?: string) {
-  return planSandbox(HOST, { ...SPEC, ...spec }, SECCOMP, egressSocket);
-}
-
-function refusal(spec: Partial<SandboxSpec>, egressSocket?: string): string {
-  try {
-    plan(spec, egressSocket);
-  } catch (error) {
-    if (error instanceof SandboxSpecError) return error.message;
-    throw error;
-  }
-  throw new Error("expected the spec to be refused");
-}
-
-/** The value after each occurrence of `flag` in the options. */
-function valuesAfter(options: readonly string[], flag: string, count = 1): string[][] {
-  return options.flatMap((option, i) =>
-    option === flag ? [options.slice(i + 1, i + 1 + count)] : [],
-  );
-}
+import { HOST, plan, SPEC, TOKEN, valuesAfter } from "./plan-helpers.ts";
 
 describe("planSandbox", () => {
   it("I-34: the credential travels over fd 3, never on bwrap's command line", () => {
@@ -181,117 +126,6 @@ describe("planSandbox", () => {
   });
 });
 
-describe("planSandbox refuses a spec that would weaken the sandbox", () => {
-  it("I-34: a binary inside the writable work root, which the agent could swap", () => {
-    expect(refusal({ binary: "/srv/agents/ci-bot/bin/gh" })).toMatch(
-      /inside the writable work root/,
-    );
-    expect(refusal({ readOnlyPaths: ["/srv/agents/ci-bot/lib"] })).toMatch(
-      /inside the writable work root/,
-    );
-  });
-
-  it("I-34: prlimit, node or the relay inside the work root", () => {
-    expect(() =>
-      planSandbox({ ...HOST, prlimit: "/srv/agents/ci-bot/prlimit" }, SPEC, SECCOMP),
-    ).toThrow(/inside the writable work root/);
-    expect(() =>
-      planSandbox(
-        { ...HOST, relay: "/srv/agents/ci-bot/relay.ts" },
-        { ...SPEC, network: { kind: "egress", allow: ["api.github.com"] } },
-        SECCOMP,
-        "/run/heel/e/egress.sock",
-      ),
-    ).toThrow(/inside the writable work root/);
-  });
-
-  it.each([
-    ["a relative binary", { binary: "gh" }],
-    ["a binary path with ..", { binary: "/usr/bin/../bin/gh" }],
-    ["a trailing slash", { workRoot: "/srv/agents/ci-bot/" }],
-  ])("a path that isn't absolute and normalized: %s", (_name, spec) => {
-    expect(refusal(spec)).toMatch(/absolute, normalized path/);
-  });
-
-  it.each(["/", "/usr/local/work", "/proc/self", "/heel", "/etc", "/tmp"])(
-    "a work root that overlaps a system or sandbox directory: %s",
-    (workRoot) => {
-      expect(refusal({ workRoot, cwd: workRoot })).toMatch(/overlaps/);
-    },
-  );
-
-  it("allows a work root below /tmp, which mounts over the sandbox's own tmpfs", () => {
-    expect(() => plan({ workRoot: "/tmp/work", cwd: "/tmp/work" })).not.toThrow();
-  });
-
-  it("a cwd outside the work root", () => {
-    expect(refusal({ cwd: "/srv/agents/other" })).toMatch(/outside the work root/);
-    expect(refusal({ cwd: "/srv/agents/ci-bot2" })).toMatch(/outside the work root/);
-  });
-
-  it.each(["/proc/1/root", "/etc/passwd", "/tmp", "/heel/run"])(
-    "a read-only path heel can't mount safely: %s",
-    (path) => {
-      expect(refusal({ readOnlyPaths: [path] })).toMatch(/can't be mounted/);
-    },
-  );
-
-  it.each([
-    "PATH",
-    "HOME",
-    "HTTPS_PROXY",
-    "no_proxy",
-    "LD_PRELOAD",
-    "NODE_OPTIONS",
-    "BASH_FUNC_x%%",
-  ])("an env name the runner owns or that loads code: %s", (name) => {
-    expect(() => plan({ env: { [name]: "x" } })).toThrow(SandboxSpecError);
-    expect(() => plan({ secretEnv: { [name]: "x" } })).toThrow(SandboxSpecError);
-  });
-
-  it("a variable in both env and secretEnv", () => {
-    expect(refusal({ env: { GH_TOKEN: "visible" } })).toMatch(/both env and secretEnv/);
-  });
-
-  it("NUL bytes in arguments or env values", () => {
-    expect(refusal({ args: ["a\0b"] })).toMatch(/NUL/);
-    expect(refusal({ env: { X: "a\0b" } })).toMatch(/NUL/);
-  });
-
-  it.each(["../x", ".hidden", "a/b", "egress.sock", ""])("a bad sandbox file name: %j", (name) => {
-    expect(refusal({ files: [{ name, content: "" }] })).toMatch(/bad sandbox file name/);
-  });
-
-  it("two sandbox files with the same name", () => {
-    expect(
-      refusal({
-        files: [
-          { name: "a", content: "" },
-          { name: "a", content: "" },
-        ],
-      }),
-    ).toMatch(/duplicate/);
-  });
-
-  it("egress with an empty allowlist, or an egress socket that doesn't match the network", () => {
-    expect(refusal({ network: { kind: "egress", allow: [] } }, "/run/e.sock")).toMatch(
-      /at least one/,
-    );
-    expect(refusal({ network: { kind: "egress", allow: ["a.example"] } })).toMatch(/egress socket/);
-    expect(refusal({}, "/run/e.sock")).toMatch(/egress socket/);
-  });
-
-  it.each([
-    { wallTimeMs: 0 },
-    { memoryBytes: -1 },
-    { maxProcesses: 1.5 },
-    { maxOutputBytes: Number.NaN },
-    { wallTimeMs: MAX_WALL_TIME_MS + 1 },
-  ])("a limit that isn't a usable positive integer: %j", (limits) => {
-    expect(refusal({ limits })).toMatch(/limit/);
-  });
-});
-
 describe("sandboxEnv", () => {
   it("is the caller's env plus credentials, with HOME, TMPDIR and PATH set by the runner", () => {
     expect(sandboxEnv({ ...SPEC, env: { GH_PROMPT_DISABLED: "1" } }, false)).toEqual({
@@ -339,81 +173,5 @@ describe("isUnder", () => {
     ["/anything", "/", true],
   ] as const)("%s under %s is %s", (path, root, expected) => {
     expect(isUnder(path, root)).toBe(expected);
-  });
-});
-
-describe("credential hosts", () => {
-  const PLACEHOLDER = "heel-placeholder-0123456789abcdef0123";
-  const TRUST = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
-  const injecting = (overrides: Partial<CredentialInjection> = {}): Partial<SandboxSpec> => ({
-    secretEnv: {},
-    env: { GH_TOKEN: PLACEHOLDER },
-    network: {
-      kind: "egress",
-      allow: ["api.github.com", "github.com", "uploads.github.com"],
-      inject: {
-        hosts: ["api.github.com", "github.com"],
-        auth: { type: "authorization", schemes: ["token"] },
-        placeholder: PLACEHOLDER,
-        credential: async () => TOKEN,
-        ...overrides,
-      },
-    },
-  });
-  const planWith = (spec: Partial<SandboxSpec>, trust?: string) =>
-    planSandbox(HOST, { ...SPEC, ...spec }, SECCOMP, "/tmp/e/egress.sock", trust);
-
-  it("writes the CA bundle under /heel/run and points every TLS stack at it", () => {
-    const planned = planWith(injecting(), TRUST);
-    const [bind] = valuesAfter(planned.options, "--ro-bind-data", 2).filter(
-      ([, path]) => path === SANDBOX_CA_PATH,
-    );
-    expect(bind).toBeDefined();
-    const fd = planned.fds.find((entry) => entry.fd === Number(bind?.[0]));
-    expect(fd?.kind === "write" && Buffer.from(fd.data).toString("utf8")).toBe(TRUST);
-    const env = Object.fromEntries(
-      valuesAfter(planned.options, "--setenv", 2).map(([name, value]) => [name, value]),
-    );
-    for (const name of TRUST_ENV) expect(env[name]).toBe(SANDBOX_CA_PATH);
-    expect(env["NODE_USE_ENV_PROXY"]).toBe("1");
-    expect(env["GH_TOKEN"]).toBe(PLACEHOLDER);
-    // The token isn't in anything bwrap is handed.
-    expect(planned.options.join("\n")).not.toContain(TOKEN);
-  });
-
-  it.each([...TRUST_ENV, "NODE_USE_ENV_PROXY"])("a spec can't set %s itself", (name) => {
-    expect(refusal({ env: { [name]: "/work/evil.pem" } })).toMatch(/set by the runner/);
-  });
-
-  it("a spec can't write its own ca.pem", () => {
-    expect(refusal({ files: [{ name: "ca.pem", content: "x" }] })).toMatch(/bad sandbox file name/);
-  });
-
-  it("needs the CA bundle exactly when it has credential hosts", () => {
-    expect(() => planWith(injecting())).toThrow(/CA bundle/);
-    expect(() =>
-      planWith({ network: { kind: "egress", allow: ["api.github.com"] } }, TRUST),
-    ).toThrow(/CA bundle/);
-  });
-
-  it.each([
-    [
-      "a credential host outside the egress list",
-      injecting({ hosts: ["evil.example"] }),
-      /isn't in the egress list/,
-    ],
-    ["no credential hosts", injecting({ hosts: [] }), /at least one host/],
-    [
-      "a placeholder heel didn't make",
-      injecting({ placeholder: "ghp_lookslikeatoken" }),
-      /placeholder/,
-    ],
-    [
-      "the real credential in a variable as well",
-      { ...injecting(), secretEnv: { GH_TOKEN: TOKEN }, env: {} },
-      /credential variables/,
-    ],
-  ] as const)("refuses %s", (_, spec, message) => {
-    expect(() => planWith(spec, TRUST)).toThrow(message);
   });
 });

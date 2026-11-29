@@ -1,48 +1,11 @@
-import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { revokeAgent } from "../../src/gateway/agents.ts";
 import { findRequest, requestConnection } from "../../src/requests/connection.ts";
-import { accounts } from "../../src/store/schema/org.ts";
-import type { KeyCheck } from "../../src/vault/key-check.ts";
 import { removeAccount } from "../../src/vault/manage.ts";
 import { attribute, humanPlaneHarness } from "../helpers/human-plane.ts";
-import { oneRule } from "../helpers/pipeline.ts";
+import { accountNamed, READS, setUp } from "./helpers.ts";
 
 /** Connection requests on the human plane (roadmap 2.5): only the agent's owner sees and decides them. */
-
-const READS = oneRule("{ kind: read }", "allow");
-
-function setUp(
-  details: Parameters<typeof requestConnection>[2] = {
-    service: "gmail",
-    alias: "inbox-new",
-    why: "so I can triage your work mail",
-  },
-  checkKey?: (provider: string, key: string) => Promise<KeyCheck>,
-) {
-  let fetched = 0;
-  const h = humanPlaneHarness({
-    owner: READS,
-    ...(checkKey === undefined ? {} : { checkKey }),
-    upstreamOAuth: {
-      fetch: async () => {
-        fetched++;
-        return new Response("{}", { status: 500 });
-      },
-    },
-  });
-  const asked = requestConnection(
-    h.t.db,
-    { orgId: h.t.orgId, ownerId: h.t.ownerId, agentId: h.agent.agentId },
-    details,
-    h.clock.now,
-  );
-  if (!asked.ok) throw new Error(asked.problem);
-  return { h, id: asked.requestId, fetched: () => fetched };
-}
-
-const accountNamed = (h: ReturnType<typeof humanPlaneHarness>, alias: string) =>
-  h.t.db.select().from(accounts).where(eq(accounts.alias, alias)).get();
 
 describe("connection requests on the approval page", () => {
   it("shows the request in heel's words and what the owner's rules would let the agent do", async () => {
@@ -204,118 +167,5 @@ describe("what an agent can't do with a connection request", () => {
     const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();
     expect(page).toContain("has been revoked");
     expect(page).not.toContain("data-hash");
-  });
-});
-
-describe("services that use a pasted key (2.5, part 2)", () => {
-  const KEY = "ghp_pasted-on-heels-page-only";
-
-  it("asks the owner for the key on the page, and stores it in the vault only", async () => {
-    const { h, id } = setUp({ service: "github", alias: "gh-new", why: "to read your PRs" });
-    const owner = await h.signIn(await h.enroll());
-    const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();
-    expect(page).toContain("wants to connect GitHub");
-    expect(page).toContain('name="key"');
-    expect(page).toContain("gh auth token");
-    expect(page).toContain('data-heel-options="request-key"');
-
-    const done = await h.ceremony(
-      owner,
-      { url: "/requests/challenge", body: { requestId: id, hash: attribute(page, "data-hash") } },
-      "/requests/confirm",
-      { key: KEY },
-    );
-    expect(done.status).toBe(200);
-    const answer = await done.text();
-    expect(answer).not.toContain(KEY);
-    const account = accountNamed(h, "gh-new");
-    expect(account).toMatchObject({ provider: "github", status: "active" });
-    expect(h.vault.get(account?.id ?? "")).toMatchObject({ type: "static" });
-    expect(JSON.stringify(findRequest(h.t.db, h.t.orgId, id))).not.toContain(KEY);
-    const after = await (await h.fetch(`/requests/${id}?approved`, { as: owner })).text();
-    expect(after).toContain("is connected");
-    expect(after).not.toContain(KEY);
-  });
-
-  it("won't store a key the service rejects; the request keeps waiting for a good one", async () => {
-    const asked: string[] = [];
-    const { h, id } = setUp({ service: "github", alias: "gh-new" }, async (provider, key) => {
-      asked.push(`${provider}:${key}`);
-      return key === KEY
-        ? { status: "ok" }
-        : { status: "rejected", message: "GitHub rejected this key (wrong, expired or revoked)" };
-    });
-    const owner = await h.signIn(await h.enroll());
-    const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();
-    const bad = await h.ceremony(
-      owner,
-      { url: "/requests/challenge", body: { requestId: id, hash: attribute(page, "data-hash") } },
-      "/requests/confirm",
-      { key: "ghp_placeholder" },
-    );
-    expect(bad.status).toBe(409);
-    expect(await bad.text()).toContain("GitHub rejected this key");
-    expect(accountNamed(h, "gh-new")).toBeUndefined();
-    expect(findRequest(h.t.db, h.t.orgId, id)?.status).toBe("pending");
-
-    const good = await h.ceremony(
-      owner,
-      { url: "/requests/challenge", body: { requestId: id, hash: attribute(page, "data-hash") } },
-      "/requests/confirm",
-      { key: KEY },
-    );
-    expect(good.status).toBe(200);
-    expect(accountNamed(h, "gh-new")).toMatchObject({ status: "active" });
-    expect(asked).toEqual(["github:ghp_placeholder", `github:${KEY}`]);
-  });
-
-  it("connects a key heel couldn't check, and says so", async () => {
-    const { h, id } = setUp({ service: "notion", alias: "notion-new" }, async () => ({
-      status: "unchecked",
-      message: "heel couldn't check this key",
-    }));
-    const owner = await h.signIn(await h.enroll());
-    const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();
-    const done = await h.ceremony(
-      owner,
-      { url: "/requests/challenge", body: { requestId: id, hash: attribute(page, "data-hash") } },
-      "/requests/confirm",
-      { key: KEY },
-    );
-    expect(done.status).toBe(200);
-    const next = ((await done.json()) as { next: string }).next;
-    expect(next).toContain("unchecked");
-    const after = await (await h.fetch(next, { as: owner })).text();
-    expect(after).toContain("heel couldn't check the key.");
-  });
-
-  it("won't connect without a key, and the request keeps waiting", async () => {
-    const { h, id } = setUp({ service: "stripe", alias: "stripe-new" });
-    const owner = await h.signIn(await h.enroll());
-    const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();
-    expect(page).toContain("rk_");
-    const done = await h.ceremony(
-      owner,
-      { url: "/requests/challenge", body: { requestId: id, hash: attribute(page, "data-hash") } },
-      "/requests/confirm",
-    );
-    expect(done.status).toBe(400);
-    expect(accountNamed(h, "stripe-new")).toBeUndefined();
-    expect(findRequest(h.t.db, h.t.orgId, id)?.status).toBe("pending");
-  });
-
-  it("a sign-in service takes no key, even if one is sent", async () => {
-    const { h, id } = setUp();
-    const owner = await h.signIn(await h.enroll());
-    const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();
-    expect(page).not.toContain('name="key"');
-    await h.ceremony(
-      owner,
-      { url: "/requests/challenge", body: { requestId: id, hash: attribute(page, "data-hash") } },
-      "/requests/confirm",
-      { key: "should-be-ignored" },
-    );
-    const account = accountNamed(h, "inbox-new");
-    expect(account?.status).toBe("reconnect_required");
   });
 });

@@ -1,4 +1,6 @@
+import { expect, it } from "vitest";
 import { compileRulesText } from "../../src/config/rules.ts";
+import { YamlValidationError } from "../../src/config/yaml.ts";
 import type { CompiledRulesFile, Layer } from "../../src/core/rules/compile.ts";
 import {
   type EvalContext,
@@ -10,7 +12,6 @@ import {
 } from "../../src/core/rules/evaluate.ts";
 import type { RuleFacts } from "../../src/core/rules/facts.ts";
 import type { Decision } from "../../src/core/rules/schema.ts";
-
 /** The user whose rules file the helpers build; agents in these tests belong to them. */
 export const OWNER = "alice";
 
@@ -67,4 +68,36 @@ export function run(
 /** What heel does with the call under a one-rule owner file that allows on `match`. */
 export function allowedBy(match: string, callFacts: RuleFacts): boolean {
   return effectiveDecision(run(ruleSet({ owner: oneRule(match) }), callFacts)) === "allow";
+}
+
+/**
+ * Table tests per operator (spec: Rules, "How a match is decided"). Each row
+ * is a one-rule file that allows on `match`; anything else falls to the
+ * default deny, so "allowed" means "the rule matched".
+ */
+export interface Row {
+  name: string;
+  match: string;
+  call: RuleFacts;
+  matches: boolean;
+}
+
+export function table(rows: readonly Row[]) {
+  it.each(rows)("$name", ({ match, call, matches }) => {
+    expect(allowedBy(match, call)).toBe(matches);
+  });
+}
+
+export const rcpt = (...recipients: string[]) => facts({ action: "email.send", recipients });
+export const args = (value: unknown) => facts({ tool: "send_message", args: value });
+
+/** The problems a rules file reports, as `line: message`. */
+export function loadErrors(yaml: string, layer: "org" | "owner"): string[] {
+  try {
+    compileFile(yaml, layer);
+  } catch (error) {
+    if (!(error instanceof YamlValidationError)) throw error;
+    return error.issues.map((issue) => `${issue.line}: ${issue.message}`);
+  }
+  return [];
 }
