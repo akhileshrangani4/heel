@@ -8,27 +8,29 @@ import {
 import { biggestRisk } from "../../src/web/ui/approval-words.ts";
 import { formatArguments } from "../../src/web/ui/format.ts";
 import {
-  AGENT_PAUSE,
-  APPROVED_REQUEST,
   DENIED_DRAFT_REQUEST,
-  DENIED_REQUEST,
   DRAFT_REQUEST,
+  HINTED_REQUEST,
+  HINTS_UNAVAILABLE_REQUEST,
+  SPARSE_REQUEST,
+  TASK_REQUEST,
+} from "../../src/web/ui/preview/call-edge-fixtures.ts";
+import {
+  APPROVED_REQUEST,
+  DENIED_REQUEST,
   EXECUTED_REQUEST,
   EXPIRED_REQUEST,
   GENERIC_REQUEST,
-  HINTED_REQUEST,
-  HINTS_UNAVAILABLE_REQUEST,
   HTTP_REQUEST,
   LONG_BODY,
   MANY_CC,
   MERGE_REQUEST,
-  NOW,
   ORG_REQUEST,
   PENDING_REQUEST,
-  SPARSE_REQUEST,
-  TASK_REQUEST,
-} from "../../src/web/ui/preview/fixtures.ts";
-import { renderStory, STORIES } from "../../src/web/ui/preview/stories.ts";
+} from "../../src/web/ui/preview/call-fixtures.ts";
+import { STORIES } from "../../src/web/ui/preview/component-stories.ts";
+import { AGENT_PAUSE, NOW } from "../../src/web/ui/preview/fixtures.ts";
+import { renderStory } from "../../src/web/ui/preview/stories.ts";
 import { dom, text, type UiDocument, type UiElement } from "../helpers/dom.ts";
 
 const DECIDE = { handler: "decideApproval" } as const;
