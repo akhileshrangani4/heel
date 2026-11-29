@@ -15,7 +15,7 @@ import { stdioSandboxSpec, upstreamSettings } from "../../src/definitions/mcp/se
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { UpstreamError } from "../../src/gateway/pipeline/ports.ts";
 import { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
-import { MAX_WALL_TIME_MS } from "../../src/runner/plan.ts";
+import { MAX_WALL_TIME_MS } from "../../src/runner/spec.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { ConnectError, connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";

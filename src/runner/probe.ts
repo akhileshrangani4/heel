@@ -13,8 +13,8 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type DetectHostOptions, detectSandboxHost, type HostUnavailableReason } from "./host.ts";
-import type { SandboxHost, SandboxSpec } from "./plan.ts";
 import { runSandboxed, type SandboxOutcome } from "./run.ts";
+import type { SandboxHost, SandboxSpec } from "./spec.ts";
 
 export type SandboxUnavailableReason =
   | HostUnavailableReason

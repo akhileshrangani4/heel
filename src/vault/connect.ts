@@ -11,7 +11,7 @@ import { OpenApiError, type Operation, parseOpenApi } from "../definitions/http/
 import { credentialDelivery, isEnvName, upstreamSettings } from "../definitions/mcp/settings.ts";
 import { parseCredentialAuth } from "../runner/credential-auth.ts";
 import { EgressConfigError, isAllowlisted, parseEgressAllow } from "../runner/egress.ts";
-import { isReservedEnv } from "../runner/plan.ts";
+import { isReservedEnv } from "../runner/validate-spec.ts";
 import type { HeelDb } from "../store/db.ts";
 import { type AccountRecord, findAccount } from "../store/directory.ts";
 import { newId } from "../store/ids.ts";

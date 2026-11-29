@@ -16,14 +16,14 @@ import {
   parseCredentialAuth,
 } from "../../runner/credential-auth.ts";
 import { parseHostPort } from "../../runner/egress.ts";
+import type { SandboxProcess, SandboxRunOptions } from "../../runner/run.ts";
 import {
   type CredentialInjection,
   DEFAULT_LIMITS,
   type SandboxHost,
   type SandboxNetwork,
   type SandboxSpec,
-} from "../../runner/plan.ts";
-import type { SandboxProcess, SandboxRunOptions } from "../../runner/run.ts";
+} from "../../runner/spec.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { accountToken } from "../api-deps.ts";

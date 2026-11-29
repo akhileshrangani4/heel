@@ -17,16 +17,10 @@ import { PassThrough, Readable, Writable } from "node:stream";
 import { createSandboxCa, trustBundle } from "./ca.ts";
 import { type EgressDecision, parseEgressAllow } from "./egress.ts";
 import { type EgressProxy, startEgressProxy } from "./egress-proxy.ts";
-import {
-  ARGS_FD,
-  planSandbox,
-  type SandboxHost,
-  type SandboxNetwork,
-  type SandboxPlan,
-  type SandboxSpec,
-} from "./plan.ts";
+import { ARGS_FD, planSandbox, type SandboxPlan } from "./plan.ts";
 import { createScrubber, type Scrubber, scrubAll } from "./scrub.ts";
 import { buildSeccompFilter } from "./seccomp.ts";
+import type { SandboxHost, SandboxNetwork, SandboxSpec } from "./spec.ts";
 import type { InterceptEvent } from "./tunnel.ts";
 
 export interface SandboxRunOptions {

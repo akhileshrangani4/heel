@@ -1,24 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARGS_FD,
-  type CredentialInjection,
-  DEFAULT_LIMITS,
-  isUnder,
-  MAX_WALL_TIME_MS,
-  planSandbox,
   RELAY_PORT,
   SANDBOX_CA_PATH,
   SANDBOX_EGRESS_SOCKET,
   SANDBOX_HOME,
   SANDBOX_RELAY,
-  type SandboxHost,
-  type SandboxSpec,
-  SandboxSpecError,
+  TRUST_ENV,
+} from "../../src/runner/layout.ts";
+import {
+  ARGS_FD,
+  planSandbox,
   sandboxEnv,
   sandboxNoProxy,
   secretsOf,
-  TRUST_ENV,
 } from "../../src/runner/plan.ts";
+import {
+  type CredentialInjection,
+  DEFAULT_LIMITS,
+  MAX_WALL_TIME_MS,
+  type SandboxHost,
+  type SandboxSpec,
+  SandboxSpecError,
+} from "../../src/runner/spec.ts";
+import { isUnder } from "../../src/runner/validate-spec.ts";
 
 const HOST: SandboxHost = {
   bwrap: "/usr/bin/bwrap",
