@@ -12,7 +12,8 @@ import {
   standingApprovals,
 } from "../store/schema.ts";
 import { ConnectError, requireAccount } from "./connect.ts";
-import type { CredentialPayload, Vault } from "./vault.ts";
+import type { CredentialPayload } from "./credential.ts";
+import type { Vault } from "./vault.ts";
 
 /**
  * `heel account remove` and `heel account set <alias> --credential-stdin`:

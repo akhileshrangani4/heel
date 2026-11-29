@@ -6,6 +6,9 @@ import { KEY_BYTES } from "./crypto.ts";
 /** Environment variable that carries the base64 master key; it beats the key file. */
 export const MASTER_KEY_ENV = "HEEL_MASTER_KEY";
 
+/** The master key version new credentials are sealed with. Rotation is not in v0.1. */
+export const CURRENT_KEY_VERSION = 1;
+
 export type MasterKeyProblem = "missing" | "malformed" | "insecure_permissions";
 
 /**

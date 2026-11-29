@@ -16,7 +16,8 @@ import type { HeelDb } from "../store/db.ts";
 import { type AccountRecord, findAccount } from "../store/directory.ts";
 import { newId } from "../store/ids.ts";
 import { type AccountStatus, accounts, users } from "../store/schema.ts";
-import type { CredentialPayload, Vault } from "./vault.ts";
+import type { CredentialPayload } from "./credential.ts";
+import type { Vault } from "./vault.ts";
 
 /**
  * The skeleton behind `heel connect`: it registers an account alias and,

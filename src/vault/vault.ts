@@ -1,11 +1,19 @@
 import { randomBytes } from "node:crypto";
-import { count, eq } from "drizzle-orm";
-import { z } from "zod";
+import { eq } from "drizzle-orm";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { accounts, credentials, vaultKeys } from "../store/schema.ts";
+import { accounts, credentials } from "../store/schema.ts";
+import {
+  type Credential,
+  type CredentialPayload,
+  type OAuthPayload,
+  parsePayload,
+  refreshedPayload,
+  toCredential,
+} from "./credential.ts";
 import { KEY_BYTES, open, SealError, seal } from "./crypto.ts";
-import type { MasterKey } from "./key.ts";
+import { CURRENT_KEY_VERSION, type MasterKey } from "./key.ts";
+import { verifyMasterKey } from "./master-key-check.ts";
 import {
   noRefreshers,
   type OAuthTokens,
@@ -13,78 +21,10 @@ import {
   RefreshUnavailableError,
 } from "./refresh.ts";
 import { Secret } from "./secret.ts";
-
-/** The master key version new credentials are sealed with. Rotation is not in v0.1. */
-export const CURRENT_KEY_VERSION = 1;
+import { VaultError } from "./vault-error.ts";
 
 /** Refresh this long before the provider's stated expiry. */
 export const DEFAULT_REFRESH_SKEW_MS = 60_000;
-
-const KEY_CHECK_PLAINTEXT = Buffer.from("heel vault key check", "utf8");
-
-const OAuthPayloadSchema = z.strictObject({
-  type: z.literal("oauth"),
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1).optional(),
-  expiresAt: z.number().int().optional(),
-  scope: z.string().optional(),
-  /**
-   * The OAuth client that issued these tokens, so they refresh with the same
-   * one: heel's built-in Google client, or the operator's own. Absent on
-   * tokens stored before heel had a built-in client: those came from the
-   * operator's.
-   */
-  clientId: z.string().min(1).optional(),
-});
-
-const StaticPayloadSchema = z.strictObject({
-  type: z.literal("static"),
-  /** An API key, personal access token, bot token, kubeconfig, … */
-  value: z.string().min(1),
-});
-
-const CredentialPayloadSchema = z.discriminatedUnion("type", [
-  OAuthPayloadSchema,
-  StaticPayloadSchema,
-]);
-
-/** What `heel connect` hands the vault to store. */
-export type CredentialPayload = z.output<typeof CredentialPayloadSchema>;
-type OAuthPayload = z.output<typeof OAuthPayloadSchema>;
-
-/** A decrypted credential. Every secret field is wrapped so it cannot be logged. */
-export type Credential =
-  | {
-      type: "oauth";
-      accessToken: Secret;
-      refreshToken: Secret | null;
-      expiresAt: Date | null;
-      scope: string | null;
-    }
-  | { type: "static"; value: Secret };
-
-export type VaultErrorCode =
-  /** The configured master key is not the one this database was sealed with. */
-  | "key_mismatch"
-  /** The account has no stored credential. */
-  | "no_credential"
-  /** The stored credential failed to open or parse. */
-  | "unreadable"
-  /** Refresh failed or the grant was revoked; the owner must reconnect. */
-  | "reconnect_required"
-  /** The provider couldn't be reached to refresh; the account is unchanged. */
-  | "refresh_unavailable";
-
-/** Messages name the account, never a credential value. */
-export class VaultError extends Error {
-  readonly code: VaultErrorCode;
-
-  constructor(code: VaultErrorCode, message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "VaultError";
-    this.code = code;
-  }
-}
 
 export interface VaultOptions {
   refreshers?: RefresherLookup;
@@ -102,49 +42,6 @@ function payloadContext(credentialId: string, accountId: string, keyVersion: num
 /** Pure: the associated data that binds a wrapped data key to its row. */
 function dataKeyContext(credentialId: string, keyVersion: number): string {
   return `heel/data-key/v1\0${credentialId}\0${keyVersion}`;
-}
-
-function keyCheckContext(version: number): string {
-  return `heel/key-check/v1\0${version}`;
-}
-
-/**
- * Pure: validates a payload without letting a validation error carry it.
- * Returns the paths of the fields that failed, never their values.
- */
-function parsePayload(
-  payload: unknown,
-): { ok: true; payload: CredentialPayload } | { ok: false; fields: string } {
-  const parsed = CredentialPayloadSchema.safeParse(payload);
-  if (parsed.success) return { ok: true, payload: parsed.data };
-  const fields = parsed.error.issues.map((issue) => issue.path.join(".") || "(root)").join(", ");
-  return { ok: false, fields };
-}
-
-/** Pure: wraps a validated payload's secret fields. */
-function toCredential(payload: CredentialPayload): Credential {
-  if (payload.type === "static") return { type: "static", value: new Secret(payload.value) };
-  return {
-    type: "oauth",
-    accessToken: new Secret(payload.accessToken),
-    refreshToken: payload.refreshToken === undefined ? null : new Secret(payload.refreshToken),
-    expiresAt: payload.expiresAt === undefined ? null : new Date(payload.expiresAt),
-    scope: payload.scope ?? null,
-  };
-}
-
-/** Pure: the payload to store after a refresh; keeps the old refresh token unless rotated. */
-function refreshedPayload(previous: OAuthPayload, tokens: OAuthTokens): OAuthPayload {
-  const refreshToken = tokens.refreshToken ?? previous.refreshToken;
-  const scope = tokens.scope ?? previous.scope;
-  return {
-    type: "oauth",
-    accessToken: tokens.accessToken,
-    ...(refreshToken === undefined ? {} : { refreshToken }),
-    ...(tokens.expiresAt === undefined ? {} : { expiresAt: tokens.expiresAt }),
-    ...(scope === undefined ? {} : { scope }),
-    ...(previous.clientId === undefined ? {} : { clientId: previous.clientId }),
-  };
 }
 
 /**
@@ -172,60 +69,14 @@ export class Vault {
     this.#onReconnectRequired = options.onReconnectRequired ?? (() => {});
   }
 
-  /**
-   * Opens the vault, proving the master key is the one this database was
-   * sealed with. A first open records a key check; a database that already
-   * holds credentials but no key check is treated as a mismatch, because
-   * accepting an unverified key would only fail later, per call.
-   */
+  /** Opens the vault, proving the master key is the one this database was sealed with. */
   static open(db: HeelDb, masterKey: MasterKey, options: VaultOptions = {}): Vault {
     if (masterKey.bytes.length !== KEY_BYTES) {
       throw new VaultError("key_mismatch", `the master key must be ${KEY_BYTES} bytes`);
     }
     const vault = new Vault(db, masterKey.bytes, options);
-    vault.#verifyKey();
+    verifyMasterKey(db, masterKey.bytes, vault.#now);
     return vault;
-  }
-
-  #verifyKey(): void {
-    const context = keyCheckContext(CURRENT_KEY_VERSION);
-    this.#db.transaction((tx) => {
-      const row = tx
-        .select({ check: vaultKeys.check })
-        .from(vaultKeys)
-        .where(eq(vaultKeys.version, CURRENT_KEY_VERSION))
-        .get();
-      if (row) {
-        let opened: Buffer;
-        try {
-          opened = open(this.#key, row.check, context);
-        } catch (error) {
-          throw new VaultError(
-            "key_mismatch",
-            "the master key does not match the one this database was sealed with",
-            { cause: error },
-          );
-        }
-        if (!opened.equals(KEY_CHECK_PLAINTEXT)) {
-          throw new VaultError("key_mismatch", "the vault key check holds an unexpected value");
-        }
-        return;
-      }
-      const stored = tx.select({ n: count() }).from(credentials).get()?.n ?? 0;
-      if (stored > 0) {
-        throw new VaultError(
-          "key_mismatch",
-          "credentials exist but the vault key check is missing; refusing to trust this key",
-        );
-      }
-      tx.insert(vaultKeys)
-        .values({
-          version: CURRENT_KEY_VERSION,
-          check: seal(this.#key, KEY_CHECK_PLAINTEXT, context),
-          createdAt: this.#now(),
-        })
-        .run();
-    });
   }
 
   /**

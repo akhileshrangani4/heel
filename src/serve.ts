@@ -69,7 +69,8 @@ import { loadMasterKey, MasterKeyError } from "./vault/key.ts";
 import { checkKey } from "./vault/key-check.ts";
 import type { RefresherLookup } from "./vault/refresh.ts";
 import { loadSecret } from "./vault/secret-file.ts";
-import { Vault, VaultError } from "./vault/vault.ts";
+import { Vault } from "./vault/vault.ts";
+import { VaultError } from "./vault/vault-error.ts";
 import { createHumanApp } from "./web/app.ts";
 import { Passkeys, relyingPartyFor } from "./web/passkeys.ts";
 
