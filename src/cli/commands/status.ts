@@ -20,15 +20,90 @@ export function codeModeStatus(codeMode: CodeModeStatus): { warning: string; lin
     const reason = codeMode.reason ?? "no reason given";
     return {
       warning: ", but code mode can't run, so every run_code call fails",
-      line: [
-        `  Code mode: can't run: ${reason}${reason.includes("heel logs") ? "" : " (more in: heel logs)"}`,
-      ],
+      line: [`  Code mode: can't run: ${reason}${logsHint(reason)}`],
     };
   }
   return {
     warning: "",
-    line: [`  Code mode: ${codeMode.state === "ready" ? "ready" : "checking…"}`],
+    line: [`  Code mode: ${readyWord(codeMode.state)}`],
   };
+}
+
+function logsHint(reason: string): string {
+  if (reason.includes("heel logs")) return "";
+  return " (more in: heel logs)";
+}
+
+function readyWord(state: string): string {
+  if (state === "ready") return "ready";
+  return "checking…";
+}
+
+function count(n: number, one: string, many = `${one}s`): string {
+  if (n === 1) return `${n} ${one}`;
+  return `${n} ${many}`;
+}
+
+function runningWarning(ping: Partial<AdminResults["ping"]>, codeModeWarning: string): string {
+  if (ping.vault === "unavailable") return ", but the vault is closed (no master key)";
+  return codeModeWarning;
+}
+
+function passkeysText(passkeys: number | undefined): string {
+  if (passkeys === 0) return "none yet: run heel user enroll owner and open its link";
+  return String(passkeys ?? "?");
+}
+
+function notifiedText(devices: number | undefined): string {
+  if (devices === undefined) return "?";
+  if (devices === 0) return "no device yet: turn on notifications under Settings, Devices";
+  return count(devices, "device");
+}
+
+function signInNote(accounts: AdminResults["account.list"]): string {
+  const signedOut = accounts.filter((a) => a.status !== "active").length;
+  if (signedOut > 0) return ` (${signedOut} need sign-in)`;
+  return "";
+}
+
+function pausedText(pauses: AdminResults["pause.list"]): string {
+  if (pauses.length === 0) return "nothing";
+  return pauses.map(pauseName).join(", ");
+}
+
+function pauseName(pause: AdminResults["pause.list"][number]): string {
+  if (pause.scope === "global") return "everything";
+  return `${pause.scope} ${pause.targetName}`;
+}
+
+function waitingText(waiting: number): string {
+  if (waiting === 0) return "nothing";
+  return count(waiting, "request");
+}
+
+function proposalsText(proposals: number): string {
+  if (proposals === 0) return "nothing";
+  return `${proposals} waiting for you to decide`;
+}
+
+/** The status lists five; the rest are in heel tui. */
+function moreLine(total: number): string[] {
+  if (total > 5) return [`    and ${total - 5} more: heel tui`];
+  return [];
+}
+
+function scriptsText(scripts: number): string {
+  if (scripts === 0) return "none running";
+  return `${scripts} in the background (stop them on the Agents page)`;
+}
+
+function scriptLine(script: AdminResults["scripts.list"][number]): string {
+  return `    ${script.agentName}: ${scriptState(script.status)}, ${count(script.calls, "call")}`;
+}
+
+function scriptState(status: string): string {
+  if (status === "parked") return "waiting for approval";
+  return "running";
 }
 
 /** `heel status`: the same picture as the TUI's header, as plain lines. */
@@ -49,34 +124,21 @@ export async function statusCommand(args: string[], io: CliIo): Promise<number> 
   const scripts = await admin(config, { method: "scripts.list" });
   const waiting = approvals.filter((a) => a.status === "pending");
   const lines = [
-    `heel ${ping.version ?? ""} is running${ping.vault === "unavailable" ? ", but the vault is closed (no master key)" : codeMode.warning}.`,
-    `  Passkeys:  ${ping.passkeys === 0 ? "none yet: run heel user enroll owner and open its link" : (ping.passkeys ?? "?")}`,
-    `  Notified:  ${
-      ping.notifiedDevices === undefined
-        ? "?"
-        : ping.notifiedDevices === 0
-          ? "no device yet: turn on notifications under Settings, Devices"
-          : `${ping.notifiedDevices} device${ping.notifiedDevices === 1 ? "" : "s"}`
-    }`,
+    `heel ${ping.version ?? ""} is running${runningWarning(ping, codeMode.warning)}.`,
+    `  Passkeys:  ${passkeysText(ping.passkeys)}`,
+    `  Notified:  ${notifiedText(ping.notifiedDevices)}`,
     `  Agents:    ${agents.filter((a) => a.revokedAt === null).length}`,
-    `  Accounts:  ${accounts.length}${
-      accounts.some((a) => a.status !== "active")
-        ? ` (${accounts.filter((a) => a.status !== "active").length} need sign-in)`
-        : ""
-    }`,
-    `  Paused:    ${pauses.length === 0 ? "nothing" : pauses.map((p) => (p.scope === "global" ? "everything" : `${p.scope} ${p.targetName}`)).join(", ")}`,
-    `  Waiting:   ${waiting.length === 0 ? "nothing" : `${waiting.length} request${waiting.length === 1 ? "" : "s"}`}`,
+    `  Accounts:  ${accounts.length}${signInNote(accounts)}`,
+    `  Paused:    ${pausedText(pauses)}`,
+    `  Waiting:   ${waitingText(waiting.length)}`,
     ...waiting.slice(0, 5).map((a) => `    ${a.summary}\n      ${a.url}`),
-    ...(waiting.length > 5 ? [`    and ${waiting.length - 5} more: heel tui`] : []),
-    `  From agents: ${proposals.length === 0 ? "nothing" : `${proposals.length} waiting for you to decide`}`,
+    ...moreLine(waiting.length),
+    `  From agents: ${proposalsText(proposals.length)}`,
     ...proposals.slice(0, 5).map((p) => `    ${p.summary}\n      ${p.url}`),
-    ...(proposals.length > 5 ? [`    and ${proposals.length - 5} more: heel tui`] : []),
+    ...moreLine(proposals.length),
     ...codeMode.line,
-    `  Scripts:   ${scripts.length === 0 ? "none running" : `${scripts.length} in the background (stop them on the Agents page)`}`,
-    ...scripts.map(
-      (s) =>
-        `    ${s.agentName}: ${s.status === "parked" ? "waiting for approval" : "running"}, ${s.calls} ${s.calls === 1 ? "call" : "calls"}`,
-    ),
+    `  Scripts:   ${scriptsText(scripts.length)}`,
+    ...scripts.map(scriptLine),
   ];
   io.stdout.write(`${lines.join("\n")}\n`);
   return EXIT.ok;
