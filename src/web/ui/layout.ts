@@ -142,9 +142,15 @@ const NOTICE_ICONS: Record<Tone, string> = {
 };
 
 /** A slim alert with an icon for its tone. `error` is announced to screen readers as an alert. */
+const NOTICE_ROLE: Record<Tone, "alert" | "status"> = {
+  ok: "status",
+  error: "alert",
+  warn: "status",
+  info: "status",
+};
+
 export function notice(tone: Tone, content: Child): Html {
-  const role = tone === "error" ? "alert" : "status";
-  return html`<div class="notice" data-tone="${tone}" role="${role}"><span class="notice-icon">${trusted(
+  return html`<div class="notice" data-tone="${tone}" role="${NOTICE_ROLE[tone]}"><span class="notice-icon">${trusted(
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NOTICE_ICONS[tone]}</svg>`,
   )}</span><div class="notice-body">${content}</div></div>`;
 }
@@ -219,22 +225,21 @@ function header(viewer: Viewer, current: NavId | undefined, waiting: number): Ht
     const here = entry.id === section;
     // Always there on Approvals, hidden at zero, so the live script can show it.
     const count =
-      entry.id === "approvals"
-        ? html` <span class="nav-count" data-heel-count${waiting > 0 ? "" : trusted(" hidden")}><span class="visually-hidden">, </span><span data-heel-count-n>${String(waiting)}</span><span class="visually-hidden"> waiting</span></span>`
-        : "";
-    return html`<li${UNDER_MORE.includes(entry.id) ? trusted(' class="nav-wide"') : ""}>
-      <a href="${first?.href ?? "/"}"${here ? trusted(' aria-current="page"') : ""}>${navIcon(entry.id)}<span class="nav-label">${entry.label}</span>${count}</a>
+      entry.id === "approvals" &&
+      html` <span class="nav-count" data-heel-count${waiting <= 0 && trusted(" hidden")}><span class="visually-hidden">, </span><span data-heel-count-n>${String(waiting)}</span><span class="visually-hidden"> waiting</span></span>`;
+    return html`<li${UNDER_MORE.includes(entry.id) && trusted(' class="nav-wide"')}>
+      <a href="${first?.href ?? "/"}"${here && trusted(' aria-current="page"')}>${navIcon(entry.id)}<span class="nav-label">${entry.label}</span>${count}</a>
     </li>`;
   });
   const inMore = section !== undefined && UNDER_MORE.includes(section);
   const more = html`<li class="nav-more">
     <details>
-      <summary${inMore ? trusted(' aria-current="page"') : ""}>${navIcon("more")}<span class="nav-label">More</span></summary>
+      <summary${inMore && trusted(' aria-current="page"')}>${navIcon("more")}<span class="nav-label">More</span></summary>
       <div class="nav-more-panel">
         <p class="nav-more-who">${viewer.name} · ${viewer.role}</p>
         ${SECTIONS.filter((entry) => UNDER_MORE.includes(entry.id)).map((entry) => {
           const first = NAV.find((item) => item.section === entry.id);
-          return html`<a href="${first?.href ?? "/"}"${entry.id === section ? trusted(' aria-current="page"') : ""}>${navIcon(entry.id)}${entry.label}</a>`;
+          return html`<a href="${first?.href ?? "/"}"${entry.id === section && trusted(' aria-current="page"')}>${navIcon(entry.id)}${entry.label}</a>`;
         })}
         ${signOut("nav-more-signout", html`${navIcon("signOut")}Sign out`)}
       </div>
@@ -258,7 +263,7 @@ function sectionTabs(current: NavId | undefined): Html | "" {
   return html`<nav class="subnav" aria-label="Section"><ul>
     ${pages.map(
       (item) => html`<li>
-        <a href="${item.href}"${item.id === current ? trusted(' aria-current="page"') : ""}>${item.label}</a>
+        <a href="${item.href}"${item.id === current && trusted(' aria-current="page"')}>${item.label}</a>
       </li>`,
     )}
   </ul></nav>`;
@@ -317,11 +322,40 @@ function authShell(body: Html): Html {
   </div>`;
 }
 
+/** Sign-in screens never reveal pause state to someone who isn't signed in. */
+function visiblePause(props: PageProps): PauseNotice | null {
+  if (props.viewer === null) return null;
+  return props.pause ?? null;
+}
+
+/** Preview only: stand-in safe-area insets for an installed app on a phone. */
+function insetStyle(inset: PageProps["safeArea"]): Html | "" {
+  if (inset === undefined) return "";
+  return html` style="--safe-t:${String(inset.top)}px;--safe-r:${String(inset.right)}px;--safe-b:${String(inset.bottom)}px;--safe-l:${String(inset.left)}px"`;
+}
+
+/** The tab's title counts what waits only on a signed-in owner's own pages. */
+function pageTitle(title: string, signals: boolean, waiting: number): string {
+  if (!signals) return documentTitle(title, 0);
+  return documentTitle(title, waiting);
+}
+
+/** A focus page (the agent consent screen) is laid out apart from the app's pages. */
+function bodyClass(focus: boolean | undefined): string {
+  if (focus === true) return "focus";
+  return "app";
+}
+
+/** Signed in, the page's own body; signed out, heel's brand around it. */
+function mainBody(viewer: Viewer | null, body: Html): Html {
+  if (viewer !== null) return body;
+  return authShell(body);
+}
+
 /** The document every human-plane page renders into. */
 export function page(props: PageProps): Html {
   const theme = props.theme ?? "auto";
-  // Sign-in screens never reveal pause state to someone who isn't signed in.
-  const pause = props.viewer !== null ? (props.pause ?? null) : null;
+  const pause = visiblePause(props);
   // The waiting signals (title count, favicon dot, banner, live updates) are for a signed-in owner's own pages.
   const signals = props.viewer !== null && props.focus !== true;
   const waiting = props.waiting ?? 0;
@@ -333,13 +367,8 @@ export function page(props: PageProps): Html {
     bannerMode === "everywhere" ||
     !(section === "home" || section === "approvals") ||
     props.bannerForced === true;
-  const inset = props.safeArea;
-  const insetStyle =
-    inset === undefined
-      ? ""
-      : html` style="--safe-t:${String(inset.top)}px;--safe-r:${String(inset.right)}px;--safe-b:${String(inset.bottom)}px;--safe-l:${String(inset.left)}px"`;
   return html`<!doctype html>
-<html lang="en"${theme === "auto" ? "" : html` data-theme="${theme}"`}${insetStyle}>
+<html lang="en"${theme !== "auto" && html` data-theme="${theme}"`}${insetStyle(props.safeArea)}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -350,37 +379,36 @@ export function page(props: PageProps): Html {
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon-180.png" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
-    <title>${documentTitle(props.title, signals ? waiting : 0)}</title>
+    <title>${pageTitle(props.title, signals, waiting)}</title>
     <style>${trusted(STYLESHEET)}</style>
   </head>
-  <body${props.viewer ? html` class="${props.focus ? "focus" : "app"}"` : ""}>
+  <body${props.viewer !== null && html` class="${bodyClass(props.focus)}"`}>
     <a class="skip" href="#main">Skip to content</a>
-    ${props.viewer && !props.focus ? header(props.viewer, props.current, waiting) : ""}
+    ${props.viewer !== null && props.focus !== true && header(props.viewer, props.current, waiting)}
     <main id="main" tabindex="-1">
-      ${pause ? pauseBanner(pause) : ""}
-      ${signals && bannerShown ? waitingBanner(waiting) : ""}
-      ${props.viewer && !props.focus ? sectionTabs(props.current) : ""}
-      ${signals && live && props.liveState !== undefined && props.liveState !== "live" ? liveStamp(props.liveState) : ""}
+      ${pause !== null && pauseBanner(pause)}
+      ${signals && bannerShown && waitingBanner(waiting)}
+      ${props.viewer !== null && props.focus !== true && sectionTabs(props.current)}
+      ${signals && live && props.liveState !== undefined && props.liveState !== "live" && liveStamp(props.liveState)}
       <p id="heel-ceremony-status" role="status" aria-live="polite"></p>
-      ${props.viewer ? props.body : authShell(props.body)}
+      ${mainBody(props.viewer, props.body)}
     </main>
     <script>${trusted(CEREMONY_SCRIPT)}</script>
     <script>${trusted(SELECT_SCRIPT)}</script>
     <script>${trusted(LOCAL_TIME_SCRIPT)}</script>
     ${
-      signals
-        ? html`<script>${trusted(
-            liveScript({
-              waiting,
-              version: props.waitingVersion ?? null,
-              live,
-              bannerOnChangeOnly: !bannerShown,
-              ...(props.liveStream === false ? { stream: false } : {}),
-            }),
-          )}</script>`
-        : ""
+      signals &&
+      html`<script>${trusted(
+        liveScript({
+          waiting,
+          version: props.waitingVersion ?? null,
+          live,
+          bannerOnChangeOnly: !bannerShown,
+          ...(props.liveStream === false && { stream: false }),
+        }),
+      )}</script>`
     }
-    ${props.script ? html`<script>${trusted(props.script)}</script>` : ""}
+    ${props.script !== undefined && props.script !== "" && html`<script>${trusted(props.script)}</script>`}
   </body>
 </html>`;
 }
