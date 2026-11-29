@@ -3,7 +3,7 @@ import type { AccountStatus } from "../../store/directory.ts";
 import { connectForm } from "./connect-form.ts";
 import { rowControls } from "./connection-manage.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
-import { formatRelative, middle } from "./format.ts";
+import { formatRelative, middle, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_DOWN } from "./icons.ts";
 import { badge, type FormTarget, notice, postForm, time } from "./layout.ts";
@@ -72,17 +72,14 @@ function outcomeNotice(outcome: ConnectionsOutcome): Html | "" {
     case "failed":
       return notice(
         "error",
-        html`<p><strong>Signing in${outcome.alias === "" ? "" : html` to ${outcome.alias}`} didn't work.</strong> ${outcome.message}</p>`,
+        html`<p><strong>Signing in${outcome.alias !== "" && html` to ${outcome.alias}`} didn't work.</strong> ${outcome.message}</p>`,
       );
     case "added":
     case "rekeyed": {
-      const said =
-        outcome.kind === "added"
-          ? html`Connected <strong>${outcome.alias}</strong>.`
-          : html`Replaced <strong>${outcome.alias}</strong>'s key.`;
+      const said = keySaved(outcome.kind, outcome.alias);
       return notice(
         "ok",
-        html`<p>${said}${outcome.unchecked ? " heel couldn't check the key." : ""}</p>`,
+        html`<p>${said}${outcome.unchecked && " heel couldn't check the key."}</p>`,
       );
     }
     case "sharing":
@@ -133,8 +130,23 @@ export function providerLabel(provider: string): string {
     http: "HTTP API",
     "cli:gh": "gh CLI",
   };
+  const exact = known[provider];
+  if (exact !== undefined) return exact;
   const prefix = provider.split(":")[0] ?? provider;
-  return known[provider] ?? (prefix === "cli" ? "CLI" : (known[prefix] ?? provider));
+  if (prefix === "cli") return "CLI";
+  return known[prefix] ?? provider;
+}
+
+function keySaved(kind: string, alias: string): Html {
+  if (kind === "added") return html`Connected <strong>${alias}</strong>.`;
+  return html`Replaced <strong>${alias}</strong>'s key.`;
+}
+
+function signInButton(ready: boolean): Html {
+  if (ready) {
+    return html`<button type="submit" class="${btn("outline", "sm")}">Sign in again</button>`;
+  }
+  return html`<button type="submit" class="${btn("default", "sm")}">Sign in</button>`;
 }
 
 /**
@@ -152,11 +164,7 @@ function nextStep(
   if (row.signsIn && row.setup === null) {
     return {
       kind: "action",
-      html: postForm(
-        signInForm,
-        { alias: row.alias },
-        html`<button type="submit" class="${btn(ready ? "outline" : "default", "sm")}">${ready ? "Sign in again" : "Sign in"}</button>`,
-      ),
+      html: postForm(signInForm, { alias: row.alias }, signInButton(ready)),
     };
   }
   if (!ready) {
@@ -191,11 +199,9 @@ function lastUsed(row: ConnectionRow, now: Date): Html {
  */
 export function connectionsPage(props: ConnectionsProps): Html {
   const now = props.now ?? new Date();
-  const waiting = props.rows.filter((row) => row.status !== "active").length;
   const canAdd = props.manage !== undefined;
-  const addButton = canAdd
-    ? dialogTrigger({ dialogId: "connect-another", label: "Add connection" })
-    : "";
+  const addButton =
+    canAdd && dialogTrigger({ dialogId: "connect-another", label: "Add connection" });
   return html`<div class="conn-page-head">
       <div>
         <h1>Connections</h1>
@@ -203,18 +209,22 @@ export function connectionsPage(props: ConnectionsProps): Html {
       ${addButton}
     </div>
     ${outcomeNotice(props.outcome)}
-    ${
-      props.rows.length === 0
-        ? html`<div class="req-empty conn-empty">
+    ${accountList(props, now, canAdd)}
+    ${addSection(props, canAdd)}`;
+}
+
+function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html {
+  if (props.rows.length === 0) {
+    return html`<div class="req-empty conn-empty">
             <span class="req-empty-icon conn-empty-icon">${trusted(PLUG)}</span>
             <p class="req-empty-title">No accounts yet</p>
-            ${canAdd ? dialogTrigger({ dialogId: "connect-another", label: "Add connection", className: btn("outline", "sm") }) : html`<p class="muted">From the command line: <code>heel connect &lt;service&gt; --as &lt;name&gt;</code></p>`}
-          </div>`
-        : html`<section class="conn-table" aria-labelledby="conn-count">
+            ${firstAccountHint(canAdd)}
+          </div>`;
+  }
+  const waiting = props.rows.filter((row) => row.status !== "active").length;
+  return html`<section class="conn-table" aria-labelledby="conn-count">
             <p class="conn-table-head" id="conn-count">
-              ${props.rows.length === 1 ? "1 account" : `${props.rows.length} accounts`}${
-                waiting === 0 ? "" : `, ${waiting} need${waiting === 1 ? "s" : ""} you`
-              }
+              ${plural(props.rows.length, "account")}${needYou(waiting)}
             </p>
             <ul class="conn-rows" aria-label="Your accounts">
               ${props.rows.map((row, index) => {
@@ -225,31 +235,51 @@ export function connectionsPage(props: ConnectionsProps): Html {
                     <div class="conn-id">
                       <h2 class="conn-name mono" title="${row.alias}">${middle(row.alias)}</h2>
                       <p class="muted conn-kind">${providerLabel(row.provider)} · ${lastUsed(row, now)}</p>
-                      ${step?.kind === "hint" ? html`<p class="conn-step conn-hint">${step.html}</p>` : ""}
+                      ${step?.kind === "hint" && html`<p class="conn-step conn-hint">${step.html}</p>`}
                     </div>
                     <div class="conn-status">${statusPill(row)}</div>
                     <div class="conn-actions">
-                      ${step?.kind === "action" ? html`<div class="conn-step">${step.html}</div>` : ""}
-                      ${props.manage === undefined ? "" : rowControls(row, props.manage, index)}
+                      ${step?.kind === "action" && html`<div class="conn-step">${step.html}</div>`}
+                      ${props.manage !== undefined && rowControls(row, props.manage, index)}
                     </div>
                   </div>
                 </li>`;
               })}
             </ul>
-          </section>`
-    }
-    ${
-      canAdd
-        ? dialog({
-            id: "connect-another",
-            title: "Add a connection",
-            wide: true,
-            ...(props.connect?.open ? { open: true } : {}),
-            body: html`${connectForm(props.connect?.picked ?? null, props.connect?.choices ?? serviceChoices(), props.connect?.query ?? "")} ${CLI_FOLD}`,
-          })
-        : html`<section class="card conn-add">
+          </section>`;
+}
+
+function firstAccountHint(canAdd: boolean): Html {
+  if (canAdd) {
+    return dialogTrigger({
+      dialogId: "connect-another",
+      label: "Add connection",
+      className: btn("outline", "sm"),
+    });
+  }
+  return html`<p class="muted">From the command line: <code>heel connect &lt;service&gt; --as &lt;name&gt;</code></p>`;
+}
+
+/** `, 1 needs you` or `, 3 need you`; nothing when every account is ready. */
+function needYou(waiting: number): string {
+  if (waiting === 0) return "";
+  if (waiting === 1) return ", 1 needs you";
+  return `, ${waiting} need you`;
+}
+
+/** Adding a connection: the dialog for someone who can, the command line for everyone else. */
+function addSection(props: ConnectionsProps, canAdd: boolean): Html {
+  if (!canAdd) {
+    return html`<section class="card conn-add">
             <h2>Connect from the command line</h2>
             ${CLI_FOLD}
-          </section>`
-    }`;
+          </section>`;
+  }
+  return dialog({
+    id: "connect-another",
+    title: "Add a connection",
+    wide: true,
+    ...(props.connect?.open === true && { open: true }),
+    body: html`${connectForm(props.connect?.picked ?? null, props.connect?.choices ?? serviceChoices(), props.connect?.query ?? "")} ${CLI_FOLD}`,
+  });
 }
