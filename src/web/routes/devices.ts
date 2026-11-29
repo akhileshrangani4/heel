@@ -1,7 +1,8 @@
 import { Hono } from "hono";
+import { cancelEnrollment, pendingRecoveries } from "../../store/enrollments.ts";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
-import { cancelEnrollment, createEnrollment, pendingRecoveries } from "../enrollments.ts";
+import { createEnrollment } from "../enrollments.ts";
 import {
   formField,
   passkeyChallenge,

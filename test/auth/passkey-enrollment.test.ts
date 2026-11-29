@@ -1,13 +1,12 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { cancelEnrollment, pendingRecoveries } from "../../src/store/enrollments.ts";
 import { passkeys, users } from "../../src/store/schema/org.ts";
 import {
-  cancelEnrollment,
   createEnrollment,
   ENROLLMENT_TTL_MS,
   EnrollmentError,
   findEnrollment,
-  pendingRecoveries,
   RECOVERY_DELAY_MS,
 } from "../../src/web/enrollments.ts";
 import { finishRegistration, registrationOptions } from "../../src/web/passkey-registration.ts";
