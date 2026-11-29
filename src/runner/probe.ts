@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Failure } from "../util/result.ts";
 import { type DetectHostOptions, detectSandboxHost, type HostUnavailableReason } from "./host.ts";
 import { runSandboxed } from "./run.ts";
 import type { SandboxOutcome } from "./run-state.ts";
@@ -21,12 +22,12 @@ export type SandboxUnavailableReason =
   | HostUnavailableReason
   /** bwrap is there, but the kernel or a security policy won't let it create user namespaces. */
   | "userns_unavailable"
-  /** The sandbox failed for another reason; `detail` says what bwrap or the relay reported. */
+  /** The sandbox failed for another reason; `message` says what bwrap or the relay reported. */
   | "sandbox_failed";
 
 export type SandboxProbe =
   | { readonly ok: true; readonly host: SandboxHost }
-  | { readonly ok: false; readonly reason: SandboxUnavailableReason; readonly detail: string };
+  | Failure<SandboxUnavailableReason>;
 
 export interface ProbeOptions extends DetectHostOptions {
   /** Where the trial's empty work root is created; defaults to the OS temp directory. */
@@ -89,7 +90,7 @@ export async function probeSandbox(options: ProbeOptions = {}): Promise<SandboxP
       readUsernsSysctls(),
     );
     if (egressFailure !== undefined) {
-      return { ...egressFailure, detail: `the egress relay failed: ${egressFailure.detail}` };
+      return { ...egressFailure, message: `the egress relay failed: ${egressFailure.message}` };
     }
     return { ok: true, host };
   } finally {
@@ -108,27 +109,27 @@ export function classifyTrial(
       if (outcome.code === 0) return undefined;
       const said = stderr.trim().split("\n")[0] ?? "";
       const exited = `the trial program exited with status ${outcome.code}`;
-      if (said === "") return { ok: false, reason: "sandbox_failed", detail: exited };
-      return { ok: false, reason: "sandbox_failed", detail: `${exited}: ${said}` };
+      if (said === "") return { ok: false, code: "sandbox_failed", message: exited };
+      return { ok: false, code: "sandbox_failed", message: `${exited}: ${said}` };
     }
     case "limit":
       return {
         ok: false,
-        reason: "sandbox_failed",
-        detail: `the trial passed the ${outcome.limit} limit`,
+        code: "sandbox_failed",
+        message: `the trial passed the ${outcome.limit} limit`,
       };
     case "aborted":
-      return { ok: false, reason: "sandbox_failed", detail: "the trial was aborted" };
+      return { ok: false, code: "sandbox_failed", message: "the trial was aborted" };
     case "sandbox_error": {
       const hint = usernsHint(sysctls);
       if (hint !== undefined || USERNS_FAILURE.test(outcome.detail)) {
         return {
           ok: false,
-          reason: "userns_unavailable",
-          detail: `bubblewrap can't create a user namespace (${outcome.detail}). ${hint ?? CONTAINER_HINT}`,
+          code: "userns_unavailable",
+          message: `bubblewrap can't create a user namespace (${outcome.detail}). ${hint ?? CONTAINER_HINT}`,
         };
       }
-      return { ok: false, reason: "sandbox_failed", detail: outcome.detail };
+      return { ok: false, code: "sandbox_failed", message: outcome.detail };
     }
   }
 }
