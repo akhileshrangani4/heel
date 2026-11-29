@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
 import { agentUrlProblem, needsKey, REQUESTABLE_SERVICES } from "../../requests/connection.ts";
-import { accounts, users } from "../../store/schema/org.ts";
+import { aliasTaken, ownedAccount, ownedAccountById } from "../../store/directory.ts";
+import { findPerson, findPersonNamed } from "../../store/people.ts";
 import { type Principal, setApprovers, shareAccount } from "../../store/sharing.ts";
 import { isValidAlias } from "../../vault/connect.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -24,56 +24,24 @@ export function groupLines(text: string): string[] {
 export const SERVICES = new Set<string>([...REQUESTABLE_SERVICES, "mcp"]);
 
 export function owned(deps: HumanPlaneDeps, session: SessionView, alias: string) {
-  return (
-    deps.db
-      .select({ id: accounts.id, provider: accounts.provider })
-      .from(accounts)
-      .where(
-        and(
-          eq(accounts.orgId, deps.orgId),
-          eq(accounts.alias, alias),
-          eq(accounts.ownerId, session.userId),
-        ),
-      )
-      .get() ?? null
-  );
+  return ownedAccount(deps.db, deps.orgId, session.userId, alias);
 }
 
 /** An account this person owns, by its id (what a passkey signed). */
 function ownedById(deps: HumanPlaneDeps, session: SessionView, id: unknown) {
   if (typeof id !== "string") return null;
-  return (
-    deps.db
-      .select({ id: accounts.id, alias: accounts.alias, provider: accounts.provider })
-      .from(accounts)
-      .where(
-        and(
-          eq(accounts.orgId, deps.orgId),
-          eq(accounts.id, id),
-          eq(accounts.ownerId, session.userId),
-        ),
-      )
-      .get() ?? null
-  );
+  return ownedAccountById(deps.db, deps.orgId, session.userId, id);
 }
 
 /** Someone else on this heel who can be named, by name; null for anyone else. */
 function personNamed(deps: HumanPlaneDeps, session: SessionView, name: string) {
-  const user = deps.db
-    .select({ id: users.id, name: users.name, disabledAt: users.disabledAt })
-    .from(users)
-    .where(and(eq(users.orgId, deps.orgId), eq(users.name, name)))
-    .get();
-  return user === undefined || user.disabledAt !== null || user.id === session.userId ? null : user;
+  const user = findPersonNamed(deps.db, deps.orgId, name);
+  return user === null || user.disabledAt !== null || user.id === session.userId ? null : user;
 }
 
 function personById(deps: HumanPlaneDeps, id: string) {
-  const user = deps.db
-    .select({ name: users.name, disabledAt: users.disabledAt })
-    .from(users)
-    .where(and(eq(users.orgId, deps.orgId), eq(users.id, id)))
-    .get();
-  return user === undefined || user.disabledAt !== null ? null : user.name;
+  const user = findPerson(deps.db, deps.orgId, id);
+  return user === null || user.disabledAt !== null ? null : user.name;
 }
 
 /** A group as the IdP sends it, and only where people sign in with one. */
@@ -109,12 +77,9 @@ export function intentOf(
         problem: "A name is 1 to 64 lower-case letters, digits or '-', starting with a letter.",
       };
     }
-    const taken = deps.db
-      .select({ id: accounts.id })
-      .from(accounts)
-      .where(and(eq(accounts.orgId, deps.orgId), eq(accounts.alias, alias)))
-      .get();
-    if (taken !== undefined) return { problem: `This heel already has an account named ${alias}.` };
+    if (aliasTaken(deps.db, deps.orgId, alias)) {
+      return { problem: `This heel already has an account named ${alias}.` };
+    }
     if (service === "mcp") {
       const url = (stringField(body, "url") ?? "").trim();
       const problem = agentUrlProblem(url);

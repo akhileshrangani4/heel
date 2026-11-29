@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { canonicalHash } from "../../core/canonical.ts";
 import { resolveAll } from "../../definitions/mcp/public-only.ts";
@@ -17,9 +16,10 @@ import {
   serviceLabel,
 } from "../../requests/connection.ts";
 import { coverage } from "../../requests/coverage.ts";
+import { agentIsLive } from "../../store/agents.ts";
+import { type AccountStatus, accountStatusById, aliasTaken } from "../../store/directory.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
-import { accounts, agents } from "../../store/schema/org.ts";
 import { connectAccount } from "../../vault/connect.ts";
 import { ConnectError } from "../../vault/connect-error.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -75,22 +75,17 @@ function requestHash(row: RequestRow): string {
 
 /** Why it can't be connected as asked; checked when the page loads and again on confirm. */
 function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null {
-  const agent = deps.db
-    .select({ revokedAt: agents.revokedAt })
-    .from(agents)
-    .where(eq(agents.id, row.agentId))
-    .get();
-  if (agent === undefined || agent.revokedAt !== null) {
+  if (!agentIsLive(deps.db, row.agentId)) {
     return "The agent that asked has been revoked. Reject this request.";
   }
-  const taken = deps.db
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(and(eq(accounts.orgId, deps.orgId), eq(accounts.alias, row.details.alias)))
-    .get();
-  return taken === undefined
-    ? null
-    : `This heel already has an account named ${row.details.alias}.`;
+  if (!aliasTaken(deps.db, deps.orgId, row.details.alias)) return null;
+  return `This heel already has an account named ${row.details.alias}.`;
+}
+
+/** The status of the account an approved request connected; null before there is one. */
+function statusOfConnected(deps: HumanPlaneDeps, row: RequestRow): AccountStatus | null {
+  if (row.accountId === null) return null;
+  return accountStatusById(deps.db, row.accountId);
 }
 
 export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -112,14 +107,7 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (row === null) return notFound(c);
     const agent = nameOf(deps, "agent", row.agentId);
     const { details } = row;
-    const account =
-      row.accountId === null
-        ? undefined
-        : deps.db
-            .select({ status: accounts.status })
-            .from(accounts)
-            .where(eq(accounts.id, row.accountId))
-            .get();
+    const accountStatus = statusOfConnected(deps, row);
     const query = c.req.query();
     return renderPage(c, {
       title: "Connection request",
@@ -166,7 +154,7 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
           csrfToken: session.csrfToken,
         },
         signIn:
-          account !== undefined && account.status !== "active" && deps.upstreamOAuth !== null
+          accountStatus !== null && accountStatus !== "active" && deps.upstreamOAuth !== null
             ? { action: "/connections/sign-in", csrfToken: session.csrfToken }
             : null,
         // Only the outcome the request actually had, whatever the link says.
