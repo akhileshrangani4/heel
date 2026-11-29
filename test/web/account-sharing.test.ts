@@ -27,6 +27,13 @@ function manage(h: HumanPlaneHarness, as: Browser, body: Record<string, string>)
   );
 }
 
+/** The account's sharing, read from the store by its alias. */
+function sharingIn(h: HumanPlaneHarness, alias: string) {
+  const found = sharingOf(h.t.db, h.t.orgId, alias);
+  if (!found.ok) throw new Error(found.message);
+  return found.sharing;
+}
+
 async function setUp() {
   const h = humanPlaneHarness({
     upstreamOAuth: { fetch: async () => new Response("unexpected", { status: 500 }) },
@@ -61,7 +68,7 @@ describe("sharing accounts in the web app (2.9)", () => {
       person: "sam",
     });
     expect(done.status).toBe(200);
-    expect(sharingOf(h.t.db, h.t.orgId, "gh-web").sharedWith).toEqual([{ user: "sam" }]);
+    expect(sharingIn(h, "gh-web").sharedWith).toEqual([{ user: "sam" }]);
     const { next } = (await done.json()) as { next: string };
     expect(await (await h.fetch(next, { as: owner })).text()).toContain(
       "Changed who can use <strong>gh-web</strong>",
@@ -74,7 +81,7 @@ describe("sharing accounts in the web app (2.9)", () => {
       body: new URLSearchParams({ csrf: owner.csrf, kind: "user", name: "sam" }).toString(),
     });
     expect(stopped.status).toBe(303);
-    expect(sharingOf(h.t.db, h.t.orgId, "gh-web").sharedWith).toEqual([]);
+    expect(sharingIn(h, "gh-web").sharedWith).toEqual([]);
   });
 
   it("only the owner shares an account, only with someone else on this heel", async () => {
@@ -128,14 +135,14 @@ describe("sharing accounts in the web app (2.9)", () => {
       }),
     });
     expect(done.status).toBe(409);
-    expect(sharingOf(h.t.db, h.t.orgId, "gh-web").sharedWith).toEqual([]);
+    expect(sharingIn(h, "gh-web").sharedWith).toEqual([]);
   });
 
   it("names approvers, for every call or one GitHub repo, and clears them", async () => {
     const { h, owner } = await setUp();
     const set = await manage(h, owner, { op: "approvers", alias: "gh-web", "user:sam": "on" });
     expect(set.status).toBe(200);
-    expect(sharingOf(h.t.db, h.t.orgId, "gh-web").approvers).toEqual([{ user: "sam" }]);
+    expect(sharingIn(h, "gh-web").approvers).toEqual([{ user: "sam" }]);
 
     expect(
       (await manage(h, owner, { op: "approvers", alias: "gh-web", repo: "not a repo" })).status,
@@ -147,16 +154,14 @@ describe("sharing accounts in the web app (2.9)", () => {
       "user:sam": "on",
     });
     expect(repo.status).toBe(200);
-    expect(sharingOf(h.t.db, h.t.orgId, "gh-web").approvers).toContainEqual({
+    expect(sharingIn(h, "gh-web").approvers).toContainEqual({
       user: "sam",
       repo: "acme/site",
     });
 
     // Nobody ticked: the owner decides again.
     expect((await manage(h, owner, { op: "approvers", alias: "gh-web" })).status).toBe(200);
-    expect(sharingOf(h.t.db, h.t.orgId, "gh-web").approvers).toEqual([
-      { user: "sam", repo: "acme/site" },
-    ]);
+    expect(sharingIn(h, "gh-web").approvers).toEqual([{ user: "sam", repo: "acme/site" }]);
     expect(
       (await manage(h, owner, { op: "approvers", alias: "gh-web", "user:nobody": "on" })).status,
     ).toBe(400);
@@ -183,7 +188,7 @@ describe("sharing accounts in the web app (2.9)", () => {
       h.clock.now,
     );
     expect((await manage(h, sam, { op: "approvers", alias: "sam-gh2" })).status).toBe(400);
-    expect(sharingOf(h.t.db, h.t.orgId, "sam-gh2").approvers).toEqual([{ user: "owner" }]);
+    expect(sharingIn(h, "sam-gh2").approvers).toEqual([{ user: "owner" }]);
     const page = await (await h.fetch("/connections", { as: sam })).text();
     expect(page).toContain("An admin sets who approves");
     expect(page).not.toContain("approvers-row0-all");
@@ -201,7 +206,7 @@ describe("sharing accounts in the web app (2.9)", () => {
       (await manage(h, owner, { op: "approvers", alias: "gh-web", scope: "repo", repo: "" }))
         .status,
     ).toBe(400);
-    expect(sharingOf(h.t.db, h.t.orgId, "gh-web").approvers).toEqual([{ user: "sam" }]);
+    expect(sharingIn(h, "gh-web").approvers).toEqual([{ user: "sam" }]);
     await manage(h, owner, {
       op: "approvers",
       alias: "gh-web",

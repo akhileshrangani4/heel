@@ -1,5 +1,5 @@
 import type { CliFlagValue } from "../../core/call.ts";
-import type { CommandTable, FlagDef, ParseFailureReason, ParseResult } from "./cobra.ts";
+import type { CommandTable, FlagDef, ParseResult } from "./cobra.ts";
 import type { FlagSet, IndexedCommand } from "./cobra-index.ts";
 
 type Occurrence = { readonly flag: FlagDef; readonly value: string | true };
@@ -71,7 +71,7 @@ function parseLongArg(
 ): number | ParseResult {
   const body = s.slice(2);
   if (body === "" || body.startsWith("-") || body.startsWith("=")) {
-    return failure("bad_flag_syntax", `bad flag syntax: ${s}`);
+    return { ok: false, code: "bad_flag_syntax", message: `bad flag syntax: ${s}` };
   }
   const eq = body.indexOf("=");
   const name = flagName(body, eq);
@@ -81,12 +81,12 @@ function parseLongArg(
       state.helpRequested = true;
       return next;
     }
-    return failure("unknown_flag", `unknown flag: --${name}`);
+    return { ok: false, code: "unknown_flag", message: `unknown flag: --${name}` };
   }
   if (eq !== -1) return record(state, flag, body.slice(eq + 1), next);
   if (flag[2] !== "value") return record(state, flag, true, next);
   if (next < args.length) return record(state, flag, args[next] as string, next + 1);
-  return failure("missing_value", `flag needs an argument: ${s}`);
+  return { ok: false, code: "missing_value", message: `flag needs an argument: ${s}` };
 }
 
 /** A cluster of shorthands such as `-it` or `-nprod`. */
@@ -109,7 +109,11 @@ function parseShortArg(
         state.helpRequested = true;
         return i;
       }
-      return failure("unknown_flag", `unknown shorthand flag: '${c}' in -${shorthands}`);
+      return {
+        ok: false,
+        code: "unknown_flag",
+        message: `unknown shorthand flag: '${c}' in -${shorthands}`,
+      };
     }
     let value: string | true;
     let rest = shorthands.slice(1);
@@ -125,7 +129,11 @@ function parseShortArg(
       value = args[i] as string;
       i += 1;
     } else {
-      return failure("missing_value", `flag needs an argument: '${c}' in -${shorthands}`);
+      return {
+        ok: false,
+        code: "missing_value",
+        message: `flag needs an argument: '${c}' in -${shorthands}`,
+      };
     }
     const recorded = record(state, flag, value, i);
     if (typeof recorded !== "number") return recorded;
@@ -141,7 +149,11 @@ function record(
   next: number,
 ): number | ParseResult {
   if (flag[2] === "bool" && value !== true && parseGoBool(value) === undefined) {
-    return failure("invalid_bool", `invalid argument "${value}" for --${flag[0]}`);
+    return {
+      ok: false,
+      code: "invalid_bool",
+      message: `invalid argument "${value}" for --${flag[0]}`,
+    };
   }
   state.occurrences.push({ flag, value });
   return next;
@@ -198,8 +210,4 @@ function parseGoBool(value: string): boolean | undefined {
 export function normalize(table: CommandTable, name: string): string {
   if (table.normalizeUnderscores) return name.replaceAll("_", "-");
   return name;
-}
-
-export function failure(reason: ParseFailureReason, detail: string): ParseResult {
-  return { ok: false, reason, detail };
 }

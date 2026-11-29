@@ -1,7 +1,12 @@
 import { agentUrlProblem, needsKey, REQUESTABLE_SERVICES } from "../../requests/connection.ts";
 import { aliasTaken, ownedAccount, ownedAccountById } from "../../store/directory.ts";
 import { findPerson, findPersonNamed } from "../../store/people.ts";
-import { type Principal, setApprovers, shareAccount } from "../../store/sharing.ts";
+import {
+  type Principal,
+  type SharingRefusal,
+  setApprovers,
+  shareAccount,
+} from "../../store/sharing.ts";
 import type { Failure } from "../../util/result.ts";
 import { isValidAlias } from "../../vault/connect.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -167,7 +172,7 @@ export function applySharing(
   deps: HumanPlaneDeps,
   session: SessionView,
   binding: Readonly<Record<string, string>>,
-): { ok: true; alias: string } | Failure<"not_yours" | "principal_gone"> {
+): { ok: true; alias: string } | Failure<"not_yours" | "principal_gone" | SharingRefusal> {
   const account = ownedById(deps, session, binding["account"]);
   if (account === null) {
     return { ok: false, code: "not_yours", message: "That change isn't yours to make." };
@@ -193,7 +198,8 @@ export function applySharing(
         message: "That person isn't on this heel any more.",
       };
     }
-    shareAccount(deps.db, deps.orgId, account.alias, principal, deps.now());
+    const shared = shareAccount(deps.db, deps.orgId, account.alias, principal, deps.now());
+    if (!shared.ok) return shared;
     return { ok: true, alias: account.alias };
   }
   let listed: unknown;
@@ -221,7 +227,7 @@ export function applySharing(
   if (session.role !== "admin") {
     return { ok: false, code: "not_yours", message: "That change isn't yours to make." };
   }
-  setApprovers(
+  const set = setApprovers(
     deps.db,
     deps.orgId,
     account.alias,
@@ -229,5 +235,6 @@ export function applySharing(
     approvers,
     deps.now(),
   );
+  if (!set.ok) return set;
   return { ok: true, alias: account.alias };
 }

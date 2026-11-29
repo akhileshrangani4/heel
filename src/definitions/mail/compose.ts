@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { isPlainAddress, normalizeAddress } from "../../core/rules/address.ts";
 import { UpstreamError } from "../../gateway/pipeline/ports.ts";
-import { ComposeMismatchError, composeRaw } from "./mime.ts";
+import { composeRaw } from "./mime.ts";
 
 /**
  * What every built-in mail provider's sending tools share: how an agent's
@@ -95,21 +95,18 @@ export async function composeOrRefuse(
   args: ComposedArgs & Partial<ThreadedArgs>,
   forwarded?: Buffer,
 ): Promise<string> {
-  try {
-    return await composeRaw({
-      from: args.from,
-      to: args.to,
-      cc: args.cc,
-      bcc: args.bcc,
-      subject: args.subject,
-      text: args.body,
-      html: args.html,
-      inReplyTo: args.in_reply_to,
-      references: args.references,
-      forwarded,
-    });
-  } catch (error) {
-    if (error instanceof ComposeMismatchError) throw notSent(error.message, 422);
-    throw error;
-  }
+  const composed = await composeRaw({
+    from: args.from,
+    to: args.to,
+    cc: args.cc,
+    bcc: args.bcc,
+    subject: args.subject,
+    text: args.body,
+    html: args.html,
+    inReplyTo: args.in_reply_to,
+    references: args.references,
+    forwarded,
+  });
+  if (!composed.ok) throw notSent(composed.message, 422);
+  return composed.raw;
 }

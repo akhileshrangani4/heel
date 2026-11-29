@@ -125,7 +125,7 @@ describe("what an agent can't do with a connection request", () => {
       { service: "mcp", alias: "looks-public", url: "https://mcp.looks-public.example/mcp" },
       h.clock.now,
     );
-    if (!asked.ok) throw new Error(asked.problem);
+    if (!asked.ok) throw new Error(asked.message);
     const owner = await h.signIn(await h.enroll());
     const page = await (await h.fetch(`/requests/${asked.requestId}`, { as: owner })).text();
     const done = await h.ceremony(

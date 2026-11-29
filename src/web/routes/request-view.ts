@@ -70,9 +70,13 @@ export function requestView(
     coverage: coverage(deps.rules.set, nameOf(deps, "user", row.ownerId), agent, details, {
       actions: serviceActions(details.provider),
       grants: liveGrants(deps.db, deps.orgId, row.agentId, now).flatMap((g) => {
-        const compiled = compileGrant(g.match, { id: g.id });
-        if (!compiled.ok) return [];
-        return [{ id: g.id, rule: compiled.rule }];
+        try {
+          const compiled = compileGrant(g.match, { id: g.id });
+          if (!compiled.ok) return [];
+          return [{ id: g.id, rule: compiled.rule }];
+        } catch {
+          return [];
+        }
       }),
       mode: modeFor(deps.db, deps.orgId, row.ownerId, fallbackMode(deps)),
     }),

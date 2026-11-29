@@ -1,3 +1,4 @@
+import type { Failure } from "../util/result.ts";
 import type { Secret } from "../vault/secret.ts";
 
 /**
@@ -28,10 +29,6 @@ export interface DraftInput {
 }
 
 export type FetchFn = (input: string | URL, init?: RequestInit) => Promise<Response>;
-
-export class DraftingError extends Error {
-  override readonly name = "DraftingError";
-}
 
 /** The actions each built-in provider maps its tools to. */
 const PROVIDER_ACTIONS: Readonly<Record<string, readonly string[]>> = {
@@ -152,13 +149,16 @@ function withTrailingSlash(href: string): string {
   return `${href}/`;
 }
 
-/** Asks the model for a draft. Throws `DraftingError` for anything but a usable answer. */
+/** Why the model gave no usable draft. */
+type DraftFailure = Failure<"unreachable" | "upstream_error" | "no_draft">;
+
+/** Asks the model for a draft; anything but a usable answer is a failure. */
 export async function requestDraft(
   config: DraftingConfig,
   input: DraftInput,
   fetch: FetchFn,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ ok: true; draft: string } | DraftFailure> {
   let response: Response;
   try {
     response = await fetch(new URL("chat/completions", withTrailingSlash(config.baseUrl.href)), {
@@ -172,21 +172,26 @@ export async function requestDraft(
       signal,
     });
   } catch (error) {
-    throw new DraftingError(`the drafting model isn't reachable: ${(error as Error).message}`);
+    const message = `the drafting model isn't reachable: ${(error as Error).message}`;
+    return { ok: false, code: "unreachable", message };
   }
-  if (!response.ok) throw new DraftingError(`the drafting model answered ${response.status}`);
+  if (!response.ok) {
+    const message = `the drafting model answered ${response.status}`;
+    return { ok: false, code: "upstream_error", message };
+  }
   let body: unknown;
   try {
     body = await response.json();
   } catch {
-    throw new DraftingError("the drafting model's answer isn't JSON");
+    return { ok: false, code: "no_draft", message: "the drafting model's answer isn't JSON" };
   }
   const content = (body as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
     ?.message?.content;
   if (typeof content !== "string" || content.trim() === "") {
-    throw new DraftingError("the drafting model's answer has no draft in it");
+    const message = "the drafting model's answer has no draft in it";
+    return { ok: false, code: "no_draft", message };
   }
-  return extractYaml(content);
+  return { ok: true, draft: extractYaml(content) };
 }
 
 function linesOf(text: string): string[] {

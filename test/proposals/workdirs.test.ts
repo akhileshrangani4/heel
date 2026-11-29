@@ -25,11 +25,12 @@ describe("proposing workdirs", () => {
   it("checks only the path's form when proposed, so the agent learns nothing about heel's host", () => {
     const { t, who } = setUp(ASKS);
     const relative = proposeRules(t.db, who, { workdirs: [{ path: "project", why: "w" }] }, NOW);
+    const problem = "workdirs.0: an absolute, normalized path, such as /home/me/project";
     expect(relative).toEqual({
       ok: false,
       code: "invalid_proposal",
-      message: "workdirs.0: an absolute, normalized path, such as /home/me/project",
-      problems: ["workdirs.0: an absolute, normalized path, such as /home/me/project"],
+      message: problem,
+      problems: [problem],
     });
     const dotted = proposeRules(
       t.db,

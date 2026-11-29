@@ -1,4 +1,5 @@
 import { and, eq, isNull, type SQL } from "drizzle-orm";
+import type { Failure } from "../util/result.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import { accounts, users } from "./schema/org.ts";
@@ -12,24 +13,57 @@ export interface Principal {
   name: string;
 }
 
-export class SharingError extends Error {
-  override readonly name = "SharingError";
-  readonly code: "unknown_account" | "unknown_user" | "invalid";
+export type SharingRefusal = "unknown_account" | "unknown_user" | "invalid";
 
-  constructor(code: SharingError["code"], message: string) {
+/** What a sharing change returns: done, or refused with nothing written. */
+export type SharingChanged = { ok: true } | Failure<SharingRefusal>;
+
+/**
+ * A refused sharing change, thrown inside its transaction so nothing is
+ * written, and caught by `refusedOrDone` outside it.
+ */
+class SharingError extends Error {
+  override readonly name = "SharingError";
+  readonly code: SharingRefusal;
+
+  constructor(code: SharingRefusal, message: string) {
     super(message);
     this.code = code;
   }
 }
 
-function accountId(db: HeelQuery, orgId: string, alias: string): string {
+/** Runs a sharing change's transaction; a SharingError it threw is a refusal. */
+function refusedOrDone(change: () => void): SharingChanged {
+  try {
+    change();
+  } catch (error) {
+    if (!(error instanceof SharingError)) throw error;
+    return { ok: false, code: error.code, message: error.message };
+  }
+  return { ok: true };
+}
+
+function accountId(
+  db: HeelQuery,
+  orgId: string,
+  alias: string,
+): { ok: true; id: string } | Failure<"unknown_account"> {
   const row = db
     .select({ id: accounts.id })
     .from(accounts)
     .where(and(eq(accounts.orgId, orgId), eq(accounts.alias, alias)))
     .get();
-  if (row === undefined) throw new SharingError("unknown_account", `no account named "${alias}"`);
-  return row.id;
+  if (row === undefined) {
+    return { ok: false, code: "unknown_account", message: `no account named "${alias}"` };
+  }
+  return { ok: true, id: row.id };
+}
+
+/** The account's id, inside a change's transaction: throws a SharingError when there is none. */
+function changedAccountId(tx: HeelQuery, orgId: string, alias: string): string {
+  const account = accountId(tx, orgId, alias);
+  if (!account.ok) throw new SharingError(account.code, account.message);
+  return account.id;
 }
 
 /** A principal as stored: a user's id, or the group name. */
@@ -64,21 +98,23 @@ export function shareAccount(
   alias: string,
   principal: Principal,
   now: Date,
-): void {
-  db.transaction((tx) => {
-    const id = accountId(tx, orgId, alias);
-    tx.insert(accountShares)
-      .values({
-        id: newId("share"),
-        orgId,
-        accountId: id,
-        kind: principal.kind,
-        principal: stored(tx, orgId, principal),
-        createdAt: now,
-      })
-      .onConflictDoNothing()
-      .run();
-  });
+): SharingChanged {
+  return refusedOrDone(() =>
+    db.transaction((tx) => {
+      const id = changedAccountId(tx, orgId, alias);
+      tx.insert(accountShares)
+        .values({
+          id: newId("share"),
+          orgId,
+          accountId: id,
+          kind: principal.kind,
+          principal: stored(tx, orgId, principal),
+          createdAt: now,
+        })
+        .onConflictDoNothing()
+        .run();
+    }),
+  );
 }
 
 export function unshareAccount(
@@ -86,19 +122,21 @@ export function unshareAccount(
   orgId: string,
   alias: string,
   principal: Principal,
-): void {
-  db.transaction((tx) => {
-    const id = accountId(tx, orgId, alias);
-    tx.delete(accountShares)
-      .where(
-        and(
-          eq(accountShares.accountId, id),
-          eq(accountShares.kind, principal.kind),
-          eq(accountShares.principal, stored(tx, orgId, principal)),
-        ),
-      )
-      .run();
-  });
+): SharingChanged {
+  return refusedOrDone(() =>
+    db.transaction((tx) => {
+      const id = changedAccountId(tx, orgId, alias);
+      tx.delete(accountShares)
+        .where(
+          and(
+            eq(accountShares.accountId, id),
+            eq(accountShares.kind, principal.kind),
+            eq(accountShares.principal, stored(tx, orgId, principal)),
+          ),
+        )
+        .run();
+    }),
+  );
 }
 
 /** Approvers for every call (null), or for one repo. */
@@ -119,50 +157,65 @@ export function setApprovers(
   repo: string | null,
   approvers: readonly Principal[],
   now: Date,
-): void {
-  db.transaction((tx) => {
-    const id = accountId(tx, orgId, alias);
-    if (repo !== null) {
-      const provider = tx
-        .select({ provider: accounts.provider })
-        .from(accounts)
-        .where(eq(accounts.id, id))
-        .get()?.provider;
-      if (provider !== "github" && provider !== "cli:gh") {
-        throw new SharingError("invalid", "per-repo approvers are only for GitHub accounts");
+): SharingChanged {
+  return refusedOrDone(() =>
+    db.transaction((tx) => {
+      const id = changedAccountId(tx, orgId, alias);
+      if (repo !== null) {
+        const provider = tx
+          .select({ provider: accounts.provider })
+          .from(accounts)
+          .where(eq(accounts.id, id))
+          .get()?.provider;
+        if (provider !== "github" && provider !== "cli:gh") {
+          throw new SharingError("invalid", "per-repo approvers are only for GitHub accounts");
+        }
+        if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(repo)) {
+          throw new SharingError("invalid", `not a repo: ${repo}`);
+        }
       }
-      if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(repo)) {
-        throw new SharingError("invalid", `not a repo: ${repo}`);
-      }
-    }
-    const scope = repo?.toLowerCase() ?? null;
-    tx.delete(accountApprovers)
-      .where(and(eq(accountApprovers.accountId, id), approverScope(scope)))
-      .run();
-    const seen = new Set<string>();
-    for (const approver of approvers) {
-      const principal = stored(tx, orgId, approver);
-      // SQLite's unique index treats a null repo as distinct, so repeats are dropped here.
-      if (seen.has(`${approver.kind} ${principal}`)) continue;
-      seen.add(`${approver.kind} ${principal}`);
-      tx.insert(accountApprovers)
-        .values({
-          id: newId("approver"),
-          orgId,
-          accountId: id,
-          kind: approver.kind,
-          principal,
-          repo: scope,
-          createdAt: now,
-        })
+      const scope = repo?.toLowerCase() ?? null;
+      tx.delete(accountApprovers)
+        .where(and(eq(accountApprovers.accountId, id), approverScope(scope)))
         .run();
-    }
-  });
+      const seen = new Set<string>();
+      for (const approver of approvers) {
+        const principal = stored(tx, orgId, approver);
+        // SQLite's unique index treats a null repo as distinct, so repeats are dropped here.
+        if (seen.has(`${approver.kind} ${principal}`)) continue;
+        seen.add(`${approver.kind} ${principal}`);
+        tx.insert(accountApprovers)
+          .values({
+            id: newId("approver"),
+            orgId,
+            accountId: id,
+            kind: approver.kind,
+            principal,
+            repo: scope,
+            createdAt: now,
+          })
+          .run();
+      }
+    }),
+  );
 }
 
-/** An account's shares and approvers, by name, for `heel account list`. */
-export function sharingOf(db: HeelQuery, orgId: string, alias: string) {
-  const id = accountId(db, orgId, alias);
+/** Who an account is shared with and who decides its calls, by name. */
+export type AccountSharing = ReturnType<typeof sharingById>;
+
+/** An account's shares and approvers, by its alias, for `heel account list`. */
+export function sharingOf(
+  db: HeelQuery,
+  orgId: string,
+  alias: string,
+): { ok: true; sharing: AccountSharing } | Failure<"unknown_account"> {
+  const account = accountId(db, orgId, alias);
+  if (!account.ok) return account;
+  return { ok: true, sharing: sharingById(db, orgId, account.id) };
+}
+
+/** An account's shares and approvers, by its id. */
+export function sharingById(db: HeelQuery, orgId: string, id: string) {
   const names = new Map(
     db
       .select({ id: users.id, name: users.name })

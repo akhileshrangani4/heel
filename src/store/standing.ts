@@ -6,6 +6,7 @@ import {
   type StandingDuration,
 } from "../core/approvals.ts";
 import type { Call } from "../core/call.ts";
+import type { Failure } from "../util/result.ts";
 import { type ApprovalRow, type Approver, userNameOf } from "./approvals.ts";
 import type { HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
@@ -126,7 +127,7 @@ export function listStanding(db: HeelQuery, orgId: string): StandingRecord[] {
     }));
 }
 
-export type RevokeResult = { ok: true } | { ok: false; reason: "not_found" | "already_revoked" };
+export type RevokeResult = { ok: true } | Failure<"not_found" | "already_revoked">;
 
 /** Revoking only tightens, so it needs no passkey; it takes effect on the next call. */
 export function revokeStanding(
@@ -153,6 +154,9 @@ export function revokeStanding(
     .from(standingApprovals)
     .where(and(eq(standingApprovals.orgId, orgId), eq(standingApprovals.id, standingId)))
     .get();
-  if (exists === undefined) return { ok: false, reason: "not_found" };
-  return { ok: false, reason: "already_revoked" };
+  if (exists === undefined) {
+    return { ok: false, code: "not_found", message: `no standing approval "${standingId}"` };
+  }
+  const message = `standing approval "${standingId}" is already revoked`;
+  return { ok: false, code: "already_revoked", message };
 }

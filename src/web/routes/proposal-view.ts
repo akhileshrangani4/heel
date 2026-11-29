@@ -1,15 +1,11 @@
 import { lineDiff } from "../../drafting/draft.ts";
 import { type ProposalPreview, ruleYaml } from "../../proposals/preview.ts";
 import type { ProposalRow } from "../../store/proposals.ts";
-import type { Failure } from "../../util/result.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { nameOf } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
 import type { ProposalPageProps } from "../ui/proposals.ts";
 import { hideInWords, ruleInWords } from "../ui/rule-words.ts";
-
-/** What adding a proposal would do, or why the approval page can't add it. */
-type PreviewEffect = ProposalPreview | Failure<"not_writable">;
 
 /**
  * What a proposal's page shows: the stored proposal, where its rules would
@@ -19,7 +15,7 @@ export function proposalView(
   deps: HumanPlaneDeps,
   session: SessionView,
   row: ProposalRow,
-  { where, effect }: { where: { display: string; agent: string } | null; effect: PreviewEffect },
+  { where, effect }: { where: { display: string; agent: string } | null; effect: ProposalPreview },
   query: Record<string, string>,
   now: Date,
 ): ProposalPageProps {
@@ -62,7 +58,7 @@ export function proposalView(
 }
 
 /** The owner's rules as they are now, when the change could be previewed. */
-function currentRules(deps: HumanPlaneDeps, row: ProposalRow, effect: PreviewEffect) {
+function currentRules(deps: HumanPlaneDeps, row: ProposalRow, effect: ProposalPreview) {
   if (effect.ok && deps.rules.set !== null) {
     return deps.rules.set.owners.get(nameOf(deps, "user", row.ownerId))?.rules ?? [];
   }
@@ -78,7 +74,7 @@ function placement(anchor: ReturnType<typeof currentRules>[number] | undefined) 
 }
 
 /** Where each proposed workdir would be stored; none when the change can't be made. */
-function storedWorkdirs(effect: PreviewEffect): readonly string[] {
+function storedWorkdirs(effect: ProposalPreview): readonly string[] {
   if (effect.ok) return effect.added;
   return [];
 }
@@ -89,7 +85,7 @@ function decisionOf(deps: HumanPlaneDeps, row: ProposalRow): ProposalPageProps["
 }
 
 function effectView(
-  effect: PreviewEffect,
+  effect: ProposalPreview,
   existingNames: string[],
   placedBefore: ReturnType<typeof placement>,
 ): ProposalPageProps["effect"] {
@@ -103,7 +99,7 @@ function effectView(
       diff: lineDiff(effect.before, effect.after),
     };
   }
-  return effect;
+  return { ok: false, message: effect.message };
 }
 
 /** Only the outcome the proposal actually had, whatever the link says. */

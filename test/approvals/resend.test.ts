@@ -142,7 +142,8 @@ describe("who may decide", () => {
 
     expect(h.decide(id, "approve", { callHash: otherHash ?? "" })).toEqual({
       ok: false,
-      reason: "hash_mismatch",
+      code: "hash_mismatch",
+      message: "the request changed since the passkey check",
     });
     expect(h.status(id)).toBe("pending");
   });
@@ -155,12 +156,14 @@ describe("who may decide", () => {
 
     expect(h.decide(id, "approve", { by: member })).toEqual({
       ok: false,
-      reason: "not_approver",
+      code: "not_approver",
+      message: "the person deciding isn't an approver for the request",
     });
     // An admin who isn't the account's approver can't approve it either.
     expect(h.decide(id, "approve", { by: admin })).toEqual({
       ok: false,
-      reason: "not_approver",
+      code: "not_approver",
+      message: "the person deciding isn't an approver for the request",
     });
     expect(h.status(id)).toBe("pending");
   });
@@ -173,7 +176,8 @@ describe("who may decide", () => {
 
     expect(h.decide(id, "approve", { by: member })).toEqual({
       ok: false,
-      reason: "not_approver",
+      code: "not_approver",
+      message: "the person deciding isn't an approver for the request",
     });
     expect(h.decide(id, "approve", { by: admin })).toMatchObject({ ok: true });
     expect(await h.call({ args: SEND })).toMatchObject({ status: "allowed" });
@@ -184,7 +188,11 @@ describe("who may decide", () => {
     const id = pendingId(await h.call({ args: SEND }));
     h.decide(id, "deny");
 
-    expect(h.decide(id, "approve")).toEqual({ ok: false, reason: "not_pending" });
+    expect(h.decide(id, "approve")).toEqual({
+      ok: false,
+      code: "not_pending",
+      message: "the request is no longer pending",
+    });
     expect(h.status(id)).toBe("denied");
   });
 });

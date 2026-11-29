@@ -107,7 +107,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         where,
         effect: {
           ok: false as const,
-          code: "not_writable" as const,
+          code: "file_unusable" as const,
           message: "heel can't write this person's rules file from the approval page.",
         },
       };
@@ -217,7 +217,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       deps.now(),
       where.display,
     );
-    if (!applied.ok) return c.json({ ok: false, message: applied.problem }, 409);
+    if (!applied.ok) return c.json({ ok: false, message: applied.message }, 409);
     deps.log.warn(
       {
         proposal: row.id,

@@ -9,6 +9,7 @@ import {
 import { credentialForms } from "../../runner/scrub.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import { type ApiDeps, accountToken } from "../api-deps.ts";
+import { parseJson } from "../decode.ts";
 import { canonicalBody } from "./canonical-body.ts";
 import { filterResponse } from "./hide-map.ts";
 import {
@@ -195,13 +196,14 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       if (type !== "application/json" && type?.endsWith("+json") !== true) {
         throw new ResponseUnparseableError();
       }
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(Buffer.from(response.body, "base64").toString("utf8"));
-      } catch {
-        throw new ResponseUnparseableError();
-      }
-      const filtered = filterResponse(parsed, mapping, (c) => hiding.isHidden(c), hiding.needsBody);
+      const read = parseJson(Buffer.from(response.body, "base64").toString("utf8"));
+      if (!read.ok) throw new ResponseUnparseableError();
+      const filtered = filterResponse(
+        read.parsed,
+        mapping,
+        (c) => hiding.isHidden(c),
+        hiding.needsBody,
+      );
       if (filtered.kind === "unreadable") throw new ResponseUnparseableError();
       if (filtered.kind === "hidden_item") {
         return jsonBody(

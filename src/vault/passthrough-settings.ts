@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { isLoopbackUrl } from "../config/schema.ts";
 import { GH_EGRESS } from "../definitions/cli/settings.ts";
-import { OpenApiError, type Operation, parseOpenApi } from "../definitions/http/openapi.ts";
+import { parseOpenApi } from "../definitions/http/openapi.ts";
 import { parseEgressAllow } from "../runner/egress.ts";
 import { ConnectError } from "./connect-error.ts";
 import type { ConnectInput } from "./connect-input.ts";
@@ -46,20 +46,15 @@ export function httpAccountSettings(input: ConnectInput): Record<string, unknown
       "--auth is bearer, basic, header:<name> or query:<name>",
     );
   }
-  let operations: Operation[];
-  try {
-    operations = parseOpenApi(http.openapi);
-  } catch (error) {
-    if (error instanceof OpenApiError) throw new ConnectError("invalid_settings", error.message);
-    throw error;
-  }
+  const parsed = parseOpenApi(http.openapi);
+  if (!parsed.ok) throw new ConnectError("invalid_settings", parsed.message);
   if (input.credential === undefined) {
     throw new ConnectError(
       "invalid_settings",
       "an http account needs its credential (--credential-stdin)",
     );
   }
-  return { transport: "http", baseUrl: http.baseUrl, auth, operations };
+  return { transport: "http", baseUrl: http.baseUrl, auth, operations: parsed.operations };
 }
 
 /** The settings a CLI account stores; see `definitions/cli/settings.ts`. */

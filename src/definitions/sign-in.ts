@@ -3,6 +3,7 @@ import { z } from "zod";
 import { accountSettings, setAccountSettings } from "../store/accounts.ts";
 import type { HeelDb } from "../store/db.ts";
 import type { AccountRecord } from "../store/directory.ts";
+import type { Failure } from "../util/result.ts";
 import type { OAuthTokens } from "../vault/refresh.ts";
 import type { Vault } from "../vault/vault.ts";
 import type { PendingSignIn, UpstreamSignIns } from "./mcp/upstream-oauth.ts";
@@ -22,10 +23,16 @@ import type { PendingSignIn, UpstreamSignIns } from "./mcp/upstream-oauth.ts";
 
 export type FetchFn = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
-/** Why heel refused a finished sign-in; the message is safe to show the person. */
-export class SignInError extends Error {
-  override readonly name = "SignInError";
-}
+/** Why heel refused a sign-in; the message is safe to show the person. */
+export type SignInFailure = Failure<
+  | "cancelled"
+  | "not_accepted"
+  | "scope_missing"
+  | "no_refresh_token"
+  | "address_unreadable"
+  | "account_removed"
+  | "other_mailbox"
+>;
 
 /** One provider's part of signing in. */
 export interface ProviderSignIn {
@@ -42,10 +49,17 @@ export interface ProviderSignIn {
    */
   loopback?: true;
   authorizeUrl(input: { state: string; challenge: string; redirectUri?: string }): URL;
-  /** Exchanges the code; throws `SignInError` for a sign-in heel refuses. */
-  exchange(input: { code: string; verifier: string; redirectUri?: string }): Promise<OAuthTokens>;
+  /** Exchanges the code; a failure for a sign-in heel refuses. */
+  exchange(input: {
+    code: string;
+    verifier: string;
+    redirectUri?: string;
+  }): Promise<{ ok: true; tokens: OAuthTokens } | SignInFailure>;
   /** The mailbox the access token opens, lower-cased. */
-  mailbox(accessToken: string, signal: AbortSignal): Promise<string>;
+  mailbox(
+    accessToken: string,
+    signal: AbortSignal,
+  ): Promise<{ ok: true; mailbox: string } | SignInFailure>;
 }
 
 /** A PKCE verifier and its S256 challenge (RFC 7636). */
@@ -100,35 +114,52 @@ export function startSignIn(
 
 /**
  * Finishes a sign-in: exchanges the code, reads which mailbox it opened, and
- * stores the tokens. Throws `SignInError` with a message for the person.
+ * stores the tokens. A sign-in heel refuses is a failure with a message for
+ * the person.
  */
 export async function finishSignIn(
   deps: { db: HeelDb; vault: Vault },
   provider: ProviderSignIn,
   pending: PendingSignIn,
   callback: URLSearchParams,
-): Promise<{ mailbox: string }> {
+): Promise<{ ok: true; mailbox: string } | SignInFailure> {
   const code = callback.get("code");
-  if (code === null) throw new SignInError("No code came back; the sign-in was cancelled.");
-  const tokens = await provider.exchange({
+  if (code === null) {
+    return {
+      ok: false,
+      code: "cancelled",
+      message: "No code came back; the sign-in was cancelled.",
+    };
+  }
+  const exchanged = await provider.exchange({
     code,
     verifier: pending.verifier,
     ...(pending.redirectUri !== undefined && { redirectUri: pending.redirectUri }),
   });
+  if (!exchanged.ok) return exchanged;
+  const { tokens } = exchanged;
   if (tokens.refreshToken === undefined) {
-    throw new SignInError(
-      `${provider.label} sent no refresh token. Remove heel's access and try again.`,
-    );
+    return {
+      ok: false,
+      code: "no_refresh_token",
+      message: `${provider.label} sent no refresh token. Remove heel's access and try again.`,
+    };
   }
-  const mailbox = await provider.mailbox(tokens.accessToken, AbortSignal.timeout(10_000));
+  const opened = await provider.mailbox(tokens.accessToken, AbortSignal.timeout(10_000));
+  if (!opened.ok) return opened;
+  const { mailbox } = opened;
 
   const settings = accountSettings(deps.db, pending.accountId);
-  if (settings === null) throw new SignInError("The account was removed.");
+  if (settings === null) {
+    return { ok: false, code: "account_removed", message: "The account was removed." };
+  }
   const previous = mailboxSettings(settings);
   if (previous !== null && previous.mailbox !== mailbox) {
-    throw new SignInError(
-      `This account is ${previous.mailbox}; you signed in as ${mailbox}. Connect a new account for it.`,
-    );
+    return {
+      ok: false,
+      code: "other_mailbox",
+      message: `This account is ${previous.mailbox}; you signed in as ${mailbox}. Connect a new account for it.`,
+    };
   }
   if (previous === null) setAccountSettings(deps.db, pending.accountId, { mailbox });
   deps.vault.put(pending.accountId, {
@@ -139,5 +170,5 @@ export async function finishSignIn(
     ...(tokens.scope !== undefined && { scope: tokens.scope }),
     clientId: provider.clientId,
   });
-  return { mailbox };
+  return { ok: true, mailbox };
 }

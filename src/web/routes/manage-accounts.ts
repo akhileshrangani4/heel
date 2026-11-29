@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { resolveAll } from "../../definitions/mcp/public-only.ts";
 import { needsKey, publicHostProblem } from "../../requests/connection.ts";
-import { SharingError, unshareAccount } from "../../store/sharing.ts";
+import { unshareAccount } from "../../store/sharing.ts";
 import { connectAccount } from "../../vault/connect.ts";
 import { ConnectError } from "../../vault/connect-error.ts";
 import type { KeyCheck } from "../../vault/key-check.ts";
@@ -86,22 +86,16 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     // What to do comes from the signed challenge; the one thing read from this body is a key.
     const { op, service, alias, url, oauth, account } = binding;
     if (op === "share" || op === "approvers") {
-      try {
-        const done = applySharing(deps, session, binding);
-        if (!done.ok) return c.json({ ok: false, message: done.message }, 409);
-        deps.log.warn(
-          { account: done.alias, op, by: session.userId },
-          "account sharing changed from the web app",
-        );
-        return c.json({
-          ok: true,
-          next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "sharing", alias: done.alias, unchecked: false })}`,
-        });
-      } catch (error) {
-        if (error instanceof SharingError)
-          return c.json({ ok: false, message: error.message }, 409);
-        throw error;
-      }
+      const done = applySharing(deps, session, binding);
+      if (!done.ok) return c.json({ ok: false, message: done.message }, 409);
+      deps.log.warn(
+        { account: done.alias, op, by: session.userId },
+        "account sharing changed from the web app",
+      );
+      return c.json({
+        ok: true,
+        next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "sharing", alias: done.alias, unchecked: false })}`,
+      });
     }
     if (typeof alias !== "string")
       return c.json({ ok: false, message: "That change isn't yours to make." }, 409);
@@ -200,12 +194,9 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       return c.text("There's no account of yours by that name.", 404);
     const form = await c.req.parseBody();
     const name = stringField(form, "name") ?? "";
-    try {
-      unshareAccount(deps.db, deps.orgId, alias, { kind: principalKind(form["kind"]), name });
-    } catch (error) {
-      if (error instanceof SharingError) return c.text(error.message, 400);
-      throw error;
-    }
+    const kind = principalKind(form["kind"]);
+    const unshared = unshareAccount(deps.db, deps.orgId, alias, { kind, name });
+    if (!unshared.ok) return c.text(unshared.message, 400);
     deps.log.warn({ account: alias, by: session.userId }, "account unshared from the web app");
     const note = accountNotes(deps).add(session.userId, {
       kind: "sharing",

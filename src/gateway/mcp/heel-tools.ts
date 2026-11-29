@@ -194,7 +194,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
       input.data,
       now(),
     );
-    if (!outcome.ok) return refuse({ status: "refused", problem: outcome.problem });
+    if (!outcome.ok) return refuse({ status: "refused", problem: outcome.message });
     deps.log.info({ agent: agent.agentName, request: outcome.requestId }, "connection requested");
     deps.onAgentRequest?.(outcome.requestId);
     const answer = {

@@ -93,6 +93,7 @@ export const ProposeRulesInput = z
 /** What callers pass; `rules`, `hide` and `workdirs` may be left out. */
 export type ProposeRulesInput = z.input<typeof ProposeRulesInput>;
 
+/** A stored proposal, or every problem it has, naming only the proposal. */
 export type ProposeOutcome =
   | { ok: true; proposalId: string; expiresAt: Date }
   | (Failure<"invalid_proposal"> & { problems: string[] });
@@ -156,8 +157,8 @@ export function proposeRules(
     why: oneLine(w.why, MAX_WHY_CHARS),
   }));
   if (Buffer.byteLength(JSON.stringify([rules, hide, workdirs])) > MAX_PROPOSAL_BYTES) {
-    const problem = `the proposal is larger than ${MAX_PROPOSAL_BYTES} bytes`;
-    return { ok: false, code: "invalid_proposal", message: problem, problems: [problem] };
+    const message = `the proposal is larger than ${MAX_PROPOSAL_BYTES} bytes`;
+    return { ok: false, code: "invalid_proposal", message, problems: [message] };
   }
   const problems: string[] = [];
   // Only the path's form is checked here; the rest is for the owner's eyes (see above).

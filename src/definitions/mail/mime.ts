@@ -1,5 +1,6 @@
 import MailComposer from "nodemailer/lib/mail-composer";
 import { isPlainAddress, normalizeAddress, splitAddressList } from "../../core/rules/address.ts";
+import type { Failure } from "../../util/result.ts";
 
 /**
  * Outgoing mail as RFC 5322 bytes, and the headers of mail heel didn't
@@ -35,19 +36,16 @@ export interface Outgoing {
   forwarded?: Buffer | undefined;
 }
 
-/** The composed bytes put a recipient somewhere heel didn't check: nothing is sent. */
-export class ComposeMismatchError extends Error {
-  override readonly name = "ComposeMismatchError";
-}
-
 const mailboxes = (list: readonly string[]) => list.map((address) => ({ name: "", address }));
 
 /**
- * The raw message, base64url-encoded as `messages.send` takes it. Throws
- * `ComposeMismatchError` if the bytes don't carry exactly the given From,
- * To, Cc and Bcc.
+ * The raw message, base64url-encoded as `messages.send` takes it, or a
+ * failure if the bytes don't carry exactly the given From, To, Cc and Bcc:
+ * they would put a recipient somewhere heel didn't check.
  */
-export async function composeRaw(message: Outgoing): Promise<string> {
+export async function composeRaw(
+  message: Outgoing,
+): Promise<{ ok: true; raw: string } | Failure<"compose_mismatch">> {
   const node = new MailComposer({
     from: { name: "", address: message.from },
     to: mailboxes(message.to),
@@ -71,8 +69,9 @@ export async function composeRaw(message: Outgoing): Promise<string> {
   // Gmail reads Bcc from the header and strips it before delivery.
   node.keepBcc = true;
   const bytes = await node.build();
-  verifyEnvelope(bytes, message);
-  return bytes.toString("base64url");
+  const mismatch = envelopeMismatch(bytes, message);
+  if (mismatch !== null) return { ok: false, code: "compose_mismatch", message: mismatch };
+  return { ok: true, raw: bytes.toString("base64url") };
 }
 
 function headerAddresses(values: readonly string[]): string[] | null {
@@ -80,9 +79,10 @@ function headerAddresses(values: readonly string[]): string[] | null {
   return strictAddressList(values[0] ?? "");
 }
 
-function verifyEnvelope(bytes: Buffer, message: Outgoing): void {
+/** How the composed bytes' From, To, Cc or Bcc differ from the message's; null when they don't. */
+function envelopeMismatch(bytes: Buffer, message: Outgoing): string | null {
   const headers = rawHeaders(bytes);
-  if (headers === null) throw new ComposeMismatchError("the composed message has no headers");
+  if (headers === null) return "the composed message has no headers";
   const same = (name: string, expected: readonly string[]) => {
     const values = headers.get(name) ?? [];
     if (values.length > 1) return false;
@@ -90,11 +90,10 @@ function verifyEnvelope(bytes: Buffer, message: Outgoing): void {
     return read !== null && read.join(",") === expected.join(",");
   };
   if (!same("from", [message.from]) || !same("to", message.to) || !same("cc", message.cc)) {
-    throw new ComposeMismatchError("the composed message's addresses differ from the checked ones");
+    return "the composed message's addresses differ from the checked ones";
   }
-  if (!same("bcc", message.bcc)) {
-    throw new ComposeMismatchError("the composed message's Bcc differs from the checked one");
-  }
+  if (!same("bcc", message.bcc)) return "the composed message's Bcc differs from the checked one";
+  return null;
 }
 
 /**
@@ -190,17 +189,11 @@ function decodedWord(encoding: string, data: string): string {
 /**
  * Whether decoding an RFC 2047 encoded word in a display name could yield
  * address syntax (`<`, `>`, `@`, `,`, `;`, `:`, `"`), as a decoding parser
- * would read it. Undecodable words count as yes.
+ * would read it. Words decode as latin1, which reads any bytes.
  */
 function encodedWordHidesAddress(part: string): boolean {
   for (const [, , encoding, data] of part.matchAll(ENCODED_WORD)) {
-    let decoded: string;
-    try {
-      decoded = decodedWord(encoding ?? "", data ?? "");
-    } catch {
-      return true;
-    }
-    if (/[<>@,;:"]/.test(decoded)) return true;
+    if (/[<>@,;:"]/.test(decodedWord(encoding ?? "", data ?? ""))) return true;
   }
   return false;
 }
