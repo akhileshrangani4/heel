@@ -14,22 +14,24 @@ import { oidcSignIns, sessions } from "./schema/sign-in.ts";
 /** Sign-ins in progress at once, so unauthenticated requests can't grow the table without bound. */
 export const MAX_PENDING = 1_000;
 
-export class TooManySignIns extends Error {
-  override readonly name = "TooManySignIns";
-}
-
 export type PendingSignInRow = typeof oidcSignIns.$inferSelect;
 
 /**
  * Stores a pending sign-in under `row.id`, the hash of the cookie that binds
- * it to one browser, after removing expired ones. Throws TooManySignIns when
- * MAX_PENDING are already in progress, and stores nothing.
+ * it to one browser, after removing expired ones. Refused, storing nothing,
+ * when MAX_PENDING are already in progress.
  */
-export function savePendingSignIn(db: HeelDb, row: PendingSignInRow, now: Date): void {
-  db.transaction((tx) => {
+export function savePendingSignIn(
+  db: HeelDb,
+  row: PendingSignInRow,
+  now: Date,
+): { ok: true } | Failure<"too_many_sign_ins"> {
+  return db.transaction((tx): { ok: true } | Failure<"too_many_sign_ins"> => {
     tx.delete(oidcSignIns).where(lt(oidcSignIns.expiresAt, now)).run();
     const live = tx.select({ n: count() }).from(oidcSignIns).get()?.n ?? 0;
-    if (live >= MAX_PENDING) throw new TooManySignIns("too many sign-ins in progress");
+    if (live >= MAX_PENDING) {
+      return { ok: false, code: "too_many_sign_ins", message: "too many sign-ins in progress" };
+    }
     tx.insert(oidcSignIns)
       .values({
         id: row.id,
@@ -40,6 +42,7 @@ export function savePendingSignIn(db: HeelDb, row: PendingSignInRow, now: Date):
         expiresAt: row.expiresAt,
       })
       .run();
+    return { ok: true };
   });
 }
 
