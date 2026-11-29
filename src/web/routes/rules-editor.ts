@@ -1,6 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
-import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { lineDiff } from "../../drafting/draft.ts";
 import {
@@ -12,8 +11,8 @@ import {
   viewRules,
 } from "../../proposals/edit.ts";
 import { ownerRulesFile } from "../../proposals/preview.ts";
+import { userNameById } from "../../store/people.ts";
 import { noticeRuleFiles, recordWebChange } from "../../store/rule-changes.ts";
-import { users } from "../../store/schema/org.ts";
 import { hasErrnoCode } from "../../util/errno.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
@@ -69,12 +68,8 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   function fileOf(session: SessionView) {
     const files = deps.ruleFiles;
     if (files === undefined) return null;
-    const name = deps.db
-      .select({ name: users.name })
-      .from(users)
-      .where(eq(users.id, session.userId))
-      .get()?.name;
-    const path = name === undefined ? null : ownerRulesFile(files.paths, name);
+    const name = userNameById(deps.db, session.userId);
+    const path = name === null ? null : ownerRulesFile(files.paths, name);
     if (path === null) return null;
     let text = "";
     try {

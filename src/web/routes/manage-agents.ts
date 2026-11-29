@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import {
   AgentError,
@@ -11,7 +10,7 @@ import {
   setWorkRoots,
   workRootsByName,
 } from "../../gateway/agents.ts";
-import { agents } from "../../store/schema/org.ts";
+import { findAgentNamed, saveWorkRoots } from "../../store/agents.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
@@ -68,12 +67,8 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
    * credential for another person's agent, quietly ending that person's.
    */
   function mine(session: SessionView, name: string, own = false) {
-    const row = deps.db
-      .select({ id: agents.id, ownerId: agents.ownerId, revokedAt: agents.revokedAt })
-      .from(agents)
-      .where(and(eq(agents.orgId, deps.orgId), eq(agents.name, name)))
-      .get();
-    if (row === undefined || row.revokedAt !== null) return null;
+    const row = findAgentNamed(deps.db, deps.orgId, name);
+    if (row === null || row.revokedAt !== null) return null;
     return row.ownerId === session.userId || (!own && session.role === "admin") ? row : null;
   }
 
@@ -106,12 +101,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
             "An agent's name is 1 to 64 letters, digits, '.', '_' or '-', starting with a letter or digit.",
         };
       }
-      const taken = deps.db
-        .select({ id: agents.id })
-        .from(agents)
-        .where(and(eq(agents.orgId, deps.orgId), eq(agents.name, name)))
-        .get();
-      if (taken !== undefined)
+      if (findAgentNamed(deps.db, deps.orgId, name) !== null)
         return { problem: `An agent named ${name} already exists (or did).` };
       const days = stringField(body, "days") ?? "90";
       if (!TOKEN_DAYS.has(days)) return { problem: "Pick how long the token lasts." };
@@ -263,8 +253,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     );
     // Removing only takes power away, so the rest aren't checked again: a folder that's
     // since been deleted mustn't stop the owner removing another.
-    if (agent !== null)
-      deps.db.update(agents).set({ workRoots: left }).where(eq(agents.id, agent.id)).run();
+    if (agent !== null) saveWorkRoots(deps.db, agent.id, left);
     return c.redirect("/agents?workdir-removed", 303);
   });
 
