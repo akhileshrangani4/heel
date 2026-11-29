@@ -33,18 +33,23 @@ export const STDIO = {
   mounts: [FIXTURE],
 };
 
+async function credentialValue(credential: (() => Promise<string>) | null): Promise<string | null> {
+  if (credential === null) return null;
+  return credential();
+}
+
 /** Starts the fixture the way the sandbox would, with the credential in its environment. */
 async function launchChild(
   _account: unknown,
   _settings: unknown,
   credential: (() => Promise<string>) | null,
 ): Promise<StdioProcess> {
-  const value = credential === null ? null : await credential();
+  const value = await credentialValue(credential);
   const child = spawn(process.execPath, [FIXTURE], {
     stdio: ["pipe", "pipe", "pipe"],
     env: {
       PATH: process.env["PATH"] ?? "",
-      ...(value === null ? {} : { NOTES_TOKEN: value }),
+      ...(value !== null && { NOTES_TOKEN: value }),
     },
   });
   const done = new Promise((resolve) => child.once("exit", resolve));
@@ -81,7 +86,7 @@ export function setUp(options: { launch?: boolean; slots?: SandboxSlots } = {}) 
   const pool = new UpstreamPool({
     vault,
     log: log.logger,
-    ...(options.slots === undefined ? {} : { slots: options.slots }),
+    ...(options.slots !== undefined && { slots: options.slots }),
     ...(options.launch !== false && {
       launchStdio: (account, settings, credential) => {
         launches++;

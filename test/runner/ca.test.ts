@@ -31,7 +31,7 @@ async function verifies(
         {
           port: address.port,
           host: "127.0.0.1",
-          ...(isIP(host) === 0 ? { servername: host } : {}),
+          ...(isIP(host) === 0 && { servername: host }),
           ca,
           checkServerIdentity: () => undefined,
         },
@@ -47,6 +47,16 @@ async function verifies(
   } finally {
     server.close();
   }
+}
+
+function constraintsExtension(constraints: readonly string[] | null): x509.Extension[] {
+  if (constraints === null) return [];
+  return [new x509.Extension("2.5.29.30", true, nameConstraints(constraints))];
+}
+
+function nameType(host: string) {
+  if (isIP(host) === 0) return "dns";
+  return "ip";
 }
 
 /** A CA of the test's own, with or without name constraints, that will sign anything. */
@@ -65,9 +75,7 @@ async function testCa(constraints: readonly string[] | null) {
     extensions: [
       new x509.BasicConstraintsExtension(true, 0, true),
       new x509.KeyUsagesExtension(x509.KeyUsageFlags.keyCertSign, true),
-      ...(constraints === null
-        ? []
-        : [new x509.Extension("2.5.29.30", true, nameConstraints(constraints))]),
+      ...constraintsExtension(constraints),
     ],
   });
   return {
@@ -83,9 +91,7 @@ async function testCa(constraints: readonly string[] | null) {
         signingKey: keys.privateKey,
         signingAlgorithm: ALG,
         extensions: [
-          new x509.SubjectAlternativeNameExtension([
-            { type: isIP(host) === 0 ? "dns" : "ip", value: host },
-          ]),
+          new x509.SubjectAlternativeNameExtension([{ type: nameType(host), value: host }]),
         ],
       });
       const pkcs8 = Buffer.from(

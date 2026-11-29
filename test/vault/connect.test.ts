@@ -8,7 +8,7 @@ import type { ConnectInput } from "../../src/vault/connect-input.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { removeAccount, setAccountCredential } from "../../src/vault/manage.ts";
 import { Vault } from "../../src/vault/vault.ts";
-import { testStore } from "../helpers/store.ts";
+import { type TestStore, testStore } from "../helpers/store.ts";
 
 /** `heel connect`: the provider each kind of account is stored under, and what it refuses. */
 
@@ -38,12 +38,14 @@ const CLI_FLAGS = { cli: { command: "gh", bin: BIN, egress: [], credentialEnv: n
 
 type Input = Omit<ConnectInput, "orgId" | "ownerId">;
 
+function vaultFor(t: TestStore, wanted: boolean | undefined): Vault | null {
+  if (wanted === false) return null;
+  return Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
+}
+
 function setUp(options: { vault?: boolean } = {}) {
   const t = testStore();
-  const vault =
-    options.vault === false
-      ? null
-      : Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
+  const vault = vaultFor(t, options.vault);
   const connect = (input: Input) =>
     connectAccount(t.db, vault, { orgId: t.orgId, ownerId: t.ownerId, ...input }, new Date());
   return { t, vault, connect };

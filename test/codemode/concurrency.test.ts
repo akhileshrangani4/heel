@@ -61,7 +61,7 @@ async function runCode(
   const client = await h.connect("/mcp", { token });
   const result = await client.callTool({ name: "run_code", arguments: { code: "1" } });
   return {
-    ...(result.isError === undefined ? {} : { isError: result.isError as boolean }),
+    ...(result.isError !== undefined && { isError: result.isError as boolean }),
     body: result.structuredContent as RunBody,
   };
 }

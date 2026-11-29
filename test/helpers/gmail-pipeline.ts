@@ -31,7 +31,7 @@ export function gmailPipeline(options: { owner: string; org?: string; judge?: Lo
     rules: {
       set: compileRules({
         owner: options.owner,
-        ...(options.org === undefined ? {} : { org: options.org }),
+        ...(options.org !== undefined && { org: options.org }),
       }),
     },
     definitions: definitionRegistry({

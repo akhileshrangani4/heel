@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { GetPromptResult } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { addAgent } from "../../src/gateway/agents.ts";
 import { fullSetupPrompt, installPrompt, setupPrompt } from "../../src/gateway/mcp/setup-prompt.ts";
@@ -33,6 +34,16 @@ type Answer = {
   };
 };
 
+function textOf(message: GetPromptResult["messages"][number] | undefined): string {
+  if (message?.content.type === "text") return message.content.text;
+  return "";
+}
+
+function proposalIdOf(proposed: ReturnType<typeof proposeRules>): string {
+  if (proposed.ok) return proposed.proposalId;
+  return "";
+}
+
 describe("the setup prompt", () => {
   it("is listed as the MCP prompt setup, and its text says nothing changes without a passkey", async () => {
     const h = await mcpHarness({ owner: READS });
@@ -42,7 +53,7 @@ describe("the setup prompt", () => {
     const got = await client.getPrompt({ name: "setup" });
     const message = got.messages[0];
     expect(message?.role).toBe("user");
-    const text = message?.content.type === "text" ? message.content.text : "";
+    const text = textOf(message);
     expect(text).toBe(setupPrompt(null));
     expect(text).toContain("heel_accounts");
     expect(text).toContain("Never read, print, copy or send the value of a key");
@@ -193,8 +204,6 @@ describe("heel_accounts", () => {
     });
     const answer = (await client.callTool({ name: "heel_accounts", arguments: {} }))
       .structuredContent as Answer;
-    expect(answer.waiting.ruleProposals.map((p) => p.proposalId)).toEqual([
-      own.ok ? own.proposalId : "",
-    ]);
+    expect(answer.waiting.ruleProposals.map((p) => p.proposalId)).toEqual([proposalIdOf(own)]);
   });
 });

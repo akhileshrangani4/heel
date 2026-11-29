@@ -10,9 +10,14 @@ import { readTar, type TarFile } from "../../scripts/lib/lookslike/tar.ts";
 
 const BLOCK = 512;
 
+function asBuffer(data: string | Buffer): Buffer {
+  if (Buffer.isBuffer(data)) return data;
+  return Buffer.from(data, "utf8");
+}
+
 /** One ustar entry: a header block plus the data padded to whole blocks. */
 function tarEntry(path: string, data: string | Buffer, type = "0"): Buffer {
-  const body = Buffer.isBuffer(data) ? data : Buffer.from(data, "utf8");
+  const body = asBuffer(data);
   const header = Buffer.alloc(BLOCK);
   header.write(path, 0, 100, "utf8");
   header.write(`${body.length.toString(8).padStart(11, "0")}\0`, 124, "latin1");

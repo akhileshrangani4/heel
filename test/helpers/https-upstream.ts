@@ -45,9 +45,9 @@ export async function httpsUpstream(options: { echo?: () => string | undefined }
       const echoed = options.echo?.();
       res.writeHead(200, {
         "content-type": "application/json",
-        ...(echoed === undefined ? {} : { "x-echo": echoed }),
+        ...(echoed !== undefined && { "x-echo": echoed }),
       });
-      res.end(JSON.stringify({ ...request, ...(echoed === undefined ? {} : { echoed }) }));
+      res.end(JSON.stringify({ ...request, ...(echoed !== undefined && { echoed }) }));
     });
   });
   server.on("connection", (socket: Socket) => {

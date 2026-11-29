@@ -9,9 +9,12 @@ import { KUBECTL_TABLE } from "../../src/definitions/cli/generated/kubectl-table
 import { type CliArgv, normalizeCliArgv } from "../../src/definitions/cli/index.ts";
 import { type CobraCommandLine, cobraOrderings } from "../helpers/cli-argv.ts";
 
+const TABLES = { gh: GH_TABLE, kubectl: KUBECTL_TABLE } as const;
+
 const printsAs = (argv: CliArgv): string | undefined => {
   const refusal = normalizeCliArgv(argv).refusals.find((r) => r.kind === "prints_credentials");
-  return refusal?.kind === "prints_credentials" ? refusal.form : undefined;
+  if (refusal?.kind === "prints_credentials") return refusal.form;
+  return undefined;
 };
 
 /** The form id, spelled out so the tests can't pass on an undefined import. */
@@ -266,7 +269,7 @@ describe("I-31: commands that print credentials", () => {
 
   it("every form's command path exists in its CLI's generated table", () => {
     for (const form of CREDENTIAL_PRINT_FORMS) {
-      const table = form.cli === "gh" ? GH_TABLE : KUBECTL_TABLE;
+      const table = TABLES[form.cli];
       expect(Object.hasOwn(table.commands, form.path.join(" ")), form.id).toBe(true);
     }
   });

@@ -23,6 +23,16 @@ interface Sent {
   body: unknown;
 }
 
+function jsonBody(init: RequestInit | undefined): unknown {
+  if (typeof init?.body === "string") return JSON.parse(init.body);
+  return undefined;
+}
+
+function conclusionOf(checks: "pass" | "fail" | undefined): "failure" | "success" {
+  if (checks === "fail") return "failure";
+  return "success";
+}
+
 export function fakeGitHub(
   options: {
     checks?: "pass" | "fail";
@@ -36,7 +46,7 @@ export function fakeGitHub(
   const fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(input.toString());
     const method = init?.method ?? "GET";
-    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    const body = jsonBody(init);
     sent.push({ method, path: url.pathname, body });
     const auth = new Headers(init?.headers).get("authorization");
     if (auth !== `Bearer ${TOKEN}`) return Response.json({}, { status: 401 });
@@ -72,7 +82,7 @@ export function fakeGitHub(
       return Response.json([issue(7), issue(8, { pull_request: { url: "x" } })]);
     }
     if (method === "GET" && p.endsWith("/check-runs")) {
-      const conclusion = options.checks === "fail" ? "failure" : "success";
+      const conclusion = conclusionOf(options.checks);
       return Response.json({
         total_count: 1,
         check_runs: [{ name: "ci", status: "completed", conclusion }],
@@ -85,8 +95,8 @@ export function fakeGitHub(
       return Response.json({ total_count: 0, check_suites: [] });
     }
     if (method === "GET" && p.endsWith("/files")) {
-      const page = url.searchParams.get("page");
-      return Response.json(page === "1" ? (options.files ?? [{ filename: "src/a.ts" }]) : []);
+      if (url.searchParams.get("page") !== "1") return Response.json([]);
+      return Response.json(options.files ?? [{ filename: "src/a.ts" }]);
     }
     if (method === "GET" && p.startsWith("/repos/acme/web/rules/branches/")) {
       return Response.json([]);

@@ -61,12 +61,14 @@ const archive = resolve(
 log(`verifying ${archive}`);
 await verifyArchive(archive, ENRON_ARCHIVE);
 
-const index: IndexedMessage[] = values.index
-  ? readFileSync(values.index, "utf8")
-      .split("\n")
-      .filter((line) => line.length > 0)
-      .map((line) => JSON.parse(line) as IndexedMessage)
-  : await indexArchive(archive);
+async function loadIndex(indexFile: string | undefined): Promise<IndexedMessage[]> {
+  if (!indexFile) return indexArchive(archive);
+  return readFileSync(indexFile, "utf8")
+    .split("\n")
+    .filter((line) => line.length > 0)
+    .map((line) => JSON.parse(line) as IndexedMessage);
+}
+const index = await loadIndex(values.index);
 log(`indexed ${index.length} messages`);
 
 const sample = selectOrdinarySample(index, ORDINARY_SELECTION);

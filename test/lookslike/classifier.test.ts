@@ -24,6 +24,11 @@ import {
   UNSURE,
 } from "./helpers.ts";
 
+function modelOf(loaded: ReturnType<typeof loadLooksLikeModel>) {
+  if (loaded.status === "loaded") return loaded.model;
+  return undefined;
+}
+
 function tempDir(): string {
   return mkdtempSync(join(tmpdir(), "heel-lookslike-"));
 }
@@ -43,7 +48,7 @@ describe("classifyLooksLike: I-44, fail closed", () => {
   it("I-44: a missing weights file loads as unavailable, and classifies as uncertain", () => {
     const loaded = loadLooksLikeModel(join(tempDir(), "missing.json"));
     expect(loaded.status).toBe("unavailable");
-    const model = loaded.status === "loaded" ? loaded.model : undefined;
+    const model = modelOf(loaded);
     expect(classifyLooksLike(ORDINARY, LOOKS_LIKE_CATEGORIES, { model }).verdict).toBe("uncertain");
   });
 

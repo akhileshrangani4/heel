@@ -62,10 +62,9 @@ describe("OIDC sign-in", () => {
   }
 
   const back = (h: ReturnType<typeof setUp>, callback: URL, cookie?: string) =>
-    h.fetch(
-      `${callback.pathname}${callback.search}`,
-      cookie === undefined ? {} : { headers: { cookie } },
-    );
+    h.fetch(`${callback.pathname}${callback.search}`, {
+      ...(cookie !== undefined && { headers: { cookie } }),
+    });
 
   /** Where a successful callback's page sends the browser, or null when it signed nobody in. */
   const signedInTo = async (response: Response) => {

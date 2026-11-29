@@ -7,15 +7,15 @@ import { existsSync } from "node:fs";
 const source = new URL("../src/cli/main.ts", import.meta.url);
 // Under code mode's locked-down helper, checking a path heel may not read throws instead of
 // answering false; it is only ever refused where there's no source to read.
-const hasSource = (() => {
+function entryPoint() {
   try {
-    return existsSync(source);
+    if (existsSync(source)) return source;
   } catch {
-    return false;
+    // Refused: there is no source here.
   }
-})();
-const entry = hasSource ? source : new URL("../dist/cli/main.js", import.meta.url);
-const { main, runProgram, checkKeyOnline } = await import(entry.href);
+  return new URL("../dist/cli/main.js", import.meta.url);
+}
+const { main, runProgram, checkKeyOnline } = await import(entryPoint().href);
 
 process.exitCode = await main(process.argv.slice(2), {
   env: process.env,

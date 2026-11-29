@@ -24,7 +24,8 @@ const decide = (call: RuleFacts, ctx: Parameters<typeof run>[2] = {}) =>
   run(set, call, ctx).verdict;
 const ruleNumber = (call: RuleFacts, ctx: Parameters<typeof run>[2] = {}) => {
   const verdict = decide(call, ctx);
-  return verdict.rule === null ? "default" : verdict.rule.index;
+  if (verdict.rule === null) return "default";
+  return verdict.rule.index;
 };
 
 describe("docs/rules.md examples", () => {
@@ -89,7 +90,7 @@ describe("docs/rules.md examples", () => {
   it("count removed messages per run and per hour", () => {
     const remove = (items: number) => facts({ action: "email.remove", items, runId: "r1" });
     const counts = (run: number, hour: number) => ({
-      counted: (_rule: unknown, per: "run" | "hour") => (per === "run" ? run : hour),
+      counted: (_rule: unknown, per: "run" | "hour") => ({ run, hour })[per],
     });
     expect(ruleNumber(remove(1), counts(19, 19))).toBe(7);
     expect(ruleNumber(remove(1), counts(20, 20))).toBe(5);

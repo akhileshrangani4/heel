@@ -37,7 +37,14 @@ function never<T>(): Promise<T> {
 }
 
 function stringList(value: unknown): string[] | undefined {
-  return Array.isArray(value) && value.every((v) => typeof v === "string") ? value : undefined;
+  if (Array.isArray(value) && value.every((v) => typeof v === "string")) return value;
+  return undefined;
+}
+
+/** The call's arguments as a fresh object; anything but an object counts as none. */
+function argsObject(args: unknown): Record<string, unknown> {
+  if (typeof args === "object" && args !== null && !Array.isArray(args)) return { ...args };
+  return {};
 }
 
 /**
@@ -48,10 +55,7 @@ function stringList(value: unknown): string[] | undefined {
  * be expanded.
  */
 export function fakeNormalize(base: Call): Normalized {
-  const args: Record<string, unknown> =
-    typeof base.args === "object" && base.args !== null && !Array.isArray(base.args)
-      ? { ...base.args }
-      : {};
+  const args = argsObject(base.args);
   let items = SINGLE_ITEM;
   if (Object.hasOwn(args, "ids")) {
     const expanded = itemsFromIds(args["ids"]);

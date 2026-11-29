@@ -18,6 +18,12 @@ interface RunAnswer {
   error: string | null;
 }
 
+/** Issue 99 is huge: past what one parallel result may carry. */
+function issueTitle(n: number): string {
+  if (n === 99) return "x".repeat(5 * 1024 * 1024);
+  return `Issue ${n}`;
+}
+
 function fakeGitHub() {
   const seen: string[] = [];
   let inFlight = 0;
@@ -32,10 +38,9 @@ function fakeGitHub() {
     const issue = /^\/repos\/acme\/web\/issues\/(\d+)$/.exec(url.pathname);
     if (issue !== null) {
       const n = Number(issue[1]);
-      // Issue 99 is huge: past what one parallel result may carry.
       return Response.json({
         number: n,
-        title: n === 99 ? "x".repeat(5 * 1024 * 1024) : `Issue ${n}`,
+        title: issueTitle(n),
         state: "open",
         user: { login: "dev" },
         labels: [],

@@ -27,6 +27,16 @@ function decode(filter: Buffer): Instruction[] {
   return program;
 }
 
+/** Whether a jump's test holds for `nr`: JEQ tests equality, the other jump tests at least. */
+function testHolds(op: Instruction, nr: number): boolean {
+  if (op.code === JEQ) return nr === op.k;
+  return nr >= op.k;
+}
+
+/** read(2) and openat(2), whose numbers differ by architecture. */
+const READ = { x64: 0, arm64: 63 } as const;
+const OPENAT = { x64: 257, arm64: 56 } as const;
+
 /** The return value a syscall number reaches, walking the program as the kernel would after the ABI checks. */
 function verdict(program: readonly Instruction[], nr: number): number | undefined {
   const start = program.findIndex((op, i) => i > 2 && op.code === 0x20 && op.k === 0);
@@ -34,8 +44,8 @@ function verdict(program: readonly Instruction[], nr: number): number | undefine
     const op = program[pc];
     if (op === undefined) return undefined;
     if (op.code === RET) return op.k;
-    if (op.code === JEQ) pc += 1 + (nr === op.k ? op.jt : op.jf);
-    else pc += 1 + (nr >= op.k ? op.jt : op.jf);
+    if (testHolds(op, nr)) pc += 1 + op.jt;
+    else pc += 1 + op.jf;
   }
   return undefined;
 }
@@ -70,8 +80,8 @@ describe.each(["x64", "arm64"] as const)("buildSeccompFilter(%s)", (arch) => {
       expect(verdict(program, nr), syscall.name).toBe((RET_ERRNO | (syscall.errno ?? 1)) >>> 0);
     }
     // read(2) and openat(2) stay allowed.
-    expect(verdict(program, arch === "x64" ? 0 : 63)).toBe(RET_ALLOW);
-    expect(verdict(program, arch === "x64" ? 257 : 56)).toBe(RET_ALLOW);
+    expect(verdict(program, READ[arch])).toBe(RET_ALLOW);
+    expect(verdict(program, OPENAT[arch])).toBe(RET_ALLOW);
   });
 
   it("denies the calls that would let a program leave or inspect the sandbox", () => {

@@ -163,7 +163,7 @@ const proxyUrl = await listen(async (request) => {
   return fetch(new URL(url.pathname + url.search, agentUrl), {
     method: request.method,
     headers,
-    ...(request.body === null ? {} : { body: request.body, duplex: "half" }),
+    ...(request.body !== null && { body: request.body, duplex: "half" }),
   } as RequestInit);
 });
 

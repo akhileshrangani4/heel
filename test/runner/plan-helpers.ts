@@ -38,7 +38,8 @@ export function refusal(spec: Partial<SandboxSpec>, egressSocket?: string): stri
 
 /** The value after each occurrence of `flag` in the options. */
 export function valuesAfter(options: readonly string[], flag: string, count = 1): string[][] {
-  return options.flatMap((option, i) =>
-    option === flag ? [options.slice(i + 1, i + 1 + count)] : [],
-  );
+  return options.flatMap((option, i) => {
+    if (option !== flag) return [];
+    return [options.slice(i + 1, i + 1 + count)];
+  });
 }

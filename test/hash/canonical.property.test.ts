@@ -22,7 +22,8 @@ function reorderKeys(value: unknown, seed: number): unknown {
   if (Array.isArray(value)) return value.map((item) => reorderKeys(item, seed));
   if (typeof value !== "object" || value === null) return value;
   const keys = Object.keys(value);
-  const shift = keys.length === 0 ? 0 : seed % keys.length;
+  if (keys.length === 0) return {};
+  const shift = seed % keys.length;
   const order = [...keys.slice(shift), ...keys.slice(0, shift)].reverse();
   const out: Record<string, unknown> = {};
   for (const key of order) {

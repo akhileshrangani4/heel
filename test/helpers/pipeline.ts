@@ -1,7 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { compileRulesText } from "../../src/config/rules.ts";
 import type { HideReason, LooksLikeJudge } from "../../src/core/hide.ts";
-import type { Layer } from "../../src/core/rules/compile.ts";
+import type { CompiledRulesFile, Layer } from "../../src/core/rules/compile.ts";
 import type { RuleSet } from "../../src/core/rules/evaluate.ts";
 import type { AuthenticatedAgent } from "../../src/gateway/agent-tokens.ts";
 import type { PipelineTimeouts, RulesSource } from "../../src/gateway/pipeline/context.ts";
@@ -41,16 +41,32 @@ export function oneRule(match: string, then: "allow" | "deny" | "ask" = "allow")
 }
 
 export function compileRules(files: { org?: string; owner?: string }): RuleSet {
-  const compile = (yaml: string, display: string, layer: Layer) =>
-    compileRulesText(yaml, `/heel/${display}`, display, layer).file;
-  return {
-    org: files.org === undefined ? null : compile(files.org, "org-rules.yaml", "org"),
-    owners: new Map(
-      files.owner === undefined
-        ? []
-        : [[LOCAL_OWNER_NAME, compile(files.owner, OWNER_FILE, "owner")] as const],
-    ),
-  };
+  return { org: orgFile(files.org), owners: ownerFiles(files.owner) };
+}
+
+function compile(yaml: string, display: string, layer: Layer): CompiledRulesFile {
+  return compileRulesText(yaml, `/heel/${display}`, display, layer).file;
+}
+
+function orgFile(yaml: string | undefined): CompiledRulesFile | null {
+  if (yaml === undefined) return null;
+  return compile(yaml, "org-rules.yaml", "org");
+}
+
+function ownerFiles(yaml: string | undefined): ReadonlyMap<string, CompiledRulesFile> {
+  if (yaml === undefined) return new Map();
+  return new Map([[LOCAL_OWNER_NAME, compile(yaml, OWNER_FILE, "owner")]]);
+}
+
+function startingRules(options: HarnessOptions): RuleSet | null {
+  if (options.noRules === true) return null;
+  return compileRules(options);
+}
+
+/** Only an omitted `args` defaults; an explicit null reaches the pipeline as sent. */
+function argsOf(input: CallInput): unknown {
+  if ("args" in input) return input.args;
+  return {};
 }
 
 // ── the harness ─────────────────────────────────────────────────────────────
@@ -158,7 +174,7 @@ export function pipelineHarness(options: HarnessOptions = {}): PipelineHarness {
   const pauses = new FakePauseStore();
   const approvals = new FakeApprovalStore();
   const rules: { set: RuleSet | null } = {
-    set: options.noRules === true ? null : compileRules(options),
+    set: startingRules(options),
   };
   const start = new Date("2026-11-13T09:00:00.000Z");
   const clock: TestClock = {
@@ -178,8 +194,10 @@ export function pipelineHarness(options: HarnessOptions = {}): PipelineHarness {
     db: t.db,
     rules: options.rulesSource ?? rules,
     definitions: {
-      forAccount: (account) =>
-        undefinedProviders.has(account.provider) ? null : provider.definition(),
+      forAccount: (account) => {
+        if (undefinedProviders.has(account.provider)) return null;
+        return provider.definition();
+      },
     },
     pauses: options.pauseStore ?? pauses,
     approvals: options.approvalStore ?? approvals,
@@ -218,8 +236,7 @@ export function pipelineHarness(options: HarnessOptions = {}): PipelineHarness {
         surface: input.surface ?? "mcp",
         account: input.account ?? "gmail-work",
         tool: input.tool ?? "send",
-        // Only an omitted `args` defaults; an explicit null reaches the pipeline as sent.
-        args: "args" in input ? input.args : {},
+        args: argsOf(input),
         ...(input.runId !== undefined && { runId: input.runId }),
         ...(input.reason !== undefined && { reason: input.reason }),
       }),

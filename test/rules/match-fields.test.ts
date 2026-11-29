@@ -93,7 +93,7 @@ describe("absent fields", () => {
 
 describe("dotted paths", () => {
   const messages = (...ids: (string | null)[]) =>
-    args({ messages: ids.map((id) => (id === null ? {} : { id })) });
+    args({ messages: ids.map((id) => ({ ...(id !== null && { id }) })) });
 
   table([
     {

@@ -25,18 +25,24 @@ export function serving(...entries: [port: number, target: string][]): Served {
  * `serve status --json` shows it, so a second run sees what the first one did.
  * A string for `served` is printed as is.
  */
+function startingState(served: Served | string): Served {
+  if (typeof served === "string") return {};
+  return structuredClone(served);
+}
+
 export function fakeTailscale(
   status: { code: number; output: string } = { code: 0, output: RUNNING },
   served: Served | string = {},
   serveFails = "",
 ) {
   const calls: string[][] = [];
-  const state: Served = typeof served === "string" ? {} : structuredClone(served);
+  const state = startingState(served);
   const exec: NonNullable<CliIo["exec"]> = async (command, args) => {
     calls.push([command, ...args]);
     if (args[0] === "status") return status;
     if (args[1] === "status") {
-      return { code: 0, output: typeof served === "string" ? served : JSON.stringify(state) };
+      if (typeof served === "string") return { code: 0, output: served };
+      return { code: 0, output: JSON.stringify(state) };
     }
     const port = /^--https=(\d+)$/.exec(args[2] ?? "")?.[1];
     if (args[1] === "--bg" && port !== undefined && args[3] !== undefined) {

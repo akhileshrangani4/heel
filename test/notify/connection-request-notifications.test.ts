@@ -112,8 +112,10 @@ describe("one connection request, one notification", () => {
         ["web_push", TABLET, "sent", 0],
       ].sort(),
     );
-    const endpoint = (target: DeliveryTarget) =>
-      target.channel === "web_push" ? target.subscription.endpoint : target.email;
+    const endpoint = (target: DeliveryTarget) => {
+      if (target.channel === "web_push") return target.subscription.endpoint;
+      return target.email;
+    };
     expect(push.sent.map((s) => endpoint(s.target)).sort()).toEqual([PHONE, TABLET].sort());
     expect(email.sent).toHaveLength(1);
     expect(slack.sent).toHaveLength(1);

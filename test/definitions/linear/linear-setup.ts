@@ -84,14 +84,20 @@ export function fakeLinear(
           data: { issue: { ...(issue as object), team: { id: "t9", key: "OPS" } } },
         });
       }
-      return issue === undefined
-        ? Response.json({ data: { issue: null }, errors: [{ message: "Entity not found: Issue" }] })
-        : Response.json({ data: { issue } });
+      if (issue === undefined) {
+        return Response.json({
+          data: { issue: null },
+          errors: [{ message: "Entity not found: Issue" }],
+        });
+      }
+      return Response.json({ data: { issue } });
     }
     if (q.startsWith("query Team(")) {
       const key = body.variables["key"];
       return Response.json({
-        data: { teams: { nodes: key === "ENG" ? [{ id: ENG_TEAM, key: "ENG" }] : [] } },
+        data: {
+          teams: { nodes: [{ id: ENG_TEAM, key: "ENG" }].filter((team) => team.key === key) },
+        },
       });
     }
     if (q.startsWith("mutation")) {

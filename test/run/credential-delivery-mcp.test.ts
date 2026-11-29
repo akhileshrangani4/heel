@@ -7,6 +7,7 @@ import { mcpPassthrough } from "../../src/definitions/mcp/passthrough.ts";
 import { stdioSandboxSpec, upstreamSettings } from "../../src/definitions/mcp/settings.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { decisionFor } from "../../src/gateway/mcp/results.ts";
+import type { Normalized } from "../../src/gateway/pipeline/ports.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { accounts } from "../../src/store/schema/org.ts";
 import { configureAccount } from "../../src/vault/configure.ts";
@@ -16,6 +17,11 @@ import { Vault } from "../../src/vault/vault.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { testStore } from "../helpers/store.ts";
 import { TOKEN } from "./credential-delivery-helpers.ts";
+
+function refusalDetail(normalized: Normalized): string {
+  if (normalized.ok) return "";
+  return normalized.detail ?? "";
+}
 
 function callFor(account: { orgId: string; ownerId: string; alias: string; provider: string }) {
   return {
@@ -89,7 +95,7 @@ describe("a local MCP server whose credential would go into its environment, unc
       { signal: AbortSignal.timeout(1_000), hide: hidingFor([], UNSURE_JUDGE) },
     );
     expect(normalized).toMatchObject({ ok: false, reason: "credential_delivery" });
-    const detail = normalized.ok ? "" : (normalized.detail ?? "");
+    const detail = refusalDetail(normalized);
     expect(detail).toContain("its local MCP server's environment");
     expect(detail).toContain("heel account set notes --credential-delivery env");
     expect(launches()).toBe(0);

@@ -11,7 +11,8 @@ import { call, handlerFor, resultOf, serve, silent } from "./admin-socket.ts";
 function python3(): string | null {
   const found = spawnSync("sh", ["-c", "command -v python3"], { encoding: "utf8" });
   const path = found.stdout.trim();
-  return found.status === 0 && path ? path : null;
+  if (found.status === 0 && path) return path;
+  return null;
 }
 
 const PYTHON = python3();

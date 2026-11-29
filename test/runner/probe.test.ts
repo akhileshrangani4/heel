@@ -6,15 +6,19 @@ const FACTS: HostFacts = {
   platform: "linux",
   arch: "x64",
   isExecutable: (path) => ["/usr/bin/bwrap", "/usr/bin/prlimit", "/opt/bwrap"].includes(path),
-  systemDir: (path) =>
-    path === "/bin"
-      ? { path, kind: "symlink", target: "usr/bin" }
-      : path === "/lib64"
-        ? { path, kind: "dir" }
-        : undefined,
+  systemDir: (path) => {
+    if (path === "/bin") return { path, kind: "symlink", target: "usr/bin" };
+    if (path === "/lib64") return { path, kind: "dir" };
+    return undefined;
+  },
   node: "/usr/bin/node",
   relay: "/opt/heel/src/runner/relay.ts",
 };
+
+function detailOf(detection: ReturnType<typeof decideSandboxHost>): string {
+  if (detection.ok) return "";
+  return detection.detail;
+}
 
 describe("decideSandboxHost", () => {
   it("finds bwrap and prlimit in their standard places and mirrors the system dirs that exist", () => {
@@ -45,7 +49,7 @@ describe("decideSandboxHost", () => {
       isExecutable: (path) => path === "/usr/bin/prlimit",
     });
     expect(detection).toMatchObject({ ok: false, reason: "bwrap_missing" });
-    expect(detection.ok ? "" : detection.detail).toMatch(/install the bubblewrap package/);
+    expect(detailOf(detection)).toMatch(/install the bubblewrap package/);
   });
 
   it("reports a configured bwrap that is relative or not there", () => {

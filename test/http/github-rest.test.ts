@@ -19,6 +19,11 @@ import { addAccount, testStore } from "../helpers/store.ts";
 const HEAD = "c".repeat(40);
 const TOKEN = "github-test-token-not-real";
 
+function jsonBody(init: RequestInit | undefined): unknown {
+  if (typeof init?.body === "string") return JSON.parse(init.body);
+  return undefined;
+}
+
 function fakeGitHub() {
   const sent: { method: string; path: string; body: unknown }[] = [];
   const fetch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
@@ -27,7 +32,7 @@ function fakeGitHub() {
     sent.push({
       method,
       path: url.pathname,
-      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      body: jsonBody(init),
     });
     const p = url.pathname;
     if (method === "GET" && /^\/repos\/acme\/web\/pulls\/\d+$/.test(p)) {
@@ -39,8 +44,10 @@ function fakeGitHub() {
         base: { ref: "main" },
       });
     }
-    if (p.endsWith("/files"))
-      return Response.json(url.searchParams.get("page") === "1" ? [{ filename: "a.ts" }] : []);
+    if (p.endsWith("/files")) {
+      if (url.searchParams.get("page") === "1") return Response.json([{ filename: "a.ts" }]);
+      return Response.json([]);
+    }
     if (p.endsWith("/check-runs"))
       return Response.json({
         total_count: 1,
@@ -87,9 +94,9 @@ function setUp(owner: string) {
       method,
       headers: {
         authorization: `Bearer ${token}`,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body !== undefined && { "content-type": "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   return { request, sent: gh.sent };
 }

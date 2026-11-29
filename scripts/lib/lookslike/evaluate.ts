@@ -47,11 +47,10 @@ export interface EvalReport {
   pass: boolean;
 }
 
-const rate = (hidden: number, total: number): Rate => ({
-  hidden,
-  total,
-  rate: total === 0 ? 0 : hidden / total,
-});
+const rate = (hidden: number, total: number): Rate => {
+  if (total === 0) return { hidden, total, rate: 0 };
+  return { hidden, total, rate: hidden / total };
+};
 
 /** The first reason that hid the message: a pattern, unreadable mail, then the classifier. */
 export function hiddenBy(result: LooksLikeResult): string {
@@ -187,10 +186,7 @@ export function formatEvalReport(report: EvalReport, title: string): string {
       `  missed positives: ${report.missed.map((m) => `${m.category}:${m.id}`).join(", ")}`,
     );
   }
-  lines.push(
-    report.pass
-      ? "  gate: PASS"
-      : `  gate: FAIL\n${report.failures.map((f) => `    - ${f}`).join("\n")}`,
-  );
+  if (report.pass) lines.push("  gate: PASS");
+  else lines.push(`  gate: FAIL\n${report.failures.map((f) => `    - ${f}`).join("\n")}`);
   return `${lines.join("\n")}\n`;
 }

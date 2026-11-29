@@ -74,15 +74,13 @@ export class FakeGoogle {
     if (url.toString() === GOOGLE_TOKEN_URL) return this.#token(init);
     if (url.toString() === new URL("users/me/profile", GMAIL_API_BASE).toString()) {
       const mailbox = this.#mailboxFor(init);
-      return mailbox === null
-        ? Response.json({ error: { code: 401 } }, { status: 401 })
-        : Response.json({ emailAddress: mailbox, messagesTotal: 0 });
+      if (mailbox === null) return Response.json({ error: { code: 401 } }, { status: 401 });
+      return Response.json({ emailAddress: mailbox, messagesTotal: 0 });
     }
     if (url.toString() === "https://www.googleapis.com/calendar/v3/users/me/calendarList/primary") {
       const mailbox = this.#mailboxFor(init);
-      return mailbox === null
-        ? Response.json({ error: { code: 401 } }, { status: 401 })
-        : Response.json({ id: mailbox, primary: true });
+      if (mailbox === null) return Response.json({ error: { code: 401 } }, { status: 401 });
+      return Response.json({ id: mailbox, primary: true });
     }
     return Response.json({ error: "not found" }, { status: 404 });
   };

@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
+import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
 import { approvalStatusForAgent, getApproval } from "../../src/store/approvals.ts";
 import { approvalHarness, DAY, HOUR, MINUTE, pendingId, SEND } from "../helpers/approvals.ts";
 import { oneRule } from "../helpers/pipeline.ts";
 
 const ASK_SENDS = oneRule("{ action: email.send }", "ask");
+
+function askingRule(result: PipelineResult) {
+  if (result.status === "pending") return result.rule;
+  return null;
+}
 
 describe("pending requests over the SQLite store", () => {
   it("I-50: an ask returns pending at once and nothing reaches the upstream", async () => {
@@ -119,7 +125,7 @@ describe("TTLs", () => {
     expect(await h.call({ args: SEND })).toEqual({
       status: "denied",
       reason: "approval_denied",
-      rule: asked.status === "pending" ? asked.rule : null,
+      rule: askingRule(asked),
       approvalId: id,
     });
     expect(approvalStatusForAgent(h.t.db, h.agent, id, h.clock.now)).toBe("denied");
