@@ -16,3 +16,4 @@ Decisions made before this folder existed are in the project's decision log, kep
 | [0003](0003-errors-are-values-and-catch-only-at-boundaries.md) | Errors are values, and `catch` lives only at boundaries |
 | [0004](0004-database-access-lives-in-src-store.md) | Database access lives in src/store |
 | [0005](0005-the-300-line-limit-covers-the-whole-repo.md) | The 300-line limit covers the whole repo |
+| [0006](0006-no-ternaries-anywhere-and-how-optional-keys-are-written.md) | No ternaries anywhere, and how optional keys are written |

@@ -1,5 +1,7 @@
 # The 300-line limit covers the whole repo
 
+Followed by [0006](0006-no-ternaries-anywhere-and-how-optional-keys-are-written.md).
+
 2026-11-28, Avi: "it should be extended onto the whole codebase." Widens the scope of 0001.
 
 0001 put the 300-line limit on `src/`. Tests, e2e suites, scripts and the docs site are read just as often, so the limit now covers every hand-written file Biome checks: `test/`, `e2e/`, `scripts/`, `bin/` and `docs/site/`. Before it came in, 54 files outside `src/` were longer; #293 to #296 split them by what they cover, with every test's title and body unchanged and the test count the same.
