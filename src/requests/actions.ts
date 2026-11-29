@@ -71,6 +71,12 @@ export function toolLabel(tool: string): string {
   return tool.replaceAll("_", " ");
 }
 
+/** Only a write carries a risk note. */
+function riskOf(tool: string, read: boolean): string | null {
+  if (read) return null;
+  return RISKS[tool] ?? null;
+}
+
 /** Null when heel has no built-in definition for the provider (an MCP server). */
 export function serviceActions(provider: string): readonly ServiceAction[] | null {
   const tools = TOOLS[provider];
@@ -82,7 +88,7 @@ export function serviceActions(provider: string): readonly ServiceAction[] | nul
       label: toolLabel(tool.name),
       description: (tool.description ?? "").split(" Returns ")[0] ?? "",
       read,
-      risk: read ? null : (RISKS[tool.name] ?? null),
+      risk: riskOf(tool.name, read),
     };
   });
 }

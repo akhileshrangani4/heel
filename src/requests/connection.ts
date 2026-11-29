@@ -55,6 +55,17 @@ export const KEY_HINTS: Readonly<Record<(typeof KEY_SERVICES)[number], string>> 
   stripe: "A restricted key (rk_…) with only what the agent needs.",
 };
 
+/** Another service an alias for a keyed service starts with. */
+function keyServiceInAlias(service: string, alias: string): string | undefined {
+  if (!needsKey(service)) return undefined;
+  return REQUESTABLE_SERVICES.find((name) => name !== service && alias.startsWith(name));
+}
+
+function mcpUrlProblem(url: string | undefined): string | null {
+  if (url === undefined) return "mcp needs the server's url";
+  return agentUrlProblem(url);
+}
+
 /**
  * Same characters as `heel connect` (a letter first, then lower-case letters,
  * digits or '-'), but at most 32 long: an alias the agent picks shows in
@@ -77,9 +88,7 @@ export const RequestConnectionInput = z
   .superRefine((input, ctx) => {
     // An alias naming another service (github "stripe-live") could get the owner to paste
     // the wrong key, which heel would then send to this service.
-    const other = needsKey(input.service)
-      ? REQUESTABLE_SERVICES.find((name) => name !== input.service && input.alias.startsWith(name))
-      : undefined;
+    const other = keyServiceInAlias(input.service, input.alias);
     if (other !== undefined) {
       ctx.addIssue({
         code: "custom",
@@ -88,8 +97,7 @@ export const RequestConnectionInput = z
       });
     }
     if (input.service === "mcp") {
-      const problem =
-        input.url === undefined ? "mcp needs the server's url" : agentUrlProblem(input.url);
+      const problem = mcpUrlProblem(input.url);
       if (problem !== null) ctx.addIssue({ code: "custom", path: ["url"], message: problem });
     } else if (input.url !== undefined || input.oauth !== undefined) {
       ctx.addIssue({ code: "custom", path: ["url"], message: "url and oauth are only for mcp" });
@@ -115,7 +123,21 @@ function oneLine(text: string | undefined, max: number): string | null {
     // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this removes.
     .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g, " ")
     .trim();
-  return flat === "" ? null : flat.slice(0, max);
+  if (flat === "") return null;
+  return flat.slice(0, max);
+}
+
+function requestDetails(input: z.output<typeof RequestConnectionInput>): ConnectionRequestDetails {
+  if (input.service === "mcp") {
+    return {
+      provider: "mcp",
+      alias: input.alias,
+      // Stored as heel reads it, so the page shows exactly what heel will contact.
+      url: new URL(input.url ?? "").href,
+      oauth: input.oauth ?? true,
+    };
+  }
+  return { provider: input.service, alias: input.alias };
 }
 
 export type RequestOutcome =
@@ -134,16 +156,7 @@ export function requestConnection(
   now: Date,
 ): RequestOutcome {
   expireRequests(db, now);
-  const details: ConnectionRequestDetails =
-    input.service === "mcp"
-      ? {
-          provider: "mcp",
-          alias: input.alias,
-          // Stored as heel reads it, so the page shows exactly what heel will contact.
-          url: new URL(input.url ?? "").href,
-          oauth: input.oauth ?? true,
-        }
-      : { provider: input.service, alias: input.alias };
+  const details = requestDetails(input);
   return addConnectionRequest(
     db,
     {
@@ -180,9 +193,8 @@ export function serviceLabel(details: ConnectionRequestDetails): string {
     case "stripe":
       return "Stripe";
     case "mcp":
-      return details.url === undefined || !URL.canParse(details.url)
-        ? "an MCP server"
-        : `the MCP server at ${new URL(details.url).host}`;
+      if (details.url === undefined || !URL.canParse(details.url)) return "an MCP server";
+      return `the MCP server at ${new URL(details.url).host}`;
     default:
       return details.provider;
   }
