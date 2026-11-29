@@ -10,7 +10,7 @@ Use Node 26.13 or later and pnpm 12. A checkout runs the TypeScript source direc
 pnpm lint && pnpm typecheck && pnpm test && pnpm test:invariants
 ```
 
-Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:browser` (the approval page), `pnpm db:drift`, `pnpm schema:drift`, `pnpm ui-css:drift`, `pnpm long-files:drift`.
+Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:browser` (the approval page), `pnpm db:drift`, `pnpm schema:drift`, `pnpm ui-css:drift`.
 
 ## Where things are
 
@@ -45,7 +45,6 @@ Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:bro
 | `src/store/migrations/` | `pnpm db:generate` after editing a file in `src/store/schema/` |
 | `src/definitions/cli/generated/` | `pnpm gen:cli-tables` |
 | `src/lookslike/weights.json` | `pnpm gen:looks-like` |
-| `biome.long-files.json` | `pnpm gen:long-files` (only lowers caps; split a long file, never raise its cap) |
 
 ## The web UI
 
