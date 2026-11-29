@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Failure } from "../util/result.ts";
 
 /**
  * RFC 8785 JSON Canonicalization Scheme (JCS) for the JSON values heel hashes:
@@ -7,30 +8,59 @@ import { createHash } from "node:crypto";
  * for finite numbers and strings.
  *
  * Anything JSON can't represent exactly (undefined at the top, NaN, bigint,
- * functions, class instances, lone surrogates) throws instead of being
- * coerced, so two different values can never share a hash by accident.
+ * functions, class instances, lone surrogates) has no canonical form instead
+ * of being coerced, so two different values can never share a hash by accident.
  */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value === "boolean") return JSON.stringify(value);
+export function canonicalJson(
+  value: unknown,
+): { ok: true; json: string } | Failure<"not_canonical"> {
+  if (value === null || typeof value === "boolean") {
+    return { ok: true, json: JSON.stringify(value) };
+  }
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new TypeError(`JCS has no form for ${value}`);
-    return JSON.stringify(value);
+    if (!Number.isFinite(value)) {
+      return { ok: false, code: "not_canonical", message: `JCS has no form for ${value}` };
+    }
+    return { ok: true, json: JSON.stringify(value) };
   }
   if (typeof value === "string") {
-    if (!value.isWellFormed()) throw new TypeError("JCS strings must be well-formed Unicode");
-    return JSON.stringify(value);
+    if (!value.isWellFormed()) {
+      return {
+        ok: false,
+        code: "not_canonical",
+        message: "JCS strings must be well-formed Unicode",
+      };
+    }
+    return { ok: true, json: JSON.stringify(value) };
   }
   if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item ?? null)).join(",")}]`;
+    const items: string[] = [];
+    for (const item of value) {
+      const canonical = canonicalJson(item ?? null);
+      if (!canonical.ok) return canonical;
+      items.push(canonical.json);
+    }
+    return { ok: true, json: `[${items.join(",")}]` };
   }
   if (typeof value === "object" && isPlainObject(value)) {
-    const members = Object.keys(value)
+    const keys = Object.keys(value)
       .filter((key) => Reflect.get(value, key) !== undefined)
-      .sort()
-      .map((key) => `${canonicalJson(key)}:${canonicalJson(Reflect.get(value, key))}`);
-    return `{${members.join(",")}}`;
+      .sort();
+    const members: string[] = [];
+    for (const key of keys) {
+      const name = canonicalJson(key);
+      if (!name.ok) return name;
+      const member = canonicalJson(Reflect.get(value, key));
+      if (!member.ok) return member;
+      members.push(`${name.json}:${member.json}`);
+    }
+    return { ok: true, json: `{${members.join(",")}}` };
   }
-  throw new TypeError(`JCS cannot canonicalize a value of type ${typeof value}`);
+  return {
+    ok: false,
+    code: "not_canonical",
+    message: `JCS cannot canonicalize a value of type ${typeof value}`,
+  };
 }
 
 function isPlainObject(value: object): boolean {
@@ -38,7 +68,19 @@ function isPlainObject(value: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-/** Lower-case hex SHA-256 of a value's canonical JSON. */
+/** Lower-case hex SHA-256 of canonical JSON text. */
+export function sha256Hex(json: string): string {
+  return createHash("sha256").update(json, "utf8").digest("hex");
+}
+
+/**
+ * Lower-case hex SHA-256 of a value's canonical JSON; throws on a value with
+ * none. Rule content, hide entries and stored requests are hashed here. An
+ * agent's arguments go through `callHash`, which returns the failure so the
+ * pipeline can deny the call.
+ */
 export function canonicalHash(value: unknown): string {
-  return createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
+  const canonical = canonicalJson(value);
+  if (!canonical.ok) throw new TypeError(canonical.message);
+  return sha256Hex(canonical.json);
 }

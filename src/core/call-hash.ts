@@ -1,5 +1,6 @@
+import type { Failure } from "../util/result.ts";
 import type { Call } from "./call.ts";
-import { canonicalHash } from "./canonical.ts";
+import { canonicalHash, canonicalJson, sha256Hex } from "./canonical.ts";
 
 /**
  * What makes two calls "the same call" for approvals (I-51, I-52).
@@ -23,16 +24,20 @@ export function argsOrNone(args: unknown): unknown {
  * Pure: `sha256(JCS({agentId, account, tool, args}))`, lower-case hex.
  * MCP treats absent `arguments` as none, so absent args hash as `{}`, the
  * same as the audit row records them. Only absent: an explicit `null` is a
- * different call and hashes as `null`. Throws on arguments JSON can't carry
- * exactly (NaN, bigint, class instances); the pipeline denies such a call.
+ * different call and hashes as `null`. Arguments JSON can't carry exactly
+ * (NaN, bigint, class instances) have no hash; the pipeline denies such a call.
  */
-export function callHash(call: CallIdentity): string {
-  return canonicalHash({
+export function callHash(
+  call: CallIdentity,
+): { ok: true; hash: string } | Failure<"not_canonical"> {
+  const canonical = canonicalJson({
     agentId: call.agentId,
     account: call.account,
     tool: call.tool,
     args: argsOrNone(call.args),
   });
+  if (!canonical.ok) return canonical;
+  return { ok: true, hash: sha256Hex(canonical.json) };
 }
 
 /**
