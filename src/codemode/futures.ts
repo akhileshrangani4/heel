@@ -144,7 +144,7 @@ export async function settleFutures(
 }
 
 /** Results too large to hand back become errors at their `await`; so do those past the batch cap. */
-const capped = (results: FutureResult[]): FutureResult[] => {
+function capped(results: FutureResult[]): FutureResult[] {
   let total = 0;
   return results.map((r) => {
     const size = JSON.stringify(r).length;
@@ -158,4 +158,4 @@ const capped = (results: FutureResult[]): FutureResult[] => {
       message: "the result is too large for code mode",
     };
   });
-};
+}
