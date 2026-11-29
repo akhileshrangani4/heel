@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Definition } from "../../gateway/pipeline/ports.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import { type ApiDeps, accountToken } from "../api-deps.ts";
-import { githubRest } from "../http/rest.ts";
+import { githubRest } from "../http/github-rest.ts";
 import { listedTools, type ToolRow, toolRow, toolTableDefinition } from "../tool-table.ts";
 import { GitHubApi } from "./api.ts";
 import { GITHUB_API, GitHubClient } from "./client.ts";
