@@ -1,9 +1,8 @@
 import type { Call, CliFields } from "../../core/call.ts";
 import type { HardDenyReason } from "../../gateway/pipeline/ports.ts";
-import { GitHubApi } from "../github/api.ts";
+import { GitHubApi, lookupDeny } from "../github/api.ts";
 import { isWorkflowPath } from "../github/writes.ts";
 import type { FetchFn } from "../sign-in.ts";
-import { NotFoundError } from "../tool-table.ts";
 import { GH_MERGE_BYPASS_FLAGS } from "./gh-actions.ts";
 import type { normalizeCliArgv } from "./index.ts";
 
@@ -36,20 +35,15 @@ export async function pinMerge(
   if (pull === undefined || repo === undefined || normalized.dashDash === true) {
     return { ok: false, reason: "unsupported" };
   }
-  let sha: string;
-  let base: string;
-  let persistence: boolean;
-  try {
-    const api = new GitHubApi(credential, fetch);
-    const head = await api.pullHead(repo, pull.number, signal);
-    if (head.state !== "open" || head.merged) return { ok: false, reason: "unsupported" };
-    sha = head.sha;
-    base = head.base;
-    // Merging lands its files on the base branch: a workflow among them is persistence (I-70).
-    persistence = (await api.pullFiles(repo, pull.number, signal)).some(isWorkflowPath);
-  } catch (error) {
-    return { ok: false, reason: lookupReason(error) };
-  }
+  const api = new GitHubApi(credential, fetch);
+  const read = await api.pullHead(repo, pull.number, signal);
+  if (!read.ok) return { ok: false, reason: lookupDeny(read) };
+  const { sha, base, state, merged } = read.pull;
+  if (state !== "open" || merged) return { ok: false, reason: "unsupported" };
+  // Merging lands its files on the base branch: a workflow among them is persistence (I-70).
+  const files = await api.pullFiles(repo, pull.number, signal);
+  if (!files.ok) return { ok: false, reason: lookupDeny(files) };
+  const persistence = files.files.some(isWorkflowPath);
   const given = normalized.cli.flags["match-head-commit"];
   if (given !== undefined && given !== sha) return { ok: false, reason: "unsupported" };
   const pinned = [...argv];
@@ -82,12 +76,11 @@ export async function mergeChecksPass(
   const number = Number(call.targets?.[0]?.split("#")[1]);
   const api = new GitHubApi(credential, fetch);
   // The base branch decides which checks are required; the head stays the one pinned.
-  const { base } = await api.pullHead(call.repo, number, signal);
-  if (await api.checksPass(call.repo, sha, base, signal)) return "pass";
+  const read = await api.pullHead(call.repo, number, signal);
+  // The pipeline reads a throw as unavailable, which denies; a failed lookup is never "fail".
+  if (!read.ok) throw new Error(read.message);
+  const checks = await api.checksPass(call.repo, sha, read.pull.base, signal);
+  if (!checks.ok) throw new Error(checks.message);
+  if (checks.passing) return "pass";
   return "fail";
-}
-
-function lookupReason(error: unknown): HardDenyReason {
-  if (error instanceof NotFoundError) return "not_available";
-  return "lookup_unavailable";
 }
