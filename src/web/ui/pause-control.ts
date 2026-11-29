@@ -1,4 +1,5 @@
 import type { PauseScope } from "../../core/call.ts";
+import type { Failure } from "../../util/result.ts";
 import { type CeremonyCallback, ceremonyButton } from "./ceremony.ts";
 import { formatPauseScope } from "./format.ts";
 import { type Html, html } from "./html.ts";
@@ -38,7 +39,7 @@ export interface PauseControlProps {
         accounts: readonly string[];
         canPauseAll: boolean;
       }
-    | { ok: false; message: string };
+    | Failure<"load_failed">;
   /** Pausing posts a plain form: one tap, no passkey, because it can only stop calls. */
   pauseForm: FormTarget;
   /** Resuming starts the passkey ceremony. */

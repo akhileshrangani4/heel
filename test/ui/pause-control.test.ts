@@ -115,7 +115,7 @@ describe("PauseControl", () => {
   });
 
   it("still offers pause-everything when pause state can't be loaded", () => {
-    const doc = render({ load: { ok: false, message: "db down" } });
+    const doc = render({ load: { ok: false, code: "load_failed", message: "db down" } });
     expect(text(doc.querySelector("[role=alert]"))).toContain("db down");
     expect(doc.querySelector("form input[name=scope]")?.getAttribute("value")).toBe("global");
   });
