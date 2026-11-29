@@ -67,6 +67,12 @@ export function registerClient(
   return row;
 }
 
+/** The nth name tried for a client's agent: "claude", then "claude-2", "claude-3". */
+function nthName(base: string, n: number): string {
+  if (n === 1) return base;
+  return `${base}-${n}`;
+}
+
 /**
  * The agent a connection will act as, without creating it: this client's
  * live agent for the person if there is one (`existing`), else the first
@@ -85,7 +91,7 @@ export function plannedAgentForClient(
   if (existing !== null) return { name: existing.name, existing: true };
   const base = agentNameFor(input.client.name);
   for (let n = 1; n < 100; n++) {
-    const name = n === 1 ? base : `${base}-${n}`;
+    const name = nthName(base, n);
     if (!isValidAgentName(name)) continue;
     if (!agentNameTaken(tx, input.orgId, name)) return { name, existing: false };
   }
@@ -110,7 +116,7 @@ export function agentForClient(
   if (existing !== null) return { agentId: existing.id, name: existing.name };
   const base = agentNameFor(input.client.name);
   for (let n = 1; n < 100; n++) {
-    const name = n === 1 ? base : `${base}-${n}`;
+    const name = nthName(base, n);
     if (!isValidAgentName(name)) continue;
     if (agentNameTaken(tx, input.orgId, name)) continue;
     const agentId = addClientAgent(tx, {

@@ -9,8 +9,8 @@ type FetchCallback = Parameters<typeof getRequestListener>[0];
 
 /** Pure: the URL a TCP listener answers on, with IPv6 hosts bracketed. */
 export function listenerUrl(address: Pick<AddressInfo, "address" | "family" | "port">): string {
-  const host = address.family === "IPv6" ? `[${address.address}]` : address.address;
-  return `http://${host}:${address.port}`;
+  if (address.family === "IPv6") return `http://[${address.address}]:${address.port}`;
+  return `http://${address.address}:${address.port}`;
 }
 
 export function listenHttp(fetch: FetchCallback, address: ListenAddress): Promise<Server> {
@@ -34,7 +34,10 @@ export function boundUrl(server: Server): string {
 
 export function closeHttp(server: Server): Promise<void> {
   return new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
+    server.close((error) => {
+      if (error) reject(error);
+      else resolve();
+    });
     // Drop idle keep-alive connections, or close() waits for their timeout.
     server.closeAllConnections();
   });

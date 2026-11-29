@@ -21,8 +21,10 @@ export const ORG_DEFAULT = "";
  */
 export function modeFor(db: HeelDb | HeelTx, orgId: string, ownerId: string, fallback: Mode): Mode {
   const org = storedMode(db, orgId, ORG_DEFAULT) ?? fallback;
-  const own = ownerId === ORG_DEFAULT ? null : storedMode(db, orgId, ownerId);
-  return strictest(own === null ? [org] : [org, own], fallback);
+  if (ownerId === ORG_DEFAULT) return strictest([org], fallback);
+  const own = storedMode(db, orgId, ownerId);
+  if (own === null) return strictest([org], fallback);
+  return strictest([org, own], fallback);
 }
 
 /** The stored mode of one row (the org default, or one owner's), or null when unset. */

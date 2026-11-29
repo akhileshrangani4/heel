@@ -28,13 +28,29 @@ const CONNECT_ERROR_CODES: Record<ConnectErrorCode, AdminErrorCode> = {
   vault_unavailable: "vault_unavailable",
 };
 
+const SHARING_ERROR_CODES: Record<SharingError["code"], AdminErrorCode> = {
+  unknown_account: "not_found",
+  unknown_user: "not_found",
+  invalid: "invalid",
+};
+
+const ENROLLMENT_ERROR_CODES: Record<EnrollmentError["code"], AdminErrorCode> = {
+  unknown_user: "not_found",
+  user_disabled: "conflict",
+};
+
+function vaultState(deps: AdminDeps): "open" | "unavailable" {
+  if (deps.vault) return "open";
+  return "unavailable";
+}
+
 /** One function per admin method; what each returns is that method's result (`AdminResults`). */
 function handlersFor(deps: AdminDeps, now: Date) {
   const { db, orgId } = deps;
   return {
     ping: () => ({
       version: deps.version,
-      vault: deps.vault ? "open" : "unavailable",
+      vault: vaultState(deps),
       // For `heel stop` and `heel update`: which process to signal, and
       // whether it runs in the background where heel may restart it.
       pid: process.pid,
@@ -75,10 +91,10 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
         return adminError(CONNECT_ERROR_CODES[error.code], error.message);
       }
       if (error instanceof SharingError) {
-        return adminError(error.code === "invalid" ? "invalid" : "not_found", error.message);
+        return adminError(SHARING_ERROR_CODES[error.code], error.message);
       }
       if (error instanceof EnrollmentError) {
-        return adminError(error.code === "unknown_user" ? "not_found" : "conflict", error.message);
+        return adminError(ENROLLMENT_ERROR_CODES[error.code], error.message);
       }
       throw error;
     }

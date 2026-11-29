@@ -105,7 +105,7 @@ export function loadRuleFiles(paths: RulesPaths): RulesLoad {
       files.push({
         file: display,
         layer,
-        ...(user === undefined ? {} : { user }),
+        ...(user !== undefined && { user }),
         rules: compiled.file.rules.length,
         hide: compiled.file.hide.length,
       });
@@ -199,9 +199,14 @@ function compileIssuesOfValidEntries(
   const rules = shapedEntries(record["rules"], Rule);
   const hide = shapedEntries(record["hide"], HideEntry);
   // Paths from the compiler index the filtered lists; map them back to the file's.
+  const indicesOf = (key: PropertyKey | undefined): number[] | null => {
+    if (key === "rules") return rules.indices;
+    if (key === "hide") return hide.indices;
+    return null;
+  };
   const original = (path: readonly PropertyKey[]): PropertyKey[] => {
     const [key, index, ...rest] = path;
-    const indices = key === "rules" ? rules.indices : key === "hide" ? hide.indices : null;
+    const indices = indicesOf(key);
     if (key === undefined || indices === null || typeof index !== "number") return [...path];
     return [key, indices[index] ?? index, ...rest];
   };
@@ -289,8 +294,8 @@ function readRulesFile(path: string): string | null {
 }
 
 function readMessage(error: unknown): string {
-  const code = error instanceof Error && "code" in error ? String(error.code) : String(error);
-  return `can't be read (${code})`;
+  if (error instanceof Error && "code" in error) return `can't be read (${String(error.code)})`;
+  return `can't be read (${String(error)})`;
 }
 
 function fileIssue(file: string, message: string): YamlIssue {

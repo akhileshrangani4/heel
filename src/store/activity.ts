@@ -40,6 +40,11 @@ export interface ActivityQuery {
   limit: number;
 }
 
+function activityOrder(afterId: number | undefined): typeof auditLog.id | SQL {
+  if (afterId !== undefined) return auditLog.id;
+  return desc(auditLog.id);
+}
+
 /** Audit rows, newest first (or oldest first after `afterId`), within what the viewer may see. */
 export function readActivity(db: HeelDb, query: ActivityQuery): ActivityRow[] {
   const conditions: SQL[] = [eq(auditLog.orgId, query.orgId)];
@@ -53,14 +58,18 @@ export function readActivity(db: HeelDb, query: ActivityQuery): ActivityRow[] {
   if (query.scriptId !== undefined) conditions.push(eq(auditLog.scriptId, query.scriptId));
   if (query.beforeId !== undefined) conditions.push(lt(auditLog.id, query.beforeId));
   if (query.afterId !== undefined) conditions.push(gt(auditLog.id, query.afterId));
-  const order = query.afterId !== undefined ? auditLog.id : desc(auditLog.id);
   return db
     .select()
     .from(auditLog)
     .where(and(...conditions))
-    .orderBy(order)
+    .orderBy(activityOrder(query.afterId))
     .limit(query.limit)
     .all();
+}
+
+function lastCallAt(lastAt: number | null | undefined): Date | null {
+  if (lastAt == null) return null;
+  return new Date(Number(lastAt));
 }
 
 export interface AgentActivity {
@@ -130,7 +139,7 @@ export function agentInventory(
       owner: people.get(a.ownerId) ?? "unknown",
       ownerId: a.ownerId,
       revoked: a.revokedAt !== null,
-      lastCallAt: s?.lastAt == null ? null : new Date(Number(s.lastAt)),
+      lastCallAt: lastCallAt(s?.lastAt),
       calls: allowed + denied + asked + would,
       allowed,
       denied,
@@ -179,9 +188,10 @@ export function lastUsedByAccount(
     .groupBy(auditLog.account)
     .all();
   return new Map(
-    rows.flatMap((r) =>
-      r.lastAt == null ? [] : [[r.account, new Date(Number(r.lastAt))] as const],
-    ),
+    rows.flatMap((r) => {
+      if (r.lastAt == null) return [];
+      return [[r.account, new Date(Number(r.lastAt))] as const];
+    }),
   );
 }
 

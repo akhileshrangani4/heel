@@ -50,7 +50,8 @@ export function agentNameFor(clientName: string): string {
     .replace(/[^a-z0-9._-]+/g, "-")
     .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "")
     .slice(0, 48);
-  return base === "" ? "connector" : base;
+  if (base === "") return "connector";
+  return base;
 }
 
 /** `redirect_uri?code=…&state=…`, or the error form when the person declined. */
