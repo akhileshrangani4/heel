@@ -35,6 +35,7 @@ describe("heel init", () => {
       "rules/owner.yaml",
       "owner",
     );
+    if (!compiled.ok) throw new Error(compiled.message);
     expect(compiled.file.rules.map((r) => r.decision)).toEqual(["allow", "ask"]);
     expect(compiled.warnings).toEqual([]);
   });

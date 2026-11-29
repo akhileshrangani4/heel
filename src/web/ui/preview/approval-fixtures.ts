@@ -42,8 +42,10 @@ const BUSY = `rules:
 `;
 
 function rules(text: string) {
-  const owner = compileRulesText(text, "owner.yaml", "rules/owner.yaml", "owner").file;
-  return { org: null, owners: new Map([["michael", owner]]) };
+  const owner = compileRulesText(text, "owner.yaml", "rules/owner.yaml", "owner");
+  // The fixtures' rules are written here; one that doesn't compile is a bug in this file.
+  if (!owner.ok) throw new Error(owner.message);
+  return { org: null, owners: new Map([["michael", owner.file]]) };
 }
 
 function covered(text: string, agent: string, details: ConnectionRequestDetails) {

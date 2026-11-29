@@ -4,7 +4,7 @@ import { fakeTailscale, NAME, otherService, serveCalls, serving } from "./fake-t
 
 function problemOf(set: Awaited<ReturnType<typeof setUpTailscale>>): string {
   if (set.ok) return "";
-  return set.problem;
+  return set.message;
 }
 
 describe("approving over Tailscale (2.7)", () => {
@@ -187,7 +187,7 @@ describe("approving over Tailscale (2.7)", () => {
 
     const blocked = fakeTailscale();
     const no = await setUpTailscale(blocked.exec, ports, { precheck: () => "no" });
-    expect(no).toEqual({ ok: false, problem: "no" });
+    expect(no).toEqual({ ok: false, code: "blocked", message: "no" });
     expect(serveCalls(blocked.calls)).toEqual([]);
   });
 });

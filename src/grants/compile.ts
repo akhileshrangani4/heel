@@ -1,6 +1,5 @@
 import { parse } from "yaml";
 import { compileRulesText } from "../config/rules.ts";
-import { YamlValidationError } from "../config/yaml.ts";
 import type { CompiledRule } from "../core/rules/compile.ts";
 import type { Failure } from "../util/result.ts";
 
@@ -66,17 +65,12 @@ export function compileGrant(
   }
   const canonical = JSON.stringify(parsed);
   const text = `rules:\n  - match: ${canonical}\n    then: allow\n`;
-  let rules: readonly CompiledRule[];
-  try {
-    rules = compileRulesText(text, `grant ${ref.id}`, "grants", "owner").file.rules;
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
-    return {
-      ok: false,
-      code: "invalid_grant",
-      message: `That match isn't valid: ${error.message}`,
-    };
+  const compiled = compileRulesText(text, `grant ${ref.id}`, "grants", "owner");
+  if (!compiled.ok) {
+    const message = `That match isn't valid: ${compiled.message}`;
+    return { ok: false, code: "invalid_grant", message };
   }
+  const { rules } = compiled.file;
   const [rule] = rules;
   if (rule === undefined || rules.length !== 1) {
     return { ok: false, code: "invalid_grant", message: "A grant is exactly one match." };

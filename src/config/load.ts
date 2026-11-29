@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { hasErrnoCode } from "../util/errno.ts";
+import type { Failure } from "../util/result.ts";
 import { type HeelConfig, resolveConfig, SERVER_HOME } from "./resolve.ts";
 import { HeelConfigFileSchema } from "./schema.ts";
-import { parseYamlStrict } from "./yaml.ts";
+import { type InvalidYaml, parseYamlStrict } from "./yaml.ts";
 
 /**
  * Where heel lives when HEEL_HOME isn't set: a server install's
@@ -45,19 +46,28 @@ export function resolveConfigSource(
 
 /**
  * Reads and validates heel.yaml. A missing default file means "all
- * defaults"; a missing file someone named is an error, because silently
- * running on defaults would ignore the config they meant to apply.
+ * defaults"; a missing file someone named is a failure, because silently
+ * running on defaults would ignore the config they meant to apply. A file
+ * that is there but can't be read throws the file system's error.
  */
-export function loadConfig(source: ConfigSource): HeelConfig {
+export function loadConfig(
+  source: ConfigSource,
+): { ok: true; config: HeelConfig } | InvalidYaml | Failure<"config_not_found"> {
   let text: string;
   try {
     text = readFileSync(source.file, "utf8");
   } catch (error) {
-    if (!source.explicit && hasErrnoCode(error, "ENOENT")) {
-      return resolveConfig(HeelConfigFileSchema.parse({}), source.home, null);
+    if (!hasErrnoCode(error, "ENOENT")) throw error;
+    if (source.explicit) {
+      return {
+        ok: false,
+        code: "config_not_found",
+        message: `config file not found: ${source.file}`,
+      };
     }
-    throw error;
+    return { ok: true, config: resolveConfig(HeelConfigFileSchema.parse({}), source.home, null) };
   }
   const file = parseYamlStrict(text, source.file, HeelConfigFileSchema);
-  return resolveConfig(file, source.home, source.file);
+  if (!file.ok) return file;
+  return { ok: true, config: resolveConfig(file.data, source.home, source.file) };
 }

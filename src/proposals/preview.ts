@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Document, isMap, isNode, isSeq, parse, parseDocument, YAMLSeq } from "yaml";
 import { compileRulesText, type RulesPaths } from "../config/rules.ts";
-import { formatYamlIssue, YamlValidationError } from "../config/yaml.ts";
+import { formatYamlIssue } from "../config/yaml.ts";
 import { canonicalHash } from "../core/canonical.ts";
 import type { CompiledRulesFile } from "../core/rules/compile.ts";
 import { checkedWorkRoots } from "../gateway/agents.ts";
@@ -151,18 +151,17 @@ export function previewProposal(
   const before = readOwnerFile(file);
   let current: CompiledRulesFile | null = null;
   if (before !== null) {
-    try {
-      current = compileRulesText(before, file, display, "owner").file;
-    } catch (error) {
-      if (!(error instanceof YamlValidationError)) throw error;
+    const compiled = compileRulesText(before, file, display, "owner");
+    if (!compiled.ok) {
       return {
         ok: false,
         code: "file_unusable",
-        message: `${display} has an error, so heel can't add to it until it's fixed: ${error.issues
+        message: `${display} has an error, so heel can't add to it until it's fixed: ${compiled.issues
           .map(formatYamlIssue)
           .join("; ")}`,
       };
     }
+    current = compiled.file;
   }
   const source = before ?? "rules: []\n";
   let doc = parseDocument(source);
@@ -223,17 +222,15 @@ export function previewProposal(
     }
   }
   const after = doc.toString();
-  let merged: CompiledRulesFile;
-  try {
-    merged = compileRulesText(after, file, display, "owner").file;
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
+  const compiledAfter = compileRulesText(after, file, display, "owner");
+  if (!compiledAfter.ok) {
     return {
       ok: false,
       code: "not_mergeable",
-      message: `these rules can't be added to ${display}: ${error.issues.map((i) => i.message).join("; ")}`,
+      message: `these rules can't be added to ${display}: ${compiledAfter.issues.map((i) => i.message).join("; ")}`,
     };
   }
+  const merged = compiledAfter.file;
   // heel rewrites the whole file, so check every rule already there still
   // says exactly what it said, in the same order, and that the hide list is
   // the one that was there with exactly the proposed entries after it.

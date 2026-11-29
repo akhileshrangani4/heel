@@ -88,9 +88,12 @@ describe("heel update", () => {
         asked.push(String(url));
         return new Response(JSON.stringify(body), { status });
       }) as typeof fetch;
-    expect(await latestVersion(answer({ version: "0.3.0" }))).toBe("0.3.0");
+    expect(await latestVersion(answer({ version: "0.3.0" }))).toEqual({
+      ok: true,
+      version: "0.3.0",
+    });
     expect(asked).toEqual(["https://registry.npmjs.org/useheel/latest"]);
-    await expect(latestVersion(answer({}))).rejects.toThrow("no version");
-    await expect(latestVersion(answer({}, 503))).rejects.toThrow("503");
+    expect(await latestVersion(answer({}))).toMatchObject({ ok: false, message: /no version/ });
+    expect(await latestVersion(answer({}, 503))).toMatchObject({ ok: false, message: /503/ });
   });
 });

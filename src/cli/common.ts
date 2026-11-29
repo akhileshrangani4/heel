@@ -2,8 +2,6 @@ import { adminCall } from "../admin/client.ts";
 import type { AdminMethod, AdminRequestOf, AdminResults } from "../admin/protocol.ts";
 import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/resolve.ts";
-import { YamlValidationError } from "../config/yaml.ts";
-import { hasErrnoCode } from "../util/errno.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
 
 /** Exit codes, from sysexits(3). */
@@ -79,18 +77,10 @@ export function parseOrUsage<T>(parse: () => T): T {
 }
 
 export function configFrom(io: CliIo, configFlag: string | undefined): HeelConfig {
-  const source = resolveConfigSource(io.env, configFlag);
-  try {
-    return loadConfig(source);
-  } catch (error) {
-    if (error instanceof YamlValidationError) {
-      throw new ConfigError(`invalid config:\n${error.message}`, { cause: error });
-    }
-    if (hasErrnoCode(error, "ENOENT")) {
-      throw new ConfigError(`config file not found: ${source.file}`, { cause: error });
-    }
-    throw error;
-  }
+  const loaded = loadConfig(resolveConfigSource(io.env, configFlag));
+  if (loaded.ok) return loaded.config;
+  if (loaded.code === "invalid_yaml") throw new ConfigError(`invalid config:\n${loaded.message}`);
+  throw new ConfigError(loaded.message);
 }
 
 export function onePositional(positionals: string[], what: string): string {
