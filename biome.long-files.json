@@ -16,66 +16,6 @@
       }
     },
     {
-      "includes": ["src/cli/approve-from.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 539
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/cli/main.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 1594
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/cli/rules.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 333
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/cli/tui.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 557
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/codemode/background.ts"],
       "linter": {
         "rules": {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createAdminHandler } from "../../src/admin/handlers.ts";
 import { type AdminRequest, parseAdminRequest } from "../../src/admin/protocol.ts";
+import { pauseParams } from "../../src/cli/commands/pause.ts";
 import { UsageError } from "../../src/cli/common.ts";
-import { pauseParams } from "../../src/cli/main.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
 import { listPauses } from "../../src/store/pauses.ts";
 import { findEnrollment } from "../../src/web/passkeys.ts";

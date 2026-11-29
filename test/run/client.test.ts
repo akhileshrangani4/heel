@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { runCommand } from "../../src/cli/commands/run.ts";
 import { main } from "../../src/cli/main.ts";
-import { runCommand } from "../../src/cli/run.ts";
 
 /** The `heel run` client (D8b): what it posts, and the exit codes the spec gives each answer. */
 
