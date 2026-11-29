@@ -1,4 +1,5 @@
 import { describeProposal } from "../../proposals/describe.ts";
+import type { ProposalPreview } from "../../proposals/preview.ts";
 import type { RuleProposalStatus } from "../../store/proposals.ts";
 import {
   actionBar,
@@ -115,7 +116,7 @@ export interface ProposalPageProps {
         placedBefore?: { rule: string; above: number } | null;
         diff: string;
       }
-    | { ok: false; message: string };
+    | Extract<ProposalPreview, { ok: false }>;
   reject: FormTarget;
   /** `applied` or `rejected` just now, for the notice at the top. */
   outcome: "applied" | "rejected" | null;
