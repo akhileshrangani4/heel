@@ -97,7 +97,10 @@ export class SandboxStdioTransport implements Transport {
     const stdin = this.#process.stdin;
     if (stdin === null || stdin.destroyed) throw new Error("the sandboxed MCP server has exited");
     await new Promise<void>((resolve, reject) => {
-      stdin.write(serializeMessage(message), (error) => (error ? reject(error) : resolve()));
+      stdin.write(serializeMessage(message), (error) => {
+        if (error) reject(error);
+        else resolve();
+      });
     });
   }
 
@@ -153,9 +156,14 @@ export class SandboxStdioTransport implements Transport {
 
   #report(error: unknown): void {
     try {
-      this.onerror?.(error instanceof Error ? error : new Error(String(error)));
+      this.onerror?.(asError(error));
     } catch {
       // An error handler that throws has nowhere left to report to.
     }
   }
+}
+
+function asError(thrown: unknown): Error {
+  if (thrown instanceof Error) return thrown;
+  return new Error(String(thrown));
 }

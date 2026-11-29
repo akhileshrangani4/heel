@@ -40,6 +40,15 @@ export interface HumanPlaneInput {
   closers: Closer[];
 }
 
+/** Signing in to an MCP server's OAuth stores its tokens, so it needs the vault. */
+function upstreamOAuth(
+  signIns: UpstreamSignIns,
+  vault: Vault | null,
+): { signIns: UpstreamSignIns; vault: Vault } | null {
+  if (vault === null) return null;
+  return { signIns, vault };
+}
+
 /** The human plane: approvals, Connections and settings. Refused when the public URL isn't safe to serve. */
 export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneState> {
   const { config, env, db, orgId, log, now, vault, rules, watch, agentPlane, closers } = input;
@@ -72,7 +81,7 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     agentPublicUrl: config.agentPublicUrl,
     agentMcpUrl: agentMcpUrl(config.listen.agent, config.agentPublicUrl),
     onAccountConfigured: (accountId) => agentPlane.evictLocalServer(accountId),
-    upstreamOAuth: vault === null ? null : { signIns: upstreamSignIns, vault },
+    upstreamOAuth: upstreamOAuth(upstreamSignIns, vault),
     checkKey: (provider, key) => checkKey(provider, key, fetch),
     background: {
       approvalDecided: (approvalId) => agentPlane.backgroundRunner?.approvalDecided(approvalId),

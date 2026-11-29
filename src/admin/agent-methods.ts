@@ -10,6 +10,12 @@ function stopScriptsOf(deps: AdminDeps, db: HeelDb, orgId: string, name: string)
   if (agentId !== null) deps.backgroundScripts?.stopAgent(agentId);
 }
 
+/** Paths no agent may work in: heel's home, when the admin socket knows it. */
+function protectedPaths(deps: AdminDeps): string[] {
+  if (deps.home === undefined) return [];
+  return [deps.home];
+}
+
 /** `heel agent`, and the background scripts `heel status` lists. */
 export function agentMethods(deps: AdminDeps, now: Date) {
   const { db, orgId } = deps;
@@ -19,18 +25,12 @@ export function agentMethods(deps: AdminDeps, now: Date) {
       const { name, expiresInDays } = request.params;
       return addAgent(
         db,
-        { orgId, ownerId, name, ...(expiresInDays === undefined ? {} : { expiresInDays }) },
+        { orgId, ownerId, name, ...(expiresInDays !== undefined && { expiresInDays }) },
         now,
       );
     },
     "agent.workdirs": (request) =>
-      setWorkRoots(
-        db,
-        orgId,
-        request.params.name,
-        request.params.workRoots,
-        deps.home === undefined ? [] : [deps.home],
-      ),
+      setWorkRoots(db, orgId, request.params.name, request.params.workRoots, protectedPaths(deps)),
     "agent.workdirs.list": (request) => workRootsByName(db, orgId, request.params.name),
     "agent.rotate": (request) => {
       const rotated = rotateAgentToken(

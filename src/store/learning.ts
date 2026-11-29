@@ -1,4 +1,5 @@
-import { and, eq, gt, gte, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, type SQL } from "drizzle-orm";
+import type { AuditKind } from "../core/audit.ts";
 import type { Call } from "../core/call.ts";
 import { type HistoryGroup, summarizeDecisions } from "../core/history.ts";
 import {
@@ -36,6 +37,16 @@ export interface LearningDeps {
   threshold: LearningThreshold | null;
 }
 
+function onlyAgent(agentId: string | undefined): SQL | undefined {
+  if (agentId === undefined) return undefined;
+  return eq(approvals.agentId, agentId);
+}
+
+function decisionOf(kind: AuditKind): "approved" | "denied" {
+  if (kind === "approved") return "approved";
+  return "denied";
+}
+
 /** The requests `userId` decided on their own agents' behalf since `since`; one agent's with `agentId`. */
 function decidedBy(
   db: HeelDb,
@@ -64,14 +75,14 @@ function decidedBy(
         gte(auditLog.at, since),
         eq(approvals.ownerId, userId),
         eq(approvals.origin, "owner"),
-        agentId === undefined ? undefined : eq(approvals.agentId, agentId),
+        onlyAgent(agentId),
       ),
     )
     .all()
     .map(
       (row): DecidedCall => ({
         agentName: row.agentName,
-        decision: row.kind === "approved" ? "approved" : "denied",
+        decision: decisionOf(row.kind),
         at: row.at,
         call: row.call as Call,
         askedBy: ownRules.find((rule) => rule.hash === row.ruleHash) ?? null,
@@ -132,8 +143,8 @@ function learned(
     threshold: deps.threshold,
     now,
     skip,
-    ...(options.limit === undefined ? {} : { limit: options.limit }),
-    ...(options.agentId === undefined ? {} : { agentId: options.agentId }),
+    ...(options.limit !== undefined && { limit: options.limit }),
+    ...(options.agentId !== undefined && { agentId: options.agentId }),
     standing: (agentId, ruleHash) =>
       deps.db
         .select({ id: standingApprovals.id })
@@ -163,6 +174,16 @@ export function suggestionsForAgent(
   now: Date,
 ): LearnedRule[] {
   return learned(deps, userId, now, { skipPending: true, agentId });
+}
+
+function offered(
+  deps: LearningDeps,
+  userId: string,
+  now: Date,
+  agentId: string | undefined,
+): LearnedRule[] {
+  if (agentId === undefined) return suggestionsFor(deps, userId, now);
+  return suggestionsForAgent(deps, userId, agentId, now);
 }
 
 /**
@@ -195,11 +216,7 @@ export function proposeSuggestion(
   /** When an agent asks: only among its own suggestions. */
   agentId?: string,
 ): ProposeOutcome | null {
-  const offered =
-    agentId === undefined
-      ? suggestionsFor(deps, who.userId, now)
-      : suggestionsForAgent(deps, who.userId, agentId, now);
-  const found = offered.find((s) => s.key === key);
+  const found = offered(deps, who.userId, now, agentId).find((s) => s.key === key);
   if (found === undefined) return null;
   return proposeRules(
     deps.db,

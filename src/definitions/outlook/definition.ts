@@ -46,7 +46,9 @@ export function outlookDefinition(account: AccountRecord, deps: ApiDeps): Defini
     tools: TOOLS,
     listed: OUTLOOK_TOOLS,
     box: mailbox,
-    stateCheck: async (check, box, call, signal) =>
-      check === "all_in_thread" ? allInThread(box, call, signal) : "fail",
+    stateCheck: async (check, box, call, signal) => {
+      if (check === "all_in_thread") return allInThread(box, call, signal);
+      return "fail";
+    },
   });
 }

@@ -35,8 +35,14 @@ export function isNpmConfigEnv(name: string): boolean {
 export function npmRegistryKey(entry: string): string {
   const target = parseHostPort(entry, 443);
   if (target === undefined) throw new Error(`bad credential host ${entry}`);
-  const host = target.host.includes(":") ? `[${target.host}]` : target.host;
-  return target.port === 443 ? `//${host}/` : `//${host}:${target.port}/`;
+  const host = hostLiteral(target.host);
+  if (target.port === 443) return `//${host}/`;
+  return `//${host}:${target.port}/`;
+}
+
+function hostLiteral(host: string): string {
+  if (host.includes(":")) return `[${host}]`;
+  return host;
 }
 
 /** Pure: the user config heel writes for npm. */

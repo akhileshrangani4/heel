@@ -1,6 +1,11 @@
 import { join } from "node:path";
 import { JevAdapter } from "../adapters/jev.ts";
-import type { HeelConfig, OidcConfig } from "../config/resolve.ts";
+import type {
+  GoogleProviderConfig,
+  MicrosoftProviderConfig,
+  OidcConfig,
+} from "../config/integrations.ts";
+import type { HeelConfig } from "../config/resolve.ts";
 import { GOOGLE_CLIENT_SECRET_ENV, type GoogleClient } from "../definitions/google/oauth.ts";
 import {
   MICROSOFT_CLIENT_SECRET_ENV,
@@ -21,23 +26,33 @@ export function loadProviderClients(
 ): ProviderClients {
   const { google, microsoft } = config.providers;
   return {
-    google:
-      google === null
-        ? null
-        : {
-            clientId: google.clientId,
-            clientSecret: loadSecret(env, GOOGLE_CLIENT_SECRET_ENV, google.clientSecretFile),
-            redirectUri: google.redirectUri,
-          },
-    microsoft:
-      microsoft === null
-        ? null
-        : {
-            clientId: microsoft.clientId,
-            clientSecret: loadSecret(env, MICROSOFT_CLIENT_SECRET_ENV, microsoft.clientSecretFile),
-            redirectUri: microsoft.redirectUri,
-            tenant: microsoft.tenant,
-          },
+    google: loadGoogleClient(google, env),
+    microsoft: loadMicrosoftClient(microsoft, env),
+  };
+}
+
+function loadGoogleClient(
+  google: GoogleProviderConfig | null,
+  env: Readonly<Record<string, string | undefined>>,
+): GoogleClient | null {
+  if (google === null) return null;
+  return {
+    clientId: google.clientId,
+    clientSecret: loadSecret(env, GOOGLE_CLIENT_SECRET_ENV, google.clientSecretFile),
+    redirectUri: google.redirectUri,
+  };
+}
+
+function loadMicrosoftClient(
+  microsoft: MicrosoftProviderConfig | null,
+  env: Readonly<Record<string, string | undefined>>,
+): MicrosoftClient | null {
+  if (microsoft === null) return null;
+  return {
+    clientId: microsoft.clientId,
+    clientSecret: loadSecret(env, MICROSOFT_CLIENT_SECRET_ENV, microsoft.clientSecretFile),
+    redirectUri: microsoft.redirectUri,
+    tenant: microsoft.tenant,
   };
 }
 

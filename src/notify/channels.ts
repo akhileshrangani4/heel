@@ -36,7 +36,8 @@ function reasonOf(error: unknown): string {
     const value = fields[key];
     if (typeof value === "number" || typeof value === "string") return `${key} ${value}`;
   }
-  return error instanceof Error ? error.name : "error";
+  if (error instanceof Error) return error.name;
+  return "error";
 }
 
 /** Push services keep an undelivered message this long: a request lives 24 h. */
@@ -139,7 +140,8 @@ export function slackSender(options: { client: SlackApi }): ChannelSender {
       } catch (error) {
         const code = (error as { data?: { error?: unknown } }).data?.error;
         if (code === "users_not_found") return { kind: "gone", reason: "users_not_found" };
-        return { kind: "retry", reason: typeof code === "string" ? code : reasonOf(error) };
+        if (typeof code === "string") return { kind: "retry", reason: code };
+        return { kind: "retry", reason: reasonOf(error) };
       }
     },
   };

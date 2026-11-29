@@ -94,13 +94,12 @@ export function publicOnlyFetch(
   resolve: (host: string) => Promise<readonly string[]> = resolveAll,
 ): FetchLike {
   return async (input, init) => {
-    let url = new URL(input instanceof Request ? input.url : String(input));
+    let url = targetUrl(input);
     if (input instanceof Request && input.body !== null) {
       // A stream body can't be checked hop by hop or sent again after a redirect.
       throw new NotPublicError("heel sends a request with a body to this server only as text");
     }
-    let request: RequestInit =
-      input instanceof Request ? { ...requestInit(input), ...init } : { ...init };
+    let request: RequestInit = { ...(input instanceof Request && requestInit(input)), ...init };
     if (request.body instanceof ReadableStream) {
       throw new NotPublicError("heel sends a request with a body to this server only as text");
     }
@@ -132,6 +131,11 @@ export function publicOnlyFetch(
     }
     throw new NotPublicError(`heel stopped after ${MAX_REDIRECTS} redirects`);
   };
+}
+
+function targetUrl(input: Parameters<FetchLike>[0]): URL {
+  if (input instanceof Request) return new URL(input.url);
+  return new URL(String(input));
 }
 
 function requestInit(request: Request): RequestInit {

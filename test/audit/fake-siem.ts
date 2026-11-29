@@ -3,7 +3,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { onTestFinished } from "vitest";
 import { SiemSink } from "../../src/audit/siem.ts";
-import type { SiemConfig } from "../../src/config/resolve.ts";
+import type { SiemConfig } from "../../src/config/integrations.ts";
 import type { AuditEvent } from "../../src/core/audit.ts";
 import { createLogger } from "../../src/log.ts";
 import type { AdminAlert, AdminAlerts } from "../../src/notify/admin-alerts.ts";

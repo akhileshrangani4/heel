@@ -56,14 +56,24 @@ export function parsePayload(
   return { ok: false, fields };
 }
 
+function optionalSecret(value: string | undefined): Secret | null {
+  if (value === undefined) return null;
+  return new Secret(value);
+}
+
+function optionalDate(epochMs: number | undefined): Date | null {
+  if (epochMs === undefined) return null;
+  return new Date(epochMs);
+}
+
 /** Pure: wraps a validated payload's secret fields. */
 export function toCredential(payload: CredentialPayload): Credential {
   if (payload.type === "static") return { type: "static", value: new Secret(payload.value) };
   return {
     type: "oauth",
     accessToken: new Secret(payload.accessToken),
-    refreshToken: payload.refreshToken === undefined ? null : new Secret(payload.refreshToken),
-    expiresAt: payload.expiresAt === undefined ? null : new Date(payload.expiresAt),
+    refreshToken: optionalSecret(payload.refreshToken),
+    expiresAt: optionalDate(payload.expiresAt),
     scope: payload.scope ?? null,
   };
 }
@@ -75,9 +85,9 @@ export function refreshedPayload(previous: OAuthPayload, tokens: OAuthTokens): O
   return {
     type: "oauth",
     accessToken: tokens.accessToken,
-    ...(refreshToken === undefined ? {} : { refreshToken }),
-    ...(tokens.expiresAt === undefined ? {} : { expiresAt: tokens.expiresAt }),
-    ...(scope === undefined ? {} : { scope }),
-    ...(previous.clientId === undefined ? {} : { clientId: previous.clientId }),
+    ...(refreshToken !== undefined && { refreshToken }),
+    ...(tokens.expiresAt !== undefined && { expiresAt: tokens.expiresAt }),
+    ...(scope !== undefined && { scope }),
+    ...(previous.clientId !== undefined && { clientId: previous.clientId }),
   };
 }

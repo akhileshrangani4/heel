@@ -89,22 +89,23 @@ export const BUILT_IN_ACTIONS: ReadonlySet<string> = new Set(
   Object.values(PROVIDER_ACTIONS).flat(),
 );
 
+/** `gh` under `heel run` has GitHub's actions. */
+function actionsKey(provider: string): string {
+  if (provider === "cli:gh") return "github";
+  return provider;
+}
+
 /** The action names a set of providers has, sorted and without repeats. */
 export function actionsFor(providers: readonly string[]): string[] {
   const out = new Set<string>();
   for (const provider of providers) {
-    const key = provider === "cli:gh" ? "github" : provider;
-    for (const action of PROVIDER_ACTIONS[key] ?? []) out.add(action);
+    for (const action of PROVIDER_ACTIONS[actionsKey(provider)] ?? []) out.add(action);
   }
   return [...out].sort();
 }
 
 /** The chat messages sent to the model. Pure, and built from `DraftInput` alone. */
 export function draftMessages(input: DraftInput): { role: "system" | "user"; content: string }[] {
-  const accounts =
-    input.accounts.length === 0
-      ? "(none connected)"
-      : input.accounts.map((a) => `- ${a.alias} (${a.provider})`).join("\n");
   return [
     {
       role: "system",
@@ -120,12 +121,22 @@ export function draftMessages(input: DraftInput): { role: "system" | "user"; con
     {
       role: "user",
       content: [
-        `Accounts:\n${accounts}`,
-        `Actions:\n${input.actions.length === 0 ? "(none)" : input.actions.join(", ")}`,
+        `Accounts:\n${accountList(input.accounts)}`,
+        `Actions:\n${actionList(input.actions)}`,
         `Describe as rules:\n${input.description}`,
       ].join("\n\n"),
     },
   ];
+}
+
+function accountList(accounts: DraftInput["accounts"]): string {
+  if (accounts.length === 0) return "(none connected)";
+  return accounts.map((a) => `- ${a.alias} (${a.provider})`).join("\n");
+}
+
+function actionList(actions: DraftInput["actions"]): string {
+  if (actions.length === 0) return "(none)";
+  return actions.join(", ");
 }
 
 /** The YAML in a model's answer: the whole answer, or the inside of one fenced block. */
@@ -135,6 +146,12 @@ export function extractYaml(content: string): string {
   return `${text}\n`;
 }
 
+/** So "chat/completions" resolves under the base URL's path, not beside its last segment. */
+function withTrailingSlash(href: string): string {
+  if (href.endsWith("/")) return href;
+  return `${href}/`;
+}
+
 /** Asks the model for a draft. Throws `DraftingError` for anything but a usable answer. */
 export async function requestDraft(
   config: DraftingConfig,
@@ -142,14 +159,13 @@ export async function requestDraft(
   fetch: FetchFn,
   signal: AbortSignal,
 ): Promise<string> {
-  const base = config.baseUrl.href.endsWith("/") ? config.baseUrl.href : `${config.baseUrl.href}/`;
   let response: Response;
   try {
-    response = await fetch(new URL("chat/completions", base), {
+    response = await fetch(new URL("chat/completions", withTrailingSlash(config.baseUrl.href)), {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        ...(config.apiKey === null ? {} : { authorization: `Bearer ${config.apiKey.reveal()}` }),
+        ...(config.apiKey !== null && { authorization: `Bearer ${config.apiKey.reveal()}` }),
       },
       body: JSON.stringify({ model: config.model, messages: draftMessages(input), temperature: 0 }),
       redirect: "error",
@@ -173,22 +189,31 @@ export async function requestDraft(
   return extractYaml(content);
 }
 
+function linesOf(text: string): string[] {
+  if (text === "") return [];
+  return text.replace(/\n$/, "").split("\n");
+}
+
 /**
  * A line diff of `before` and `after`, `-` for removed lines and `+` for
  * added ones, unchanged lines indented. Small inputs only (rules files).
  */
 export function lineDiff(before: string, after: string): string {
-  const a = before === "" ? [] : before.replace(/\n$/, "").split("\n");
-  const b = after === "" ? [] : after.replace(/\n$/, "").split("\n");
+  const a = linesOf(before);
+  const b = linesOf(after);
   const lcs: number[][] = Array.from({ length: a.length + 1 }, () =>
     new Array<number>(b.length + 1).fill(0),
   );
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
-      (lcs[i] as number[])[j] =
-        a[i] === b[j]
-          ? ((lcs[i + 1] as number[])[j + 1] as number) + 1
-          : Math.max((lcs[i + 1] as number[])[j] as number, (lcs[i] as number[])[j + 1] as number);
+      if (a[i] === b[j]) {
+        (lcs[i] as number[])[j] = ((lcs[i + 1] as number[])[j + 1] as number) + 1;
+      } else {
+        (lcs[i] as number[])[j] = Math.max(
+          (lcs[i + 1] as number[])[j] as number,
+          (lcs[i] as number[])[j + 1] as number,
+        );
+      }
     }
   }
   const out: string[] = [];

@@ -47,6 +47,16 @@ function dataKeyContext(credentialId: string, keyVersion: number): string {
   return `heel/data-key/v1\0${credentialId}\0${keyVersion}`;
 }
 
+function expiryOf(payload: CredentialPayload): Date | null {
+  if (payload.type !== "oauth" || payload.expiresAt === undefined) return null;
+  return new Date(payload.expiresAt);
+}
+
+function sealCause(error: unknown): ErrorOptions {
+  if (error instanceof SealError) return { cause: error };
+  return {};
+}
+
 /**
  * Envelope-encrypted credential storage (I-02). Each credential is sealed with
  * its own random data key; the data key is sealed with the master key. Both
@@ -209,10 +219,7 @@ export class Vault {
         keyVersion,
         wrappedKey: seal(this.#key, dataKey, dataKeyContext(id, keyVersion)),
         ciphertext: seal(dataKey, plaintext, payloadContext(id, accountId, keyVersion)),
-        expiresAt:
-          payload.type === "oauth" && payload.expiresAt !== undefined
-            ? new Date(payload.expiresAt)
-            : null,
+        expiresAt: expiryOf(payload),
         updatedAt: this.#now(),
       };
     } finally {
@@ -243,7 +250,7 @@ export class Vault {
       throw new VaultError(
         "unreadable",
         `account ${accountId}'s credential could not be decrypted`,
-        error instanceof SealError ? { cause: error } : {},
+        sealCause(error),
       );
     } finally {
       dataKey?.fill(0);

@@ -14,11 +14,10 @@ const MAX_CAUSE_DEPTH = 5;
 
 export function errorShape(error: unknown, depth = 0): ErrorShape {
   if (!(error instanceof Error)) return { name: typeof error };
-  const code = "code" in error ? error.code : undefined;
-  const shape: ErrorShape = {
-    name: error.name,
-    ...((typeof code === "string" || typeof code === "number") && { code }),
-  };
+  const shape: ErrorShape = { name: error.name };
+  if ("code" in error && (typeof error.code === "string" || typeof error.code === "number")) {
+    shape.code = error.code;
+  }
   if (error.cause !== undefined && depth < MAX_CAUSE_DEPTH) {
     shape.cause = errorShape(error.cause, depth + 1);
   }

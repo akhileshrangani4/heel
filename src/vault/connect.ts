@@ -69,6 +69,25 @@ const PASSTHROUGHS = {
   },
 };
 
+type Passthrough = (typeof PASSTHROUGHS)[keyof typeof PASSTHROUGHS];
+
+function passthroughFor(provider: string): Passthrough | null {
+  if (!Object.hasOwn(PASSTHROUGHS, provider)) return null;
+  return PASSTHROUGHS[provider as keyof typeof PASSTHROUGHS];
+}
+
+/**
+ * A built-in provider needs its credential first; an MCP server may need none,
+ * unless its owner still has to sign in to it (OAuth).
+ */
+function firstStatus(
+  passthrough: Passthrough | null,
+  settings: Record<string, unknown>,
+): "active" | "reconnect_required" {
+  if (passthrough === PASSTHROUGHS.mcp && settings["oauth"] !== true) return "active";
+  return "reconnect_required";
+}
+
 export interface ConnectedAccount {
   accountId: string;
   alias: string;
@@ -93,9 +112,7 @@ export function connectAccount(
       "aliases are 1–64 lower-case letters, digits or '-', starting with a letter",
     );
   }
-  const passthrough = Object.hasOwn(PASSTHROUGHS, input.provider)
-    ? PASSTHROUGHS[input.provider as keyof typeof PASSTHROUGHS]
-    : null;
+  const passthrough = passthroughFor(input.provider);
   for (const other of Object.values(PASSTHROUGHS)) {
     if (other !== passthrough && other.hasFlags(input)) {
       throw new ConnectError("invalid_settings", other.flagsError);
@@ -129,12 +146,7 @@ export function connectAccount(
     alias: input.alias,
     provider,
     settings,
-    // A built-in provider needs its credential first; an MCP server may need none,
-    // unless its owner still has to sign in to it (OAuth).
-    status:
-      passthrough === PASSTHROUGHS.mcp && settings["oauth"] !== true
-        ? "active"
-        : "reconnect_required",
+    status: firstStatus(passthrough, settings),
     createdAt: now,
   });
   if (!added) {

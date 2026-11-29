@@ -32,6 +32,22 @@ export function isStandingScope(value: unknown): value is StandingScope {
 /** The longest a run-scoped standing approval lasts. */
 export const RUN_SCOPE_MAX_MS = 24 * 60 * 60_000;
 
+const LONGEST_MS: Record<StandingScope, number> = {
+  exact_call: STANDING_MAX_MS,
+  rule: STANDING_MAX_MS,
+  run: RUN_SCOPE_MAX_MS,
+};
+
+/** What a grant holds to besides its rule: the exact call, or the run. */
+function pinnedTo(
+  scope: StandingScope,
+  row: ApprovalRow,
+): { callHash: string | null; runId: string | null } {
+  if (scope === "exact_call") return { callHash: row.callHash, runId: null };
+  if (scope === "run") return { callHash: null, runId: row.runId };
+  return { callHash: null, runId: null };
+}
+
 export function grantStanding(
   tx: HeelQuery,
   row: ApprovalRow,
@@ -50,10 +66,7 @@ export function grantStanding(
   const id = newId("standingApproval");
   // A run id is the agent's own word, and it can reuse one; a run grant
   // lasts at most a day however long the person picked.
-  const durationMs = Math.min(
-    STANDING_DURATIONS[choice.duration],
-    choice.scope === "run" ? RUN_SCOPE_MAX_MS : STANDING_MAX_MS,
-  );
+  const durationMs = Math.min(STANDING_DURATIONS[choice.duration], LONGEST_MS[choice.scope]);
   tx.insert(standingApprovals)
     .values({
       id,
@@ -61,8 +74,7 @@ export function grantStanding(
       agentId: row.agentId,
       approvalId: row.id,
       scope: choice.scope,
-      callHash: choice.scope === "exact_call" ? row.callHash : null,
-      runId: choice.scope === "run" ? row.runId : null,
+      ...pinnedTo(choice.scope, row),
       account: row.account,
       repo: row.call.repo ?? null,
       rule: row.rule,
@@ -141,5 +153,6 @@ export function revokeStanding(
     .from(standingApprovals)
     .where(and(eq(standingApprovals.orgId, orgId), eq(standingApprovals.id, standingId)))
     .get();
-  return { ok: false, reason: exists === undefined ? "not_found" : "already_revoked" };
+  if (exists === undefined) return { ok: false, reason: "not_found" };
+  return { ok: false, reason: "already_revoked" };
 }

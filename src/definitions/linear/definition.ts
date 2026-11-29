@@ -54,6 +54,11 @@ const Title = z.string().min(1).max(255);
 const Markdown = z.string().max(100_000);
 const Priority = z.number().int().min(0).max(4);
 
+function nextCursor(pageInfo: { endCursor?: unknown; hasNextPage?: unknown } | undefined): unknown {
+  if (pageInfo?.hasNextPage !== true) return null;
+  return pageInfo.endCursor ?? null;
+}
+
 const TOOLS: Record<string, LinearTool> = {
   list_issues: tool({
     returns:
@@ -81,7 +86,7 @@ const TOOLS: Record<string, LinearTool> = {
       };
       return {
         issues: (issues?.nodes ?? []).map(shownIssue),
-        next: issues?.pageInfo?.hasNextPage === true ? (issues.pageInfo.endCursor ?? null) : null,
+        next: nextCursor(issues?.pageInfo),
       };
     },
   }),
@@ -127,7 +132,7 @@ const TOOLS: Record<string, LinearTool> = {
       action: "linear.issue.create",
       fields: {
         team: args.team,
-        ...(args.project_id === undefined ? {} : { project: args.project_id }),
+        ...(args.project_id !== undefined && { project: args.project_id }),
       },
     }),
     run: async (box, a, signal) =>
@@ -138,9 +143,9 @@ const TOOLS: Record<string, LinearTool> = {
             input: {
               teamId: a.team_id,
               title: a.title,
-              ...(a.description === undefined ? {} : { description: a.description }),
-              ...(a.priority === undefined ? {} : { priority: a.priority }),
-              ...(a.project_id === undefined ? {} : { projectId: a.project_id }),
+              ...(a.description !== undefined && { description: a.description }),
+              ...(a.priority !== undefined && { priority: a.priority }),
+              ...(a.project_id !== undefined && { projectId: a.project_id }),
             },
           },
           signal,
@@ -180,7 +185,7 @@ const TOOLS: Record<string, LinearTool> = {
           `mutation Update($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success issue { ${ISSUE_FIELDS} } } }`,
           {
             id: issue,
-            input: { ...change, ...(state_id === undefined ? {} : { stateId: state_id }) },
+            input: { ...change, ...(state_id !== undefined && { stateId: state_id }) },
           },
           signal,
           true,

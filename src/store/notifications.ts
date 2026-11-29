@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, count, eq, isNull, lte, type SQL } from "drizzle-orm";
 import { approverIds } from "./approvals.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
@@ -262,11 +262,13 @@ export function removeAllPushSubscriptions(db: HeelQuery, userId: string): numbe
 
 /** Removes a subscription; `userId` limits it to that person's own devices when given. */
 export function removePushSubscription(db: HeelQuery, endpoint: string, userId?: string): boolean {
-  const where =
-    userId === undefined
-      ? eq(pushSubscriptions.endpoint, endpoint)
-      : and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId));
+  const where = subscriptionMatch(endpoint, userId);
   return db.delete(pushSubscriptions).where(where).run().changes === 1;
+}
+
+function subscriptionMatch(endpoint: string, userId: string | undefined): SQL | undefined {
+  if (userId === undefined) return eq(pushSubscriptions.endpoint, endpoint);
+  return and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId));
 }
 
 /** Sets or clears where email and Slack notifications reach a person. False when no such user. */

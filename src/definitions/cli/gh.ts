@@ -6,7 +6,7 @@
  * and come back unparseable.
  */
 import type { CliFlagValue } from "../../core/call.ts";
-import { type ParsedArgs, parseCobraArgs } from "./cobra.ts";
+import { type FlagDef, type ParsedArgs, parseCobraArgs } from "./cobra.ts";
 import { credentialPrintForm } from "./credential-print.ts";
 import { GH_TABLE } from "./generated/gh-table.ts";
 import {
@@ -26,7 +26,7 @@ export function normalizeGh(argv: CliArgv): CliNormalization {
   const { args: gh } = parsed;
   const key = gh.path.join(" ");
   const mapping = ghCommandMapping(gh.path);
-  const pull = mapping?.action === "github.merge" ? ghPull(gh.positionals[0]) : undefined;
+  const pull = mergePull(mapping?.action, gh.positionals[0]);
   // gh takes the repo from a pull request or issue URL and ignores -R, so the URL's repo is the
   // one that runs; a -R naming another repo would have rules check the wrong one.
   const flagRepo = ghRepo(gh.flags["repo"]);
@@ -35,13 +35,10 @@ export function normalizeGh(argv: CliArgv): CliNormalization {
   const owner = ghOwnerScope(gh);
   const conflict =
     urls.unreadable ??
-    (urls.repo !== undefined && flagRepo !== undefined && urls.repo !== flagRepo
-      ? urls.from
-      : undefined) ??
+    urlAgainstFlagRepo(urls, flagRepo) ??
     ghForeignIssueRef(gh, repo) ??
     ghOtherRepo(gh, repo) ??
-    // gh acts on the owner and ignores -R, so a rule on the repo would check the wrong target.
-    (owner !== undefined && repo !== undefined ? owner : undefined);
+    ownerAgainstRepo(owner, repo);
   return {
     cli: cliFields(argv, gh),
     ...(mapping !== undefined && { action: mapping.action, kind: mapping.kind }),
@@ -51,11 +48,36 @@ export function normalizeGh(argv: CliArgv): CliNormalization {
     ...(pull !== undefined && { pull }),
     ...(gh.argsLenAtDash !== undefined && { dashDash: true as const }),
     help: gh.help,
-    refusals: [
-      ...ghRefusals(gh),
-      ...(conflict === undefined ? [] : [{ kind: "ambiguous_repo" as const, argument: conflict }]),
-    ],
+    refusals: [...ghRefusals(gh), ...conflictRefusals(conflict)],
   };
+}
+
+function mergePull(
+  action: string | undefined,
+  arg: string | undefined,
+): { number: number; repo?: string } | undefined {
+  if (action !== "github.merge") return undefined;
+  return ghPull(arg);
+}
+
+function urlAgainstFlagRepo(
+  urls: { repo?: string; from?: string },
+  flagRepo: string | undefined,
+): string | undefined {
+  if (urls.repo === undefined || flagRepo === undefined) return undefined;
+  if (urls.repo === flagRepo) return undefined;
+  return urls.from;
+}
+
+/** gh acts on the owner and ignores -R, so a rule on the repo would check the wrong target. */
+function ownerAgainstRepo(owner: string | undefined, repo: string | undefined): string | undefined {
+  if (owner === undefined || repo === undefined) return undefined;
+  return owner;
+}
+
+function conflictRefusals(conflict: string | undefined): CliRefusal[] {
+  if (conflict === undefined) return [];
+  return [{ kind: "ambiguous_repo", argument: conflict }];
 }
 
 function ghRefusals(gh: ParsedArgs): CliRefusal[] {
@@ -107,8 +129,10 @@ export function normalizeGhRepo(value: string): string | undefined {
 function ghRepo(value: CliFlagValue | undefined): string | undefined {
   if (value === undefined || value === true) return undefined;
   // pflag keeps the last value of a repeated string flag.
-  const last = Array.isArray(value) ? value[value.length - 1] : value;
-  return last === undefined ? undefined : normalizeGhRepo(last);
+  const values = [value].flat();
+  const last = values[values.length - 1];
+  if (last === undefined) return undefined;
+  return normalizeGhRepo(last);
 }
 
 /**
@@ -119,13 +143,14 @@ function ghRepo(value: CliFlagValue | undefined): string | undefined {
 export function ghTakesRepo(path: readonly string[]): boolean {
   for (let i = path.length; i >= 0; i--) {
     const def = GH_TABLE.commands[path.slice(0, i).join(" ")];
-    const flags =
-      i === path.length
-        ? [...(def?.local ?? []), ...(def?.persistent ?? [])]
-        : (def?.persistent ?? []);
-    if (flags.some(([name]) => name === "repo")) return true;
+    if (declaresRepo(def?.persistent)) return true;
+    if (i === path.length && declaresRepo(def?.local)) return true;
   }
   return false;
+}
+
+function declaresRepo(flags: readonly FlagDef[] | undefined): boolean {
+  return (flags ?? []).some(([name]) => name === "repo");
 }
 
 /**
@@ -222,7 +247,7 @@ function ghForeignIssueRef(gh: ParsedArgs, repo: string | undefined): string | u
   for (const name of GH_ISSUE_REF_FLAGS) {
     const value = gh.flags[name];
     if (value === undefined || value === true) continue;
-    for (const piece of (Array.isArray(value) ? value : [value]).flatMap((v) => v.split(","))) {
+    for (const piece of [value].flat().flatMap((v) => v.split(","))) {
       if (/^\s*#?[0-9]+\s*$/.test(piece)) continue;
       const named = ghUrlRepo(piece.trim(), ["issues", "pull"]);
       if (named === undefined || named !== repo) return piece;
@@ -245,7 +270,8 @@ const GH_OWNER_SCOPE_FLAGS: Readonly<Record<string, readonly string[]>> = {
 function ghOwnerScope(gh: ParsedArgs): string | undefined {
   const flags = GH_OWNER_SCOPE_FLAGS[gh.path[0] ?? ""] ?? [];
   const given = flags.find((name) => gh.flags[name] !== undefined);
-  return given === undefined ? undefined : `--${given}`;
+  if (given === undefined) return undefined;
+  return `--${given}`;
 }
 
 /**
@@ -261,8 +287,7 @@ function ghOtherRepo(gh: ParsedArgs, repo: string | undefined): string | undefin
   else if (key === "issue develop") other = gh.flags["branch-repo"];
   if (other === undefined) return undefined;
   if (other === true) return "--branch-repo";
-  const values = Array.isArray(other) ? other : [other];
-  return values.find((value) => {
+  return [other].flat().find((value) => {
     const named = normalizeGhRepo(value);
     return named === undefined || named !== repo;
   });
@@ -280,7 +305,8 @@ export function ghPull(arg: string | undefined): { number: number; repo?: string
   const url = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]{0,9})\/?$/i.exec(arg);
   if (url === null) return undefined;
   const repo = normalizeGhRepo(`${url[1]}/${url[2]}`);
-  return repo === undefined ? undefined : { number: Number(url[3]), repo };
+  if (repo === undefined) return undefined;
+  return { number: Number(url[3]), repo };
 }
 
 /** The flags on a `gh pr merge` that skip required checks (denied under `checks: passing`). */

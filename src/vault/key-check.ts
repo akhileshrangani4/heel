@@ -50,9 +50,15 @@ export function checksKey(provider: string): boolean {
   return Object.hasOwn(READS, provider);
 }
 
+/** Own keys only, so a provider named "toString" has no read. */
+function readFor(provider: string) {
+  if (!Object.hasOwn(READS, provider)) return undefined;
+  return READS[provider];
+}
+
 /** Checks `key` for `provider` with one read. Never throws. */
 export async function checkKey(provider: string, key: string, fetch: FetchFn): Promise<KeyCheck> {
-  const read = Object.hasOwn(READS, provider) ? READS[provider] : undefined;
+  const read = readFor(provider);
   if (read === undefined) return { status: "ok" };
   try {
     await read(fetch, key, AbortSignal.timeout(TIMEOUT_MS));

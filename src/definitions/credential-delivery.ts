@@ -33,14 +33,16 @@ export interface DeliverySettings {
 export function effectiveDelivery(settings: DeliverySettings): SandboxCredentialDelivery | null {
   if (settings.credentialHosts.length > 0) return "proxy";
   if (settings.credentialEnv === null) return null;
-  return settings.credentialDelivery === "env" ? "env" : "refused";
+  if (settings.credentialDelivery === "env") return "env";
+  return "refused";
 }
 
 /** What kind of sandboxed program holds the account's credential, for messages. */
 export type SandboxedKind = "mcp" | "cli";
 
 function programOf(kind: SandboxedKind): string {
-  return kind === "mcp" ? "its local MCP server" : "its CLI";
+  if (kind === "mcp") return "its local MCP server";
+  return "its CLI";
 }
 
 /** The two commands that fix a refused account, as one sentence. */
