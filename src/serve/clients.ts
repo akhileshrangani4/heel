@@ -98,10 +98,17 @@ export function teamSignIn(
   return {
     name: config.issuer.hostname,
     client: () => {
-      client ??= OidcClient.discover(settings, { now }).then((discovered) => {
-        if (!discovered.ok) client = null;
-        return discovered;
-      });
+      client ??= OidcClient.discover(settings, { now }).then(
+        (discovered) => {
+          if (!discovered.ok) client = null;
+          return discovered;
+        },
+        (error: unknown) => {
+          // A rejection is retried on the next sign-in too, not cached.
+          client = null;
+          throw error;
+        },
+      );
       return client;
     },
   };
