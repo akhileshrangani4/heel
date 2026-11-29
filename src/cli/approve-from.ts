@@ -14,8 +14,9 @@ import { isMap, isScalar, parseDocument } from "yaml";
  *   never changes. heel creates it, routes DNS, writes the cloudflared
  *   config, and runs the tunnel alongside itself (src/gateway/tunnel.ts).
  *
- * tailscale.ts and cloudflare.ts set those two up; this file holds what they
- * share: the addresses heel.yaml gets, and the checks that keep a passkey working.
+ * tailscale.ts and cloudflare.ts set up those two. This file holds the rest:
+ * the choice, the addresses heel.yaml gets, and the checks that keep a passkey
+ * working.
  */
 
 export const APPROVE_FROM = ["this-computer", "tailscale", "cloudflare"] as const;
