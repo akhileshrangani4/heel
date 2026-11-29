@@ -279,7 +279,6 @@ function boundOf(
   return "fpr_budget";
 }
 
-/** The share of `set` that `test` picks, or `empty` when the set is empty. */
 function shareOf<T>(set: readonly T[], test: (item: T) => boolean, empty: number): number {
   if (set.length === 0) return empty;
   return set.filter(test).length / set.length;

@@ -48,7 +48,6 @@ export function missingInheritedFlags(
     .map(spelling);
 }
 
-/** A flag as help writes it: `--long`, or `-s/--long` when it has a shorthand. */
 function spelling(flag: ListedFlag): string {
   if (flag.short === "") return `--${flag.long}`;
   return `-${flag.short}/--${flag.long}`;

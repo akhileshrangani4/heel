@@ -61,7 +61,6 @@ const archive = resolve(
 log(`verifying ${archive}`);
 await verifyArchive(archive, ENRON_ARCHIVE);
 
-/** The archive's index: read from `--index` when given, else built by scanning the archive. */
 async function loadIndex(indexFile: string | undefined): Promise<IndexedMessage[]> {
   if (!indexFile) return indexArchive(archive);
   return readFileSync(indexFile, "utf8")

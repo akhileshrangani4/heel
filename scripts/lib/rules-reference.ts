@@ -39,7 +39,6 @@ function row(cells: readonly string[]): string {
   return `| ${cells.map((cell) => cell || " ").join(" | ")} |`;
 }
 
-/** "Provider `x`.", then the service's note when it has one. */
 function providerLine(service: Service): string {
   if (service.note === undefined) return `Provider \`${service.provider}\`.`;
   return `Provider \`${service.provider}\`. ${service.note}`;

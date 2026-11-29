@@ -934,7 +934,6 @@ function appwriteFamilies(): Family[] {
     const d = ctx.device();
     return `${d.client} on ${d.device} ${d.os}`;
   };
-  // Only some of these emails carry the security phrase, and each says where it's shown.
   const securityPhrase = (ctx: Ctx, where: string | undefined): Block[] => {
     if (where === undefined) return [];
     return [

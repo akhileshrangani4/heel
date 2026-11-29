@@ -10,7 +10,6 @@ import { host, probe, requireHost } from "./sandbox-harness.ts";
 
 const PROBE_ONCE = fileURLToPath(new URL("./probe-once.ts", import.meta.url));
 
-/** Why the probe found no sandbox, or "" when it found one. */
 function detailOf(probe: SandboxProbe): string {
   if (probe.ok) return "";
   return probe.detail;

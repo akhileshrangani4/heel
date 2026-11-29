@@ -31,13 +31,11 @@ function errorCode(error: unknown): string {
   return String(error);
 }
 
-/** A failed request as the report shows it: the error, and its cause when it has one. */
 function errorText(error: unknown): string {
   if (error instanceof Error) return `error: ${error.message} ${String(error.cause)}`;
   return `error: ${String(error)}`;
 }
 
-/** The port a listening server got, or 0 when it has none. */
 function portOf(address: AddressInfo | string | null): number {
   if (typeof address === "object" && address !== null) return address.port;
   return 0;

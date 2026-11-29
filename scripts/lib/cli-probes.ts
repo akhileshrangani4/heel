@@ -80,7 +80,6 @@ export function sandboxedProber(bin: string): Prober {
     });
 }
 
-/** The probe's exit status: 0 when it succeeded, its own code when it has one, else 1. */
 function exitCode(error: ExecFileException | null): number {
   if (error === null) return 0;
   if (typeof error.code === "number") return error.code;

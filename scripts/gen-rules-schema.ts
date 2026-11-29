@@ -13,7 +13,6 @@ const root = join(import.meta.dirname, "..");
 const target = join(root, "schema/heel-rules.schema.json");
 const rendered = renderRulesJsonSchema();
 
-/** Why the committed schema doesn't match what renders: it isn't there, or it's out of date. */
 function mismatch(committed: string | null): "missing" | "stale" {
   if (committed === null) return "missing";
   return "stale";

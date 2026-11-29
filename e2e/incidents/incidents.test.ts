@@ -139,7 +139,6 @@ async function setUp() {
   return { t, work, personal, graph, connect, call };
 }
 
-/** What a call came to: "ran", or the status heel answered with. */
 function outcome(result: { ok: boolean; decision?: Decision }): string {
   if (result.ok) return "ran";
   return result.decision?.status ?? "?";

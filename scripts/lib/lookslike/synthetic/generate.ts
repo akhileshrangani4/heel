@@ -61,7 +61,6 @@ function trackerUrl(ctx: Ctx): string {
   return `https://${host}/ls/click?upn=${ctx.token(ctx.rng.int(60, 140))}`;
 }
 
-/** Where a link points: through a click tracker when the variant is tracked. */
 function linkHref(url: string, ctx: Ctx, tracked: boolean): string {
   if (tracked) return trackerUrl(ctx);
   return url;
@@ -198,7 +197,6 @@ export function splitUnit(family: Pick<Family, "id" | "source">): string {
 
 const OTHER_FORMAT = { text: "html", html: "text" } as const;
 
-/** A quarter of messages switch to the family's other format. */
 function variantFormat(family: Family, rng: Rng): RenderVariant["format"] {
   if (rng.chance(0.25)) return OTHER_FORMAT[family.format];
   return family.format;

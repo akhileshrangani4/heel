@@ -30,7 +30,6 @@ function cString(header: Buffer, start: number, length: number): string {
   return field.subarray(0, end).toString("utf8");
 }
 
-/** The path a header names: its name, under the ustar prefix when it has one. */
 function headerPath(header: Buffer): string {
   const name = cString(header, 0, 100);
   if (header.subarray(257, 262).toString("latin1") !== "ustar") return name;

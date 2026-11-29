@@ -42,7 +42,6 @@ const titles: TestTitle[] = testFiles().flatMap((file) => testTitles(readFileSyn
 const tagged = countTaggedIds(titles);
 const { missing, unlisted } = checkInvariants(required, tagged);
 
-/** The column before each invariant: tested at least once, or missing. */
 function status(count: number): string {
   if (count > 0) return "ok  ";
   return "MISS";

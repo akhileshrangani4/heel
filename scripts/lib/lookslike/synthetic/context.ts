@@ -187,7 +187,6 @@ export function makeContext(rng: Rng): Ctx {
       .normalize("NFKD")
       .replace(/[^A-Za-z]/g, "")
       .toLowerCase();
-  // Some addresses put a number after the name; some usernames add the last initial.
   const addressNumber = (): string => {
     if (!rng.chance(0.3)) return "";
     return String(rng.int(1, 99));
