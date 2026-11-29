@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.15](https://github.com/akhileshrangani4/heel/compare/v0.2.14...v0.2.15) (2026-11-29)
+
+
+### Bug Fixes
+
+* **site:** the docs home's view-source link opens docs/introduction.md ([#309](https://github.com/akhileshrangani4/heel/issues/309)) ([ec806c8](https://github.com/akhileshrangani4/heel/commit/ec806c86c7b9e33cb7c3c416cf78e98f6a915243))
+* **store:** scope id lookups to their org ([#317](https://github.com/akhileshrangani4/heel/issues/317)) ([44aa218](https://github.com/akhileshrangani4/heel/commit/44aa2181184d44523945edd675b810493a95523c))
+
+
+### Documentation
+
+* add docs/adr with the first three decision records ([#288](https://github.com/akhileshrangani4/heel/issues/288)) ([1578538](https://github.com/akhileshrangani4/heel/commit/15785389206a1c0d1f2294425dae2ec6bca16f74))
+* ADR 0006, no ternaries anywhere, and how optional keys are written ([#314](https://github.com/akhileshrangani4/heel/issues/314)) ([66518f6](https://github.com/akhileshrangani4/heel/commit/66518f6b253c5a31d5323c4f2b6cbe06b8660cf5))
+* no file outside src/store queries the database any more ([#304](https://github.com/akhileshrangani4/heel/issues/304)) ([285d051](https://github.com/akhileshrangani4/heel/commit/285d051dfe3664463280d9dc65546c14c09d89b3))
+
 ## [0.2.14](https://github.com/akhileshrangani4/heel/compare/v0.2.13...v0.2.14) (2026-11-25)
 
 

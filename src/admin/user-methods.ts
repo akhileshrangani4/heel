@@ -1,8 +1,14 @@
 import { oidcSubjectOf } from "../store/directory.ts";
 import { setUserEmail } from "../store/notifications.ts";
 import { addPerson } from "../store/people.ts";
-import { createEnrollment } from "../web/enrollments.ts";
+import { createEnrollment, type EnrollmentFailure } from "../web/enrollments.ts";
 import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
+import type { AdminErrorCode } from "./protocol.ts";
+
+const ENROLLMENT_ERROR_CODES: Record<EnrollmentFailure["code"], AdminErrorCode> = {
+  unknown_user: "not_found",
+  user_disabled: "conflict",
+};
 
 /** `heel user`. */
 export function userMethods(deps: AdminDeps, now: Date) {
@@ -20,13 +26,24 @@ export function userMethods(deps: AdminDeps, now: Date) {
       if (!added.ok) return { ok: false, code: "invalid", message: added.problem };
       return { name: request.params.name };
     },
-    "user.enroll": (request) => {
+    "user.enroll": (
+      request,
+    ):
+      | { url: string; expiresAt: string; activeFrom: string | null; subject: string | null }
+      | Refusal => {
       const enrollment = createEnrollment(db, {
         orgId,
         userName: request.params.name,
         publicUrl: deps.publicUrl,
         now,
       });
+      if (!enrollment.ok) {
+        return {
+          ok: false,
+          code: ENROLLMENT_ERROR_CODES[enrollment.code],
+          message: enrollment.message,
+        };
+      }
       // On a team install, say whose IdP identity this name is, so the admin enrolls the right person.
       const subject = oidcSubjectOf(db, orgId, request.params.name);
       return {

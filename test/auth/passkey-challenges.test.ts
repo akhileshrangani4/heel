@@ -27,7 +27,7 @@ describe("passkey assertions", () => {
       binding: DECISION,
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     expect(options.options.userVerification).toBe("required");
     expect(options.options.allowCredentials?.map((c) => c.id)).toEqual([authenticator.id]);
 
@@ -72,7 +72,7 @@ describe("passkey assertions", () => {
       response: authenticator.assert(approveA.options, ORIGIN),
       now: T0,
     });
-    expect(result).toMatchObject({ ok: false, reason: "invalid_assertion" });
+    expect(result).toMatchObject({ ok: false, code: "invalid_assertion" });
   });
 
   it("I-56: each challenge answers once; a replayed assertion is refused", async () => {
@@ -86,7 +86,7 @@ describe("passkey assertions", () => {
       binding: DECISION,
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     const response = authenticator.assert(options.options, ORIGIN);
     const input = {
       orgId: t.orgId,
@@ -97,7 +97,11 @@ describe("passkey assertions", () => {
       now: T0,
     };
     expect(await pk.verifyAssertion(input)).toMatchObject({ ok: true });
-    expect(await pk.verifyAssertion(input)).toEqual({ ok: false, reason: "challenge_used" });
+    expect(await pk.verifyAssertion(input)).toEqual({
+      ok: false,
+      code: "challenge_used",
+      message: "the challenge was already used",
+    });
   });
 
   it("I-56: a failed attempt burns the challenge, so it can't be retried", async () => {
@@ -111,7 +115,7 @@ describe("passkey assertions", () => {
       binding: DECISION,
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     const base = {
       orgId: t.orgId,
       challengeId: options.challengeId,
@@ -121,14 +125,15 @@ describe("passkey assertions", () => {
     };
     expect(await pk.verifyAssertion({ ...base, response: { not: "an assertion" } })).toEqual({
       ok: false,
-      reason: "malformed_response",
+      code: "malformed_response",
+      message: "the answer isn't an assertion",
     });
     expect(
       await pk.verifyAssertion({
         ...base,
         response: authenticator.assert(options.options, ORIGIN),
       }),
-    ).toEqual({ ok: false, reason: "challenge_used" });
+    ).toEqual({ ok: false, code: "challenge_used", message: "the challenge was already used" });
   });
 
   it("I-56: a challenge expires after five minutes", async () => {
@@ -142,7 +147,7 @@ describe("passkey assertions", () => {
       binding: DECISION,
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     const result = await pk.verifyAssertion({
       orgId: t.orgId,
       challengeId: options.challengeId,
@@ -151,7 +156,11 @@ describe("passkey assertions", () => {
       response: authenticator.assert(options.options, ORIGIN),
       now: at(CHALLENGE_TTL_MS),
     });
-    expect(result).toEqual({ ok: false, reason: "challenge_expired" });
+    expect(result).toEqual({
+      ok: false,
+      code: "challenge_expired",
+      message: "the challenge expired",
+    });
   });
 
   it("a challenge for one purpose can't be claimed as another", async () => {
@@ -165,7 +174,7 @@ describe("passkey assertions", () => {
       binding: { scope: "global", target: "" },
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     expect(
       await pk.verifyAssertion({
         orgId: t.orgId,
@@ -175,6 +184,10 @@ describe("passkey assertions", () => {
         response: authenticator.assert(options.options, ORIGIN),
         now: T0,
       }),
-    ).toEqual({ ok: false, reason: "unknown_challenge" });
+    ).toEqual({
+      ok: false,
+      code: "unknown_challenge",
+      message: "heel issued no such challenge for this",
+    });
   });
 });

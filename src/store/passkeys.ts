@@ -29,12 +29,17 @@ export function userPasskeys(db: HeelDb, orgId: string, userId: string): Passkey
  * True when the user has a passkey. With `rpId`, only one made for that
  * relying party (or made before heel recorded one) counts; with null, any.
  */
-export function userHasPasskey(db: HeelDb, userId: string, rpId: string | null): boolean {
+export function userHasPasskey(
+  db: HeelDb,
+  orgId: string,
+  userId: string,
+  rpId: string | null,
+): boolean {
   return (
     db
       .select({ id: passkeys.id })
       .from(passkeys)
-      .where(and(eq(passkeys.userId, userId), madeFor(rpId)))
+      .where(and(eq(passkeys.orgId, orgId), eq(passkeys.userId, userId), madeFor(rpId)))
       .get() !== undefined
   );
 }
@@ -90,12 +95,18 @@ export function findPasskey(db: HeelDb, orgId: string, id: string): StoredPasske
  */
 export function recordPasskeyUse(
   db: HeelDb,
-  input: { id: string; verifiedCounter: number; newCounter: number; now: Date },
+  input: { orgId: string; id: string; verifiedCounter: number; newCounter: number; now: Date },
 ): boolean {
   const updated = db
     .update(passkeys)
     .set({ counter: input.newCounter, lastUsedAt: input.now })
-    .where(and(eq(passkeys.id, input.id), eq(passkeys.counter, input.verifiedCounter)))
+    .where(
+      and(
+        eq(passkeys.orgId, input.orgId),
+        eq(passkeys.id, input.id),
+        eq(passkeys.counter, input.verifiedCounter),
+      ),
+    )
     .run();
   return updated.changes === 1;
 }
@@ -123,7 +134,8 @@ export type EnrollPasskeyResult =
 export function enrollPasskey(db: HeelDb, input: EnrolledPasskey): EnrollPasskeyResult {
   return db.transaction(
     (tx): EnrollPasskeyResult => {
-      // Checked before the link is used up, so a duplicate leaves the link usable.
+      // Checked before the link is used up, so a duplicate leaves the link usable. In any
+      // org: a passkey's id is the table's key, so another org's would clash too.
       const existing = tx
         .select({ id: passkeys.id })
         .from(passkeys)
@@ -133,7 +145,13 @@ export function enrollPasskey(db: HeelDb, input: EnrolledPasskey): EnrollPasskey
       const used = tx
         .update(enrollments)
         .set({ usedAt: input.now })
-        .where(and(eq(enrollments.id, input.enrollmentId), isNull(enrollments.usedAt)))
+        .where(
+          and(
+            eq(enrollments.orgId, input.orgId),
+            eq(enrollments.id, input.enrollmentId),
+            isNull(enrollments.usedAt),
+          ),
+        )
         .run();
       if (used.changes !== 1) return { ok: false, reason: "enrollment_invalid" };
       tx.insert(passkeys)

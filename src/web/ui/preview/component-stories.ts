@@ -147,7 +147,11 @@ export const STORIES: readonly Story[] = [
   pending("denied", "A denied request", { ok: true, rows: DENIED_ROWS }),
   pending("expired", "An expired request", { ok: true, rows: EXPIRED_ROWS }),
   pending("paused", "Requests under a pause", { ok: true, rows: PAUSED_ROWS }, AGENT_PAUSE),
-  pending("error", "The list couldn't be loaded", { ok: false, message: LOAD_ERROR }),
+  pending("error", "The list couldn't be loaded", {
+    ok: false,
+    code: "load_failed",
+    message: LOAD_ERROR,
+  }),
   { ...pending("pending", "", { ok: true, rows: [] }), state: "empty", label: "Nothing waiting" },
 
   pauseStory("pending", "Nothing paused: pause is one tap", {
@@ -177,7 +181,7 @@ export const STORIES: readonly Story[] = [
   }),
   pauseStory("error", "Pause state couldn't be loaded", {
     outcome: { kind: "none" },
-    load: { ok: false, message: LOAD_ERROR },
+    load: { ok: false, code: "load_failed", message: LOAD_ERROR },
   }),
 
   standingStory("pending", "None granted yet", { ok: true, rows: [] }),
@@ -190,7 +194,11 @@ export const STORIES: readonly Story[] = [
     { ok: true, rows: PAUSED_STANDING },
     AGENT_PAUSE,
   ),
-  standingStory("error", "Couldn't be loaded", { ok: false, message: LOAD_ERROR }),
+  standingStory("error", "Couldn't be loaded", {
+    ok: false,
+    code: "load_failed",
+    message: LOAD_ERROR,
+  }),
 
   // Sign-in (OIDC)
   oidc("pending", "Waiting to sign in", { kind: "none" }),

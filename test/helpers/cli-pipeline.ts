@@ -129,7 +129,7 @@ export function cliPipeline(options: {
         vault,
         sandbox: sandboxHost(options.sandbox, options.real),
         start: startWith(options.real),
-        workRoots: (agentId) => workRootsOf(t.db, agentId),
+        workRoots: (orgId, agentId) => workRootsOf(t.db, orgId, agentId),
         fetch: options.fetch ?? (async () => new Response("{}", { status: 500 })),
         ...(options.paused !== undefined && { paused: options.paused }),
       },

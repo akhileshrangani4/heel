@@ -101,12 +101,13 @@ export class SqliteApprovalStore implements ApprovalStore {
     return id;
   }
 
-  consume(db: HeelQuery, approvalId: string, now: Date): void {
+  consume(db: HeelQuery, orgId: string, approvalId: string, now: Date): void {
     const result = db
       .update(approvals)
       .set({ status: "executed", executedAt: now })
       .where(
         and(
+          eq(approvals.orgId, orgId),
           eq(approvals.id, approvalId),
           eq(approvals.status, "approved"),
           gt(approvals.expiresAt, now),
@@ -186,18 +187,6 @@ export function getApproval(
     .get();
   if (found === undefined) return null;
   return { ...found, status: statusAt(found.row, now) };
-}
-
-/**
- * A request's stored status and expiry, by id alone. A pending one past its
- * expiry is not marked expired here.
- */
-export function approvalStatusById(db: HeelQuery, approvalId: string) {
-  return db
-    .select({ status: approvals.status, expiresAt: approvals.expiresAt })
-    .from(approvals)
-    .where(eq(approvals.id, approvalId))
-    .get();
 }
 
 /**

@@ -42,13 +42,25 @@ export function saveParkedScript(
         .select({ n: count() })
         .from(parkedScripts)
         .innerJoin(approvals, eq(approvals.id, parkedScripts.approvalId))
-        .where(and(eq(parkedScripts.agentId, script.agentId), eq(approvals.status, "pending")))
+        .where(
+          and(
+            eq(parkedScripts.orgId, script.orgId),
+            eq(parkedScripts.agentId, script.agentId),
+            eq(approvals.status, "pending"),
+          ),
+        )
         .get()?.n ?? 0;
     if (waiting >= limit) return { ok: false, reason: "limit" };
     const approval = tx
       .select({ expiresAt: approvals.expiresAt })
       .from(approvals)
-      .where(and(eq(approvals.id, script.approvalId), eq(approvals.agentId, script.agentId)))
+      .where(
+        and(
+          eq(approvals.orgId, script.orgId),
+          eq(approvals.id, script.approvalId),
+          eq(approvals.agentId, script.agentId),
+        ),
+      )
       .get();
     if (approval === undefined || approval.expiresAt <= now)
       return { ok: false, reason: "approval_gone" };
@@ -113,10 +125,20 @@ export function parkedScriptOf(
  * Removes a parked script once it's been restored, so it resumes once:
  * false when another resume already took it.
  */
-export function releaseParked(db: HeelDb, agent: { agentId: string }, id: string): boolean {
+export function releaseParked(
+  db: HeelDb,
+  agent: { orgId: string; agentId: string },
+  id: string,
+): boolean {
   const gone = db
     .delete(parkedScripts)
-    .where(and(eq(parkedScripts.id, id), eq(parkedScripts.agentId, agent.agentId)))
+    .where(
+      and(
+        eq(parkedScripts.orgId, agent.orgId),
+        eq(parkedScripts.id, id),
+        eq(parkedScripts.agentId, agent.agentId),
+      ),
+    )
     .returning({ id: parkedScripts.id })
     .get();
   return gone !== undefined;

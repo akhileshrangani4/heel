@@ -2,7 +2,6 @@ import { AgentError, type AgentErrorCode } from "../store/agents.ts";
 import { countPushDevices } from "../store/notifications.ts";
 import { countPasskeys } from "../store/people.ts";
 import { SharingError } from "../store/sharing.ts";
-import { EnrollmentError } from "../web/enrollments.ts";
 import { accountMethods } from "./account-methods.ts";
 import { agentMethods } from "./agent-methods.ts";
 import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
@@ -22,11 +21,6 @@ const SHARING_ERROR_CODES: Record<SharingError["code"], AdminErrorCode> = {
   unknown_account: "not_found",
   unknown_user: "not_found",
   invalid: "invalid",
-};
-
-const ENROLLMENT_ERROR_CODES: Record<EnrollmentError["code"], AdminErrorCode> = {
-  unknown_user: "not_found",
-  user_disabled: "conflict",
 };
 
 function vaultState(deps: AdminDeps): "open" | "unavailable" {
@@ -80,15 +74,12 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
       if (isRefusal(result)) return adminError(result.code, result.message);
       return adminOk(result);
     } catch (error) {
-      // The store's and enrollment's expected failures still arrive thrown.
+      // The store's expected failures still arrive thrown.
       if (error instanceof AgentError) {
         return adminError(AGENT_ERROR_CODES[error.code], error.message);
       }
       if (error instanceof SharingError) {
         return adminError(SHARING_ERROR_CODES[error.code], error.message);
-      }
-      if (error instanceof EnrollmentError) {
-        return adminError(ENROLLMENT_ERROR_CODES[error.code], error.message);
       }
       throw error;
     }

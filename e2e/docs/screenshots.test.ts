@@ -167,6 +167,7 @@ it("captures the docs screenshots", async () => {
       publicUrl: new URL(origin),
       now: new Date(),
     });
+    if (!link.ok) throw new Error(link.message);
     await page.goto(link.url);
     await shoot(page, "enroll");
     await page.getByRole("button", { name: "Create a passkey" }).click();

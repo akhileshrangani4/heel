@@ -90,7 +90,7 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   app.get("/requests/:id", signedIn, (c) => {
     const session = c.get("session");
     const now = deps.now();
-    pendingRequests(deps.db, session.userId, now); // expires old ones first
+    pendingRequests(deps.db, deps.orgId, session.userId, now); // expires old ones first
     const row = ownRequest(deps, session, c.req.param("id"));
     if (row === null) return notFound(c);
     return renderPage(c, {

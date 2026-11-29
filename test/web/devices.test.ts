@@ -60,6 +60,7 @@ describe("recovery links", () => {
       publicUrl: PUBLIC_URL,
       now: h.clock.now,
     });
+    if (!recovery.ok) throw new Error(recovery.message);
     expect(recovery.activeFrom).not.toBeNull();
 
     const waiting = await (await h.fetch(new URL(recovery.url).pathname)).text();
