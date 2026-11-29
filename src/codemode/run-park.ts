@@ -1,4 +1,3 @@
-import type { ParkOutcome } from "../store/parked-scripts.ts";
 import { parkScript } from "./parking.ts";
 import type { CallRecord, RunScriptInput } from "./run.ts";
 import type { Step } from "./worker.ts";
@@ -12,11 +11,6 @@ export interface ParkingRun {
 }
 
 type CallStep = Extract<Step, { kind: "call" }>;
-
-const NOT_PARKED: Record<Extract<ParkOutcome, { ok: false }>["reason"], string> = {
-  limit: "this agent already has the most scripts heel keeps waiting on approvals",
-  approval_gone: "the approval was gone before the script could be saved",
-};
 
 /** Saves the script suspended at an asking call: `{ resume }`, or `{ notParked }` saying why not. */
 export async function parkAt(
@@ -62,7 +56,7 @@ async function saveParked(
     parking.now(),
   );
   if (row.ok) return { resume: row.id };
-  return { notParked: NOT_PARKED[row.reason] };
+  return { notParked: row.message };
 }
 
 function messageOf(error: unknown): string {

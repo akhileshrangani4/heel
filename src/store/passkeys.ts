@@ -1,4 +1,5 @@
 import { and, eq, isNull, or } from "drizzle-orm";
+import type { Failure } from "../util/result.ts";
 import type { HeelDb } from "./db.ts";
 import { enrollments, passkeys, users } from "./schema/org.ts";
 
@@ -112,9 +113,7 @@ export interface EnrolledPasskey {
   now: Date;
 }
 
-export type EnrollPasskeyResult =
-  | { ok: true }
-  | { ok: false; reason: "already_enrolled" | "enrollment_invalid" };
+export type EnrollPasskeyResult = { ok: true } | Failure<"already_enrolled" | "enrollment_invalid">;
 
 /**
  * Stores a verified new passkey and uses up the enrollment link it came
@@ -129,13 +128,21 @@ export function enrollPasskey(db: HeelDb, input: EnrolledPasskey): EnrollPasskey
         .from(passkeys)
         .where(eq(passkeys.id, input.id))
         .get();
-      if (existing !== undefined) return { ok: false, reason: "already_enrolled" };
+      if (existing !== undefined) {
+        return { ok: false, code: "already_enrolled", message: "this passkey is already enrolled" };
+      }
       const used = tx
         .update(enrollments)
         .set({ usedAt: input.now })
         .where(and(eq(enrollments.id, input.enrollmentId), isNull(enrollments.usedAt)))
         .run();
-      if (used.changes !== 1) return { ok: false, reason: "enrollment_invalid" };
+      if (used.changes !== 1) {
+        return {
+          ok: false,
+          code: "enrollment_invalid",
+          message: "the enrollment link is gone or used",
+        };
+      }
       tx.insert(passkeys)
         .values({
           id: input.id,

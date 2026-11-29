@@ -183,7 +183,7 @@ export class Passkeys {
       userId: input.userId,
       now: input.now,
     });
-    if (!claimed.ok) return claimed;
+    if (!claimed.ok) return { ok: false, reason: claimed.code };
     const parsed = AuthenticationResponseSchema.safeParse(input.response);
     if (!parsed.success) return { ok: false, reason: "malformed_response" };
     const response: AuthenticationResponseJSON = parsed.data;

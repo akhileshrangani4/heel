@@ -60,7 +60,7 @@ import { suggestionsOf } from "./suggestions.ts";
 const DECIDE_HANDLER = { handler: "decide" } as const;
 
 /** What the person reads when a decision is refused. */
-const REFUSED: Record<Extract<DecideResult, { ok: false }>["reason"], string> = {
+const REFUSED: Record<Extract<DecideResult, { ok: false }>["code"], string> = {
   not_found: "That request no longer exists.",
   hash_mismatch: "The request changed since this page loaded. Reload it and look again.",
   // Usually a page left open while the request was decided on another device.
@@ -271,7 +271,7 @@ export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       ...decision,
       now,
     });
-    if (!result.ok) return c.json({ ok: false, message: REFUSED[result.reason] }, 409);
+    if (!result.ok) return c.json({ ok: false, message: REFUSED[result.code] }, 409);
     // After the decision has committed: a background script parked on it resumes or ends.
     const resumesScript = deps.background?.waitsOn(decision.approvalId) === true;
     deps.background?.approvalDecided(decision.approvalId);

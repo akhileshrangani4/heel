@@ -89,7 +89,7 @@ export async function finishRegistration(
     userId: enrollment.userId,
     now: input.now,
   });
-  if (!claimed.ok) return claimed;
+  if (!claimed.ok) return { ok: false, reason: claimed.code };
   if (claimed.row.binding["enrollmentId"] !== enrollment.id) {
     return { ok: false, reason: "unknown_challenge" };
   }
@@ -128,7 +128,7 @@ export async function finishRegistration(
     rpId: rp.id,
     now: input.now,
   });
-  if (!enrolled.ok) return enrolled;
+  if (!enrolled.ok) return { ok: false, reason: enrolled.code };
   return { ok: true, userId: enrollment.userId, passkeyId: credential.id };
 }
 

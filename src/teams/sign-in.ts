@@ -112,7 +112,7 @@ export function userForIdentity(
     demoteAndSignOut(db, orgId, key, now);
     return { ok: false, reason: "no_role" };
   }
-  return signInUser(
+  const signedIn = signInUser(
     db,
     orgId,
     {
@@ -124,4 +124,6 @@ export function userForIdentity(
     },
     now,
   );
+  if (!signedIn.ok) return { ok: false, reason: signedIn.code };
+  return signedIn;
 }

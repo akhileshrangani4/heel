@@ -80,7 +80,11 @@ describe("TTLs", () => {
     expect(await h.call({ args: SEND })).toEqual({ status: "expired", approvalId: id });
     expect(h.status(id)).toBe("expired");
     // It can't be approved after its TTL.
-    expect(h.decide(id, "approve")).toEqual({ ok: false, reason: "not_pending" });
+    expect(h.decide(id, "approve")).toEqual({
+      ok: false,
+      code: "not_pending",
+      message: "the request is no longer pending",
+    });
 
     // The next identical call starts a new request.
     const next = pendingId(await h.call({ args: SEND }));

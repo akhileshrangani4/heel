@@ -191,7 +191,7 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     try {
       if (op === "add" && admin && !teamSignIn && typeof name === "string") {
         const added = addPerson(deps.db, deps.orgId, name, deps.now());
-        if (!added.ok) return c.json({ ok: false, message: added.problem }, 409);
+        if (!added.ok) return c.json({ ok: false, message: added.message }, 409);
         deps.log.warn({ person: name, by: session.userId }, "person added from the web app");
         return c.json({ ok: true, next: `/people/link/${makeLink(session, name)}` });
       }

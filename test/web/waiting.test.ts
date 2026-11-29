@@ -23,7 +23,7 @@ function withConnectionRequest() {
     { service: "github", alias: "github", why: "to read pull requests" },
     h.clock.now,
   );
-  if (!asked.ok) throw new Error(asked.problem);
+  if (!asked.ok) throw new Error(asked.message);
   return { h, requestId: asked.requestId };
 }
 
@@ -147,13 +147,25 @@ describe("keeping open pages current", () => {
     const approvedElsewhere = pendingId(await h.call({ args: SEND }));
     // Another device approves it; this page still shows it as waiting.
     expect(h.decide(approvedElsewhere, "approve")).toMatchObject({ ok: true });
-    expect(h.decide(approvedElsewhere, "deny")).toEqual({ ok: false, reason: "not_pending" });
-    expect(h.decide(approvedElsewhere, "approve")).toEqual({ ok: false, reason: "not_pending" });
+    expect(h.decide(approvedElsewhere, "deny")).toEqual({
+      ok: false,
+      code: "not_pending",
+      message: "the request is no longer pending",
+    });
+    expect(h.decide(approvedElsewhere, "approve")).toEqual({
+      ok: false,
+      code: "not_pending",
+      message: "the request is no longer pending",
+    });
     expect(h.status(approvedElsewhere)).toBe("approved");
 
     const expired = pendingId(await h.call({ args: { ...SEND, subject: "Q4" } }));
     h.clock.advance(25 * 60 * 60_000);
-    expect(h.decide(expired, "approve")).toEqual({ ok: false, reason: "not_pending" });
+    expect(h.decide(expired, "approve")).toEqual({
+      ok: false,
+      code: "not_pending",
+      message: "the request is no longer pending",
+    });
     expect(h.status(expired)).not.toBe("approved");
   });
 

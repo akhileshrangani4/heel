@@ -197,7 +197,7 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       if (!(error instanceof ConnectError)) throw error;
       return c.json({ ok: false, message: error.message }, 409);
     }
-    if (!approved.ok) return c.json({ ok: false, message: approved.problem }, 409);
+    if (!approved.ok) return c.json({ ok: false, message: approved.message }, 409);
     deps.log.warn(
       {
         request: row.id,

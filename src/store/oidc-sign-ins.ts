@@ -1,4 +1,5 @@
 import { and, count, eq, gt, isNull, lt } from "drizzle-orm";
+import type { Failure } from "../util/result.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
 import { type UserRole, users } from "./schema/org.ts";
@@ -95,6 +96,8 @@ function emailIfMissing(stored: string | null, fromIdp: string | null): { email?
   return { email: fromIdp };
 }
 
+type SignedInUser = { ok: true; userId: string } | Failure<"disabled" | "name_unavailable">;
+
 /**
  * The user for a signed-in identity, with its role and groups read again,
  * or created on first sign-in. Refused when that user is disabled, or when a
@@ -105,16 +108,18 @@ export function signInUser(
   orgId: string,
   identity: SignedInIdentity,
   now: Date,
-): { ok: true; userId: string } | { ok: false; reason: "disabled" | "name_unavailable" } {
+): SignedInUser {
   const { subject, role } = identity;
-  return db.transaction((tx) => {
+  return db.transaction((tx): SignedInUser => {
     const existing = tx
       .select({ id: users.id, disabledAt: users.disabledAt, email: users.email })
       .from(users)
       .where(and(eq(users.orgId, orgId), eq(users.oidcSubject, subject)))
       .get();
     if (existing !== undefined) {
-      if (existing.disabledAt !== null) return { ok: false as const, reason: "disabled" as const };
+      if (existing.disabledAt !== null) {
+        return { ok: false, code: "disabled", message: "this person is disabled on heel" };
+      }
       tx.update(users)
         .set({
           role,
@@ -124,17 +129,26 @@ export function signInUser(
         })
         .where(eq(users.id, existing.id))
         .run();
-      return { ok: true as const, userId: existing.id };
+      return { ok: true, userId: existing.id };
     }
     const name = identity.name;
-    if (name === null) return { ok: false as const, reason: "name_unavailable" as const };
+    if (name === null) {
+      const message = "the sign-in provider gave no name heel can use";
+      return { ok: false, code: "name_unavailable", message };
+    }
     const taken = tx
       .select({ name: users.name })
       .from(users)
       .where(eq(users.orgId, orgId))
       .all()
       .some((u) => u.name.toLowerCase() === name);
-    if (taken) return { ok: false as const, reason: "name_unavailable" as const };
+    if (taken) {
+      return {
+        ok: false,
+        code: "name_unavailable",
+        message: `someone here is already named ${name}`,
+      };
+    }
     const id = newId("user");
     tx.insert(users)
       .values({
@@ -149,6 +163,6 @@ export function signInUser(
         createdAt: now,
       })
       .run();
-    return { ok: true as const, userId: id };
+    return { ok: true, userId: id };
   });
 }

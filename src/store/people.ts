@@ -1,4 +1,5 @@
 import { and, count, eq, isNull } from "drizzle-orm";
+import type { Failure } from "../util/result.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import { passkeys, users } from "./schema/org.ts";
@@ -19,28 +20,27 @@ export function personNameProblem(name: string): string | null {
   return "A name is 1 to 64 lower-case letters, digits, '.', '_' or '-', starting with a letter.";
 }
 
+type AddedPerson = { ok: true; id: string } | Failure<"invalid_name" | "name_taken">;
+
 /** Adds a member by name. Names are unique without regard to case, since each names a file. */
-export function addPerson(
-  db: HeelDb,
-  orgId: string,
-  name: string,
-  now: Date,
-): { ok: true; id: string } | { ok: false; problem: string } {
+export function addPerson(db: HeelDb, orgId: string, name: string, now: Date): AddedPerson {
   const problem = personNameProblem(name);
-  if (problem !== null) return { ok: false, problem };
-  return db.transaction((tx) => {
+  if (problem !== null) return { ok: false, code: "invalid_name", message: problem };
+  return db.transaction((tx): AddedPerson => {
     const taken = tx
       .select({ name: users.name })
       .from(users)
       .where(eq(users.orgId, orgId))
       .all()
       .some((u) => u.name.toLowerCase() === name);
-    if (taken) return { ok: false as const, problem: `Someone here is already named ${name}.` };
+    if (taken) {
+      return { ok: false, code: "name_taken", message: `Someone here is already named ${name}.` };
+    }
     const id = newId("user");
     tx.insert(users)
       .values({ id, orgId, name, role: "member", oidcSubject: null, createdAt: now })
       .run();
-    return { ok: true as const, id };
+    return { ok: true, id };
   });
 }
 

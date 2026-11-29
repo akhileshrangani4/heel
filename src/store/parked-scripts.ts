@@ -1,4 +1,5 @@
 import { and, count, eq, lte } from "drizzle-orm";
+import type { Failure } from "../util/result.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { approvals } from "./schema/approvals.ts";
 import { type ParkedCall, parkedScripts } from "./schema/scripts.ts";
@@ -22,7 +23,7 @@ export type NewParkedScript = Omit<ParkedScriptRow, "createdAt" | "expiresAt">;
 
 export type ParkOutcome =
   | { ok: true; id: string; expiresAt: Date }
-  | { ok: false; reason: "limit" | "approval_gone" };
+  | Failure<"limit" | "approval_gone">;
 
 /**
  * Saves a parked script, kept as long as its approval. Refused when the agent
@@ -44,14 +45,19 @@ export function saveParkedScript(
         .innerJoin(approvals, eq(approvals.id, parkedScripts.approvalId))
         .where(and(eq(parkedScripts.agentId, script.agentId), eq(approvals.status, "pending")))
         .get()?.n ?? 0;
-    if (waiting >= limit) return { ok: false, reason: "limit" };
+    if (waiting >= limit) {
+      const message = "this agent already has the most scripts heel keeps waiting on approvals";
+      return { ok: false, code: "limit", message };
+    }
     const approval = tx
       .select({ expiresAt: approvals.expiresAt })
       .from(approvals)
       .where(and(eq(approvals.id, script.approvalId), eq(approvals.agentId, script.agentId)))
       .get();
-    if (approval === undefined || approval.expiresAt <= now)
-      return { ok: false, reason: "approval_gone" };
+    if (approval === undefined || approval.expiresAt <= now) {
+      const message = "the approval was gone before the script could be saved";
+      return { ok: false, code: "approval_gone", message };
+    }
     tx.insert(parkedScripts)
       .values({ ...script, createdAt: now, expiresAt: approval.expiresAt })
       .run();

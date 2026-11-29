@@ -258,5 +258,5 @@ export function connectRequested(h: McpHarness, alias: string, decidedAt = new D
         decidedAt,
       ).accountId,
   );
-  if (!approved.ok) throw new Error(approved.problem);
+  if (!approved.ok) throw new Error(approved.message);
 }

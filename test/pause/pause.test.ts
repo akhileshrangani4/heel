@@ -117,10 +117,10 @@ describe("deciding while paused", () => {
     const id = pendingId(await h.call({ args: SEND }));
     h.pause(keyFor(h, scope));
 
-    expect(h.decide(id, "approve")).toEqual({ ok: false, reason: "paused", pauseScope: scope });
+    const paused = { ok: false, code: "paused", message: "a pause covers the request" };
+    expect(h.decide(id, "approve")).toEqual({ ...paused, pauseScope: scope });
     expect(h.decide(id, "approve", { standing: { scope: "rule", duration: "1d" } })).toEqual({
-      ok: false,
-      reason: "paused",
+      ...paused,
       pauseScope: scope,
     });
     expect(h.status(id)).toBe("pending");
@@ -173,7 +173,11 @@ describe("resume", () => {
 
     h.resume(keyFor(h, "global"));
 
-    expect(h.decide(id, "approve")).toEqual({ ok: false, reason: "not_pending" });
+    expect(h.decide(id, "approve")).toEqual({
+      ok: false,
+      code: "not_pending",
+      message: "the request is no longer pending",
+    });
     expect(await h.call({ args: SEND })).toEqual({ status: "expired", approvalId: id });
   });
 });
