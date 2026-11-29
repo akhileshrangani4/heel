@@ -1,4 +1,5 @@
 import type { HideCandidate } from "../../core/hide.ts";
+import type { Failure } from "../../util/result.ts";
 
 /**
  * `x-heel-hide` on an OpenAPI operation: where the email-shaped items are in the operation's
@@ -23,17 +24,15 @@ export interface HideMapping {
   body?: string;
 }
 
-export class HideMappingError extends Error {
-  override readonly name = "HideMappingError";
-}
-
 type Step = { key: string } | { index: number } | { all: true };
 
 const FIELDS = ["from", "to", "subject", "labels", "body"] as const;
 
-/** Parses a path into steps; throws on anything outside the subset. */
-export function parsePath(path: string): Step[] {
-  if (!path.startsWith("$")) throw new HideMappingError(`"${path}" must start with $`);
+/** Parses a path into steps; anything outside the subset is a failure. */
+export function parsePath(path: string): { ok: true; steps: Step[] } | Failure<"invalid_path"> {
+  if (!path.startsWith("$")) {
+    return { ok: false, code: "invalid_path", message: `"${path}" must start with $` };
+  }
   const steps: Step[] = [];
   let rest = path.slice(1);
   while (rest !== "") {
@@ -45,44 +44,87 @@ export function parsePath(path: string): Step[] {
     else if (quoted !== null) steps.push({ key: quoted[1] as string });
     else if (all !== null) steps.push({ all: true });
     else if (index !== null) steps.push({ index: Number(index[1]) });
-    else throw new HideMappingError(`"${path}" isn't a path heel reads`);
+    else return { ok: false, code: "invalid_path", message: `"${path}" isn't a path heel reads` };
     rest = rest.slice((dot ?? quoted ?? all ?? index)?.[0].length ?? rest.length);
   }
-  return steps;
+  return { ok: true, steps };
+}
+
+/**
+ * A path `parseHideMapping` already checked, as steps. Every stored mapping
+ * was checked when its file was read, so one that doesn't parse is a bug.
+ */
+function checkedSteps(path: string): Step[] {
+  const parsed = parsePath(path);
+  if (!parsed.ok) throw new Error(parsed.message);
+  return parsed.steps;
 }
 
 /** Checks an `x-heel-hide` value from the file and returns it typed. */
-export function parseHideMapping(raw: unknown, where: string): HideMapping {
+export function parseHideMapping(
+  raw: unknown,
+  where: string,
+): { ok: true; mapping: HideMapping } | Failure<"invalid_hide_mapping"> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    throw new HideMappingError(`${where}: x-heel-hide must be a mapping`);
+    return {
+      ok: false,
+      code: "invalid_hide_mapping",
+      message: `${where}: x-heel-hide must be a mapping`,
+    };
   }
   const value = raw as Record<string, unknown>;
   for (const key of Object.keys(value)) {
     if (key !== "items" && !(FIELDS as readonly string[]).includes(key)) {
-      throw new HideMappingError(`${where}: x-heel-hide has no field "${key}"`);
+      return {
+        ok: false,
+        code: "invalid_hide_mapping",
+        message: `${where}: x-heel-hide has no field "${key}"`,
+      };
     }
   }
   const mapping: Record<string, string> = {};
   for (const key of ["items", ...FIELDS]) {
     const path = value[key];
     if (path === undefined) continue;
-    if (typeof path !== "string")
-      throw new HideMappingError(`${where}: x-heel-hide.${key} must be a path`);
-    try {
-      parsePath(path);
-    } catch (error) {
-      throw new HideMappingError(`${where}: x-heel-hide.${key}: ${(error as Error).message}`);
+    if (typeof path !== "string") {
+      return {
+        ok: false,
+        code: "invalid_hide_mapping",
+        message: `${where}: x-heel-hide.${key} must be a path`,
+      };
+    }
+    const parsed = parsePath(path);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        code: "invalid_hide_mapping",
+        message: `${where}: x-heel-hide.${key}: ${parsed.message}`,
+      };
     }
     mapping[key] = path;
   }
   const items = mapping["items"];
-  if (items === undefined) throw new HideMappingError(`${where}: x-heel-hide needs items`);
-  const steps = parsePath(items);
+  if (items === undefined) {
+    return {
+      ok: false,
+      code: "invalid_hide_mapping",
+      message: `${where}: x-heel-hide needs items`,
+    };
+  }
+  const steps = checkedSteps(items);
   if (steps.length > 0 && !("all" in (steps[steps.length - 1] as Step))) {
-    throw new HideMappingError(`${where}: x-heel-hide.items must be $ or end in [*]`);
+    return {
+      ok: false,
+      code: "invalid_hide_mapping",
+      message: `${where}: x-heel-hide.items must be $ or end in [*]`,
+    };
   }
   if (steps.slice(0, -1).some((s) => "all" in s)) {
-    throw new HideMappingError(`${where}: x-heel-hide.items may use [*] only at the end`);
+    return {
+      ok: false,
+      code: "invalid_hide_mapping",
+      message: `${where}: x-heel-hide.items may use [*] only at the end`,
+    };
   }
   if (
     mapping["from"] === undefined &&
@@ -91,9 +133,13 @@ export function parseHideMapping(raw: unknown, where: string): HideMapping {
     mapping["labels"] === undefined &&
     mapping["body"] === undefined
   ) {
-    throw new HideMappingError(`${where}: x-heel-hide maps no field`);
+    return {
+      ok: false,
+      code: "invalid_hide_mapping",
+      message: `${where}: x-heel-hide maps no field`,
+    };
   }
-  return mapping as unknown as HideMapping;
+  return { ok: true, mapping: mapping as unknown as HideMapping };
 }
 
 /** Every value a path reaches; arrays reached by `[*]` are flattened. */
@@ -123,7 +169,7 @@ function select(root: unknown, steps: readonly Step[]): unknown[] {
  * look like one that matches no hide entry.
  */
 function strings(item: unknown, path: string): string[] | null {
-  const nodes = select(item, parsePath(path));
+  const nodes = select(item, checkedSteps(path));
   if (nodes.length === 0) return null;
   const out: string[] = [];
   for (const node of nodes) {
@@ -189,7 +235,7 @@ export function filterResponse(
   isHidden: (candidate: HideCandidate) => boolean,
   withBody: boolean,
 ): Filtered {
-  const steps = parsePath(mapping.items);
+  const steps = checkedSteps(mapping.items);
   if (steps.length === 0) {
     const candidate = candidateOf(response, mapping, withBody);
     if (candidate === null || isHidden(candidate)) return { kind: "hidden_item" };

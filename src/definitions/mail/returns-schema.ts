@@ -17,16 +17,12 @@ export function returnsSchema(returns: string): Schema | null {
   const start = returns.indexOf("{");
   // Only a returns that is an object from the start: "GitHub's answer as it came" has none.
   if (start < 0 || returns.slice(0, start).trim().endsWith("as it came")) return null;
-  const parser = new Parser(returns, start);
-  try {
-    const schema = parser.value();
-    if (schema["type"] === "object") return schema;
-    return null;
-  } catch {
-    return null;
-  }
+  const schema = new Parser(returns, start).value();
+  if (schema?.["type"] === "object") return schema;
+  return null;
 }
 
+/** Reads the keys-only notation; each step is null where the text doesn't parse. */
 class Parser {
   #text: string;
   #at: number;
@@ -45,21 +41,23 @@ class Parser {
     return this.#text[this.#at] ?? "";
   }
 
-  #expect(char: string): void {
-    if (this.#peek() !== char) throw new Error(`expected ${char} at ${this.#at}`);
+  /** Steps past `char`; false when it isn't next. */
+  #expect(char: string): boolean {
+    if (this.#peek() !== char) return false;
     this.#at += 1;
+    return true;
   }
 
-  #key(): string {
-    this.#expect('"');
+  #key(): string | null {
+    if (!this.#expect('"')) return null;
     const end = this.#text.indexOf('"', this.#at);
-    if (end < 0) throw new Error("unterminated key");
+    if (end < 0) return null;
     const key = this.#text.slice(this.#at, end);
     this.#at = end + 1;
     return key;
   }
 
-  value(): Schema {
+  value(): Schema | null {
     const next = this.#peek();
     if (next === "{") return this.#object();
     if (next === "[") return this.#array();
@@ -67,17 +65,20 @@ class Parser {
       this.#at += 3;
       return { type: "string" };
     }
-    throw new Error(`unexpected ${next} at ${this.#at}`);
+    return null;
   }
 
-  #object(): Schema {
+  #object(): Schema | null {
     this.#expect("{");
     const properties: Record<string, Schema> = {};
     while (this.#peek() !== "}") {
       const key = this.#key();
+      if (key === null) return null;
       if (this.#peek() === ":") {
         this.#at += 1;
-        properties[key] = this.value();
+        const value = this.value();
+        if (value === null) return null;
+        properties[key] = value;
       } else {
         properties[key] = {};
       }
@@ -87,16 +88,17 @@ class Parser {
     return { type: "object", properties };
   }
 
-  #array(): Schema {
+  #array(): Schema | null {
     this.#expect("[");
     const items = this.value();
+    if (items === null) return null;
     // `, ...` after the first item says "more of the same".
     if (this.#peek() === ",") {
       this.#at += 1;
       this.#skip();
       if (this.#text.startsWith("...", this.#at)) this.#at += 3;
     }
-    this.#expect("]");
+    if (!this.#expect("]")) return null;
     return { type: "array", items };
   }
 }

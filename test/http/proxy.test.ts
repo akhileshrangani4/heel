@@ -14,7 +14,9 @@ import { ALLOW_TICKETS, OPENAPI, setUp, TOKEN } from "./proxy-setup.ts";
 
 describe("OpenAPI", () => {
   it("reads operations and matches literal paths over templates", () => {
-    const ops = parseOpenApi(OPENAPI);
+    const parsed = parseOpenApi(OPENAPI);
+    if (!parsed.ok) throw new Error(parsed.message);
+    const ops = parsed.operations;
     expect(matchOperation(ops, "GET", "/tickets/mine")?.operationId).toBe("myTickets");
     expect(matchOperation(ops, "DELETE", "/tickets/42")?.template).toBe("/tickets/{id}");
     expect(matchOperation(ops, "GET", "/nope")).toBeNull();

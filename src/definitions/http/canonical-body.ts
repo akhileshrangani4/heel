@@ -1,3 +1,4 @@
+import { parseJson, strictUtf8 } from "../decode.ts";
 import type { HttpArgs } from "./definition.ts";
 
 function appended(prior: string | string[] | undefined, value: string): string | string[] {
@@ -26,19 +27,12 @@ export function canonicalBody(args: HttpArgs): { parsed?: unknown; body?: string
     .replace(/"/g, "");
   if (charset !== undefined && charset !== "utf-8" && charset !== "utf8") return null;
   const bytes = Buffer.from(args.body, "base64");
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-  } catch {
-    return null;
-  }
+  const text = strictUtf8(bytes, { keepBom: true });
+  if (text === null) return null;
   if (json) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return null;
-    }
+    const read = parseJson(text);
+    if (!read.ok) return null;
+    const { parsed } = read;
     return { parsed, body: Buffer.from(JSON.stringify(parsed)).toString("base64") };
   }
   const pairs = [...new URLSearchParams(text)];

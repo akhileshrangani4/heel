@@ -12,6 +12,7 @@
  * findNext) and pflag's `FlagSet.Parse` (in `pflag.ts`); each quirk is theirs.
  */
 import type { CliFlagValue } from "../../core/call.ts";
+import type { Failure } from "../../util/result.ts";
 import {
   type FlagSet,
   type IndexedCommand,
@@ -19,7 +20,7 @@ import {
   indexTable,
   lookup,
 } from "./cobra-index.ts";
-import { failure, normalize, parseFlags } from "./pflag.ts";
+import { normalize, parseFlags } from "./pflag.ts";
 
 /** A bool takes no value; `optional` takes one only as `--flag=value`; `value` needs one. */
 export type FlagKind = "bool" | "value" | "optional";
@@ -82,7 +83,7 @@ export type ParseFailureReason =
 
 export type ParseResult =
   | { readonly ok: true; readonly args: ParsedArgs }
-  | { readonly ok: false; readonly reason: ParseFailureReason; readonly detail: string };
+  | Failure<ParseFailureReason>;
 
 /** Parses `args` (everything after the program name) against `table`. */
 export function parseCobraArgs(table: CommandTable, args: readonly string[]): ParseResult {
@@ -90,7 +91,11 @@ export function parseCobraArgs(table: CommandTable, args: readonly string[]): Pa
   const root = lookup(index, "");
   const { command, rest } = findCommand(index, root, args);
   if (command.def.rawArgs === true) {
-    return failure("raw_args", `${commandName(table, command)} takes its arguments unparsed`);
+    return {
+      ok: false,
+      code: "raw_args",
+      message: `${commandName(table, command)} takes its arguments unparsed`,
+    };
   }
   const parsed = parseFlags(table, command, rest);
   if (!parsed.ok) return parsed;
@@ -98,10 +103,11 @@ export function parseCobraArgs(table: CommandTable, args: readonly string[]): Pa
   if (command.children.size > 0 && parsed.args.positionals.length > 0) {
     // A leftover word under a command with subcommands names a command the
     // table doesn't have: an alias, extension, plugin or hidden command.
-    return failure(
-      "unknown_command",
-      `unknown command "${parsed.args.positionals[0]}" for "${commandName(table, command)}"`,
-    );
+    return {
+      ok: false,
+      code: "unknown_command",
+      message: `unknown command "${parsed.args.positionals[0]}" for "${commandName(table, command)}"`,
+    };
   }
   return parsed;
 }

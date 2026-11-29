@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lookupDeny } from "./api.ts";
 import {
   encode,
   FilePath,
@@ -151,14 +152,17 @@ export const WRITE_TOOLS: Record<string, GitHubTool> = {
     }),
     readOnly: false,
     prepare: async (box, args, _hiding, signal) => {
-      const head = await box.api.pullHead(args.repo, args.number, signal);
+      const read = await box.api.pullHead(args.repo, args.number, signal);
+      if (!read.ok) return { deny: lookupDeny(read) };
+      const head = read.pull;
       if (args.expected_sha !== undefined && args.expected_sha !== head.sha) {
         return { deny: "unsupported" };
       }
       if (head.state !== "open" || head.merged) return { deny: "unsupported" };
       // Merging lands its files on the base branch: a workflow among them is persistence (I-70).
       const files = await box.api.pullFiles(args.repo, args.number, signal);
-      const automation = files.some(isWorkflowPath);
+      if (!files.ok) return { deny: lookupDeny(files) };
+      const automation = files.files.some(isWorkflowPath);
       return {
         args: { ...args, sha: head.sha, base: head.base },
         repo: args.repo,
