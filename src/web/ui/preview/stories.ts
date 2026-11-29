@@ -52,17 +52,23 @@ export function renderStory(story: Story, theme: Theme, bannerMode?: BannerMode)
   return page({
     title: story.title,
     viewer: story.viewer,
-    ...(story.current ? { current: story.current } : {}),
-    ...(story.focus ? { focus: true } : {}),
-    ...(story.safeArea ? { safeArea: story.safeArea } : {}),
-    ...(story.waiting === undefined ? {} : { waiting: story.waiting }),
-    ...(story.liveState ? { liveState: story.liveState } : {}),
-    ...(story.bannerForced ? { bannerForced: true } : {}),
-    ...(bannerMode ? { bannerMode } : {}),
+    ...(story.current !== undefined && { current: story.current }),
+    ...(story.focus === true && { focus: true }),
+    ...(story.safeArea !== undefined && { safeArea: story.safeArea }),
+    ...(story.waiting !== undefined && { waiting: story.waiting }),
+    ...(story.liveState !== undefined && { liveState: story.liveState }),
+    ...(story.bannerForced === true && { bannerForced: true }),
+    ...(bannerMode !== undefined && { bannerMode }),
     liveStream: false,
     pause: story.pause ?? null,
     theme,
     body: story.body(),
-    script: story.script ? `${PREVIEW_CEREMONY_SCRIPT}\n${story.script}` : PREVIEW_CEREMONY_SCRIPT,
+    script: storyScript(story),
   });
+}
+
+/** The ceremony stand-ins, then the story's own script if it has one. */
+function storyScript(story: Story): string {
+  if (!story.script) return PREVIEW_CEREMONY_SCRIPT;
+  return `${PREVIEW_CEREMONY_SCRIPT}\n${story.script}`;
 }

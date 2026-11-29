@@ -36,6 +36,11 @@ import {
 const PAUSE_FORM = form("/pause");
 const REVOKE_FORM = form("/standing/revoke");
 
+function pendingCount(load: Parameters<typeof pendingList>[0]["load"]): number {
+  if (!load.ok) return 0;
+  return load.rows.filter((r) => r.status === "pending").length;
+}
+
 const pending = (
   state: RequiredState,
   label: string,
@@ -49,7 +54,7 @@ const pending = (
   viewer: ALICE,
   current: "approvals",
   pause,
-  waiting: load.ok ? load.rows.filter((r) => r.status === "pending").length : 0,
+  waiting: pendingCount(load),
   body: () => pendingList({ now: NOW, load }),
 });
 
@@ -93,6 +98,12 @@ const standingStory = (
   body: () => standingApprovalList({ now: NOW, load, revokeForm: REVOKE_FORM }),
 });
 
+/** Set on purpose for the `paused` story: a sign-in page must not show it. */
+function pauseIn(state: string): PauseNotice | null {
+  if (state === "paused") return AGENT_PAUSE;
+  return null;
+}
+
 const oidc = (
   state: RequiredState,
   label: string,
@@ -103,8 +114,7 @@ const oidc = (
   label,
   title: "Sign in",
   viewer: null,
-  // Set on purpose for the `paused` story: the page must not show it.
-  pause: state === "paused" ? AGENT_PAUSE : null,
+  pause: pauseIn(state),
   body: () => oidcSignIn({ providerName: "Acme SSO", startHref: "/auth/oidc/start", notice }),
 });
 
@@ -119,7 +129,7 @@ const passkey = (
   label,
   title: "Sign in",
   viewer: null,
-  pause: state === "paused" ? AGENT_PAUSE : null,
+  pause: pauseIn(state),
   body: () =>
     passkeySignIn({
       onSignIn: PREVIEW_CEREMONY.signIn,

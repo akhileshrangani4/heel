@@ -1,3 +1,4 @@
+import { plural } from "./format.ts";
 import { type Html, html } from "./html.ts";
 import { type FormTarget, notice, postForm } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
@@ -26,32 +27,29 @@ export function pushControl(props: {
     </div>
     <p id="heel-push-status" class="muted settings-row-status" role="status" aria-live="polite"></p>
     ${
-      devices === undefined
-        ? ""
-        : html`${
-            devices.turnedOff === null
-              ? ""
-              : notice(
-                  "ok",
-                  html`<p>Notifications are off on ${devices.turnedOff === 1 ? "1 device" : `${devices.turnedOff} devices`}.</p>`,
-                )
-          }
+      devices !== undefined &&
+      html`${
+        devices.turnedOff !== null &&
+        notice("ok", html`<p>Notifications are off on ${plural(devices.turnedOff, "device")}.</p>`)
+      }
           <div class="settings-row-foot">
-            <span class="muted">${
-              devices.count === 0
-                ? "No device gets notifications yet."
-                : `${devices.count === 1 ? "1 device gets" : `${devices.count} devices get`} notifications.`
-            }</span>
+            <span class="muted">${deviceCount(devices.count)}</span>
             ${
-              devices.count === 0
-                ? ""
-                : postForm(
-                    devices.turnOff,
-                    {},
-                    html`<button type="submit" class="${btn("link", "sm", "px-0 text-muted-foreground")}">Turn off on all devices</button>`,
-                  )
+              devices.count !== 0 &&
+              postForm(
+                devices.turnOff,
+                {},
+                html`<button type="submit" class="${btn("link", "sm", "px-0 text-muted-foreground")}">Turn off on all devices</button>`,
+              )
             }
           </div>`
     }
   </section>`;
+}
+
+/** How many devices get approval notifications, as a sentence. */
+export function deviceCount(count: number): string {
+  if (count === 0) return "No device gets notifications yet.";
+  if (count === 1) return "1 device gets notifications.";
+  return `${count} devices get notifications.`;
 }

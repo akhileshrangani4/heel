@@ -30,14 +30,16 @@ export type ModesOutcome =
 
 /** What a person sees for a stored mode: Enforce, or Watch for both `shadow` and `record`. */
 export function modeLabel(mode: Mode): "Enforce" | "Watch" {
-  return mode === "enforce" ? "Enforce" : "Watch";
+  if (mode === "enforce") return "Enforce";
+  return "Watch";
 }
 
 /** The one note a mode needs: Watch lets calls through that the rules would stop. */
 const WATCH_NOTE = "Calls your rules would deny or send for approval run anyway.";
 
-function tone(mode: Mode) {
-  return mode === "enforce" ? "ok" : "warn";
+function tone(mode: Mode): "ok" | "warn" {
+  if (mode === "enforce") return "ok";
+  return "warn";
 }
 
 /**
@@ -56,27 +58,39 @@ function segmented(row: ModeRow, tighten: FormTarget, orgEffective: Mode): Html 
         ${pressed("Enforce")}<span class="seg-item" aria-disabled="true">Watch</span>
       </span>${
         // The badge already says so when the row has no mode of its own.
-        row.mode === null ? "" : html`<span class="muted seg-note">Follows the org default</span>`
+        row.mode !== null && html`<span class="muted seg-note">Follows the org default</span>`
       }`;
   }
-  const other =
-    current === "Enforce"
-      ? ceremonyButton({
-          callback: { handler: "mode" },
-          intent: "mode",
-          label: "Watch",
-          tone: "secondary",
-          binding: { owner: row.ownerId, mode: "shadow" },
-          asSegment: { ariaLabel: `Switch ${row.label} to Watch` },
-        })
-      : postForm(
-          tighten,
-          { owner: row.ownerId },
-          html`<button type="submit" class="seg-item"><span class="visually-hidden">Switch ${row.label} to </span>Enforce</button>`,
-        );
-  return html`<span class="seg" aria-label="${row.label}'s mode">${
-    current === "Enforce" ? html`${pressed("Enforce")}${other}` : html`${other}${pressed("Watch")}`
-  }</span>`;
+  if (current === "Enforce") {
+    const watch = ceremonyButton({
+      callback: { handler: "mode" },
+      intent: "mode",
+      label: "Watch",
+      tone: "secondary",
+      binding: { owner: row.ownerId, mode: "shadow" },
+      asSegment: { ariaLabel: `Switch ${row.label} to Watch` },
+    });
+    return html`<span class="seg" aria-label="${row.label}'s mode">${pressed("Enforce")}${watch}</span>`;
+  }
+  const enforce = postForm(
+    tighten,
+    { owner: row.ownerId },
+    html`<button type="submit" class="seg-item"><span class="visually-hidden">Switch ${row.label} to </span>Enforce</button>`,
+  );
+  return html`<span class="seg" aria-label="${row.label}'s mode">${enforce}${pressed("Watch")}</span>`;
+}
+
+/** Why a row's mode is what it is, when the badge alone doesn't say. */
+function modeNote(row: ModeRow, shown: "Enforce" | "Watch", watchFallback: boolean): string {
+  if (row.mode === null) {
+    if (row.ownerId !== "") return " (follows the org default)";
+    if (watchFallback) return " (from --watch)";
+    return " (default)";
+  }
+  if (modeLabel(row.mode) !== shown) {
+    return ` (own setting ${modeLabel(row.mode)}; the org default is stricter)`;
+  }
+  return "";
 }
 
 function switchedNotice(
@@ -108,17 +122,16 @@ export function modesPage(props: {
   const orgEffective = org?.effective ?? "enforce";
   return html`<h1>Modes</h1>
     ${
-      props.watchFallback
-        ? notice(
-            "info",
-            html`<p>
+      props.watchFallback &&
+      notice(
+        "info",
+        html`<p>
               heel was started with <code>--watch</code>, so anyone without a mode of their own is in
               Watch mode.
             </p>`,
-          )
-        : ""
+      )
     }
-    ${props.outcome.kind === "switched" ? switchedNotice(props.outcome, props.rows) : ""}
+    ${props.outcome.kind === "switched" && switchedNotice(props.outcome, props.rows)}
     ${scrollRegion(
       "Modes",
       html`<table class="data modes-table">
@@ -133,20 +146,11 @@ export function modesPage(props: {
       <tbody>
         ${props.rows.map((row) => {
           const shown = modeLabel(row.effective);
-          const note =
-            row.mode === null
-              ? row.ownerId === ""
-                ? props.watchFallback
-                  ? " (from --watch)"
-                  : " (default)"
-                : " (follows the org default)"
-              : modeLabel(row.mode) !== shown
-                ? ` (own setting ${modeLabel(row.mode)}; the org default is stricter)`
-                : "";
+          const note = modeNote(row, shown, props.watchFallback);
           return html`<tr>
             <th scope="row">${row.label}</th>
             <td class="mode-switch">${segmented(row, props.tighten, orgEffective)}</td>
-            <td>${badge(`${shown}${note}`, tone(row.effective))}${shown === "Watch" ? html`<span class="muted mode-means">${WATCH_NOTE}</span>` : ""}</td>
+            <td>${badge(`${shown}${note}`, tone(row.effective))}${shown === "Watch" && html`<span class="muted mode-means">${WATCH_NOTE}</span>`}</td>
           </tr>`;
         })}
       </tbody>

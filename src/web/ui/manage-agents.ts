@@ -2,7 +2,7 @@ import { TOKEN_WARNING_DAYS } from "../../gateway/agents.ts";
 import type { AgentActivity } from "../../store/activity.ts";
 import { ceremonyButton } from "./ceremony.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
-import { formatRelative, formatUtc } from "./format.ts";
+import { formatRelative, formatUtc, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
 import { badge, type FormTarget, notice, postForm, scrollRegion, time } from "./layout.ts";
@@ -52,21 +52,23 @@ export function addAgentForm(): Html {
     </form>`;
 }
 
-/** One live agent's controls: a new token, workdirs, revoke. */
-export function agentControls(props: {
+interface AgentControlsProps {
   name: string;
   workRoots: readonly string[];
   csrfToken: string;
   /** The viewer's own agent: only then a new token or a new workdir (admins can only take away). */
   own: boolean;
-}): Html {
+}
+
+/** One live agent's controls: a new token, workdirs, revoke. */
+export function agentControls(props: AgentControlsProps): Html {
   const key = props.name.replace(/[^A-Za-z0-9_-]/g, "-");
   return html`<details class="row-manage">
     <summary class="${btn("ghost", "icon-sm")}" title="Manage ${props.name}"><span class="visually-hidden">Manage ${props.name}</span>${trusted(ELLIPSIS)}</summary>
     <div class="row-manage-panel">
     ${
-      props.own
-        ? html`<form id="rotate-${key}" onsubmit="return false">
+      props.own &&
+      html`<form id="rotate-${key}" onsubmit="return false">
       <label for="rotate-${key}-days">New token lasts</label>
       ${daysSelect(`rotate-${key}-days`)}
       ${ceremonyButton({
@@ -79,29 +81,12 @@ export function agentControls(props: {
       })}
       <p class="muted">The old token stops working at once.</p>
     </form>`
-        : ""
     }
     <h3>Folders its heel run may work in</h3>
+    ${workdirList(props)}
     ${
-      props.workRoots.length === 0
-        ? html`<p class="muted">None yet.</p>`
-        : html`<ul class="workdirs">
-            ${props.workRoots.map(
-              (root) =>
-                html`<li><code>${root}</code> ${postForm(
-                  {
-                    action: `/agents/${encodeURIComponent(props.name)}/workdirs/remove`,
-                    csrfToken: props.csrfToken,
-                  },
-                  { path: root },
-                  html`<button type="submit" class="${btn("outline")}">Remove</button>`,
-                )}</li>`,
-            )}
-          </ul>`
-    }
-    ${
-      props.own
-        ? html`<form id="workdir-${key}" onsubmit="return false">
+      props.own &&
+      html`<form id="workdir-${key}" onsubmit="return false">
       <label for="workdir-${key}-path">Add a folder (an absolute path on heel's machine)</label>
       <input id="workdir-${key}-path" name="path" placeholder="/home/you/project" autocomplete="off" />
       ${ceremonyButton({
@@ -113,7 +98,6 @@ export function agentControls(props: {
         optionsFrom: `workdir-${key}`,
       })}
     </form>`
-        : ""
     }
     ${postForm(
       { action: `/agents/${encodeURIComponent(props.name)}/revoke`, csrfToken: props.csrfToken },
@@ -122,6 +106,23 @@ export function agentControls(props: {
     )}
     </div>
   </details>`;
+}
+
+function workdirList(props: AgentControlsProps): Html {
+  if (props.workRoots.length === 0) return html`<p class="muted">None yet.</p>`;
+  return html`<ul class="workdirs">
+            ${props.workRoots.map(
+              (root) =>
+                html`<li><code>${root}</code> ${postForm(
+                  {
+                    action: `/agents/${encodeURIComponent(props.name)}/workdirs/remove`,
+                    csrfToken: props.csrfToken,
+                  },
+                  { path: root },
+                  html`<button type="submit" class="${btn("outline")}">Remove</button>`,
+                )}</li>`,
+            )}
+          </ul>`;
 }
 
 /** A new token, shown once; or why it can't be shown. */
@@ -136,10 +137,6 @@ export function newTokenPage(
           another from <a href="/agents">Agents</a>.</p>`,
       )}`;
   }
-  const command =
-    view.mcpUrl === null
-      ? null
-      : `claude mcp add --scope user --transport http heel ${view.mcpUrl} --header "Authorization: Bearer ${view.token}"`;
   return html`<h1>${view.name}'s token</h1>
     ${notice(
       "warn",
@@ -148,21 +145,32 @@ export function newTokenPage(
     )}
     <p><label for="new-token">Token</label></p>
     <input id="new-token" class="mono" readonly value="${view.token}" onclick="this.select()" />
-    <p class="muted">${view.expiresAt === null ? "It never expires." : html`It expires ${time(new Date(view.expiresAt))}.`}</p>
+    <p class="muted">${tokenExpiry(view.expiresAt)}</p>
     ${
-      view.mcpUrl === null
-        ? ""
-        : html`<h2>Add it to the agent</h2>
+      view.mcpUrl !== null &&
+      html`<h2>Add it to the agent</h2>
           <p>MCP address: <code>${view.mcpUrl}</code>, with the token as a bearer token.</p>
           <p>For Claude Code:</p>
-          <input class="mono" readonly value="${command ?? ""}" onclick="this.select()" />`
+          <input class="mono" readonly value="${claudeCommand(view.mcpUrl, view.token)}" onclick="this.select()" />`
     }
     <p><a class="${btn()}" href="/agents">Done</a></p>`;
 }
 
-/** A token's expiry for the Agents page: a date (warned within 14 days), never, or none. */
-function tokenCell(expiry: Date | "never" | null | undefined, now: Date): Html {
-  if (expiry === null || expiry === undefined) return html`<span class="muted">none</span>`;
+function tokenExpiry(expiresAt: string | null): Html | string {
+  if (expiresAt === null) return "It never expires.";
+  return html`It expires ${time(new Date(expiresAt))}.`;
+}
+
+/** The command that adds heel to Claude Code with this token. */
+function claudeCommand(mcpUrl: string, token: string): string {
+  return `claude mcp add --scope user --transport http heel ${mcpUrl} --header "Authorization: Bearer ${token}"`;
+}
+
+/** A token's expiry for the Agents page: a date (warned within 14 days), never, or none (also once revoked). */
+function tokenCell(revoked: boolean, expiry: Date | "never" | null | undefined, now: Date): Html {
+  if (revoked || expiry === null || expiry === undefined) {
+    return html`<span class="muted">none</span>`;
+  }
   if (expiry === "never") return html`<span class="muted">never</span>`;
   const days = Math.ceil((expiry.getTime() - now.getTime()) / 86_400_000);
   if (days <= 0) return badge("expired", "error");
@@ -170,7 +178,7 @@ function tokenCell(expiry: Date | "never" | null | undefined, now: Date): Html {
   return time(expiry);
 }
 
-export function agentsPage(props: {
+export interface AgentsPageProps {
   agents: readonly AgentActivity[];
   sinceHours: number;
   /** Managing agents here: who may, their workdirs, and what just happened. */
@@ -196,7 +204,9 @@ export function agentsPage(props: {
   }[];
   /** True right after the viewer stopped one. */
   stopped?: boolean;
-}): Html {
+}
+
+export function agentsPage(props: AgentsPageProps): Html {
   const now = props.now ?? new Date();
   const expiring = props.agents.filter((a) => {
     const t = props.tokens?.get(a.agentId);
@@ -206,11 +216,53 @@ export function agentsPage(props: {
       t.getTime() - now.getTime() <= TOKEN_WARNING_DAYS * 86_400_000
     );
   });
-  const scripts = props.scripts ?? [];
-  const running =
-    scripts.length === 0
-      ? ""
-      : html`<section aria-labelledby="scripts-heading" class="agents-section">
+  const running = runningScripts(props.scripts ?? [], now);
+  return html`<div class="page-head">
+      <div>
+        <h1>Agents</h1>
+      </div>
+      ${props.manage !== undefined && dialogTrigger({ dialogId: "add-agent-dialog", label: html`<span aria-hidden="true">+</span> Add agent`, className: btn("default", "sm") })}
+    </div>
+    ${
+      props.manage !== undefined &&
+      dialog({
+        id: "add-agent-dialog",
+        title: "Add an agent",
+        body: addAgentForm(),
+      })
+    }
+    ${props.stopped === true && notice("info", html`<p>Stopped.</p>`)}
+    ${doneNotice(props.manage?.done)}
+    ${
+      expiring.length !== 0 &&
+      notice(
+        "warn",
+        html`<p>
+              ${tokensExpire(expiring.length)}
+              soon: ${expiring.map((a) => a.name).join(", ")}.
+            </p>`,
+      )
+    }
+    ${running}
+    ${agentList(props, now)}`;
+}
+
+function doneNotice(done: string | null | undefined): Html | "" {
+  if (done === null || done === undefined) return "";
+  return notice("ok", html`<p>${done}</p>`);
+}
+
+function tokensExpire(n: number): string {
+  if (n === 1) return "One agent's token expires";
+  return `${String(n)} agents' tokens expire`;
+}
+
+type RunningScript = NonNullable<AgentsPageProps["scripts"]>[number];
+
+/** Background scripts running or parked, each with the form that stops it. */
+function runningScripts(scripts: readonly RunningScript[], now: Date): Html | "" {
+  if (scripts.length === 0) return "";
+  return html`<section aria-labelledby="scripts-heading" class="agents-section">
           <h2 id="scripts-heading">Running scripts</h2>
           ${scrollRegion(
             "Running scripts",
@@ -223,8 +275,8 @@ export function agentsPage(props: {
                 ${scripts.map(
                   (s) => html`<tr>
                     <td><strong>${s.agentName}</strong>
-                      <span class="cell-sub"><a href="/activity?script=${encodeURIComponent(s.id)}">Its calls</a>${s.approvalId === null ? "" : html` · <a href="/approvals/${encodeURIComponent(s.approvalId)}">The approval it waits on</a>`}</span></td>
-                    <td>${badge(s.status === "parked" ? "waiting for approval" : "running", s.status === "parked" ? "warn" : "info")}</td>
+                      <span class="cell-sub"><a href="/activity?script=${encodeURIComponent(s.id)}">Its calls</a>${s.approvalId !== null && html` · <a href="/approvals/${encodeURIComponent(s.approvalId)}">The approval it waits on</a>`}</span></td>
+                    <td>${scriptBadge(s.status)}</td>
                     <td class="muted">${relative(s.startedAt, now)}</td>
                     <td>${String(s.calls)}</td>
                     <td class="cell-actions">${postForm(s.stop, {}, html`<button type="submit" class="${btn("outline", "sm")}">Stop</button>`)}</td>
@@ -234,45 +286,24 @@ export function agentsPage(props: {
             </table>`,
           )}
         </section>`;
-  return html`<div class="page-head">
-      <div>
-        <h1>Agents</h1>
-      </div>
-      ${props.manage === undefined ? "" : dialogTrigger({ dialogId: "add-agent-dialog", label: html`<span aria-hidden="true">+</span> Add agent`, className: btn("default", "sm") })}
-    </div>
-    ${
-      props.manage === undefined
-        ? ""
-        : dialog({
-            id: "add-agent-dialog",
-            title: "Add an agent",
-            body: addAgentForm(),
-          })
-    }
-    ${props.stopped === true ? notice("info", html`<p>Stopped.</p>`) : ""}
-    ${props.manage?.done === null || props.manage?.done === undefined ? "" : notice("ok", html`<p>${props.manage.done}</p>`)}
-    ${
-      expiring.length === 0
-        ? ""
-        : notice(
-            "warn",
-            html`<p>
-              ${expiring.length === 1 ? "One agent's token expires" : `${String(expiring.length)} agents' tokens expire`}
-              soon: ${expiring.map((a) => a.name).join(", ")}.
-            </p>`,
-          )
-    }
-    ${running}
-    ${
-      props.agents.length === 0
-        ? html`<div class="req-empty">
+}
+
+function scriptBadge(status: string): Html {
+  if (status === "parked") return badge("waiting for approval", "warn");
+  return badge("running", "info");
+}
+
+function agentList(props: AgentsPageProps, now: Date): Html {
+  if (props.agents.length === 0) {
+    return html`<div class="req-empty">
             <span class="req-empty-icon agents-empty-icon">${trusted(BOT_ICON)}</span>
             <p class="req-empty-title">No agents yet</p>
-            ${props.manage === undefined ? html`<p class="muted">From the command line: <code>heel agent add &lt;name&gt;</code></p>` : ""}
-          </div>`
-        : scrollRegion(
-            "Agents",
-            html`<table class="data rows-table agents-table">
+            ${props.manage === undefined && html`<p class="muted">From the command line: <code>heel agent add &lt;name&gt;</code></p>`}
+          </div>`;
+  }
+  return scrollRegion(
+    "Agents",
+    html`<table class="data rows-table agents-table">
               <caption class="visually-hidden">Agents</caption>
               <thead>
                 <tr>
@@ -288,8 +319,7 @@ export function agentsPage(props: {
                 ${props.agents.map((a) => agentRow(a, props.tokens?.get(a.agentId), now, props.manage))}
               </tbody>
             </table>`,
-          )
-    }`;
+  );
 }
 
 /** lucide's bot. */
@@ -300,9 +330,19 @@ function relative(at: Date, now: Date): Html {
   return html`<time datetime="${at.toISOString()}" title="${formatUtc(at)}">${formatRelative(at, now)}</time>`;
 }
 
+function lastCall(at: Date | null, now: Date): Html | string {
+  if (at === null) return "never";
+  return relative(at, now);
+}
+
+function agentState(revoked: boolean): Html {
+  if (revoked) return badge("revoked", "muted");
+  return badge("active", "ok");
+}
+
 /** What an agent did in the window, as one line of words. */
 function windowLine(a: AgentActivity): string {
-  const parts = [`${String(a.calls)} ${a.calls === 1 ? "call" : "calls"}`];
+  const parts = [plural(a.calls, "call")];
   if (a.denied > 0) parts.push(`${String(a.denied)} denied`);
   if (a.asked > 0) parts.push(`${String(a.asked)} asked`);
   if (a.wouldHaveStopped > 0) parts.push(`would stop ${String(a.wouldHaveStopped)}`);
@@ -322,23 +362,24 @@ function agentRow(
   },
 ): Html {
   const controls =
-    manage !== undefined && !a.revoked && (manage.admin || a.ownerId === manage.viewerId)
-      ? agentControls({
-          name: a.name,
-          workRoots: manage.workRoots.get(a.agentId) ?? [],
-          csrfToken: manage.csrfToken,
-          own: a.ownerId === manage.viewerId,
-        })
-      : "";
-  return html`<tr data-agent="${a.name}"${a.revoked ? html` data-revoked` : ""}>
+    manage !== undefined &&
+    !a.revoked &&
+    (manage.admin || a.ownerId === manage.viewerId) &&
+    agentControls({
+      name: a.name,
+      workRoots: manage.workRoots.get(a.agentId) ?? [],
+      csrfToken: manage.csrfToken,
+      own: a.ownerId === manage.viewerId,
+    });
+  return html`<tr data-agent="${a.name}"${a.revoked && html` data-revoked`}>
     <td>
       <a class="agent-name" href="/activity?agent=${a.agentId}">${a.name}</a>
-      <span class="cell-sub">${a.owner}${a.accounts.length === 0 ? "" : html` · <span class="mono">${a.accounts.join(", ")}</span>`}</span>
+      <span class="cell-sub">${a.owner}${a.accounts.length !== 0 && html` · <span class="mono">${a.accounts.join(", ")}</span>`}</span>
     </td>
-    <td class="muted">${a.lastCallAt === null ? "never" : relative(a.lastCallAt, now)}</td>
+    <td class="muted">${lastCall(a.lastCallAt, now)}</td>
     <td class="muted">${windowLine(a)}</td>
-    <td>${a.revoked ? html`<span class="muted">none</span>` : tokenCell(token, now)}</td>
-    <td>${a.revoked ? badge("revoked", "muted") : badge("active", "ok")}</td>
+    <td>${tokenCell(a.revoked, token, now)}</td>
+    <td>${agentState(a.revoked)}</td>
     <td class="cell-actions">${controls}</td>
   </tr>`;
 }

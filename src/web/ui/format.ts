@@ -39,15 +39,18 @@ export function formatSpan(ms: number): string {
   const days = Math.floor(total / DAY);
   const hours = Math.floor((total % DAY) / HOUR);
   const minutes = Math.floor((total % HOUR) / MINUTE);
-  if (days > 0) return hours > 0 ? `${plural(days, "day")} ${hours} h` : plural(days, "day");
-  if (hours > 0) return minutes > 0 ? `${hours} h ${minutes} min` : `${hours} h`;
+  if (days > 0 && hours > 0) return `${plural(days, "day")} ${hours} h`;
+  if (days > 0) return plural(days, "day");
+  if (hours > 0 && minutes > 0) return `${hours} h ${minutes} min`;
+  if (hours > 0) return `${hours} h`;
   return `${minutes} min`;
 }
 
 /** `in 3 h`, or `4 min ago` once `at` has passed. */
 export function formatRelative(at: Date, now: Date): string {
   const delta = at.getTime() - now.getTime();
-  return delta >= 0 ? `in ${formatSpan(delta)}` : `${formatSpan(-delta)} ago`;
+  if (delta >= 0) return `in ${formatSpan(delta)}`;
+  return `${formatSpan(-delta)} ago`;
 }
 
 /**
@@ -68,11 +71,13 @@ export function formatShort(ms: number): string {
  * value goes in a `title` and on the page that shows the details.
  */
 export function middle(value: string, head = 12, tail = 8): string {
-  return value.length <= head + tail + 1 ? value : `${value.slice(0, head)}…${value.slice(-tail)}`;
+  if (value.length <= head + tail + 1) return value;
+  return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }
 
 export function plural(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+  if (n === 1) return `${n} ${noun}`;
+  return `${n} ${noun}s`;
 }
 
 /** Attachment sizes as the approval page lists them. */
@@ -85,13 +90,15 @@ export function formatBytes(bytes: number): string {
     value /= 1024;
     unit += 1;
   }
-  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+  if (value < 10) return `${value.toFixed(1)} ${units[unit]}`;
+  return `${value.toFixed(0)} ${units[unit]}`;
 }
 
 /** `client-sends-ask (rules/alice.yaml:14)`; an unnamed rule shows its position only. */
 export function formatRule(rule: RuleRef): string {
   const where = `${rule.file}:${rule.line}`;
-  return rule.name === null ? where : `${rule.name} (${where})`;
+  if (rule.name === null) return where;
+  return `${rule.name} (${where})`;
 }
 
 /** What a pause covers, in words: `everything`, `agent inbox-bot`, … */
@@ -116,8 +123,12 @@ export function formatArguments(args: unknown): string {
 
 function sortKeys(_key: string, value: unknown): unknown {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
-  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  );
+  const entries = Object.entries(value as Record<string, unknown>).sort(byKey);
   return Object.fromEntries(entries);
+}
+
+function byKey([a]: [string, unknown], [b]: [string, unknown]): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
 }

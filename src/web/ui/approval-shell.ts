@@ -51,14 +51,13 @@ export function approvalShell(props: ShellProps): Html {
   return html`<article
     class="ap"
     data-kind="${props.kind}"
-    data-dock="${props.dock}"${props.foldKind === undefined ? "" : html` data-heel-fold-kind="${props.foldKind}"`}
+    data-dock="${props.dock}"${props.foldKind !== undefined && html` data-heel-fold-kind="${props.foldKind}"`}
   >
     <nav class="ap-crumbs" aria-label="Breadcrumb">
       <a href="/approvals">${trusted(BACK)}Approvals</a>
       ${
-        props.crumb === ""
-          ? ""
-          : html`<span class="muted" aria-hidden="true">/</span>
+        props.crumb !== "" &&
+        html`<span class="muted" aria-hidden="true">/</span>
             <span aria-current="page">${props.crumb}</span>`
       }
     </nav>
@@ -67,20 +66,22 @@ export function approvalShell(props: ShellProps): Html {
         ${props.lead ?? ""}
         <h1 class="ap-title">${props.title}</h1>
         ${props.quote ?? ""}
-        ${props.why ? html`<p class="ap-why">${props.why}</p>` : ""}
+        ${props.why !== undefined && props.why !== "" && html`<p class="ap-why">${props.why}</p>`}
       </header>
-      ${
-        // No empty panel when a decided page has nothing left to do.
-        !props.status && String(props.side).trim() === ""
-          ? ""
-          : html`<aside class="ap-side" aria-label="Decision">
-              ${props.status ? html`<p class="ap-status">${props.status}</p>` : ""}
-              ${props.side}
-            </aside>`
-      }
-      ${main === "" ? "" : html`<div class="ap-main">${main}</div>`}
+      ${sidePanel(props.status, props.side)}
+      ${main !== "" && html`<div class="ap-main">${main}</div>`}
     </div>
   </article>`;
+}
+
+function sidePanel(status: Html | "" | undefined, side: Html): Html | "" {
+  const hasStatus = status !== undefined && status !== "";
+  // No empty panel when a decided page has nothing left to do.
+  if (!hasStatus && String(side).trim() === "") return "";
+  return html`<aside class="ap-side" aria-label="Decision">
+              ${hasStatus && html`<p class="ap-status">${status}</p>`}
+              ${side}
+            </aside>`;
 }
 
 /**
@@ -144,13 +145,19 @@ export function actionBar(props: {
   // `data-heel-bar`: the passkey script writes this bar's progress and errors to its
   // own one-line status slot, which always holds its line, so the bar never grows.
   return html`<div class="ap-bar" data-heel-bar${flag("data-dock", props.dock ?? true)}>
-      ${props.yes === "" ? "" : html`<span class="ap-bar-yes">${props.yes}</span>`}
-      ${props.no === "" ? "" : html`<span class="ap-bar-no">${props.no}</span>`}
+      ${props.yes !== "" && html`<span class="ap-bar-yes">${props.yes}</span>`}
+      ${props.no !== "" && html`<span class="ap-bar-no">${props.no}</span>`}
       <p class="ap-bar-status" data-heel-bar-status role="status" aria-live="polite"></p>
     </div>
-    <p id="${props.helpId}" class="${props.showHelp === true ? "ap-bar-note muted" : "visually-hidden"}">
+    <p id="${props.helpId}" class="${helpClass(props.showHelp === true)}">
       ${props.help}
     </p>`;
+}
+
+/** The help line shows under the bar, or is only read out with the buttons. */
+function helpClass(shown: boolean): string {
+  if (shown) return "ap-bar-note muted";
+  return "visually-hidden";
 }
 
 /**
@@ -160,9 +167,8 @@ export function actionBar(props: {
 export function codeChip(value: string, id: string, copy = true): Html {
   return html`<span class="ap-code"
     ><code id="${id}">${value}</code>${
-      copy
-        ? html`<button type="button" class="${btn("ghost", "xs", "ap-copy")}" data-heel-copy="${id}" aria-label="Copy ${value}">Copy</button>`
-        : ""
+      copy &&
+      html`<button type="button" class="${btn("ghost", "xs", "ap-copy")}" data-heel-copy="${id}" aria-label="Copy ${value}">Copy</button>`
     }</span
   >`;
 }

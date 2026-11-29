@@ -122,6 +122,6 @@ export const pageStory = (
   label,
   title,
   viewer,
-  ...(current ? { current } : {}),
+  ...(current !== undefined && { current }),
   body,
 });

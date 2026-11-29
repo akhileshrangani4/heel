@@ -1,4 +1,5 @@
 import type { ActionDecision, ActionOutcome, Coverage } from "../../requests/coverage.ts";
+import { plural } from "./format.ts";
 import { type Html, html } from "./html.ts";
 import { badge, type Tone } from "./layout.ts";
 
@@ -21,8 +22,6 @@ const SHORT: Record<ActionOutcome, string> = {
 function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
-
-const runs = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 /** Pure: the block's one-line answer, computed from what the rules decide for each action. */
 export function coverageSummary(coverage: Coverage): string {
@@ -47,36 +46,38 @@ export function coverageSummary(coverage: Coverage): string {
   if (allow.length === all.length) return "Everything runs on its own.";
   if (ask.length === all.length) return "Everything asks you first.";
   if (deny.length === all.length) return "Nothing can run yet: no rule covers it.";
-  if (allow.length > 0) {
-    parts.push(
-      allow.length === reads.length && allow.every((a) => a.read)
-        ? "Reads run on their own."
-        : allow.length === 1
-          ? "1 action runs on its own."
-          : `${String(allow.length)} actions run on their own.`,
-    );
-  }
-  if (ask.length > 0) {
-    parts.push(
-      allow.length > 0 && allow.length + ask.length === all.length
-        ? "Everything else asks you."
-        : `${String(ask.length)} ask you.`,
-    );
-  }
+  if (allow.length > 0) parts.push(allowSentence(allow, reads));
+  if (ask.length > 0) parts.push(askSentence(allow, ask, all));
   if (depends.length > 0) {
     parts.push(`${String(depends.length)} depend on the call.`);
   }
-  if (deny.length > 0)
-    parts.push(`${String(deny.length)} never ${deny.length === 1 ? "runs" : "run"}.`);
+  if (deny.length === 1) parts.push("1 never runs.");
+  if (deny.length > 1) parts.push(`${String(deny.length)} never run.`);
   return parts.join(" ");
 }
 
+function allowSentence(allow: readonly ActionDecision[], reads: readonly ActionDecision[]): string {
+  if (allow.length === reads.length && allow.every((a) => a.read)) return "Reads run on their own.";
+  if (allow.length === 1) return "1 action runs on its own.";
+  return `${String(allow.length)} actions run on their own.`;
+}
+
+function askSentence(
+  allow: readonly ActionDecision[],
+  ask: readonly ActionDecision[],
+  all: readonly ActionDecision[],
+): string {
+  if (allow.length > 0 && allow.length + ask.length === all.length) {
+    return "Everything else asks you.";
+  }
+  return `${String(ask.length)} ask you.`;
+}
+
 function actionName(action: ActionDecision): Html {
-  return html`<li class="cov-action" title="${action.description}"${action.risk === null ? "" : html` data-risk`}>
+  return html`<li class="cov-action" title="${action.description}"${action.risk !== null && html` data-risk`}>
     <span>${sentence(action.label)}</span>${
-      action.risk === null
-        ? ""
-        : html` <span class="cov-risk" title="Look twice before approving">${sentence(action.risk)}</span>`
+      action.risk !== null &&
+      html` <span class="cov-risk" title="Look twice before approving">${sentence(action.risk)}</span>`
     }
   </li>`;
 }
@@ -114,7 +115,7 @@ export function listView(actions: readonly ActionDecision[]): Html {
       const o = OUTCOME[a.outcome];
       return html`<li class="cov-row" data-outcome="${a.outcome}">
         <span class="cov-row-name">${sentence(a.label)}${
-          a.risk === null ? "" : html` <span class="cov-risk">${sentence(a.risk)}</span>`
+          a.risk !== null && html` <span class="cov-risk">${sentence(a.risk)}</span>`
         }</span>
         ${badge(SHORT[a.outcome], o.tone)}
       </li>`;
@@ -137,9 +138,7 @@ export function decidingRules(coverage: Coverage): Html {
     ${[...deciding].map(
       ([rule, n]) =>
         html`<li><span class="mono">${rule}</span>${
-          a.kind === "opaque"
-            ? ""
-            : html` <span class="muted">${runs(n, "action", "actions")}</span>`
+          a.kind !== "opaque" && html` <span class="muted">${plural(n, "action")}</span>`
         }</li>`,
     )}
     ${coverage.rules

@@ -101,14 +101,10 @@ function googleStep(props: LoopbackSignInProps): Html {
   </li>`;
 }
 
-/**
- * Signing a Gmail or Calendar account in with heel's built-in Google client.
- * Google sends the browser back to a loopback address on heel's host. On that machine the sign-in finishes by itself; anywhere
- * else the address can't load, and the person copies it back here.
- */
-export function loopbackSignInPage(props: LoopbackSignInProps): Html {
-  const steps = props.remote
-    ? html`${googleStep(props)}
+/** Off heel's host the person copies Google's last address back; on it, the sign-in finishes by itself. */
+function steps(props: LoopbackSignInProps): Html {
+  if (props.remote) {
+    return html`${googleStep(props)}
         <li>
           <p>
             Google ends on a page that won't load. That's expected.
@@ -122,8 +118,9 @@ export function loopbackSignInPage(props: LoopbackSignInProps): Html {
         <li>
           <p>Come back to this tab and choose <strong>Paste and finish</strong>.</p>
           ${pasteForm(props)}
-        </li>`
-    : html`${googleStep(props)}
+        </li>`;
+  }
+  return html`${googleStep(props)}
         <li>
           <p>
             <strong>On the computer heel runs on,</strong> that's it: the account connects, and the
@@ -136,9 +133,17 @@ export function loopbackSignInPage(props: LoopbackSignInProps): Html {
           </p>
           ${pasteForm(props)}
         </li>`;
+}
+
+/**
+ * Signing a Gmail or Calendar account in with heel's built-in Google client.
+ * Google sends the browser back to a loopback address on heel's host. On that machine the sign-in finishes by itself; anywhere
+ * else the address can't load, and the person copies it back here.
+ */
+export function loopbackSignInPage(props: LoopbackSignInProps): Html {
   return html`<h1>Sign in ${props.alias} with Google</h1>
     <ol class="steps">
-      ${steps}
+      ${steps(props)}
     </ol>
     <p class="muted">This sign-in expires in 10 minutes. <a href="/connections">Back to Connections</a></p>
     <script>${trusted(PASTE_SCRIPT)}</script>`;

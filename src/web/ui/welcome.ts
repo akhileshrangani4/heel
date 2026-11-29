@@ -1,5 +1,5 @@
 import { type Html, html, trusted } from "./html.ts";
-import { pushControl } from "./push-control.ts";
+import { deviceCount, pushControl } from "./push-control.ts";
 import { btn } from "./shadcn/button.ts";
 
 /** lucide's circle-check. */
@@ -32,7 +32,7 @@ export function welcomePage(props: { vapidPublicKey: string; devices: number }):
     </section>
     ${pushControl({ vapidPublicKey: props.vapidPublicKey })}
     <p class="muted welcome-count">
-      ${props.devices === 0 ? "No device gets notifications yet." : props.devices === 1 ? "1 device gets notifications." : `${props.devices} devices get notifications.`}
+      ${deviceCount(props.devices)}
     </p>
     <p class="welcome-go"><a class="${btn()}" href="/">Go to Home</a></p>
   </div>`;

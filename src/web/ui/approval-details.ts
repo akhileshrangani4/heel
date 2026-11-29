@@ -1,4 +1,5 @@
 import type { HintTone } from "../../core/hints.ts";
+import type { ApprovalOrigin, ApprovalStatus } from "../../store/approvals.ts";
 import { row } from "./approval-content.ts";
 import { CHEV, type Folds, fold } from "./approval-fold.ts";
 import type { ApprovalRequestView } from "./approval-request.ts";
@@ -36,21 +37,25 @@ function hintsView(request: ApprovalRequestView): Html | "" {
   return html`<section class="ap-hints" aria-labelledby="${id}">
     <h3 id="${id}" class="ap-sub">Hints</h3>
     <p class="muted ap-note">Advice from ${request.hints.map((h) => h.adapter).join(", ")}. It can't approve or deny anything: you decide.</p>
-    ${request.hints.map(({ adapter, result }) =>
-      result.status === "pending"
-        ? html`<p class="muted">Hints from ${adapter} are on the way. Reload in a few seconds.</p>`
-        : result.status === "unavailable"
-          ? html`<p class="muted">Hints from ${adapter} are unavailable for this request.</p>`
-          : result.hints.length === 0
-            ? html`<p class="muted">${adapter} has nothing to point out.</p>`
-            : html`<ul class="hints">
+    ${request.hints.map(adapterHints)}
+  </section>`;
+}
+
+function adapterHints({ adapter, result }: ApprovalRequestView["hints"][number]): Html {
+  if (result.status === "pending") {
+    return html`<p class="muted">Hints from ${adapter} are on the way. Reload in a few seconds.</p>`;
+  }
+  if (result.status === "unavailable") {
+    return html`<p class="muted">Hints from ${adapter} are unavailable for this request.</p>`;
+  }
+  if (result.hints.length === 0)
+    return html`<p class="muted">${adapter} has nothing to point out.</p>`;
+  return html`<ul class="hints">
               ${result.hints.map(
                 (hint) =>
                   html`<li>${badge(HINT_LABEL[hint.tone], HINT_TONE[hint.tone])} ${hint.text}</li>`,
               )}
-            </ul>`,
-    )}
-  </section>`;
+            </ul>`;
 }
 
 /** What happens if the same call comes again, for Technical. */
@@ -59,9 +64,10 @@ function afterwards(request: ApprovalRequestView): string | null {
     case "pending":
       return null;
     case "approved":
-      return request.script === null
-        ? "It runs once, when the agent sends the same call again and your rules still ask about it. Unused, it lapses at the expiry time."
-        : "It runs once, when the task goes on from this step and your rules still ask about it. Unused, it lapses at the expiry time.";
+      if (request.script === null) {
+        return "It runs once, when the agent sends the same call again and your rules still ask about it. Unused, it lapses at the expiry time.";
+      }
+      return "It runs once, when the task goes on from this step and your rules still ask about it. Unused, it lapses at the expiry time.";
     case "denied":
       return "If the agent sends the same call again before the expiry time, heel denies it without asking you.";
     case "expired":
@@ -83,32 +89,53 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   http: "HTTP API",
 };
 
+/** Who decided and when, or that nobody did before it expired. */
+function decidedText(request: ApprovalRequestView, now: Date): string {
+  if (request.status === "executed" && request.executedAt !== null) {
+    return `Ran ${formatRelative(request.executedAt, now)}`;
+  }
+  if (request.decision !== null) {
+    return `By ${request.decision.by}, ${formatRelative(request.decision.at, now)}`;
+  }
+  return `Nobody, expired ${formatRelative(request.expiresAt, now)}`;
+}
+
+/**
+ * Waiting: what it does and when it expires. Decided: who and when, and what
+ * the same call gets next. Four rows either way.
+ */
+function plainRows(request: ApprovalRequestView, now: Date, account: Html, rule: Html): Html {
+  if (request.status === "pending") {
+    return html`${account}
+          ${row("What it does", cap(actionPhrase(request.action, request.tool)))} ${rule}
+          ${row("Expires", cap(formatRelative(request.expiresAt, now)))}`;
+  }
+  const after = afterwards(request);
+  return html`${row("Decided", decidedText(request, now))} ${row("If sent again", after ?? "")} ${account} ${rule}`;
+}
+
+const RULE_LAYER: Record<ApprovalOrigin, string> = { org: "org rules", owner: "owner's rules" };
+
+const EXPIRY_LABEL: Record<ApprovalStatus, string> = {
+  pending: "Expires",
+  approved: "Expires",
+  denied: "Denied until",
+  expired: "Expired",
+  executed: "Expires",
+};
+
 /**
  * Details: four plain rows, then Technical for everything an auditor needs
  * (ids, tool names, counts, absolute times, the rule's file). The agent's
  * name isn't repeated here.
  */
 export function detailsView(request: ApprovalRequestView, folds: Folds, now: Date): Html {
-  const after = afterwards(request);
   const account = row(
     "Account",
     `${request.account}, ${PROVIDERS[request.provider] ?? request.provider}`,
   );
   const rule = row("Rule", `${ruleWords(request.rule)} asked you`);
-  // Waiting: what it does and when it expires. Decided: who and when, and what
-  // the same call gets next. Four rows either way.
-  const decided =
-    request.status === "executed" && request.executedAt !== null
-      ? `Ran ${formatRelative(request.executedAt, now)}`
-      : request.decision !== null
-        ? `By ${request.decision.by}, ${formatRelative(request.decision.at, now)}`
-        : `Nobody, expired ${formatRelative(request.expiresAt, now)}`;
-  const rows =
-    request.status === "pending"
-      ? html`${account}
-          ${row("What it does", cap(actionPhrase(request.action, request.tool)))} ${rule}
-          ${row("Expires", cap(formatRelative(request.expiresAt, now)))}`
-      : html`${row("Decided", decided)} ${row("If sent again", after ?? "")} ${account} ${rule}`;
+  const rows = plainRows(request, now, account, rule);
   return fold(
     folds,
     "details",
@@ -129,7 +156,7 @@ export function detailsView(request: ApprovalRequestView, folds: Folds, now: Dat
           <dt>Rule</dt>
           <dd>
             ${formatRule(request.rule)}
-            (${request.origin === "org" ? "org rules" : "owner's rules"})
+            (${RULE_LAYER[request.origin]})
           </dd>
           <dt>Counts</dt>
           <dd>${countsText(request)}</dd>
@@ -138,18 +165,16 @@ export function detailsView(request: ApprovalRequestView, folds: Folds, now: Dat
           <dt>Requested</dt>
           <dd>${time(request.createdAt)}</dd>
           ${
-            request.decision === null
-              ? ""
-              : html`<dt>Decided</dt>
+            request.decision !== null &&
+            html`<dt>Decided</dt>
                 <dd>${time(request.decision.at)}</dd>`
           }
           ${
-            request.executedAt === null
-              ? ""
-              : html`<dt>Ran</dt>
+            request.executedAt !== null &&
+            html`<dt>Ran</dt>
                 <dd>${time(request.executedAt)}</dd>`
           }
-          <dt>${request.status === "denied" ? "Denied until" : request.status === "expired" ? "Expired" : "Expires"}</dt>
+          <dt>${EXPIRY_LABEL[request.status]}</dt>
           <dd>${time(request.expiresAt)}</dd>
           <dt>Request</dt>
           <dd class="mono">${request.id}</dd>

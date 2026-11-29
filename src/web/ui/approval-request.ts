@@ -146,7 +146,7 @@ function whoView(request: ApprovalRequestView, now: Date): Html {
       >${request.agent.charAt(0).toUpperCase()}</span
     >
     <span class="ap-agent" title="${request.agent}">${middle(request.agent)}</span>
-    ${soon ? html`<span class="ap-soon">Expires ${formatRelative(request.expiresAt, now)}</span>` : ""}
+    ${soon && html`<span class="ap-soon">Expires ${formatRelative(request.expiresAt, now)}</span>`}
   </div>`;
 }
 
@@ -181,18 +181,17 @@ const FOLD_DECIDED_CONTENT = true;
 function riskView(request: ApprovalRequestView): Html | "" {
   if (request.status !== "pending") return "";
   const risk = biggestRisk(request);
-  const checks = request.hints.flatMap(({ result }) =>
-    result.status === "ok" ? result.hints.filter((h) => h.tone === "warn") : [],
-  );
+  const checks = request.hints.flatMap(({ result }) => {
+    if (result.status !== "ok") return [];
+    return result.hints.filter((h) => h.tone === "warn");
+  });
   if (risk === null && checks.length === 0) return "";
   return html`${
-    risk === null
-      ? ""
-      : html`<p class="ap-risk" role="note"><span class="ap-risk-icon">${trusted(ICONS.alert)}</span><span><span class="ap-risk-word">Check:</span> ${risk}</span></p>`
+    risk !== null &&
+    html`<p class="ap-risk" role="note"><span class="ap-risk-icon">${trusted(ICONS.alert)}</span><span><span class="ap-risk-word">Check:</span> ${risk}</span></p>`
   }${
-    checks.length === 0
-      ? ""
-      : html`<ul class="ap-check-hints" aria-label="Hints to check">
+    checks.length !== 0 &&
+    html`<ul class="ap-check-hints" aria-label="Hints to check">
           ${checks.map((h) => html`<li>${badge(HINT_LABEL[h.tone], HINT_TONE[h.tone])} ${h.text}</li>`)}
         </ul>`
   }`;
@@ -225,21 +224,41 @@ function decidedPage(request: ApprovalRequestView, folds: Folds, now: Date, cont
     why: `${middle(request.agent)} asked to ${ask.charAt(0).toLowerCase()}${ask.slice(1)}`,
     side: html``,
     main: html`${reasonView(request)}
-      ${
-        FOLD_DECIDED_CONTENT
-          ? fold(
-              folds,
-              "asked",
-              false,
-              html`What was asked`,
-              html`<div class="ap-fold-body">${content}</div>`,
-              "ap-fold ap-asked",
-              true,
-            )
-          : content
-      }
+      ${askedFold(folds, content)}
       ${detailsView(request, folds, now)}`,
   });
+}
+
+function askedFold(folds: Folds, content: Html): Html {
+  if (!FOLD_DECIDED_CONTENT) return content;
+  return fold(
+    folds,
+    "asked",
+    false,
+    html`What was asked`,
+    html`<div class="ap-fold-body">${content}</div>`,
+    "ap-fold ap-asked",
+    true,
+  );
+}
+
+/** The content as it will land: an email, a merge, an HTTP request, or else the arguments. */
+function contentView(request: ApprovalRequestView, folds: Folds, layout: EmailLayout): Html {
+  if (request.email !== null) return emailView(request, request.email, folds, layout);
+  if (request.merge !== null) return mergeView(request, request.merge);
+  if (request.http) return httpView(request, request.http);
+  return argumentsView(request);
+}
+
+function pauseLock(pause: PauseNotice | null): Html | "" {
+  if (pause === null) return "";
+  return notice(
+    "warn",
+    html`<p>
+            Approving is unavailable while ${formatPauseScope(pause.scope, pause.target)}
+            is paused. You can still deny.
+          </p>`,
+  );
 }
 
 /**
@@ -261,27 +280,11 @@ export function approvalRequest(props: ApprovalRequestProps): Html {
   const request = props.load.request;
   const folds: Folds = props.folds ?? new Map();
   const pending = request.status === "pending";
-  const view =
-    request.email !== null
-      ? emailView(request, request.email, folds, props.emailLayout ?? "mail")
-      : request.merge !== null
-        ? mergeView(request, request.merge)
-        : request.http
-          ? httpView(request, request.http)
-          : argumentsView(request);
+  const view = contentView(request, folds, props.emailLayout ?? "mail");
   const content = html`${view} ${rawArguments(request, folds)}
     ${taskView(request, props.background === true, folds)}`;
   if (!pending) return decidedPage(request, folds, props.now, content);
-  const lock =
-    props.pause !== null
-      ? notice(
-          "warn",
-          html`<p>
-            Approving is unavailable while ${formatPauseScope(props.pause.scope, props.pause.target)}
-            is paused. You can still deny.
-          </p>`,
-        )
-      : "";
+  const lock = pauseLock(props.pause);
   // One column, no side panel: the content, then the decision under it.
   return approvalShell({
     kind: "call",

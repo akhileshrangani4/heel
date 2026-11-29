@@ -33,16 +33,16 @@ function allowAgainOptions(
   locked: boolean,
 ): Html {
   const scope = (value: string, label: Html | string, broad: boolean, checked: boolean) =>
-    html`<label class="choice${broad ? " is-broad" : ""}" for="${fieldsetId}-${value}">
+    html`<label class="choice${broad && " is-broad"}" for="${fieldsetId}-${value}">
       <input type="radio" id="${fieldsetId}-${value}" name="scope" value="${value}"${flag("checked", checked)} />
-      <span>${label}${broad ? html` <span class="ap-broad">Broad</span>` : ""}</span>
+      <span>${label}${broad && html` <span class="ap-broad">Broad</span>`}</span>
     </label>`;
   return html`<fieldset id="${fieldsetId}" class="ap-allow"${flag("disabled", locked)}>
     <legend>Approve</legend>
     ${scope("once", "Just this once", false, true)}
     ${scope("exact_call", "This exact call, and again without asking", false, false)}
     ${scope("rule", html`Any call the rule ${ruleWords(request.rule)} covers`, true, false)}
-    ${request.runId === null ? "" : scope("run", "Any call that rule covers in this run", true, false)}
+    ${request.runId !== null && scope("run", "Any call that rule covers in this run", true, false)}
     <div class="ap-pills" role="radiogroup" aria-label="For how long">
       ${STANDING_DURATIONS.map(
         (d) => html`<label class="ap-pill" for="${fieldsetId}-for-${d.value}">
@@ -51,7 +51,7 @@ function allowAgainOptions(
         </label>`,
       )}
     </div>
-    <p class="muted ap-note">Ends sooner if the rule changes; at most ${STANDING_LONGEST_DAYS} days${request.runId === null ? "" : "; a run, at most a day"}.</p>
+    <p class="muted ap-note">Ends sooner if the rule changes; at most ${STANDING_LONGEST_DAYS} days${request.runId !== null && "; a run, at most a day"}.</p>
   </fieldset>`;
 }
 
@@ -61,6 +61,12 @@ export function allowLabel(scope: "exact_call" | "rule" | "run", duration: strin
   if (scope === "exact_call") return `Allow for ${length}`;
   if (scope === "rule") return `Allow all for ${length}`;
   return `Allow run for ${length}`;
+}
+
+/** The run scope only exists for a call made inside a run. */
+function scopesFor(request: ApprovalRequestView): readonly ("exact_call" | "rule" | "run")[] {
+  if (request.runId === null) return ["exact_call", "rule"];
+  return ["exact_call", "rule", "run"];
 }
 
 /**
@@ -74,12 +80,8 @@ function allowButtons(
   helpId: string,
   locked: boolean,
 ): Html {
-  const scopes =
-    request.runId === null
-      ? (["exact_call", "rule"] as const)
-      : (["exact_call", "rule", "run"] as const);
   const binding = { approvalId: request.id, callHash: request.callHash };
-  return html`${scopes.map((scope) =>
+  return html`${scopesFor(request).map((scope) =>
     STANDING_DURATIONS.map((d) => {
       const id = `allow-${request.id}-${scope}-${d.value}`;
       return html`<span class="ap-allow-btn" data-scope="${scope}" data-duration="${d.value}">
@@ -117,7 +119,6 @@ export function decisionControls(
   // Approving in a paused scope is refused (I-61); denying only tightens, so it stays open.
   if (request.status !== "pending") return "";
   const approveLocked = pause !== null;
-  const fieldsetId = `standing-${request.id}`;
   const helpId = `decide-help-${request.id}`;
   const binding = { approvalId: request.id, callHash: request.callHash };
   const once = ceremonyButton({
@@ -129,24 +130,10 @@ export function decisionControls(
     disabled: approveLocked,
     describedBy: helpId,
   });
-  // One primary button that always says what it does: Approve once by default;
-  // choosing to allow it again swaps in the allow button, labelled with that
-  // choice. The menu goes back to "Just this once" when it closes.
-  const split =
-    request.origin === "org"
-      ? ""
-      : html`<span class="ap-split">
-          ${once}
-          ${allowButtons(request, onDecide, helpId, approveLocked)}
-          <details class="ap-split-menu" name="${ONE_OPEN}" data-heel-reset>
-            <summary class="ap-split-toggle" aria-label="Approve for longer">${trusted(ICONS.chevron)}</summary>
-            <div class="ap-menu">${allowAgainOptions(request, fieldsetId, approveLocked)}</div>
-          </details>
-        </span>`;
   return html`<section class="ap-decide" aria-labelledby="decide-${request.id}">
     <h2 id="decide-${request.id}" class="visually-hidden">Decide</h2>
     ${actionBar({
-      yes: split === "" ? once : split,
+      yes: approveButton(request, onDecide, once, helpId, approveLocked),
       no: ceremonyButton({
         callback: onDecide,
         intent: "deny",
@@ -159,9 +146,32 @@ export function decisionControls(
       help: "Your passkey confirms every decision. Nothing runs until you approve.",
     })}
     ${
-      request.origin === "org"
-        ? html`<p class="muted ap-note">An org rule asked: only an org admin can approve it, once.</p>`
-        : ""
+      request.origin === "org" &&
+      html`<p class="muted ap-note">An org rule asked: only an org admin can approve it, once.</p>`
     }
   </section>`;
+}
+
+/**
+ * One primary button that always says what it does: Approve once by default;
+ * choosing to allow it again swaps in the allow button, labelled with that
+ * choice. The menu goes back to "Just this once" when it closes. An org rule
+ * can only be approved once, so it has no menu.
+ */
+function approveButton(
+  request: ApprovalRequestView,
+  onDecide: CeremonyCallback,
+  once: Html,
+  helpId: string,
+  locked: boolean,
+): Html {
+  if (request.origin === "org") return once;
+  return html`<span class="ap-split">
+          ${once}
+          ${allowButtons(request, onDecide, helpId, locked)}
+          <details class="ap-split-menu" name="${ONE_OPEN}" data-heel-reset>
+            <summary class="ap-split-toggle" aria-label="Approve for longer">${trusted(ICONS.chevron)}</summary>
+            <div class="ap-menu">${allowAgainOptions(request, `standing-${request.id}`, locked)}</div>
+          </details>
+        </span>`;
 }

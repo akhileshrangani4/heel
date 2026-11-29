@@ -7,6 +7,8 @@ import { NOW } from "./fixtures.ts";
 import { RULES_DISPLAY, RULES_TEXT, rulesFile } from "./rules-fixtures.ts";
 import type { Story } from "./story.ts";
 
+const OUTCOMES = ["allow", "ask", "deny"] as const;
+
 /** A rule with a long match, a long name, and enough of them to need scrolling. */
 const LONG_RULES_TEXT = `rules:
   - name: customer-success-sends-to-every-approved-vendor-domain-ask-first
@@ -20,7 +22,7 @@ ${Array.from(
   { length: 24 },
   (_, i) => `  - name: label-rule-${String(i + 1)}
     match: { action: email.label }
-    then: ${i % 3 === 0 ? "allow" : i % 3 === 1 ? "ask" : "deny"}
+    then: ${OUTCOMES[i % 3]}
 `,
 ).join("")}`;
 

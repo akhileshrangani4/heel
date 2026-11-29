@@ -50,6 +50,12 @@ function appTile(name: string): Html {
   return html`<span class="consent-app" aria-hidden="true">${letter}</span>`;
 }
 
+/** A client that has signed in before keeps its agent; any other gets a new one. */
+function agentWords(newAgent: boolean | undefined): string {
+  if (newAgent === false) return "its agent";
+  return "a new agent";
+}
+
 export function connectPage(props: ConnectProps): Html {
   if (props.kind === "invalid") {
     return html`<div class="consent">
@@ -70,7 +76,7 @@ export function connectPage(props: ConnectProps): Html {
     <p class="consent-sub" id="connect-help">
       An app calling itself <strong>${props.clientName}</strong>, returning to
       <strong class="mono">${props.redirectHost}</strong>, wants to use your accounts through heel
-      as ${props.newAgent === false ? "its agent" : "a new agent"} <code>${props.agentName}</code>.
+      as ${agentWords(props.newAgent)} <code>${props.agentName}</code>.
     </p>
     ${notice(
       "warn",

@@ -29,15 +29,33 @@ function actionWords(action: string): string {
   return ACTION_PHRASES[action] ?? READS[action] ?? `do ${action}`;
 }
 
+/** `listed` for a key the match may leave out: null when it does. */
+function listedKey(condition: Condition | undefined, name: (value: string) => string) {
+  if (condition === undefined) return null;
+  return listed(condition, name);
+}
+
+function toolWords(tool: string): string {
+  return tool.replace(/[_-]+/g, " ").trim();
+}
+
+function kindWords(kind: string): string {
+  if (kind === "read") return "read anything";
+  return "make changes";
+}
+
+/** The subcommand in words: "" when there is none, null when it isn't a plain list. */
+function subcommandWords(condition: Condition | undefined): string | null {
+  if (condition === undefined) return "";
+  return listed(condition, (s) => s);
+}
+
 /** What the rule lets or stops the agent do, and which keys that used up. */
 function doing(match: Record<string, Condition>): { what: string; used: string[] } {
   if (match["action"] !== undefined) {
     const words = listed(match["action"], actionWords);
     // A tool named alongside it narrows it to that one: "(with get issue)", not "when tool is get_issue".
-    const tool =
-      match["tool"] === undefined
-        ? null
-        : listed(match["tool"], (t) => t.replace(/[_-]+/g, " ").trim());
+    const tool = listedKey(match["tool"], toolWords);
     if (words !== null && tool !== null)
       return { what: `${words} (with ${tool})`, used: ["action", "tool"] };
     return {
@@ -46,21 +64,19 @@ function doing(match: Record<string, Condition>): { what: string; used: string[]
     };
   }
   if (match["kind"] !== undefined) {
-    const words = listed(match["kind"], (k) => (k === "read" ? "read anything" : "make changes"));
+    const words = listed(match["kind"], kindWords);
     if (words !== null) return { what: words, used: ["kind"] };
   }
   if (match["command"] !== undefined) {
     const command = listed(match["command"], (c) => c);
-    const sub = match["subcommand"] === undefined ? "" : listed(match["subcommand"], (s) => s);
+    const sub = subcommandWords(match["subcommand"]);
+    if (command !== null && sub === "") return { what: `run ${command}`, used: ["command"] };
     if (command !== null && sub !== null) {
-      return {
-        what: `run ${command}${sub === "" ? "" : ` ${sub}`}`,
-        used: sub === "" ? ["command"] : ["command", "subcommand"],
-      };
+      return { what: `run ${command} ${sub}`, used: ["command", "subcommand"] };
     }
   }
   if (match["tool"] !== undefined) {
-    const tool = listed(match["tool"], (t) => t.replace(/[_-]+/g, " ").trim());
+    const tool = listed(match["tool"], toolWords);
     if (tool !== null) return { what: `use ${tool}`, used: ["tool"] };
   }
   return { what: "do anything", used: [] };
@@ -77,7 +93,9 @@ function where(match: Record<string, Condition>): { text: string; used: string[]
     if (provider !== null)
       return { text: ` on any of your ${provider} accounts`, used: ["provider"] };
   }
-  return { text: match["account"] === undefined ? " on any of your accounts" : "", used: [] };
+  // An account that isn't a plain list is spelled out with the other conditions.
+  if (match["account"] !== undefined) return { text: "", used: [] };
+  return { text: " on any of your accounts", used: [] };
 }
 
 /**
@@ -99,18 +117,13 @@ function recipients(condition: Condition): Clause[] {
         return { when: `anyone it goes to is at ${either((value as unknown[]).map(String))}` };
       case "max":
         if (value === 0) return { pre: "with no one invited or addressed" };
-        return { pre: `to at most ${String(value)} ${value === 1 ? "person" : "people"}` };
+        if (value === 1) return { pre: "to at most 1 person" };
+        return { pre: `to at most ${String(value)} people` };
       case "equals":
         if (Array.isArray(value) && value.length === 0) {
           return { pre: "with no one invited or addressed" };
         }
-        if (Array.isArray(value)) {
-          const all = value.map(String);
-          const last = all.pop();
-          return {
-            pre: `only to exactly ${all.length === 0 ? last : `${all.join(", ")} and ${last}`}`,
-          };
-        }
+        if (Array.isArray(value)) return { pre: `only to exactly ${both(value.map(String))}` };
         return { when: `recipients ${spelled({ [op]: value })}` };
       case "all_in_thread":
         return { pre: "only to people already on the thread" };
@@ -125,7 +138,8 @@ function clauses(key: string, condition: Condition): Clause[] {
   const spelledOut: Clause = { when: `${key} ${spelled(condition)}` };
   const named = (prefix: string): Clause => {
     const value = listed(condition, (v) => v);
-    return value === null ? spelledOut : { pre: `${prefix} ${value}` };
+    if (value === null) return spelledOut;
+    return { pre: `${prefix} ${value}` };
   };
   switch (key) {
     case "agent":
@@ -149,11 +163,12 @@ function clauses(key: string, condition: Condition): Clause[] {
     case "currency":
       return [named("in")];
     case "kind":
-      return [listed(condition, (k) => k) === "read" ? { pre: "(reads only)" } : spelledOut];
+      if (listed(condition, (k) => k) === "read") return [{ pre: "(reads only)" }];
+      return [spelledOut];
     case "checks":
       return [{ pre: "once the pull request's required checks pass" }];
     case "persistence": {
-      const value = isOps(condition) ? condition["equals"] : condition;
+      const value = pinned(condition);
       if (value === false)
         return [
           { pre: "(leaving out anything that keeps acting on its own, like a forwarding filter)" },
@@ -163,7 +178,7 @@ function clauses(key: string, condition: Condition): Clause[] {
       return [spelledOut];
     }
     case "external": {
-      const value = isOps(condition) ? condition["equals"] : condition;
+      const value = pinned(condition);
       if (value === true) return [{ pre: "in channels shared with people outside your workspace" }];
       if (value === false) return [{ pre: "only in channels inside your workspace" }];
       return [spelledOut];
@@ -175,29 +190,47 @@ function clauses(key: string, condition: Condition): Clause[] {
       return [{ when: `the amount ${spelled(condition)}` }];
     case "items": {
       const items = condition as { over?: unknown; per?: unknown };
-      const span =
-        items.per === "hour"
-          ? " in an hour"
-          : items.per === "run"
-            ? " in one script"
-            : " in one call";
-      return [{ when: `that's more than ${String(items.over)}${span}` }];
+      return [{ when: `that's more than ${String(items.over)}${span(items.per)}` }];
     }
     default:
       return [spelledOut];
   }
 }
 
+/** The value a condition pins: the value itself, or what its `equals` names. */
+function pinned(condition: Condition): unknown {
+  if (isOps(condition)) return condition["equals"];
+  return condition;
+}
+
+function span(per: unknown): string {
+  if (per === "hour") return " in an hour";
+  if (per === "run") return " in one script";
+  return " in one call";
+}
+
 /** "any of your agents" starts a sentence capitalized; an agent's own name stays as it is. */
 function capital(who: string): string {
-  return who === "any of your agents" ? "Any of your agents" : who;
+  if (who === "any of your agents") return "Any of your agents";
+  return who;
+}
+
+/** A rule's `match` or a hide entry's `email`, or nothing to match when it isn't a mapping. */
+function mapping(value: unknown): Record<string, Condition> {
+  if (isOps(value)) return value;
+  return {};
+}
+
+function watchNote(watch: unknown): string {
+  if (watch === true) return " (watch only: heel logs it and decides as if it weren't there)";
+  return "";
 }
 
 /** Pure: one rule as a sentence an owner reads before adding it. */
 export function ruleInWords(rule: Record<string, unknown>): string {
-  const match = (isOps(rule["match"]) ? rule["match"] : {}) as Record<string, Condition>;
+  const match = mapping(rule["match"]);
   const used = new Set<string>();
-  const agent = match["agent"] === undefined ? null : listed(match["agent"], (a) => a);
+  const agent = listedKey(match["agent"], (a) => a);
   if (agent !== null) used.add("agent");
   const who = agent ?? "any of your agents";
   const action = doing(match);
@@ -207,17 +240,17 @@ export function ruleInWords(rule: Record<string, unknown>): string {
   const rest = Object.keys(match)
     .filter((key) => !used.has(key))
     .flatMap((key) => clauses(key, match[key]));
-  const pre = rest.flatMap((c) => ("pre" in c ? [c.pre] : []));
-  const when = rest.flatMap((c) => ("when" in c ? [c.when] : []));
-  const body =
-    `${action.what}${place.text}` +
-    (pre.length === 0 ? "" : ` ${pre.join(" ")}`) +
-    (when.length === 0 ? "" : ` when ${both(when)}`);
-  const watch =
-    rule["watch"] === true ? " (watch only: heel logs it and decides as if it weren't there)" : "";
+  const pre = rest.filter((c) => "pre" in c).map((c) => c.pre);
+  const when = rest.filter((c) => "when" in c).map((c) => c.when);
+  const parts = [`${action.what}${place.text}`];
+  if (pre.length > 0) parts.push(pre.join(" "));
+  if (when.length > 0) parts.push(`when ${both(when)}`);
+  const body = parts.join(" ");
+  const watch = watchNote(rule["watch"]);
   switch (rule["then"]) {
     case "allow":
-      return `${capital(who)} may ${body}${rest.length === 0 ? "" : ","} without asking you.${watch}`;
+      if (rest.length === 0) return `${capital(who)} may ${body} without asking you.${watch}`;
+      return `${capital(who)} may ${body}, without asking you.${watch}`;
     case "deny":
       return `${capital(who)} can't ${body}: heel refuses it.${watch}`;
     default:
@@ -230,9 +263,14 @@ const LOOKS_LIKE_WORDS: Readonly<Record<string, string>> = {
   login_code: "a login code",
 };
 
+function asList(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  return [value];
+}
+
 /** Pure: one hide entry as a sentence. Hiding only ever takes email away from agents. */
 export function hideInWords(entry: Record<string, unknown>): string {
-  const email = (isOps(entry["email"]) ? entry["email"] : {}) as Record<string, Condition>;
+  const email = mapping(entry["email"]);
   const parts = Object.entries(email).map(([key, condition]) => {
     switch (key) {
       case "from": {
@@ -245,18 +283,18 @@ export function hideInWords(entry: Record<string, unknown>): string {
       }
       case "to": {
         const plain = listed(condition, (a) => a);
-        return plain === null ? `when the recipients ${spelled(condition)}` : `sent to ${plain}`;
+        if (plain === null) return `when the recipients ${spelled(condition)}`;
+        return `sent to ${plain}`;
       }
       case "subject":
         return `whose subject ${spelled(condition)}`;
       case "labels": {
         const plain = listed(condition, (l) => l);
-        return plain === null ? `when labels ${spelled(condition)}` : `labelled ${plain}`;
+        if (plain === null) return `when labels ${spelled(condition)}`;
+        return `labelled ${plain}`;
       }
       case "looks_like": {
-        const kinds = (Array.isArray(condition) ? condition : [condition]).map(
-          (k) => LOOKS_LIKE_WORDS[String(k)] ?? String(k),
-        );
+        const kinds = asList(condition).map((k) => LOOKS_LIKE_WORDS[String(k)] ?? String(k));
         return `that looks like ${either(kinds)}`;
       }
       default:

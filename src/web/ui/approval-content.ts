@@ -1,7 +1,7 @@
 import { type Folds, fold } from "./approval-fold.ts";
 import { ICONS } from "./approval-icons.ts";
 import type { ApprovalRequestView } from "./approval-request.ts";
-import { argumentLines } from "./argument-lines.ts";
+import { type ArgumentLine, argumentLines } from "./argument-lines.ts";
 import { formatArguments, formatBytes, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { groupByDomain, homeDomain } from "./mail-domains.ts";
@@ -11,7 +11,8 @@ import type { EmailPreview, HttpPreview, MergePreview } from "./summary.ts";
 export type EmailLayout = "mail" | "rows";
 
 function lineCount(text: string): number {
-  return text === "" ? 0 : text.split("\n").length;
+  if (text === "") return 0;
+  return text.split("\n").length;
 }
 
 /** Email bodies longer than this show the first lines and fold the rest. */
@@ -26,10 +27,10 @@ function recipients(
 ): Html {
   return html`<ul class="ap-domains">
     ${groupByDomain(addresses, home).map((group) => {
-      const outside = group.outside ? html` <span class="ap-outside">Outside</span>` : "";
+      const outside = group.outside && html` <span class="ap-outside">Outside</span>`;
       if (group.addresses.length <= 3) {
         return html`<li>
-          ${group.addresses.map((a) => html`<span class="ap-chip${group.outside ? " is-outside" : ""}">${a}</span> `)}${outside}
+          ${group.addresses.map((a) => html`<span class="ap-chip${group.outside && " is-outside"}">${a}</span> `)}${outside}
         </li>`;
       }
       // Only groups of four or more fold, and the domain stays in the summary.
@@ -87,16 +88,46 @@ export function emailView(
   layout: EmailLayout,
 ): Html {
   const id = `email-${request.id}`;
-  const draft = request.action === "email.draft";
   const home = homeDomain(email.from);
-  const empty = [email.cc.length === 0 ? "cc" : "", email.bcc.length === 0 ? "bcc" : ""].filter(
-    (f) => f !== "",
-  );
-  const attachments =
-    email.attachments.length === 0
-      ? ""
-      : html`<ul class="ap-files" aria-label="Attachments, not opened by heel">
-          ${email.attachments.map(
+  const empty = emptyCopies(email);
+  const attachments = attachmentList(email.attachments);
+  const forwarded = forwardedView(email.forwarded, folds);
+  return html`<section class="ap-content ap-email" data-layout="${layout}" aria-labelledby="${id}">
+    <h2 id="${id}" class="ap-content-title">${emailTitle(request)}</h2>
+    ${row("To", toValue(email, home, folds))}
+    ${email.cc.length !== 0 && row("Cc", recipients("cc", email.cc, home, folds))}
+    ${email.bcc.length !== 0 && row("Bcc", recipients("bcc", email.bcc, home, folds))}
+    ${row("From", email.from)}
+    ${empty.length !== 0 && html`<p class="ap-none">No ${empty.join(" or ")}</p>`}
+    ${row("Subject", html`<strong>${email.subject}</strong>`, "ap-row ap-subject")}
+    ${email.bodyFormat === "html" && html`<p class="muted ap-note">HTML source, not rendered</p>`}
+    ${mailBody(email.body, folds)}
+    ${forwarded} ${attachments}
+  </section>`;
+}
+
+function emailTitle(request: ApprovalRequestView): string {
+  if (request.action === "email.draft") return "Draft, not sent";
+  return "Email";
+}
+
+function toValue(email: EmailPreview, home: string | null, folds: Folds): Html {
+  if (email.to.length === 0) return html`<span class="muted">Nobody</span>`;
+  return recipients("to", email.to, home, folds);
+}
+
+/** Cc and Bcc left empty, named together on one line. */
+function emptyCopies(email: EmailPreview): string[] {
+  const empty: string[] = [];
+  if (email.cc.length === 0) empty.push("cc");
+  if (email.bcc.length === 0) empty.push("bcc");
+  return empty;
+}
+
+function attachmentList(attachments: EmailPreview["attachments"]): Html | "" {
+  if (attachments.length === 0) return "";
+  return html`<ul class="ap-files" aria-label="Attachments, not opened by heel">
+          ${attachments.map(
             (a) => html`<li class="ap-file">
               <span class="ap-file-icon">${trusted(ICONS.paperclip)}</span>
               <span class="ap-file-name">${a.name}</span>
@@ -104,37 +135,25 @@ export function emailView(
             </li>`,
           )}
         </ul>`;
-  const forwarded =
-    email.forwarded === undefined
-      ? ""
-      : html`<div class="ap-forwarded">
+}
+
+function forwardedView(forwarded: EmailPreview["forwarded"], folds: Folds): Html | "" {
+  if (forwarded === undefined) return "";
+  return html`<div class="ap-forwarded">
           ${fold(
             folds,
             "forwarded",
             true,
-            html`Forwards ${plural(lineCount(email.forwarded.text), "line")}`,
-            html`<pre class="body">${email.forwarded.text}</pre>`,
+            html`Forwards ${plural(lineCount(forwarded.text), "line")}`,
+            html`<pre class="body">${forwarded.text}</pre>`,
           )}
           ${
-            email.forwarded.attachments.length === 0
-              ? ""
-              : html`<p class="muted">
-                  With ${email.forwarded.attachments.join(", ")}, not opened by heel
+            forwarded.attachments.length !== 0 &&
+            html`<p class="muted">
+                  With ${forwarded.attachments.join(", ")}, not opened by heel
                 </p>`
           }
         </div>`;
-  return html`<section class="ap-content ap-email" data-layout="${layout}" aria-labelledby="${id}">
-    <h2 id="${id}" class="ap-content-title">${draft ? "Draft, not sent" : "Email"}</h2>
-    ${row("To", email.to.length === 0 ? html`<span class="muted">Nobody</span>` : recipients("to", email.to, home, folds))}
-    ${email.cc.length === 0 ? "" : row("Cc", recipients("cc", email.cc, home, folds))}
-    ${email.bcc.length === 0 ? "" : row("Bcc", recipients("bcc", email.bcc, home, folds))}
-    ${row("From", email.from)}
-    ${empty.length === 0 ? "" : html`<p class="ap-none">No ${empty.join(" or ")}</p>`}
-    ${row("Subject", html`<strong>${email.subject}</strong>`, "ap-row ap-subject")}
-    ${email.bodyFormat === "html" ? html`<p class="muted ap-note">HTML source, not rendered</p>` : ""}
-    ${mailBody(email.body, folds)}
-    ${forwarded} ${attachments}
-  </section>`;
 }
 
 export function mergeView(request: ApprovalRequestView, merge: MergePreview): Html {
@@ -143,9 +162,9 @@ export function mergeView(request: ApprovalRequestView, merge: MergePreview): Ht
     <h2 id="${id}" class="ap-content-title">Merge</h2>
     ${row("Repo", merge.repo)}
     ${row("Pull request", `#${merge.number}`)}
-    ${merge.base === null ? "" : row("Into", merge.base)}
-    ${merge.method === null ? "" : row("Method", merge.method)}
-    ${merge.sha === null ? "" : row("Commit", html`<span class="mono ap-sha">${merge.sha}</span>`)}
+    ${merge.base !== null && row("Into", merge.base)}
+    ${merge.method !== null && row("Method", merge.method)}
+    ${merge.sha !== null && row("Commit", html`<span class="mono ap-sha">${merge.sha}</span>`)}
   </section>`;
 }
 
@@ -153,29 +172,38 @@ export function mergeView(request: ApprovalRequestView, merge: MergePreview): Ht
 export function httpView(request: ApprovalRequestView, http: HttpPreview): Html {
   const id = `http-${request.id}`;
   const query = Object.entries(http.query);
-  const body =
-    http.body.kind === "none"
-      ? html`<span class="muted">None</span>`
-      : http.body.kind === "bytes"
-        ? html`<span class="muted"
-            >${formatBytes(http.body.size)} of ${http.body.contentType}, not text, so not shown</span
-          >`
-        : html`${
-            http.body.kind === "text"
-              ? html`<p class="muted ap-note">Sent as ${http.body.contentType}</p>`
-              : ""
-          }<pre class="body">${http.body.text}</pre>`;
+  const body = httpBody(http.body);
   return html`<section class="ap-content" aria-labelledby="${id}">
     <h2 id="${id}" class="ap-content-title">Request</h2>
     ${row("Call", html`<span class="mono">${http.method} ${http.path}</span>`)}
     ${query.map(([name, value]) =>
-      row(
-        `?${name}`,
-        html`<span class="mono">${Array.isArray(value) ? value.join(", ") : value}</span>`,
-      ),
+      row(`?${name}`, html`<span class="mono">${queryValue(value)}</span>`),
     )}
     ${row("Body", body)}
   </section>`;
+}
+
+/** The body as the API receives it: none, a size for bytes, or the text whole. */
+function httpBody(body: HttpPreview["body"]): Html {
+  if (body.kind === "none") return html`<span class="muted">None</span>`;
+  if (body.kind === "bytes") {
+    return html`<span class="muted"
+            >${formatBytes(body.size)} of ${body.contentType}, not text, so not shown</span
+          >`;
+  }
+  return html`${
+    body.kind === "text" && html`<p class="muted ap-note">Sent as ${body.contentType}</p>`
+  }<pre class="body">${body.text}</pre>`;
+}
+
+function queryValue(value: string | string[]): string {
+  if (Array.isArray(value)) return value.join(", ");
+  return value;
+}
+
+function argumentValue(line: ArgumentLine): Html {
+  if (line.block) return html`<pre class="body ap-val">${line.value}</pre>`;
+  return html`<span class="ap-val">${line.value}</span>`;
 }
 
 /**
@@ -193,10 +221,10 @@ export function argumentsView(request: ApprovalRequestView): Html {
       (line) =>
         html`<div class="ap-row">
           <span class="ap-key">${line.name}</span>
-          ${line.block ? html`<pre class="body ap-val">${line.value}</pre>` : html`<span class="ap-val">${line.value}</span>`}
+          ${argumentValue(line)}
         </div>`,
     )}
-    ${empty.length === 0 ? "" : html`<p class="ap-none">Left empty: ${empty.join(", ")}</p>`}
+    ${empty.length !== 0 && html`<p class="ap-none">Left empty: ${empty.join(", ")}</p>`}
   </section>`;
 }
 
