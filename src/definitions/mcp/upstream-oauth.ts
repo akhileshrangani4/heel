@@ -7,10 +7,9 @@ import {
   type StoredOAuthClientInformation,
   type StoredOAuthTokens,
 } from "@modelcontextprotocol/client";
-import { eq } from "drizzle-orm";
+import { accountSettings, setAccountSettings } from "../../store/accounts.ts";
 import type { HeelDb } from "../../store/db.ts";
 import type { AccountRecord } from "../../store/directory.ts";
-import { accounts } from "../../store/schema/org.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { VaultError } from "../../vault/vault-error.ts";
 import { publicOnlyFetch } from "./public-only.ts";
@@ -81,12 +80,8 @@ export interface UpstreamOAuthDeps {
 }
 
 function httpUpstream(db: HeelDb, accountId: string): HttpUpstream {
-  const row = db
-    .select({ settings: accounts.settings })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .get();
-  const upstream = row === undefined ? null : upstreamSettings(row.settings);
+  const settings = accountSettings(db, accountId);
+  const upstream = settings === null ? null : upstreamSettings(settings);
   if (upstream === null || upstream.transport !== "http")
     throw new Error(`account ${accountId} isn't a remote MCP server`);
   return upstream;
@@ -146,11 +141,7 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
       );
     }
     const upstream = httpUpstream(this.#deps.db, this.#accountId);
-    this.#deps.db
-      .update(accounts)
-      .set({ settings: { ...upstream, oauthClient: info } })
-      .where(eq(accounts.id, this.#accountId))
-      .run();
+    setAccountSettings(this.#deps.db, this.#accountId, { ...upstream, oauthClient: info });
   }
 
   tokens(): StoredOAuthTokens | undefined {
