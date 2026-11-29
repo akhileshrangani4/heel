@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { builtInGoogleClient } from "../../../src/definitions/google/builtin.ts";
 import { findAccount } from "../../../src/store/directory.ts";
-import { connectAccount } from "../../../src/vault/connect.ts";
 import { loopbackSignInPage } from "../../../src/web/ui/loopback-sign-in.ts";
+import { connected } from "../../helpers/connect.ts";
 import { FakeGoogle, TEST_GOOGLE_CLIENT } from "../../helpers/fake-google.ts";
 import { humanPlaneHarness } from "../../helpers/human-plane.ts";
 
@@ -19,7 +19,7 @@ const BUILT_IN = {
 function setUp() {
   const google = new FakeGoogle();
   const h = humanPlaneHarness({ upstreamOAuth: { fetch: google.fetch }, builtInGoogle: BUILT_IN });
-  connectAccount(
+  connected(
     h.t.db,
     h.vault,
     { orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "gmail", alias: "gmail-home" },
@@ -208,7 +208,7 @@ describe("Gmail with heel's built-in Google client", () => {
       providerClients: { google: TEST_GOOGLE_CLIENT },
       builtInGoogle: BUILT_IN,
     });
-    connectAccount(
+    connected(
       h.t.db,
       h.vault,
       { orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "gmail", alias: "gmail-home" },

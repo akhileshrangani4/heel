@@ -2,8 +2,24 @@ import { missingSignInSetup, signInSetupFor } from "../definitions/sign-in-setup
 import { setApprovers, shareAccount, sharingOf, unshareAccount } from "../store/sharing.ts";
 import { configureAccount } from "../vault/configure.ts";
 import { connectAccount, listAccounts } from "../vault/connect.ts";
+import type { ConnectErrorCode, ConnectFailure } from "../vault/connect-error.ts";
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
-import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";
+import { type AdminDeps, type AdminMethodHandlers, type Refusal, resolveOwner } from "./deps.ts";
+import type { AdminErrorCode } from "./protocol.ts";
+
+const CONNECT_ERROR_CODES: Record<ConnectErrorCode, AdminErrorCode> = {
+  invalid_alias: "invalid",
+  unknown_provider: "invalid",
+  invalid_settings: "invalid",
+  alias_taken: "conflict",
+  not_found: "not_found",
+  vault_unavailable: "vault_unavailable",
+};
+
+/** A connect or account change heel refused, as the admin socket answers it. */
+function refusalOf(failure: ConnectFailure): Refusal {
+  return { ok: false, code: CONNECT_ERROR_CODES[failure.code], message: failure.message };
+}
 
 /**
  * Gmail, Calendar and Outlook sign in from the Connections page, which needs
@@ -39,7 +55,8 @@ export function accountMethods(deps: AdminDeps, now: Date) {
         ...(cli !== undefined && { cli }),
       };
       const connected = connectAccount(db, deps.vault, input, now);
-      return { ...connected, signIn: signInState(deps, provider) };
+      if (!connected.ok) return refusalOf(connected);
+      return { ...connected.account, signIn: signInState(deps, provider) };
     },
     "account.list": () => listAccounts(db, orgId),
     "account.configure": (request) => {
@@ -51,21 +68,24 @@ export function accountMethods(deps: AdminDeps, now: Date) {
         credentialDelivery,
         credential,
       });
+      if (!configured.ok) return refusalOf(configured);
       // A running server holds whatever it started with; it starts again on its next call.
-      deps.onAccountConfigured?.(configured.accountId);
-      return configured;
+      deps.onAccountConfigured?.(configured.configured.accountId);
+      return configured.configured;
     },
     "account.credential": (request) => {
       const { alias, credential } = request.params;
       const set = setAccountCredential(db, deps.vault, orgId, alias, credential);
+      if (!set.ok) return refusalOf(set);
       // A local server holds the credential it started with; it starts again on its next call.
-      deps.onAccountConfigured?.(set.accountId);
-      return set;
+      deps.onAccountConfigured?.(set.account.accountId);
+      return set.account;
     },
     "account.remove": (request) => {
       const removed = removeAccount(db, orgId, request.params.alias, now);
-      deps.onAccountConfigured?.(removed.accountId);
-      return removed;
+      if (!removed.ok) return refusalOf(removed);
+      deps.onAccountConfigured?.(removed.removed.accountId);
+      return removed.removed;
     },
     "account.share": (request) => {
       const { alias, kind, name } = request.params;

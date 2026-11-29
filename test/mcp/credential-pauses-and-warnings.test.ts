@@ -5,7 +5,8 @@ import { type StdioLauncher, UpstreamPool } from "../../src/definitions/mcp/upst
 import { credentialDeliveryWarnings } from "../../src/security/exposure.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { accounts } from "../../src/store/schema/org.ts";
-import { connectAccount, listAccounts } from "../../src/vault/connect.ts";
+import { listAccounts } from "../../src/vault/connect.ts";
+import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { FIXTURE, setUp } from "./credential-hosts-setup.ts";
 
@@ -60,7 +61,7 @@ describe("credential delivery in account list and startup warnings", () => {
     connect("migrated", { credentialHosts: ["api.notes.example"] });
     connect("chosen", { credentialDelivery: "env" });
     legacy("legacy");
-    connectAccount(
+    connected(
       t.db,
       null,
       { orgId: t.orgId, ownerId: t.ownerId, provider: "gmail", alias: "mail" },
@@ -89,7 +90,7 @@ describe("credential delivery in account list and startup warnings", () => {
         },
       ],
     ] as const) {
-      connectAccount(
+      connected(
         t.db,
         null,
         { orgId: t.orgId, ownerId: t.ownerId, provider: "gmail", alias },

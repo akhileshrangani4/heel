@@ -6,34 +6,46 @@ import type {
 } from "../definitions/credential-delivery.ts";
 import { credentialDelivery, isEnvName, upstreamSettings } from "../definitions/mcp/settings.ts";
 import { parseCredentialAuth } from "../runner/credential-auth.ts";
-import { EgressConfigError, isAllowlisted, parseEgressAllow } from "../runner/egress.ts";
+import {
+  EgressConfigError,
+  type EgressTarget,
+  isAllowlisted,
+  parseEgressAllow,
+} from "../runner/egress.ts";
 import { isReservedEnv } from "../runner/validate-spec.ts";
-import { ConnectError } from "./connect-error.ts";
+import type { Failure } from "../util/result.ts";
 
-export function checkEgress(egress: readonly string[]): void {
+export type SettingsFailure = Failure<"invalid_settings">;
+
+/** `parseEgressAllow`, with a bad entry returned as a failure. */
+export function egressAllow(
+  entries: readonly string[],
+): { ok: true; allow: EgressTarget[] } | SettingsFailure {
   try {
-    parseEgressAllow(egress);
+    return { ok: true, allow: parseEgressAllow(entries) };
   } catch (error) {
-    if (error instanceof EgressConfigError)
-      throw new ConnectError("invalid_settings", error.message);
-    throw error;
+    if (!(error instanceof EgressConfigError)) throw error;
+    return { ok: false, code: "invalid_settings", message: error.message };
   }
 }
 
 /** A credential variable heel can set: a valid name, and not one the runner or (for npm) heel sets itself. */
-export function checkCredentialEnv(name: string, npm: boolean): void {
+export function checkCredentialEnv(name: string, npm: boolean): { ok: true } | SettingsFailure {
   if (!isEnvName(name)) {
-    throw new ConnectError(
-      "invalid_settings",
-      "--credential-env must be an environment variable name",
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: "--credential-env must be an environment variable name",
+    };
   }
   if (isReservedEnv(name) || (npm && isNpmConfigEnv(name))) {
-    throw new ConnectError(
-      "invalid_settings",
-      `--credential-env ${name} is a variable heel sets itself; name another`,
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: `--credential-env ${name} is a variable heel sets itself; name another`,
+    };
   }
+  return { ok: true };
 }
 
 /** How a sandboxed program's credential is to reach it, as `heel connect` and `heel account set` give it. */
@@ -64,83 +76,110 @@ interface DeliveryStored {
  * - Neither, with a credential variable: refused, naming both fixes, since
  *   such an account's calls would be refused anyway.
  */
-export function deliverySettings(flags: DeliveryFlags, options: { npm: boolean }): DeliveryStored {
+export function deliverySettings(
+  flags: DeliveryFlags,
+  options: { npm: boolean },
+): { ok: true; delivery: DeliveryStored } | SettingsFailure {
   const hosts = flags.credentialHosts;
   if (flags.credentialDelivery === "env") {
     if (hosts.length > 0 || flags.credentialAuth !== null) {
-      throw new ConnectError(
-        "invalid_settings",
-        "--credential-delivery env gives the program the credential itself; leave out --credential-host and --credential-auth",
-      );
+      return {
+        ok: false,
+        code: "invalid_settings",
+        message:
+          "--credential-delivery env gives the program the credential itself; leave out --credential-host and --credential-auth",
+      };
     }
     if (flags.credentialEnv === null) {
-      throw new ConnectError(
-        "invalid_settings",
-        "--credential-delivery env needs a variable for the credential (--credential-env <NAME> on heel connect), and this account has none",
-      );
+      return {
+        ok: false,
+        code: "invalid_settings",
+        message:
+          "--credential-delivery env needs a variable for the credential (--credential-env <NAME> on heel connect), and this account has none",
+      };
     }
-    return { credentialHosts: [], credentialAuth: null, credentialDelivery: "env" };
+    return {
+      ok: true,
+      delivery: { credentialHosts: [], credentialAuth: null, credentialDelivery: "env" },
+    };
   }
-  if (hosts.length === 0) {
-    if (flags.credentialDelivery === "proxy") {
-      throw new ConnectError(
-        "invalid_settings",
-        "--credential-delivery proxy needs --credential-host <host>, the hosts heel adds the credential for",
-      );
-    }
-    if (flags.credentialAuth !== null) {
-      throw new ConnectError(
-        "invalid_settings",
-        "--credential-auth needs --credential-host <host>",
-      );
-    }
-    if (flags.credentialEnv !== null) {
-      throw new ConnectError(
-        "invalid_settings",
-        `the credential would be in the program's environment (${flags.credentialEnv}), where anything it runs can read it. ` +
-          "Add --credential-host <host> (one of its --egress hosts) and heel adds the credential on the wire instead, " +
-          "or accept that risk with --credential-delivery env",
-      );
-    }
-    return { credentialHosts: [], credentialAuth: null, credentialDelivery: null };
-  }
+  if (hosts.length === 0) return deliveryWithoutHosts(flags);
   if (flags.credentialEnv === null && !options.npm) {
-    throw new ConnectError(
-      "invalid_settings",
-      "--credential-host needs --credential-env <NAME>, the variable the program reads its credential from",
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message:
+        "--credential-host needs --credential-env <NAME>, the variable the program reads its credential from",
+    };
   }
-  let egress: ReturnType<typeof parseEgressAllow>;
-  let parsed: ReturnType<typeof parseEgressAllow>;
-  try {
-    egress = parseEgressAllow(flags.egress);
-    parsed = parseEgressAllow(hosts);
-  } catch (error) {
-    if (error instanceof EgressConfigError)
-      throw new ConnectError("invalid_settings", error.message);
-    throw error;
-  }
-  const outside = parsed.findIndex((host) => !isAllowlisted(egress, host));
+  const egress = egressAllow(flags.egress);
+  if (!egress.ok) return egress;
+  const parsed = egressAllow(hosts);
+  if (!parsed.ok) return parsed;
+  const outside = parsed.allow.findIndex((host) => !isAllowlisted(egress.allow, host));
   if (outside !== -1) {
-    throw new ConnectError(
-      "invalid_settings",
-      `--credential-host ${hosts[outside]} isn't one of the account's --egress hosts`,
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: `--credential-host ${hosts[outside]} isn't one of the account's --egress hosts`,
+    };
   }
   const auth = flags.credentialAuth ?? "bearer";
   if (parseCredentialAuth(auth) === null) {
-    throw new ConnectError(
-      "invalid_settings",
-      "--credential-auth is bearer, basic or header:<Name>; heel won't put a credential in a URL",
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message:
+        "--credential-auth is bearer, basic or header:<Name>; heel won't put a credential in a URL",
+    };
   }
   if (options.npm && auth !== "bearer") {
-    throw new ConnectError(
-      "invalid_settings",
-      "npm sends its registry token as a bearer token: --credential-auth bearer (or leave it out)",
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message:
+        "npm sends its registry token as a bearer token: --credential-auth bearer (or leave it out)",
+    };
   }
-  return { credentialHosts: [...hosts], credentialAuth: auth, credentialDelivery: "proxy" };
+  return {
+    ok: true,
+    delivery: { credentialHosts: [...hosts], credentialAuth: auth, credentialDelivery: "proxy" },
+  };
+}
+
+/** No credential hosts: nothing to deliver, unless a credential variable would hold it unchosen. */
+function deliveryWithoutHosts(
+  flags: DeliveryFlags,
+): { ok: true; delivery: DeliveryStored } | SettingsFailure {
+  if (flags.credentialDelivery === "proxy") {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message:
+        "--credential-delivery proxy needs --credential-host <host>, the hosts heel adds the credential for",
+    };
+  }
+  if (flags.credentialAuth !== null) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: "--credential-auth needs --credential-host <host>",
+    };
+  }
+  if (flags.credentialEnv !== null) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message:
+        `the credential would be in the program's environment (${flags.credentialEnv}), where anything it runs can read it. ` +
+        "Add --credential-host <host> (one of its --egress hosts) and heel adds the credential on the wire instead, " +
+        "or accept that risk with --credential-delivery env",
+    };
+  }
+  return {
+    ok: true,
+    delivery: { credentialHosts: [], credentialAuth: null, credentialDelivery: null },
+  };
 }
 
 /**

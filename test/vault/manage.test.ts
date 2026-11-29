@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { newId } from "../../src/store/ids.ts";
 import { approvals, grants } from "../../src/store/schema/approvals.ts";
 import { agents, credentials } from "../../src/store/schema/org.ts";
-import { ConnectError } from "../../src/vault/connect-error.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { removeAccount, setAccountCredential } from "../../src/vault/manage.ts";
 import { Vault } from "../../src/vault/vault.ts";
@@ -79,7 +78,10 @@ describe("removeAccount", () => {
 
     const removed = removeAccount(t.db, t.orgId, "tickets", new Date());
 
-    expect(removed).toMatchObject({ alias: "tickets", expiredApprovals: 1, revokedGrants: 2 });
+    expect(removed).toMatchObject({
+      ok: true,
+      removed: { alias: "tickets", expiredApprovals: 1, revokedGrants: 2 },
+    });
     expect(t.db.select().from(credentials).where(eq(credentials.accountId, id)).all()).toEqual([]);
     const status = (approvalId: string) =>
       t.db.select().from(approvals).where(eq(approvals.id, approvalId)).get()?.status;
@@ -89,7 +91,10 @@ describe("removeAccount", () => {
       t.db.select().from(grants).where(eq(grants.id, grantId)).get()?.revokedAt !== null;
     expect([revoked(named), revoked(listed), revoked(unrelated)]).toEqual([true, true, false]);
     // The alias is free again.
-    expect(() => removeAccount(t.db, t.orgId, "tickets", new Date())).toThrow(ConnectError);
+    expect(removeAccount(t.db, t.orgId, "tickets", new Date())).toMatchObject({
+      ok: false,
+      code: "not_found",
+    });
     addAccount(t, "tickets", "http");
   });
 });
@@ -99,10 +104,12 @@ describe("setAccountCredential", () => {
     const { t, vault } = setUp();
     const id = addAccount(t, "tickets", "http");
     vault.put(id, { type: "static", value: "test-token-aaaa" });
-    setAccountCredential(t.db, vault, t.orgId, "tickets", {
-      type: "static",
-      value: "test-token-bbbb",
-    });
+    expect(
+      setAccountCredential(t.db, vault, t.orgId, "tickets", {
+        type: "static",
+        value: "test-token-bbbb",
+      }).ok,
+    ).toBe(true);
     const stored = vault.get(id);
     expect(stored.type === "static" && stored.value.reveal()).toBe("test-token-bbbb");
   });
@@ -115,11 +122,14 @@ describe("setAccountCredential", () => {
       accessToken: "test-access-aaaa",
       refreshToken: "test-refresh-aaaa",
     });
-    expect(() =>
+    expect(
       setAccountCredential(t.db, vault, t.orgId, "gmail-work", { type: "static", value: "x" }),
-    ).toThrow(/sign in again from the Connections page/);
-    expect(() =>
+    ).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/sign in again from the Connections page/),
+    });
+    expect(
       setAccountCredential(t.db, vault, t.orgId, "nope", { type: "static", value: "x" }),
-    ).toThrow(/no account named "nope"/);
+    ).toMatchObject({ ok: false, message: expect.stringMatching(/no account named "nope"/) });
   });
 });

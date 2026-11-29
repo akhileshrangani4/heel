@@ -6,7 +6,7 @@ import { fullSetupPrompt, installPrompt, setupPrompt } from "../../src/gateway/m
 import { proposeRules } from "../../src/proposals/rules.ts";
 import { KEY_SERVICES } from "../../src/requests/connection.ts";
 import { agents } from "../../src/store/schema/org.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
+import { connected } from "../helpers/connect.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
 
 /**
@@ -170,7 +170,7 @@ describe("heel_accounts", () => {
       arguments: { service: "github", alias: "github", why: "to review your pull requests" },
     });
     // What heel connect does on the owner's side (the admin socket's account.connect).
-    connectAccount(
+    connected(
       h.t.db,
       null,
       { orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "github", alias: "github" },

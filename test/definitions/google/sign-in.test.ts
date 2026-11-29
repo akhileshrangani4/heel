@@ -3,9 +3,9 @@ import { GMAIL_MODIFY_SCOPE, googleRefresher } from "../../../src/definitions/go
 import { mailboxSettings } from "../../../src/definitions/sign-in.ts";
 import { findAccount } from "../../../src/store/directory.ts";
 import { connectAccount } from "../../../src/vault/connect.ts";
-import { ConnectError } from "../../../src/vault/connect-error.ts";
 import { RefreshUnavailableError } from "../../../src/vault/refresh.ts";
 import { Secret } from "../../../src/vault/secret.ts";
+import { connected } from "../../helpers/connect.ts";
 import { FakeGoogle, TEST_GOOGLE_CLIENT } from "../../helpers/fake-google.ts";
 import { humanPlaneHarness } from "../../helpers/human-plane.ts";
 
@@ -20,7 +20,7 @@ function setUp() {
     upstreamOAuth: { fetch: google.fetch },
     providerClients: { google: TEST_GOOGLE_CLIENT },
   });
-  connectAccount(
+  connected(
     h.t.db,
     h.vault,
     { orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "gmail", alias: "gmail-home" },
@@ -135,7 +135,7 @@ describe("Gmail sign-in", () => {
 describe("connecting a Gmail account", () => {
   it("refuses a pasted credential: Gmail signs in with Google", () => {
     const { h } = setUp();
-    expect(() =>
+    expect(
       connectAccount(
         h.t.db,
         h.vault,
@@ -148,7 +148,7 @@ describe("connecting a Gmail account", () => {
         },
         new Date(),
       ),
-    ).toThrow(ConnectError);
+    ).toMatchObject({ ok: false, code: "invalid_settings" });
     expect(findAccount(h.t.db, h.t.orgId, "gmail-other")).toBeNull();
   });
 });
@@ -169,7 +169,7 @@ describe("Connections without providers.google", () => {
       ["google-calendar", "cal-home"],
       ["outlook", "outlook-home"],
     ] as const) {
-      connectAccount(
+      connected(
         h.t.db,
         h.vault,
         { orgId: h.t.orgId, ownerId: h.t.ownerId, provider, alias },
@@ -208,7 +208,7 @@ describe("Connections without providers.google", () => {
   it("keys off the config, so a configured client gets no setup hint even while sign-in is off", async () => {
     // No upstreamOAuth: the sign-in routes are off, as when the vault is closed.
     const h = humanPlaneHarness({ providerClients: { google: TEST_GOOGLE_CLIENT } });
-    connectAccount(
+    connected(
       h.t.db,
       h.vault,
       { orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "gmail", alias: "gmail-home" },
@@ -271,7 +271,7 @@ describe("Google Calendar sign-in", () => {
       upstreamOAuth: { fetch: google.fetch },
       providerClients: { google: TEST_GOOGLE_CLIENT },
     });
-    connectAccount(
+    connected(
       h.t.db,
       h.vault,
       { orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "google-calendar", alias: "calendar" },

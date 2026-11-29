@@ -4,7 +4,6 @@ import { matchOperation, parseOpenApi } from "../../src/definitions/http/openapi
 import { overridesHost, proxiedPath } from "../../src/gateway/http-proxy.ts";
 import { approvals } from "../../src/store/schema/approvals.ts";
 import { connectAccount } from "../../src/vault/connect.ts";
-import { ConnectError } from "../../src/vault/connect-error.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { testStore } from "../helpers/store.ts";
@@ -182,9 +181,10 @@ describe("connecting an HTTP account", () => {
       ["b", { baseUrl: "https://api.example.com", auth: "token", openapi: OPENAPI }],
       ["c", { baseUrl: "https://api.example.com", auth: "bearer", openapi: "swagger: '2.0'" }],
     ] as const) {
-      expect(() => connectAccount(t.db, vault, { ...base, alias, http }, new Date())).toThrow(
-        ConnectError,
-      );
+      expect(connectAccount(t.db, vault, { ...base, alias, http }, new Date())).toMatchObject({
+        ok: false,
+        code: "invalid_settings",
+      });
     }
   });
 });

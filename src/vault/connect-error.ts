@@ -1,5 +1,6 @@
 import type { HeelDb } from "../store/db.ts";
 import { type AccountRecord, findAccount } from "../store/directory.ts";
+import type { Failure } from "../util/result.ts";
 
 export type ConnectErrorCode =
   | "invalid_alias"
@@ -9,18 +10,18 @@ export type ConnectErrorCode =
   | "not_found"
   | "vault_unavailable";
 
-export class ConnectError extends Error {
-  override readonly name = "ConnectError";
-  readonly code: ConnectErrorCode;
-  constructor(code: ConnectErrorCode, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+/** Why an account wasn't connected or changed. Messages name settings, never a credential. */
+export type ConnectFailure = Failure<ConnectErrorCode>;
 
 /** The account named `alias` in `orgId`; `not_found` when there is none. */
-export function requireAccount(db: HeelDb, orgId: string, alias: string): AccountRecord {
+export function accountNamed(
+  db: HeelDb,
+  orgId: string,
+  alias: string,
+): { ok: true; account: AccountRecord } | Failure<"not_found"> {
   const account = findAccount(db, orgId, alias);
-  if (account === null) throw new ConnectError("not_found", `no account named "${alias}"`);
-  return account;
+  if (account === null) {
+    return { ok: false, code: "not_found", message: `no account named "${alias}"` };
+  }
+  return { ok: true, account };
 }

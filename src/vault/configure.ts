@@ -10,7 +10,7 @@ import {
 } from "../definitions/mcp/settings.ts";
 import { setAccountSettings } from "../store/accounts.ts";
 import type { HeelDb } from "../store/db.ts";
-import { ConnectError, requireAccount } from "./connect-error.ts";
+import { accountNamed, type ConnectFailure } from "./connect-error.ts";
 import type { CredentialPayload } from "./credential.ts";
 import {
   checkCredentialEnv,
@@ -83,52 +83,60 @@ export function configureAccount(
   orgId: string,
   alias: string,
   input: ConfigureInput,
-): ConfiguredAccount {
-  const row = requireAccount(db, orgId, alias);
+): { ok: true; configured: ConfiguredAccount } | ConnectFailure {
+  const named = accountNamed(db, orgId, alias);
+  if (!named.ok) return named;
+  const row = named.account;
   const upstream = upstreamSettings(row.settings);
   const cli = cliOf(row.settings, upstream);
   const current = sandboxedOf(upstream, cli);
   if (cli?.command === "gh") {
-    throw new ConnectError(
-      "invalid_settings",
-      "gh accounts already get their token at heel's egress proxy; there is nothing to set",
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message:
+        "gh accounts already get their token at heel's egress proxy; there is nothing to set",
+    };
   }
   if (current === null || cli?.command === "kubectl") {
-    throw new ConnectError(
-      "invalid_settings",
-      "only local MCP servers (heel connect mcp --command) and CLIs (heel connect cli) have credential hosts",
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message:
+        "only local MCP servers (heel connect mcp --command) and CLIs (heel connect cli) have credential hosts",
+    };
   }
   // An account stored before these checks may name a variable the runner sets; say so now, not at run time.
   if (current.credentialEnv !== null) {
-    checkCredentialEnv(current.credentialEnv, cli?.command === "npm");
+    const env = checkCredentialEnv(current.credentialEnv, cli?.command === "npm");
+    if (!env.ok) return env;
   }
   const delivery = input.credentialDelivery ?? null;
   if (input.credentialHosts.length === 0 && delivery !== "env") {
-    throw new ConnectError(
-      "invalid_settings",
-      "give at least one --credential-host <host>, or --credential-delivery env",
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: "give at least one --credential-host <host>, or --credential-delivery env",
+    };
   }
-  const settings = {
-    ...current,
-    ...deliverySettings(
-      {
-        egress: current.egress,
-        credentialEnv: current.credentialEnv,
-        credentialHosts: input.credentialHosts,
-        credentialAuth: nextCredentialAuth(delivery, input.credentialAuth, current.credentialAuth),
-        credentialDelivery: delivery,
-      },
-      { npm: cli?.command === "npm" },
-    ),
-  };
+  const checked = deliverySettings(
+    {
+      egress: current.egress,
+      credentialEnv: current.credentialEnv,
+      credentialHosts: input.credentialHosts,
+      credentialAuth: nextCredentialAuth(delivery, input.credentialAuth, current.credentialAuth),
+      credentialDelivery: delivery,
+    },
+    { npm: cli?.command === "npm" },
+  );
+  if (!checked.ok) return checked;
+  const settings = { ...current, ...checked.delivery };
   if (input.credential !== undefined && vault === null) {
-    throw new ConnectError(
-      "vault_unavailable",
-      "the vault is not open (no master key), so credentials cannot be stored",
-    );
+    return {
+      ok: false,
+      code: "vault_unavailable",
+      message: "the vault is not open (no master key), so credentials cannot be stored",
+    };
   }
   const before = sandboxCredentialDelivery(row.settings);
   const after = sandboxCredentialDelivery(settings);
@@ -136,13 +144,16 @@ export function configureAccount(
   if (input.credential !== undefined) vault?.put(row.id, input.credential);
   setAccountSettings(db, row.id, settings);
   return {
-    alias,
-    accountId: row.id,
-    credentialDelivery: after,
-    // A refused account ran with the credential in its environment before heel refused that.
-    rotate:
-      after === "proxy" &&
-      (before === "env" || before === "refused") &&
-      input.credential === undefined,
+    ok: true,
+    configured: {
+      alias,
+      accountId: row.id,
+      credentialDelivery: after,
+      // A refused account ran with the credential in its environment before heel refused that.
+      rotate:
+        after === "proxy" &&
+        (before === "env" || before === "refused") &&
+        input.credential === undefined,
+    },
   };
 }

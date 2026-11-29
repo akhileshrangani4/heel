@@ -2,7 +2,6 @@ import { AgentError, type AgentErrorCode } from "../store/agents.ts";
 import { countPushDevices } from "../store/notifications.ts";
 import { countPasskeys } from "../store/people.ts";
 import { SharingError } from "../store/sharing.ts";
-import { ConnectError, type ConnectErrorCode } from "../vault/connect-error.ts";
 import { EnrollmentError } from "../web/enrollments.ts";
 import { accountMethods } from "./account-methods.ts";
 import { agentMethods } from "./agent-methods.ts";
@@ -17,15 +16,6 @@ const AGENT_ERROR_CODES: Record<AgentErrorCode, AdminErrorCode> = {
   name_taken: "conflict",
   not_found: "not_found",
   revoked: "conflict",
-};
-
-const CONNECT_ERROR_CODES: Record<ConnectErrorCode, AdminErrorCode> = {
-  invalid_alias: "invalid",
-  unknown_provider: "invalid",
-  invalid_settings: "invalid",
-  alias_taken: "conflict",
-  not_found: "not_found",
-  vault_unavailable: "vault_unavailable",
 };
 
 const SHARING_ERROR_CODES: Record<SharingError["code"], AdminErrorCode> = {
@@ -93,9 +83,6 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
       // The store's and enrollment's expected failures still arrive thrown.
       if (error instanceof AgentError) {
         return adminError(AGENT_ERROR_CODES[error.code], error.message);
-      }
-      if (error instanceof ConnectError) {
-        return adminError(CONNECT_ERROR_CODES[error.code], error.message);
       }
       if (error instanceof SharingError) {
         return adminError(SHARING_ERROR_CODES[error.code], error.message);

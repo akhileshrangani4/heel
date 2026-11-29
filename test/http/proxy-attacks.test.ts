@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { matchOperation, parseOpenApi } from "../../src/definitions/http/openapi.ts";
-import { ConnectError } from "../../src/vault/connect-error.ts";
 import { ALLOW_TICKETS, setUp, TOKEN } from "./proxy-setup.ts";
 
 /** The HTTP proxy (D7a) through the real pipeline, against a fake upstream API. */
@@ -173,6 +172,8 @@ paths:
   });
 
   it("refuses a framing header as the auth header", () => {
-    expect(() => setUp(ALLOW_ALL, { auth: "header:content-length" })).toThrow(ConnectError);
+    expect(() => setUp(ALLOW_ALL, { auth: "header:content-length" })).toThrow(
+      "connect refused (invalid_settings)",
+    );
   });
 });

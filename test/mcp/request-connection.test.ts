@@ -5,7 +5,7 @@ import { CONNECTED_NOTE_MS } from "../../src/gateway/mcp/connected.ts";
 import { pause } from "../../src/store/pauses.ts";
 import { accounts } from "../../src/store/schema/org.ts";
 import { agentRequests } from "../../src/store/schema/proposals.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
+import { connected } from "../helpers/connect.ts";
 import { connectRequested, mcpHarness } from "../helpers/mcp.ts";
 import { READS_ALLOWED } from "./agent-plane-rules.ts";
 
@@ -191,7 +191,7 @@ describe("heel_accounts once a requested connection is made", () => {
   it("no note for a key the owner connected unasked, one connected over a day ago, or one heel can't use", async () => {
     const h = await mcpHarness({ owner: READS_ALLOWED });
     const client = await h.connect("/mcp/notes");
-    connectAccount(
+    connected(
       h.t.db,
       h.vault,
       {

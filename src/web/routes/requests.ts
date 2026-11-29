@@ -9,7 +9,6 @@ import {
   rejectRequest,
 } from "../../store/agent-requests.ts";
 import { connectAccount } from "../../vault/connect.ts";
-import { ConnectError } from "../../vault/connect-error.ts";
 import type { KeyCheck } from "../../vault/key-check.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
@@ -166,38 +165,29 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       const unsafe = await publicHostProblem(details.url, deps.resolveHost ?? resolveAll);
       if (unsafe !== null) return c.json({ ok: false, message: unsafe }, 409);
     }
-    let approved: ReturnType<typeof approveRequest>;
-    try {
-      approved = approveRequest(
+    const approved = approveRequest(deps.db, row, session.userId, now, () => {
+      const connected = connectAccount(
         deps.db,
-        row,
-        session.userId,
+        deps.upstreamOAuth?.vault ?? null,
+        {
+          orgId: deps.orgId,
+          ownerId: row.ownerId,
+          provider: details.provider,
+          alias: details.alias,
+          ...(details.url !== undefined && { url: details.url }),
+          ...(details.oauth !== undefined && { oauth: details.oauth }),
+          // heel contacts this server, its redirects and its sign-in only on public hosts.
+          ...(details.url !== undefined && { publicOnly: true }),
+          ...(needsKey(details.provider) && {
+            credential: { type: "static" as const, value: pasted },
+          }),
+        },
         now,
-        () =>
-          connectAccount(
-            deps.db,
-            deps.upstreamOAuth?.vault ?? null,
-            {
-              orgId: deps.orgId,
-              ownerId: row.ownerId,
-              provider: details.provider,
-              alias: details.alias,
-              ...(details.url !== undefined && { url: details.url }),
-              ...(details.oauth !== undefined && { oauth: details.oauth }),
-              // heel contacts this server, its redirects and its sign-in only on public hosts.
-              ...(details.url !== undefined && { publicOnly: true }),
-              ...(needsKey(details.provider) && {
-                credential: { type: "static" as const, value: pasted },
-              }),
-            },
-            now,
-          ).accountId,
       );
-    } catch (error) {
-      if (!(error instanceof ConnectError)) throw error;
-      return c.json({ ok: false, message: error.message }, 409);
-    }
-    if (!approved.ok) return c.json({ ok: false, message: approved.problem }, 409);
+      if (!connected.ok) return connected;
+      return { ok: true, accountId: connected.account.accountId };
+    });
+    if (!approved.ok) return c.json({ ok: false, message: approved.message }, 409);
     deps.log.warn(
       {
         request: row.id,

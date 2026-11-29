@@ -5,12 +5,12 @@ import { describe, expect, it } from "vitest";
 import { findAccount } from "../../src/store/directory.ts";
 import { accounts } from "../../src/store/schema/org.ts";
 import { configureAccount } from "../../src/vault/configure.ts";
-import { connectAccount, listAccounts } from "../../src/vault/connect.ts";
-import { ConnectError } from "../../src/vault/connect-error.ts";
+import { listAccounts } from "../../src/vault/connect.ts";
 import type { ConnectInput } from "../../src/vault/connect-input.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { cliPipeline } from "../helpers/cli-pipeline.ts";
+import { connected } from "../helpers/connect.ts";
 import { testStore } from "../helpers/store.ts";
 import { allowAll, LEGACY_CLI, TOKEN } from "./credential-delivery-helpers.ts";
 
@@ -21,7 +21,7 @@ describe("heel connect cli and heel account set, for credential delivery", () =>
     const t = testStore();
     const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
     const run = (more: Partial<NonNullable<ConnectInput["cli"]>>, as = alias) =>
-      connectAccount(
+      connected(
         t.db,
         vault,
         {
@@ -46,7 +46,7 @@ describe("heel connect cli and heel account set, for credential delivery", () =>
 
   it("refuses a CLI with neither credential hosts nor a choice, naming both fixes", () => {
     const { run } = connect({});
-    expect(() => run({})).toThrow(ConnectError);
+    expect(() => run({})).toThrow("connect refused (invalid_settings)");
     expect(() => run({})).toThrow(/--credential-host <host>.*--credential-delivery env/);
   });
 
@@ -154,29 +154,34 @@ describe("heel connect cli and heel account set, for credential delivery", () =>
         credentialHosts: ["app.terraform.io"],
         credentialAuth: "header:X-Api-Key",
       }),
-    ).toMatchObject({ credentialDelivery: "proxy", rotate: true });
+    ).toMatchObject({ ok: true, configured: { credentialDelivery: "proxy", rotate: true } });
     expect(findAccount(t.db, t.orgId, "tool")?.settings).toMatchObject({
       credentialHosts: ["app.terraform.io"],
       credentialAuth: "header:X-Api-Key",
       credentialDelivery: "proxy",
     });
-    expect(() =>
+    expect(
       configureAccount(t.db, vault, t.orgId, "tool", {
         credentialHosts: ["app.terraform.io"],
         credentialAuth: null,
         credentialDelivery: "env",
       }),
-    ).toThrow(/leave out --credential-host/);
+    ).toMatchObject({ ok: false, message: expect.stringMatching(/leave out --credential-host/) });
     expect(
       configureAccount(t.db, vault, t.orgId, "tool", {
         credentialHosts: [],
         credentialAuth: null,
         credentialDelivery: "env",
       }),
-    ).toMatchObject({ credentialDelivery: "env", rotate: false });
-    expect(() =>
+    ).toMatchObject({ ok: true, configured: { credentialDelivery: "env", rotate: false } });
+    expect(
       configureAccount(t.db, vault, t.orgId, "tool", { credentialHosts: [], credentialAuth: null }),
-    ).toThrow(/at least one --credential-host <host>, or --credential-delivery env/);
+    ).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(
+        /at least one --credential-host <host>, or --credential-delivery env/,
+      ),
+    });
   });
 
   it("heel account set refuses an old account whose variable heel sets itself, at once rather than at run time", () => {
@@ -188,12 +193,15 @@ describe("heel connect cli and heel account set, for credential delivery", () =>
       credentialEnv: "NODE_AUTH_TOKEN",
     };
     t.db.update(accounts).set({ settings }).where(eq(accounts.id, id)).run();
-    expect(() =>
+    expect(
       configureAccount(t.db, vault, t.orgId, "tool", {
         credentialHosts: ["app.terraform.io"],
         credentialAuth: null,
       }),
-    ).toThrow(/NODE_AUTH_TOKEN is a variable heel sets itself/);
+    ).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/NODE_AUTH_TOKEN is a variable heel sets itself/),
+    });
   });
 
   it("a hand-edited CLI row with no way to deliver its credential is refused before any rule", async () => {
@@ -210,11 +218,11 @@ describe("heel connect cli and heel account set, for credential delivery", () =>
   it("heel account set refuses gh, whose token is always at the proxy", () => {
     const { t, vault, run } = connect({ command: "gh", credentialEnv: null });
     run({});
-    expect(() =>
+    expect(
       configureAccount(t.db, vault, t.orgId, "tool", {
         credentialHosts: ["api.github.com"],
         credentialAuth: null,
       }),
-    ).toThrow(/nothing to set/);
+    ).toMatchObject({ ok: false, message: expect.stringMatching(/nothing to set/) });
   });
 });

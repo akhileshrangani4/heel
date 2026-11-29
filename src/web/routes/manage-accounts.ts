@@ -3,7 +3,6 @@ import { resolveAll } from "../../definitions/mcp/public-only.ts";
 import { needsKey, publicHostProblem } from "../../requests/connection.ts";
 import { SharingError, unshareAccount } from "../../store/sharing.ts";
 import { connectAccount } from "../../vault/connect.ts";
-import { ConnectError } from "../../vault/connect-error.ts";
 import type { KeyCheck } from "../../vault/key-check.ts";
 import { removeAccount, setAccountCredential } from "../../vault/manage.ts";
 import { accountNotes } from "../account-notes.ts";
@@ -115,62 +114,59 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const checked = await checkedKey(deps, wantsKey, provider, pasted);
     if (checked?.status === "rejected") return c.json({ ok: false, message: checked.message }, 409);
     const isUnchecked = checked?.status === "unchecked";
-    try {
-      if (op === "connect" && typeof service === "string" && SERVICES.has(service)) {
-        if (typeof url === "string") {
-          // heel contacts this server only on a public host.
-          const unsafe = await publicHostProblem(url, deps.resolveHost ?? resolveAll);
-          if (unsafe !== null) return c.json({ ok: false, message: unsafe }, 409);
-        }
-        connectAccount(
+    if (op === "connect" && typeof service === "string" && SERVICES.has(service)) {
+      if (typeof url === "string") {
+        // heel contacts this server only on a public host.
+        const unsafe = await publicHostProblem(url, deps.resolveHost ?? resolveAll);
+        if (unsafe !== null) return c.json({ ok: false, message: unsafe }, 409);
+      }
+      const connected = connectAccount(
+        deps.db,
+        deps.upstreamOAuth?.vault ?? null,
+        {
+          orgId: deps.orgId,
+          ownerId: session.userId,
+          provider: service,
+          alias,
+          ...(typeof url === "string" && { url, oauth: oauth !== "no", publicOnly: true }),
+          ...(needsKey(service) && { credential: { type: "static" as const, value: pasted } }),
+        },
+        deps.now(),
+      );
+      if (!connected.ok) return c.json({ ok: false, message: connected.message }, 409);
+      deps.log.warn(
+        { account: alias, provider: service, by: session.userId },
+        "account connected from the web app",
+      );
+      return c.json({
+        ok: true,
+        next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "added", alias, unchecked: isUnchecked })}`,
+      });
+    }
+    if (op === "rekey") {
+      const current = owned(deps, session, alias);
+      if (current !== null && current.id === account && needsKey(current.provider)) {
+        const set = setAccountCredential(
           deps.db,
           deps.upstreamOAuth?.vault ?? null,
+          deps.orgId,
+          alias,
           {
-            orgId: deps.orgId,
-            ownerId: session.userId,
-            provider: service,
-            alias,
-            ...(typeof url === "string" && { url, oauth: oauth !== "no", publicOnly: true }),
-            ...(needsKey(service) && { credential: { type: "static" as const, value: pasted } }),
+            type: "static",
+            value: pasted,
           },
-          deps.now(),
         );
+        if (!set.ok) return c.json({ ok: false, message: set.message }, 409);
+        deps.onAccountConfigured?.(set.account.accountId);
         deps.log.warn(
-          { account: alias, provider: service, by: session.userId },
-          "account connected from the web app",
+          { account: alias, by: session.userId },
+          "account key replaced from the web app",
         );
         return c.json({
           ok: true,
-          next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "added", alias, unchecked: isUnchecked })}`,
+          next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "rekeyed", alias, unchecked: isUnchecked })}`,
         });
       }
-      if (op === "rekey") {
-        const current = owned(deps, session, alias);
-        if (current !== null && current.id === account && needsKey(current.provider)) {
-          const set = setAccountCredential(
-            deps.db,
-            deps.upstreamOAuth?.vault ?? null,
-            deps.orgId,
-            alias,
-            {
-              type: "static",
-              value: pasted,
-            },
-          );
-          deps.onAccountConfigured?.(set.accountId);
-          deps.log.warn(
-            { account: alias, by: session.userId },
-            "account key replaced from the web app",
-          );
-          return c.json({
-            ok: true,
-            next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "rekeyed", alias, unchecked: isUnchecked })}`,
-          });
-        }
-      }
-    } catch (error) {
-      if (error instanceof ConnectError) return c.json({ ok: false, message: error.message }, 409);
-      throw error;
     }
     return c.json({ ok: false, message: "That change isn't yours to make." }, 409);
   });
@@ -182,7 +178,8 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (owned(deps, session, alias) === null)
       return c.text("There's no account of yours by that name.", 404);
     const removed = removeAccount(deps.db, deps.orgId, alias, deps.now());
-    deps.onAccountConfigured?.(removed.accountId);
+    if (!removed.ok) return c.text("There's no account of yours by that name.", 404);
+    deps.onAccountConfigured?.(removed.removed.accountId);
     deps.log.warn({ account: alias, by: session.userId }, "account removed from the web app");
     const note = accountNotes(deps).add(session.userId, {
       kind: "removed",

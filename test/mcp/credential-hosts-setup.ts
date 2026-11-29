@@ -3,9 +3,9 @@ import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { findAccount } from "../../src/store/directory.ts";
 import { accounts } from "../../src/store/schema/org.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
+import { connected } from "../helpers/connect.ts";
 import { testStore } from "../helpers/store.ts";
 
 /** A vault and a way to connect local MCP servers, for the credential host tests. */
@@ -24,7 +24,7 @@ export function setUp() {
   const t = testStore();
   const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
   const connect = (alias: string, stdio: Record<string, unknown>) =>
-    connectAccount(
+    connected(
       t.db,
       vault,
       {

@@ -8,10 +8,11 @@ import {
 } from "../store/accounts.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { ConnectError } from "./connect-error.ts";
+import { cliAccountSettings } from "./cli-account-settings.ts";
+import type { ConnectFailure } from "./connect-error.ts";
 import type { ConnectInput } from "./connect-input.ts";
 import { sandboxCredentialDelivery } from "./delivery-settings.ts";
-import { cliAccountSettings, httpAccountSettings, mcpSettings } from "./passthrough-settings.ts";
+import { type CheckedSettings, httpAccountSettings, mcpSettings } from "./passthrough-settings.ts";
 import {
   BUILT_IN_PROVIDERS,
   cliProvider,
@@ -76,6 +77,12 @@ function passthroughFor(provider: string): Passthrough | null {
   return PASSTHROUGHS[provider as keyof typeof PASSTHROUGHS];
 }
 
+/** A built-in provider stores no settings. */
+function settingsFor(passthrough: Passthrough | null, input: ConnectInput): CheckedSettings {
+  if (passthrough === null) return { ok: true, settings: {} };
+  return passthrough.settings(input);
+}
+
 /**
  * A built-in provider needs its credential first; an MCP server may need none,
  * unless its owner still has to sign in to it (OAuth).
@@ -98,45 +105,52 @@ export interface ConnectedAccount {
 /**
  * Registers an account. Without a credential it stays `reconnect_required`,
  * so every call on it is denied until one is stored. A credential needs an
- * open vault; with no master key, nothing is written.
+ * open vault; with no master key, nothing is written. A refusal writes
+ * nothing either.
  */
 export function connectAccount(
   db: HeelDb,
   vault: Vault | null,
   input: ConnectInput,
   now: Date,
-): ConnectedAccount {
+): { ok: true; account: ConnectedAccount } | ConnectFailure {
   if (!isValidAlias(input.alias)) {
-    throw new ConnectError(
-      "invalid_alias",
-      "aliases are 1–64 lower-case letters, digits or '-', starting with a letter",
-    );
+    return {
+      ok: false,
+      code: "invalid_alias",
+      message: "aliases are 1–64 lower-case letters, digits or '-', starting with a letter",
+    };
   }
   const passthrough = passthroughFor(input.provider);
   for (const other of Object.values(PASSTHROUGHS)) {
     if (other !== passthrough && other.hasFlags(input)) {
-      throw new ConnectError("invalid_settings", other.flagsError);
+      return { ok: false, code: "invalid_settings", message: other.flagsError };
     }
   }
-  const settings = passthrough?.settings(input) ?? {};
+  const checked = settingsFor(passthrough, input);
+  if (!checked.ok) return checked;
+  const { settings } = checked;
   if (passthrough === null && !isBuiltInProvider(input.provider)) {
-    throw new ConnectError(
-      "unknown_provider",
-      `unknown provider "${input.provider}"; use mcp, or a built-in provider: ${BUILT_IN_PROVIDERS.join(", ")}`,
-    );
+    return {
+      ok: false,
+      code: "unknown_provider",
+      message: `unknown provider "${input.provider}"; use mcp, or a built-in provider: ${BUILT_IN_PROVIDERS.join(", ")}`,
+    };
   }
   const provider = passthrough?.provider(input) ?? input.provider;
   if (SIGNS_IN.has(input.provider) && input.credential !== undefined) {
-    throw new ConnectError(
-      "invalid_settings",
-      `${input.provider} signs in from the Connections page; give no credential`,
-    );
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: `${input.provider} signs in from the Connections page; give no credential`,
+    };
   }
   if (input.credential && !vault) {
-    throw new ConnectError(
-      "vault_unavailable",
-      "the vault is not open (no master key), so credentials cannot be stored",
-    );
+    return {
+      ok: false,
+      code: "vault_unavailable",
+      message: "the vault is not open (no master key), so credentials cannot be stored",
+    };
   }
   const accountId = newId("account");
   const added = addAccount(db, {
@@ -150,7 +164,11 @@ export function connectAccount(
     createdAt: now,
   });
   if (!added) {
-    throw new ConnectError("alias_taken", `an account named "${input.alias}" already exists`);
+    return {
+      ok: false,
+      code: "alias_taken",
+      message: `an account named "${input.alias}" already exists`,
+    };
   }
   if (input.credential && vault) {
     try {
@@ -164,10 +182,8 @@ export function connectAccount(
   const row = accountState(db, accountId);
   if (!row) throw new Error(`account ${accountId} vanished while connecting`);
   return {
-    accountId,
-    alias: input.alias,
-    provider,
-    status: row.status,
+    ok: true,
+    account: { accountId, alias: input.alias, provider, status: row.status },
   };
 }
 
