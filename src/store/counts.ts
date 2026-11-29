@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, type SQL, sql } from "drizzle-orm";
 import {
   COUNT_RETENTION_MS,
   type CountEvent,
@@ -69,22 +69,29 @@ export function readCountWindow(
   window: CountWindow,
   now: Date,
 ): CountEvent[] {
-  const condition =
-    window.per === "hour"
-      ? and(eq(countEvents.agentId, agentId), gt(countEvents.at, hourWindowStart(now)))
-      : and(eq(countEvents.agentId, agentId), eq(countEvents.runId, window.runId));
   const rows = db
     .select()
     .from(countEvents)
-    .where(condition)
+    .where(windowCondition(agentId, window, now))
     .orderBy(asc(countEvents.at), asc(countEvents.id))
     .all();
-  const live = window.per === "run" ? currentRunSpan(rows, now) : rows;
-  return live.map((row) => {
+  return liveEvents(rows, window, now).map((row) => {
     const facts = parseStoredFacts(row.fields);
     if (facts === null) throw new CorruptCountEventError(row.id);
     return { runId: row.runId, facts, items: row.items };
   });
+}
+
+function windowCondition(agentId: string, window: CountWindow, now: Date): SQL | undefined {
+  if (window.per === "hour") {
+    return and(eq(countEvents.agentId, agentId), gt(countEvents.at, hourWindowStart(now)));
+  }
+  return and(eq(countEvents.agentId, agentId), eq(countEvents.runId, window.runId));
+}
+
+function liveEvents<T extends { at: Date }>(rows: T[], window: CountWindow, now: Date): T[] {
+  if (window.per === "run") return currentRunSpan(rows, now);
+  return rows;
 }
 
 /**

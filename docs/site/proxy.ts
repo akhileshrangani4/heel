@@ -12,8 +12,8 @@ const MARKDOWN_TWINS: Record<string, string> = { '/': '/llms.txt', '/setup': '/s
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const twin = isMarkdownPreferred(request) ? MARKDOWN_TWINS[pathname] : undefined;
-  if (twin !== undefined) {
+  const twin = MARKDOWN_TWINS[pathname];
+  if (isMarkdownPreferred(request) && twin !== undefined) {
     return NextResponse.rewrite(new URL(twin, request.nextUrl), { headers: { Vary: 'Accept' } });
   }
   // A person who types useheel.dev/setup gets the page about it.

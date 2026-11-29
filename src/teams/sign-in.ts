@@ -86,7 +86,8 @@ export function userNameFrom(raw: string): string | null {
     .replace(/[^a-z0-9._-]+/g, "-")
     .replace(/^[-.]+|[-.]+$/g, "")
     .slice(0, 64);
-  return name === "" ? null : name;
+  if (name === "") return null;
+  return name;
 }
 
 /** The subject heel stores: issuer and subject together, so two IdPs never share a person. */

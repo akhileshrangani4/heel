@@ -87,15 +87,19 @@ export function messageBody(message: GmailMessage): MessageBody {
   if (encrypted) return unreadable("encrypted");
   const chosen: GmailPart | null = plain ?? htmlPart;
   if (chosen === null) {
-    return images ? unreadable("image_only") : { body: "", bodyFormat: "text" };
+    if (images) return unreadable("image_only");
+    return { body: "", bodyFormat: "text" };
   }
   const data = chosen.body?.data;
   // A body Gmail moved to an attachment, or bytes that aren't UTF-8.
-  if (data === undefined)
-    return chosen.body?.size ? unreadable("unparseable") : { body: "", bodyFormat: "text" };
+  if (data === undefined) {
+    if (chosen.body?.size) return unreadable("unparseable");
+    return { body: "", bodyFormat: "text" };
+  }
   const text = decode(data);
   if (text === null) return unreadable("unparseable");
-  return { body: text, bodyFormat: chosen === plain ? "text" : "html" };
+  if (chosen === plain) return { body: text, bodyFormat: "text" };
+  return { body: text, bodyFormat: "html" };
 }
 
 /**
@@ -120,17 +124,21 @@ export function messageContent(message: GmailMessage): MessageContent {
     return found
       .map((part) => {
         const data = part.body?.data;
-        if (data === undefined) return part.body?.size ? "[heel couldn't read this part]" : "";
+        if (data === undefined) {
+          if (part.body?.size) return "[heel couldn't read this part]";
+          return "";
+        }
         return decode(data) ?? "[heel couldn't read this part]";
       })
       .join("\n");
   };
   const unreadable = messageBody(message).unreadable;
+  const bodyText = (): string => {
+    if (unreadable !== undefined) return `[heel couldn't read this body: ${unreadable}]`;
+    return read("text/plain") ?? "";
+  };
   return {
-    text:
-      unreadable === undefined
-        ? (read("text/plain") ?? "")
-        : `[heel couldn't read this body: ${unreadable}]`,
+    text: bodyText(),
     html: read("text/html"),
     attachments: parts
       .filter((part) => part.filename !== undefined && part.filename !== "")
@@ -155,7 +163,7 @@ export function hideCandidate(
     to: [...addresses(message, "To"), ...addresses(message, "Cc"), ...addresses(message, "Bcc")],
     subject: header(message, "Subject"),
     labels: names,
-    ...(body === undefined ? {} : { body }),
+    ...(body !== undefined && { body }),
   };
 }
 
@@ -219,8 +227,8 @@ export function messageDetail(message: GmailMessage, labels: readonly string[]):
     ...summary,
     bcc: header(message, "Bcc"),
     body: body.body,
-    body_format: body.bodyFormat === "html" ? "html" : "text",
-    ...(body.unreadable === undefined ? {} : { body_unreadable: body.unreadable }),
+    body_format: body.bodyFormat,
+    ...(body.unreadable !== undefined && { body_unreadable: body.unreadable }),
     attachments,
   };
 }

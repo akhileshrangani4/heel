@@ -5,6 +5,11 @@ import { markProposalApplied, markProposalRejected, type ProposalRow } from "../
 import { recordProposalChange } from "../store/rule-changes.ts";
 import type { ProposalPreview } from "./preview.ts";
 
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
 /**
  * Writes the previewed file, if it is still what the passkey signed, and
  * marks the proposal applied. It writes the file in place, so its owner,
@@ -40,7 +45,7 @@ export function applyProposal(
     } catch (error) {
       return {
         ok: false,
-        problem: `heel couldn't write ${file}: ${error instanceof Error ? error.message : String(error)}`,
+        problem: `heel couldn't write ${file}: ${messageOf(error)}`,
       };
     }
     // Recorded in the same synchronous step as the write, so the reload it sets off

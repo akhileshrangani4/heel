@@ -90,9 +90,15 @@ export const HttpSettingsSchema = z.object({
 });
 export type HttpSettings = z.output<typeof HttpSettingsSchema>;
 
+function queryAuthName(auth: HttpSettings["auth"]): string | null {
+  if (auth.type === "query") return auth.name.toLowerCase();
+  return null;
+}
+
 export function httpSettings(settings: Record<string, unknown>): HttpSettings | null {
   const parsed = HttpSettingsSchema.safeParse(settings);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return parsed.data;
+  return null;
 }
 
 /** A request as the proxy route hands it to the pipeline, before any rule sees it. */
@@ -133,7 +139,7 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       const canonical = canonicalBody(agentArgs);
       if (canonical === null) return { ok: false, reason: "unsupported" };
       // The query-auth parameter is heel's: an agent's copy, in any case, is dropped.
-      const authParam = settings.auth.type === "query" ? settings.auth.name.toLowerCase() : null;
+      const authParam = queryAuthName(settings.auth);
       const query = Object.fromEntries(
         Object.entries(agentArgs.query).filter(([key]) => key.toLowerCase() !== authParam),
       );
@@ -141,16 +147,16 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       const args: HttpArgs = {
         ...rest,
         query,
-        ...(canonical.body === undefined ? {} : { body: canonical.body }),
+        ...(canonical.body !== undefined && { body: canonical.body }),
       };
       const op = matchOperation(operations, args.method, args.path);
       const body = canonical.parsed;
       const http: HttpFields = {
         method: args.method,
         path: args.path,
-        ...(op === null ? {} : { pathTemplate: op.template }),
+        ...(op !== null && { pathTemplate: op.template }),
         query: args.query,
-        ...(body === undefined ? {} : { body }),
+        ...(body !== undefined && { body }),
         ...(body === undefined && canonical.body !== undefined && { bodyUnreadable: true }),
       };
       return {
@@ -161,8 +167,8 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
           args,
           http,
           items: 1,
-          ...(op?.action === undefined ? {} : { action: op.action }),
-          ...(op?.kind === undefined ? {} : { kind: op.kind }),
+          ...(op?.action !== undefined && { action: op.action }),
+          ...(op?.kind !== undefined && { kind: op.kind }),
         },
       };
     },
@@ -211,7 +217,7 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
         status: response.status,
         headers: {
           ...headers,
-          ...(filtered.hidden === 0 ? {} : { "heel-hidden": String(filtered.hidden) }),
+          ...(filtered.hidden !== 0 && { "heel-hidden": String(filtered.hidden) }),
         },
         body: Buffer.from(JSON.stringify(filtered.value)).toString("base64"),
       };
@@ -224,15 +230,12 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       // The path is appended below the base URL's own path, each segment encoded again.
       const basePath = base.pathname.replace(/\/$/, "");
       const url = new URL(base.toString());
-      url.pathname =
-        args.path === "/"
-          ? `${basePath}/`
-          : `${basePath}/${args.path.slice(1).split("/").map(encodeURIComponent).join("/")}`;
+      url.pathname = `${basePath}/${args.path.slice(1).split("/").map(encodeURIComponent).join("/")}`;
       if (!url.pathname.startsWith(`${basePath}/`)) {
         throw new Error("the request left the account's base path");
       }
       for (const [key, value] of Object.entries(args.query)) {
-        for (const v of Array.isArray(value) ? value : [value]) url.searchParams.append(key, v);
+        for (const v of [value].flat()) url.searchParams.append(key, v);
       }
       const headers: Record<string, string> = { accept: "*/*" };
       if (args.contentType !== undefined) headers["content-type"] = args.contentType;
@@ -254,7 +257,7 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       const response = await deps.fetch(url, {
         method: args.method,
         headers,
-        ...(args.body === undefined ? {} : { body: Buffer.from(args.body, "base64") }),
+        ...(args.body !== undefined && { body: Buffer.from(args.body, "base64") }),
         redirect: "manual",
         signal,
       });

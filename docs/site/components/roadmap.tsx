@@ -38,30 +38,38 @@ export function Sticker({ status, tilt = '' }: { status: Status; tilt?: string }
   );
 }
 
+const SQUARE: Record<ItemState | 'planned', string> = {
+  shipped: 'bg-emerald-500',
+  started:
+    'bg-[linear-gradient(135deg,var(--color-amber-400)_50%,transparent_50%)] ring-1 ring-amber-400 ring-inset',
+  planned: 'ring-1 ring-black/15 ring-inset dark:ring-white/20',
+};
+
+function squareSize(large: boolean): string {
+  if (large) return 'size-3';
+  return 'size-2.5';
+}
+
+function underWay(started: number): string {
+  if (started === 0) return '';
+  return ` · ${started} under way`;
+}
+
 /** One square per item: filled when shipped, half when started, empty when not yet. */
 export function Progress({ items, large = false }: { items: Item[]; large?: boolean }) {
   const shipped = items.filter(([, , s]) => s === 'shipped').length;
   const started = items.filter(([, , s]) => s === 'started').length;
-  const size = large ? 'size-3' : 'size-2.5';
+  const size = squareSize(large);
   return (
     <div>
       <div aria-hidden className="flex flex-wrap gap-1">
         {items.map(([title, , state]) => (
-          <span
-            key={title}
-            className={`${size} rounded-[3px] ${
-              state === 'shipped'
-                ? 'bg-emerald-500'
-                : state === 'started'
-                  ? 'bg-[linear-gradient(135deg,var(--color-amber-400)_50%,transparent_50%)] ring-1 ring-amber-400 ring-inset'
-                  : 'ring-1 ring-black/15 ring-inset dark:ring-white/20'
-            }`}
-          />
+          <span key={title} className={`${size} rounded-[3px] ${SQUARE[state ?? 'planned']}`} />
         ))}
       </div>
       <p className="mt-2 font-mono text-[11px] text-neutral-500 tabular-nums">
         {shipped} of {items.length} shipped
-        {started > 0 ? ` · ${started} under way` : ''}
+        {underWay(started)}
       </p>
     </div>
   );
@@ -90,6 +98,43 @@ function Row({ item: [title, detail, state] }: { item: Item }) {
   );
 }
 
+function openList(open: Item[]) {
+  if (open.length === 0) return null;
+  return (
+    <ul>
+      {open.map((item) => (
+        <Row key={item[0]} item={item} />
+      ))}
+    </ul>
+  );
+}
+
+function foldLine(openCount: number): string {
+  if (openCount === 0) return '';
+  return 'border-t border-black/[0.06] dark:border-white/[0.08]';
+}
+
+/** What shipped, folded away; open from the start when nothing else is left. */
+function shippedFold(shipped: Item[], openCount: number) {
+  if (shipped.length === 0) return null;
+  return (
+    <details className="group" open={openCount === 0}>
+      <summary
+        className={`flex cursor-pointer list-none items-center gap-2 py-4 font-mono text-xs text-neutral-500 hover:text-neutral-900 dark:hover:text-white [&::-webkit-details-marker]:hidden ${foldLine(openCount)}`}
+      >
+        <span className="text-emerald-600 dark:text-emerald-400">✓</span>
+        {shipped.length} shipped
+        <span className="transition-transform group-open:rotate-90">›</span>
+      </summary>
+      <ul>
+        {shipped.map((item) => (
+          <Row key={item[0]} item={item} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** What's under way first, then what's planned; what shipped folds away below. */
 export function Items({ items }: { items: Item[] }) {
   const open = [
@@ -99,32 +144,36 @@ export function Items({ items }: { items: Item[] }) {
   const shipped = items.filter(([, , s]) => s === 'shipped');
   return (
     <div>
-      {open.length > 0 ? (
-        <ul>
-          {open.map((item) => (
-            <Row key={item[0]} item={item} />
-          ))}
-        </ul>
-      ) : null}
-      {shipped.length > 0 ? (
-        <details className="group" open={open.length === 0}>
-          <summary
-            className={`flex cursor-pointer list-none items-center gap-2 py-4 font-mono text-xs text-neutral-500 hover:text-neutral-900 dark:hover:text-white [&::-webkit-details-marker]:hidden ${
-              open.length > 0 ? 'border-t border-black/[0.06] dark:border-white/[0.08]' : ''
-            }`}
-          >
-            <span className="text-emerald-600 dark:text-emerald-400">✓</span>
-            {shipped.length} shipped
-            <span className="transition-transform group-open:rotate-90">›</span>
-          </summary>
-          <ul>
-            {shipped.map((item) => (
-              <Row key={item[0]} item={item} />
-            ))}
-          </ul>
-        </details>
-      ) : null}
+      {openList(open)}
+      {shippedFold(shipped, open.length)}
     </div>
+  );
+}
+
+function moreNew(added: number): string {
+  if (added <= 4) return '';
+  return `+ ${added - 4} more new`;
+}
+
+function comma(added: number, fixed: number): string {
+  if (added > 4 && fixed > 0) return ', ';
+  return '';
+}
+
+function fixedCount(fixed: number): string {
+  if (fixed === 0) return '';
+  return `${fixed} fixed`;
+}
+
+/** `+ 2 more new, 3 fixed`: what the list of new changes leaves out. */
+function leftOut(added: number, fixed: number) {
+  if (added <= 4 && fixed === 0) return null;
+  return (
+    <p className="text-white/40">
+      {moreNew(added)}
+      {comma(added, fixed)}
+      {fixedCount(fixed)}
+    </p>
   );
 }
 
@@ -159,13 +208,7 @@ export function JustShipped() {
               </li>
             ))}
           </ul>
-          {added.length > 4 || fixed.length > 0 ? (
-            <p className="text-white/40">
-              {added.length > 4 ? `+ ${added.length - 4} more new` : ''}
-              {added.length > 4 && fixed.length > 0 ? ', ' : ''}
-              {fixed.length > 0 ? `${fixed.length} fixed` : ''}
-            </p>
-          ) : null}
+          {leftOut(added.length, fixed.length)}
         </div>
       </div>
       <p className="mt-3 text-sm text-neutral-500">

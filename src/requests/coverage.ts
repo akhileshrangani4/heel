@@ -95,7 +95,24 @@ function staticOutcome(
       depends = true;
     }
   }
-  return depends ? "depends" : "match";
+  if (depends) return "depends";
+  return "match";
+}
+
+/** The first rule that decides what's known, and what it says: its decision, or `depends`. */
+function firstDecider(
+  rules: readonly CompiledRule[],
+  facts: RuleFacts,
+  known: ReadonlySet<string>,
+): { rule: CompiledRule; outcome: ActionOutcome } | null {
+  for (const rule of rules) {
+    if (rule.watch) continue;
+    const found = staticOutcome(rule, facts, known);
+    if (found === "no_match") continue;
+    if (found === "depends") return { rule, outcome: "depends" };
+    return { rule, outcome: rule.decision };
+  }
+  return null;
 }
 
 /** The first rule that decides what's known, in evaluation order, then grants as `evaluate` applies them. */
@@ -106,16 +123,9 @@ function decideKnown(
   known: ReadonlySet<string>,
 ): { outcome: ActionOutcome; rule: string | null; namesIt: boolean } {
   const scope = { agent: facts.agent, account: facts.account, provider: facts.provider ?? "" };
-  let outcome: ActionOutcome = "deny";
-  let decider: CompiledRule | null = null;
-  for (const rule of rules) {
-    if (rule.watch) continue;
-    const found = staticOutcome(rule, facts, known);
-    if (found === "no_match") continue;
-    outcome = found === "depends" ? "depends" : rule.decision;
-    decider = rule;
-    break;
-  }
+  const decided = firstDecider(rules, facts, known);
+  const outcome = decided?.outcome ?? "deny";
+  const decider = decided?.rule ?? null;
   // Grants answer only an owner rule's ask or a call no rule covers (evaluate.ts, grantable).
   if ((outcome === "ask" && decider?.layer === "owner") || decider === null) {
     const grant = grants.find((g) => staticOutcome(g.rule, facts, known) === "match");
@@ -127,9 +137,52 @@ function decideKnown(
       };
     }
   }
-  return decider === null
-    ? { outcome, rule: null, namesIt: false }
-    : { outcome, rule: describeRule(decider), namesIt: covers(decider, scope).namesIt };
+  if (decider === null) return { outcome, rule: null, namesIt: false };
+  return { outcome, rule: describeRule(decider), namesIt: covers(decider, scope).namesIt };
+}
+
+/** An MCP account is stored, and matched by rules, as `mcp:<alias>`. */
+function storedProvider(details: ConnectionRequestDetails): string {
+  if (details.provider === "mcp") return mcpProvider(details.alias);
+  return details.provider;
+}
+
+function ownerRules(set: RuleSet | null, owner: string): readonly CompiledRule[] {
+  if (set === null) return [];
+  return rulesFor(set, owner);
+}
+
+function callKind(read: boolean): "read" | "write" {
+  if (read) return "read";
+  return "write";
+}
+
+function coverageMode(mode: string): Coverage["mode"] {
+  if (mode === "enforce") return "enforce";
+  return "watch";
+}
+
+function actionCoverage(
+  listed: readonly ServiceAction[] | null,
+  ordered: readonly CompiledRule[],
+  grants: readonly { id: string; rule: CompiledRule }[],
+  base: RuleFacts,
+): ActionCoverage {
+  if (listed === null) {
+    return { kind: "opaque", ...decideKnown(ordered, grants, base, ACCOUNT_KEYS) };
+  }
+  return {
+    kind: "actions",
+    actions: listed.map((action) => ({
+      ...action,
+      ...decideKnown(
+        ordered,
+        grants,
+        { ...base, tool: action.tool, kind: callKind(action.read) },
+        TOOL_KEYS,
+      ),
+    })),
+  };
 }
 
 export function coverage(
@@ -144,14 +197,10 @@ export function coverage(
     actions?: readonly ServiceAction[] | null;
   },
 ): Coverage {
-  const facts = {
-    agent,
-    account: details.alias,
-    // An MCP account is stored, and matched by rules, as `mcp:<alias>`.
-    provider: details.provider === "mcp" ? mcpProvider(details.alias) : details.provider,
-  };
+  const facts = { agent, account: details.alias, provider: storedProvider(details) };
+  const ordered = ownerRules(set, owner);
   const rules: CoveringRule[] = [];
-  for (const rule of set === null ? [] : rulesFor(set, owner)) {
+  for (const rule of ordered) {
     // Deny rules can't let anything through; watch rules never decide.
     if (rule.decision === "deny" || rule.watch) continue;
     const { holds, namesIt } = covers(rule, facts);
@@ -161,23 +210,7 @@ export function coverage(
     const { holds, namesIt } = covers(grant.rule, facts);
     if (holds) rules.push({ rule: `grant ${grant.id}`, decision: "allow", namesIt });
   }
-  const ordered = set === null ? [] : rulesFor(set, owner);
   const base: RuleFacts = { ...facts, items: 1 };
-  const listed = extra.actions ?? null;
-  const actions: ActionCoverage =
-    listed === null
-      ? { kind: "opaque", ...decideKnown(ordered, extra.grants, base, ACCOUNT_KEYS) }
-      : {
-          kind: "actions",
-          actions: listed.map((action) => ({
-            ...action,
-            ...decideKnown(
-              ordered,
-              extra.grants,
-              { ...base, tool: action.tool, kind: action.read ? "read" : "write" },
-              TOOL_KEYS,
-            ),
-          })),
-        };
-  return { rules, mode: extra.mode === "enforce" ? "enforce" : "watch", actions };
+  const actions = actionCoverage(extra.actions ?? null, ordered, extra.grants, base);
+  return { rules, mode: coverageMode(extra.mode), actions };
 }

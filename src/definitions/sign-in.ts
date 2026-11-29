@@ -67,7 +67,8 @@ export type MailboxSettings = z.output<typeof MailboxSettingsSchema>;
 /** The account's mailbox, or null before its first sign-in. */
 export function mailboxSettings(settings: Record<string, unknown>): MailboxSettings | null {
   const parsed = MailboxSettingsSchema.safeParse(settings);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return parsed.data;
+  return null;
 }
 
 /** Opens a sign-in and returns the provider's URL to send the person's browser to. */
@@ -80,7 +81,7 @@ export function startSignIn(
   redirectUri?: string,
 ): { url: URL; state: string } {
   const state = deps.signIns.open(
-    { accountId: account.id, userId, ...(redirectUri === undefined ? {} : { redirectUri }) },
+    { accountId: account.id, userId, ...(redirectUri !== undefined && { redirectUri }) },
     deps.now(),
   );
   const pending = deps.signIns.get(state, deps.now());
@@ -91,7 +92,7 @@ export function startSignIn(
     url: provider.authorizeUrl({
       state,
       challenge,
-      ...(redirectUri === undefined ? {} : { redirectUri }),
+      ...(redirectUri !== undefined && { redirectUri }),
     }),
     state,
   };
@@ -112,7 +113,7 @@ export async function finishSignIn(
   const tokens = await provider.exchange({
     code,
     verifier: pending.verifier,
-    ...(pending.redirectUri === undefined ? {} : { redirectUri: pending.redirectUri }),
+    ...(pending.redirectUri !== undefined && { redirectUri: pending.redirectUri }),
   });
   if (tokens.refreshToken === undefined) {
     throw new SignInError(
@@ -134,8 +135,8 @@ export async function finishSignIn(
     type: "oauth",
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
-    ...(tokens.expiresAt === undefined ? {} : { expiresAt: tokens.expiresAt }),
-    ...(tokens.scope === undefined ? {} : { scope: tokens.scope }),
+    ...(tokens.expiresAt !== undefined && { expiresAt: tokens.expiresAt }),
+    ...(tokens.scope !== undefined && { scope: tokens.scope }),
     clientId: provider.clientId,
   });
   return { mailbox };

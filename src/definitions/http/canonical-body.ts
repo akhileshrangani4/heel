@@ -1,5 +1,11 @@
 import type { HttpArgs } from "./definition.ts";
 
+function appended(prior: string | string[] | undefined, value: string): string | string[] {
+  if (prior === undefined) return value;
+  if (Array.isArray(prior)) return [...prior, value];
+  return [prior, value];
+}
+
 /**
  * The body as rules see it, and the bytes that will be sent. JSON and form
  * bodies are parsed and serialized again, so the upstream gets exactly what
@@ -38,9 +44,7 @@ export function canonicalBody(args: HttpArgs): { parsed?: unknown; body?: string
   const pairs = [...new URLSearchParams(text)];
   const out: Record<string, string | string[]> = {};
   for (const [key, value] of pairs) {
-    const prior = out[key];
-    out[key] =
-      prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
+    out[key] = appended(out[key], value);
   }
   return {
     parsed: out,

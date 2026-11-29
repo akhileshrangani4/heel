@@ -49,10 +49,10 @@ export function readCommand(argv: CliArgv): CommandReading {
   return {
     ok: true,
     cli: normalized.cli,
-    ...(normalized.action === undefined ? {} : { action: normalized.action }),
-    ...(normalized.kind === undefined ? {} : { kind: normalized.kind }),
-    ...(normalized.repo === undefined ? {} : { repo: normalized.repo }),
-    ...(normalized.persistence === true ? { persistence: true as const } : {}),
+    ...(normalized.action !== undefined && { action: normalized.action }),
+    ...(normalized.kind !== undefined && { kind: normalized.kind }),
+    ...(normalized.repo !== undefined && { repo: normalized.repo }),
+    ...(normalized.persistence === true && { persistence: true as const }),
   };
 }
 

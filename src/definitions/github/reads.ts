@@ -18,6 +18,16 @@ import {
   tool,
 } from "./tool.ts";
 
+function records(result: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(result)) return [];
+  return result as Record<string, unknown>[];
+}
+
+function text(result: unknown): string | null {
+  if (typeof result === "string") return result;
+  return null;
+}
+
 /** GitHub's read tools (`github.read`): pull requests, issues, files and check runs. */
 export const READ_TOOLS: Record<string, GitHubTool> = {
   list_pull_requests: tool({
@@ -57,15 +67,13 @@ export const READ_TOOLS: Record<string, GitHubTool> = {
         per_page: a.per_page,
       }),
     show: async (_box, result) => ({
-      files: Array.isArray(result)
-        ? (result as Record<string, unknown>[]).map((f) => ({
-            filename: f["filename"],
-            status: f["status"],
-            additions: f["additions"],
-            deletions: f["deletions"],
-            patch: f["patch"] ?? null,
-          }))
-        : [],
+      files: records(result).map((f) => ({
+        filename: f["filename"],
+        status: f["status"],
+        additions: f["additions"],
+        deletions: f["deletions"],
+        patch: f["patch"] ?? null,
+      })),
     }),
   }),
 
@@ -82,11 +90,7 @@ export const READ_TOOLS: Record<string, GitHubTool> = {
         per_page: a.per_page,
       }),
     show: async (_box, result) => ({
-      issues: shownList(
-        Array.isArray(result)
-          ? (result as Record<string, unknown>[]).filter((i) => i["pull_request"] === undefined)
-          : [],
-      ),
+      issues: shownList(records(result).filter((i) => i["pull_request"] === undefined)),
     }),
   }),
 
@@ -112,7 +116,7 @@ export const READ_TOOLS: Record<string, GitHubTool> = {
         accept: "application/vnd.github.raw+json",
       }),
     show: async (_box, result) => ({
-      content: typeof result === "string" ? result : null,
+      content: text(result),
     }),
   }),
 

@@ -30,8 +30,9 @@ const SECRET_KEYS = [
 /** Pure: pino redact paths for each secret key at the top level and up to two levels deep. */
 export function redactPaths(): string[] {
   return SECRET_KEYS.flatMap((key) => {
-    const field = /^[A-Za-z_$][\w$]*$/.test(key) ? `.${key}` : `["${key}"]`;
-    return [field.slice(field.startsWith(".") ? 1 : 0), `*${field}`, `*.*${field}`];
+    if (/^[A-Za-z_$][\w$]*$/.test(key)) return [key, `*.${key}`, `*.*.${key}`];
+    const field = `["${key}"]`;
+    return [field, `*${field}`, `*.*${field}`];
   });
 }
 
@@ -41,5 +42,6 @@ export function createLogger(level: LevelWithSilent, destination?: DestinationSt
     base: { service: "heel" },
     redact: { paths: redactPaths(), censor: "[redacted by heel]" },
   };
-  return destination ? pino(options, destination) : pino(options);
+  if (destination) return pino(options, destination);
+  return pino(options);
 }

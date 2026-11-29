@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { parse } from "yaml";
-import type { HeelDb } from "./db.ts";
+import type { HeelDb, HeelTx } from "./db.ts";
 import { approvals, grants, standingApprovals } from "./schema/approvals.ts";
 import { accounts, credentials } from "./schema/org.ts";
 import { agentRequests } from "./schema/proposals.ts";
@@ -27,6 +27,28 @@ function grantNamesAccount(match: string, alias: string): boolean {
   const account = (parsed as Record<string, unknown>)["account"];
   if (account === alias) return true;
   return Array.isArray(account) && account.includes(alias);
+}
+
+/** Revokes the live exact-call standing approvals that point at these approvals. */
+function revokeExactCalls(
+  tx: HeelTx,
+  live: SQL | undefined,
+  approvalIds: string[],
+  now: Date,
+): { id: string }[] {
+  if (approvalIds.length === 0) return [];
+  return tx
+    .update(standingApprovals)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        live,
+        eq(standingApprovals.scope, "exact_call"),
+        inArray(standingApprovals.approvalId, approvalIds),
+      ),
+    )
+    .returning({ id: standingApprovals.id })
+    .all();
 }
 
 /**
@@ -69,21 +91,7 @@ export function deleteAccount(
       .where(and(live, eq(standingApprovals.account, alias)))
       .returning({ id: standingApprovals.id })
       .all();
-    const exact =
-      onAccount.length === 0
-        ? []
-        : tx
-            .update(standingApprovals)
-            .set({ revokedAt: now })
-            .where(
-              and(
-                live,
-                eq(standingApprovals.scope, "exact_call"),
-                inArray(standingApprovals.approvalId, onAccount),
-              ),
-            )
-            .returning({ id: standingApprovals.id })
-            .all();
+    const exact = revokeExactCalls(tx, live, onAccount, now);
 
     const grantIds = tx
       .select({ id: grants.id, match: grants.match })

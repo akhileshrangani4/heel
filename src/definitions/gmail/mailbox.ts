@@ -47,13 +47,18 @@ export class Mailbox {
   ): Promise<boolean> {
     if (hiding.entries.length === 0) return false;
     let body: MessageBody | undefined;
-    if (hiding.needsBody) {
-      const full =
-        format === "full" ? message : await this.client.getMessage(message.id, "full", signal);
-      body = messageBody(full);
-    }
+    if (hiding.needsBody) body = messageBody(await this.#full(message, format, signal));
     const candidate = hideCandidate(message, await this.labelTable(signal), body);
     return candidate === null || hiding.isHidden(candidate);
+  }
+
+  async #full(
+    message: GmailMessage,
+    format: MessageFormat,
+    signal: AbortSignal,
+  ): Promise<GmailMessage> {
+    if (format === "full") return message;
+    return this.client.getMessage(message.id, "full", signal);
   }
 
   /**
@@ -65,7 +70,7 @@ export class Mailbox {
     hiding: Hiding,
     signal: AbortSignal,
   ): Promise<{ message: GmailMessage; hidden: boolean }> {
-    const format: MessageFormat = hiding.needsBody ? "full" : "metadata";
+    const format = messageFormat(hiding);
     const message = await this.client.getMessage(id, format, signal);
     return { message, hidden: await this.isHidden(message, format, hiding, signal) };
   }
@@ -74,4 +79,10 @@ export class Mailbox {
     const table = await this.labelTable(signal);
     return message.labelIds.map((id) => table.get(id)?.name ?? id);
   }
+}
+
+/** The format a message has to be read in for `hiding` to judge it. */
+export function messageFormat(hiding: Hiding): MessageFormat {
+  if (hiding.needsBody) return "full";
+  return "metadata";
 }

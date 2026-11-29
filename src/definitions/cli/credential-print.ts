@@ -102,7 +102,7 @@ function formApplies(form: CredentialPrintForm, args: ParsedArgs): boolean {
 
 function printsObjects(output: CliFlagValue | undefined): boolean {
   if (output === undefined) return false;
-  const values = Array.isArray(output) ? output : [output];
+  const values = [output].flat();
   // pflag keeps the last value of a repeated string flag.
   const last = values[values.length - 1];
   return last !== "name";
@@ -123,16 +123,18 @@ export function mayNameSecrets(args: ParsedArgs): boolean {
 
 /** The resource types named by kubectl's positional arguments. */
 export function resourceTypes(args: ParsedArgs): string[] {
-  const positionals =
-    args.argsLenAtDash === undefined
-      ? args.positionals
-      : args.positionals.slice(0, args.argsLenAtDash);
+  const positionals = beforeDash(args);
   if (positionals.some((arg) => arg.includes("/"))) {
     return positionals
       .filter((arg) => arg.includes("/"))
       .map((arg) => arg.slice(0, arg.indexOf("/")));
   }
   return positionals[0]?.split(",") ?? [];
+}
+
+function beforeDash(args: ParsedArgs): readonly string[] {
+  if (args.argsLenAtDash === undefined) return args.positionals;
+  return args.positionals.slice(0, args.argsLenAtDash);
 }
 
 function isSecretType(type: string): boolean {

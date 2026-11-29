@@ -30,6 +30,21 @@ const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 const MAX_PAGES = 30;
 const SHA = /^[0-9a-f]{40}$/;
 
+function pagePath(path: string, page: number): string {
+  if (path.includes("?")) return `${path}&per_page=100&page=${page}`;
+  return `${path}?per_page=100&page=${page}`;
+}
+
+function lastPage(picked: { items: unknown[]; total?: number }, collected: number): boolean {
+  if (picked.total === undefined) return picked.items.length < 100;
+  return collected >= picked.total;
+}
+
+function arrayPage(body: unknown) {
+  if (Array.isArray(body)) return { items: body };
+  return null;
+}
+
 export class GitHubApi {
   readonly #token: () => Promise<string>;
   readonly #fetch: FetchFn;
@@ -63,13 +78,10 @@ export class GitHubApi {
     const items: T[] = [];
     for (let page = 1; ; page++) {
       if (page > MAX_PAGES) throw new GitHubLookupError(`too many pages at ${path}`);
-      const sep = path.includes("?") ? "&" : "?";
-      const picked = pick(await this.#get(`${path}${sep}per_page=100&page=${page}`, signal));
+      const picked = pick(await this.#get(pagePath(path, page), signal));
       if (picked === null) throw new GitHubLookupError(`${path} isn't readable`);
       items.push(...picked.items);
-      const done =
-        picked.total === undefined ? picked.items.length < 100 : items.length >= picked.total;
-      if (done) return items;
+      if (lastPage(picked, items.length)) return items;
       if (picked.items.length === 0) throw new GitHubLookupError(`${path} ended before its count`);
     }
   }
@@ -100,7 +112,7 @@ export class GitHubApi {
   async pullFiles(repo: string, number: number, signal: AbortSignal): Promise<string[]> {
     const files = await this.#all<{ filename?: unknown; previous_filename?: unknown }>(
       `/repos/${repo}/pulls/${number}/files`,
-      (body) => (Array.isArray(body) ? { items: body } : null),
+      arrayPage,
       signal,
     );
     if (files.length >= 3_000)
@@ -169,9 +181,9 @@ export class GitHubApi {
       `/repos/${repo}/commits/${sha}/check-runs`,
       (body) => {
         const b = body as { total_count?: unknown; check_runs?: unknown };
-        return Array.isArray(b.check_runs) && typeof b.total_count === "number"
-          ? { items: b.check_runs, total: b.total_count }
-          : null;
+        if (Array.isArray(b.check_runs) && typeof b.total_count === "number")
+          return { items: b.check_runs, total: b.total_count };
+        return null;
       },
       signal,
     );
@@ -183,9 +195,9 @@ export class GitHubApi {
       `/repos/${repo}/commits/${sha}/check-suites`,
       (body) => {
         const b = body as { total_count?: unknown; check_suites?: unknown };
-        return Array.isArray(b.check_suites) && typeof b.total_count === "number"
-          ? { items: b.check_suites, total: b.total_count }
-          : null;
+        if (Array.isArray(b.check_suites) && typeof b.total_count === "number")
+          return { items: b.check_suites, total: b.total_count };
+        return null;
       },
       signal,
     );

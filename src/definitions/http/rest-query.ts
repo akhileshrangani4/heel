@@ -2,10 +2,14 @@ import type { RestRequest } from "./rest.ts";
 
 /** Reading a REST request's query: one value per key, numbers checked, only the keys a route takes. */
 
-export const one = (value: string | string[] | undefined) =>
-  Array.isArray(value) ? undefined : value;
-export const int = (value: string | undefined) =>
-  value === undefined || !/^[0-9]{1,6}$/.test(value) ? undefined : Number(value);
+export function one(value: string | string[] | undefined) {
+  if (Array.isArray(value)) return undefined;
+  return value;
+}
+export function int(value: string | undefined) {
+  if (value === undefined || !/^[0-9]{1,6}$/.test(value)) return undefined;
+  return Number(value);
+}
 export const only = (query: RestRequest["query"], allowed: readonly string[]) =>
   Object.keys(query).every((key) => allowed.includes(key));
 

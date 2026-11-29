@@ -32,6 +32,12 @@ const REFUSED = new Set([
   "rate_limited",
 ]);
 
+function errorCode(body: Record<string, unknown>): string {
+  const code = body["code"];
+  if (typeof code === "string") return code;
+  return "error";
+}
+
 export class NotionClient {
   readonly #fetch: FetchFn;
   readonly #token: () => Promise<string>;
@@ -58,9 +64,9 @@ export class NotionClient {
       headers: {
         authorization: `Bearer ${await this.#token()}`,
         "notion-version": NOTION_VERSION,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body !== undefined && { "content-type": "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
       redirect: "error",
       signal,
     });
@@ -71,7 +77,7 @@ export class NotionClient {
       parsed = {};
     }
     if (response.ok) return parsed;
-    const code = typeof parsed["code"] === "string" ? parsed["code"] : "error";
+    const code = errorCode(parsed);
     // A bad token: Notion turned it down before doing anything.
     if (response.status === 401) throw new CredentialRejectedError("Notion");
     if (method === "GET" || path === "/v1/search") {

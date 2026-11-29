@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, type SQL } from "drizzle-orm";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import { accounts, users } from "./schema/org.ts";
@@ -101,6 +101,12 @@ export function unshareAccount(
   });
 }
 
+/** Approvers for every call (null), or for one repo. */
+function approverScope(repo: string | null): SQL {
+  if (repo === null) return isNull(accountApprovers.repo);
+  return eq(accountApprovers.repo, repo);
+}
+
 /**
  * Replaces an account's approvers for one scope: every call (`repo` null),
  * or one GitHub repo. An empty list clears that scope, so with no general
@@ -129,14 +135,9 @@ export function setApprovers(
         throw new SharingError("invalid", `not a repo: ${repo}`);
       }
     }
-    const scope = repo === null ? null : repo.toLowerCase();
+    const scope = repo?.toLowerCase() ?? null;
     tx.delete(accountApprovers)
-      .where(
-        and(
-          eq(accountApprovers.accountId, id),
-          scope === null ? isNull(accountApprovers.repo) : eq(accountApprovers.repo, scope),
-        ),
-      )
+      .where(and(eq(accountApprovers.accountId, id), approverScope(scope)))
       .run();
     const seen = new Set<string>();
     for (const approver of approvers) {
@@ -170,8 +171,10 @@ export function sharingOf(db: HeelQuery, orgId: string, alias: string) {
       .all()
       .map((u) => [u.id, u.name]),
   );
-  const named = (kind: PrincipalKind, principal: string) =>
-    kind === "user" ? { user: names.get(principal) ?? principal } : { group: principal };
+  const named = (kind: PrincipalKind, principal: string) => {
+    if (kind === "user") return { user: names.get(principal) ?? principal };
+    return { group: principal };
+  };
   return {
     sharedWith: db
       .select({ kind: accountShares.kind, principal: accountShares.principal })
@@ -190,7 +193,7 @@ export function sharingOf(db: HeelQuery, orgId: string, alias: string) {
       .all()
       .map((a) => ({
         ...named(a.kind, a.principal),
-        ...(a.repo === null ? {} : { repo: a.repo }),
+        ...(a.repo !== null && { repo: a.repo }),
       })),
   };
 }

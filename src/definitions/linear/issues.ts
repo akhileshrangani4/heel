@@ -96,7 +96,7 @@ export async function issueOf(box: Box, ref: string, signal: AbortSignal): Promi
 export function fieldsOf(issue: LinearIssue): ProviderFields {
   return {
     team: issue.team.key.toUpperCase(),
-    ...(issue.project === null ? {} : { project: issue.project.id }),
+    ...(issue.project !== null && { project: issue.project.id }),
   };
 }
 

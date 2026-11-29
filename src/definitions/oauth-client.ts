@@ -33,11 +33,9 @@ const ErrorResponseSchema = z.object({ error: z.string() });
 function toTokens(body: z.output<typeof TokenResponseSchema>, now: Date): OAuthTokens {
   return {
     accessToken: body.access_token,
-    ...(body.refresh_token === undefined ? {} : { refreshToken: body.refresh_token }),
-    ...(body.expires_in === undefined
-      ? {}
-      : { expiresAt: now.getTime() + body.expires_in * 1_000 }),
-    ...(body.scope === undefined ? {} : { scope: body.scope }),
+    ...(body.refresh_token !== undefined && { refreshToken: body.refresh_token }),
+    ...(body.expires_in !== undefined && { expiresAt: now.getTime() + body.expires_in * 1_000 }),
+    ...(body.scope !== undefined && { scope: body.scope }),
   };
 }
 
@@ -68,7 +66,8 @@ export async function exchangeCode(
   });
   if (!response.ok) return null;
   const body = TokenResponseSchema.safeParse(await response.json().catch(() => null));
-  return body.success ? toTokens(body.data, deps.now()) : null;
+  if (body.success) return toTokens(body.data, deps.now());
+  return null;
 }
 
 /**

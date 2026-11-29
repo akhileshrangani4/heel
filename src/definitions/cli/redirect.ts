@@ -70,9 +70,14 @@ export const KUBECTL_REDIRECT_FLAGS: readonly string[] = [
 /** Set by heel for kubectl and never inherited. */
 export const KUBECTL_RESERVED_ENV: readonly string[] = ["KUBECONFIG", "KUBECTL_KUBERC", "KUBERC"];
 
+const REDIRECT_FLAGS: Readonly<Record<KnownCli, readonly string[]>> = {
+  gh: GH_REDIRECT_FLAGS,
+  kubectl: KUBECTL_REDIRECT_FLAGS,
+};
+
 /** The redirecting options on a parsed command line, as `--name` (or `--repo` for a foreign host). */
 export function redirectingOptions(cli: KnownCli, args: ParsedArgs): string[] {
-  const names = cli === "gh" ? GH_REDIRECT_FLAGS : KUBECTL_REDIRECT_FLAGS;
+  const names = REDIRECT_FLAGS[cli];
   const found = names.filter((name) => args.flags[name] !== undefined).map((name) => `--${name}`);
   if (cli === "gh" && repoNamesOtherHost(args.flags["repo"])) found.push("--repo");
   return found;
@@ -84,8 +89,7 @@ export function redirectingOptions(cli: KnownCli, args: ParsedArgs): string[] {
  */
 function repoNamesOtherHost(value: ParsedArgs["flags"][string] | undefined): boolean {
   if (value === undefined || value === true) return false;
-  const values = Array.isArray(value) ? value : [value];
-  return values.some((repo) => {
+  return [value].flat().some((repo) => {
     const host = repoHost(repo);
     return host !== undefined && host !== "github.com";
   });
@@ -102,5 +106,6 @@ export function repoHost(repo: string): string | undefined {
     }
   }
   const parts = repo.split("/");
-  return parts.length >= 3 ? (parts[0] as string).toLowerCase() : undefined;
+  if (parts.length >= 3) return (parts[0] as string).toLowerCase();
+  return undefined;
 }

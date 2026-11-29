@@ -20,7 +20,8 @@ export function returnsSchema(returns: string): Schema | null {
   const parser = new Parser(returns, start);
   try {
     const schema = parser.value();
-    return schema["type"] === "object" ? schema : null;
+    if (schema["type"] === "object") return schema;
+    return null;
   } catch {
     return null;
   }
