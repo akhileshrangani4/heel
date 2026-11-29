@@ -16,51 +16,6 @@
       }
     },
     {
-      "includes": ["src/codemode/background.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 578
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/codemode/hosted.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 423
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/codemode/run.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 422
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/config/schema.ts"],
       "linter": {
         "rules": {
@@ -249,66 +204,6 @@
               "level": "error",
               "options": {
                 "maxLines": 552
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/runner/egress.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 349
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/runner/intercept.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 657
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/runner/plan.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 541
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/runner/run.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 370
               }
             }
           }
