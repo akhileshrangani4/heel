@@ -1,7 +1,30 @@
-import { z } from "zod";
+import type { z } from "zod";
 import { type FetchFn, GMAIL_API_BASE } from "../google/oauth.ts";
 import { getWithRetry, throwIfWriteFailed } from "../http-retry.ts";
 import { NotFoundError } from "../tool-table.ts";
+import {
+  DraftRefSchema,
+  DraftSchema,
+  type FilterAction,
+  type FilterCriteria,
+  FilterSchema,
+  FiltersSchema,
+  type GmailDraft,
+  type GmailFilter,
+  type GmailLabel,
+  type GmailMessage,
+  type GmailRawMessage,
+  type GmailThread,
+  LabelsSchema,
+  ListSchema,
+  METADATA_HEADERS,
+  type MessageFormat,
+  MessageSchema,
+  RawMessageSchema,
+  SendAsSchema,
+  SentSchema,
+  ThreadSchema,
+} from "./schemas.ts";
 
 /**
  * The few Gmail API reads heel needs (Gmail API v1 reference, rev 20261106).
@@ -9,130 +32,10 @@ import { NotFoundError } from "../tool-table.ts";
  * once on 429 and 5xx; heel never retries a POST, since a send that timed
  * out may have gone.
  *
- * Response shapes are parsed with zod and unknown fields ignored, so a
+ * Response shapes (`schemas.ts`) are parsed with zod and unknown fields ignored, so a
  * Gmail addition never breaks a read, and a missing field never passes as
  * an empty one.
  */
-
-const HeaderSchema = z.object({ name: z.string(), value: z.string() });
-
-export interface GmailPart {
-  mimeType: string;
-  filename?: string | undefined;
-  headers?: { name: string; value: string }[] | undefined;
-  body?:
-    | { size?: number | undefined; data?: string | undefined; attachmentId?: string | undefined }
-    | undefined;
-  parts?: GmailPart[] | undefined;
-}
-
-const PartSchema: z.ZodType<GmailPart> = z.lazy(() =>
-  z.object({
-    mimeType: z.string(),
-    filename: z.string().optional(),
-    headers: z.array(HeaderSchema).optional(),
-    body: z
-      .object({
-        size: z.number().optional(),
-        data: z.string().optional(),
-        attachmentId: z.string().optional(),
-      })
-      .optional(),
-    parts: z.array(PartSchema).optional(),
-  }),
-);
-
-export const MessageSchema = z.object({
-  id: z.string(),
-  threadId: z.string(),
-  labelIds: z.array(z.string()).default([]),
-  snippet: z.string().default(""),
-  internalDate: z.string().optional(),
-  payload: PartSchema,
-});
-export type GmailMessage = z.output<typeof MessageSchema>;
-
-const ListSchema = z.object({
-  messages: z.array(z.object({ id: z.string(), threadId: z.string() })).default([]),
-  nextPageToken: z.string().optional(),
-});
-
-const ThreadSchema = z.object({ id: z.string(), messages: z.array(MessageSchema).default([]) });
-export type GmailThread = z.output<typeof ThreadSchema>;
-
-const LabelsSchema = z.object({
-  labels: z
-    .array(z.object({ id: z.string(), name: z.string(), type: z.string().optional() }))
-    .default([]),
-});
-export type GmailLabel = z.output<typeof LabelsSchema>["labels"][number];
-
-const RawMessageSchema = z.object({ id: z.string(), threadId: z.string(), raw: z.string() });
-export type GmailRawMessage = z.output<typeof RawMessageSchema>;
-
-const DraftSchema = z.object({ id: z.string(), message: RawMessageSchema });
-export type GmailDraft = z.output<typeof DraftSchema>;
-
-const SentSchema = z.object({ id: z.string(), threadId: z.string() });
-const DraftRefSchema = z.object({
-  id: z.string(),
-  message: z.object({ id: z.string(), threadId: z.string() }),
-});
-
-const SendAsSchema = z.object({
-  sendAs: z
-    .array(
-      z.object({
-        sendAsEmail: z.string(),
-        isPrimary: z.boolean().optional(),
-        verificationStatus: z.string().optional(),
-      }),
-    )
-    .default([]),
-});
-
-const FilterSchema = z.object({
-  id: z.string(),
-  criteria: z.record(z.string(), z.unknown()).default({}),
-  action: z.record(z.string(), z.unknown()).default({}),
-});
-export type GmailFilter = z.output<typeof FilterSchema>;
-const FiltersSchema = z.object({ filter: z.array(FilterSchema).default([]) });
-
-/** What a Gmail filter matches (`users.settings.filters`, `criteria`). */
-export interface FilterCriteria {
-  from?: string;
-  to?: string;
-  subject?: string;
-  query?: string;
-  hasAttachment?: boolean;
-}
-
-/** What a Gmail filter does to matching mail (`action`). */
-export interface FilterAction {
-  addLabelIds?: string[];
-  removeLabelIds?: string[];
-  forward?: string;
-}
-
-/**
- * How much of a message to read. `metadata` gives headers and labels only;
- * `full` adds the body, which only `looks_like` and the message tools need.
- */
-export type MessageFormat = "metadata" | "full";
-
-/** The headers heel reads in `metadata` format. */
-export const METADATA_HEADERS = [
-  "From",
-  "To",
-  "Cc",
-  "Bcc",
-  "Subject",
-  "Date",
-  "Reply-To",
-  "Message-ID",
-  "References",
-] as const;
 
 /** Gmail answered a read with an error other than 404, or with a body that didn't parse. */
 export class GmailError extends Error {

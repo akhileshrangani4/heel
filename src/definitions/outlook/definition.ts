@@ -6,6 +6,7 @@ import { mailboxSettings } from "../sign-in.ts";
 import { listedTools, toolTableDefinition } from "../tool-table.ts";
 import { CALENDAR_TOOLS } from "./calendar.ts";
 import { OutlookClient } from "./client.ts";
+import { DRAFT_TOOLS } from "./drafts.ts";
 import { OutlookMailbox } from "./messages.ts";
 import { ORGANIZE_TOOLS } from "./organize.ts";
 import { READ_TOOLS } from "./reads.ts";
@@ -14,8 +15,9 @@ import type { OutlookTool } from "./tool.ts";
 
 /**
  * The Outlook definition: heel's own tools on Microsoft Graph, with
- * the account's credential. Each tool is one row in `reads.ts`, `send.ts`
- * or `organize.ts`; `toolTableDefinition` routes a call to its row.
+ * the account's credential. Each tool is one row in `reads.ts`, `send.ts`,
+ * `drafts.ts`, `organize.ts` or `calendar.ts`; `toolTableDefinition` routes a
+ * call to its row.
  *
  * An account that has never signed in has no mailbox address yet, so it
  * has no definition: its calls are denied (`provider_unavailable`) until
@@ -25,6 +27,7 @@ import type { OutlookTool } from "./tool.ts";
 const TOOLS: Record<string, OutlookTool> = {
   ...READ_TOOLS,
   ...SEND_TOOLS,
+  ...DRAFT_TOOLS,
   ...ORGANIZE_TOOLS,
   ...CALENDAR_TOOLS,
 };

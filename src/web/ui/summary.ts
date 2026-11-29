@@ -1,3 +1,5 @@
+import { groupByDomain, homeDomain } from "./mail-domains.ts";
+
 /**
  * What a request does, in plain words, for the approval page. Pure:
  * everything comes from the stored call heel will run, never from what the
@@ -35,72 +37,11 @@ export interface MergePreview {
   sha: string | null;
 }
 
-/** Recipients that share a domain, in the order they first appear. */
-export interface DomainGroup {
-  domain: string;
-  addresses: readonly string[];
-  /** Not the sender's own organization (see `homeDomain`). */
-  outside: boolean;
-}
-
-/** Mail providers whose domain says nothing about who someone works for. */
-const PUBLIC_MAIL_DOMAINS = new Set([
-  "gmail.com",
-  "googlemail.com",
-  "outlook.com",
-  "hotmail.com",
-  "live.com",
-  "msn.com",
-  "yahoo.com",
-  "icloud.com",
-  "me.com",
-  "mac.com",
-  "aol.com",
-  "proton.me",
-  "protonmail.com",
-  "fastmail.com",
-  "hey.com",
-  "zoho.com",
-  "gmx.com",
-  "yandex.com",
-]);
-
-function domainOf(address: string): string {
-  const at = address.lastIndexOf("@");
-  return at < 0 ? "" : address.slice(at + 1).toLowerCase();
-}
-
-/**
- * The sender's organization domain, or null when the sender uses a public
- * mail provider: then heel can't tell colleagues from outsiders and marks
- * nobody as outside.
- */
-export function homeDomain(from: string): string | null {
-  const domain = domainOf(from);
-  return domain === "" || PUBLIC_MAIL_DOMAINS.has(domain) ? null : domain;
-}
-
-/** Recipients grouped by domain; every address appears exactly once, in order. */
-export function groupByDomain(addresses: readonly string[], home: string | null): DomainGroup[] {
-  const groups = new Map<string, string[]>();
-  for (const address of addresses) {
-    const domain = domainOf(address);
-    const list = groups.get(domain);
-    if (list === undefined) groups.set(domain, [address]);
-    else if (!list.includes(address)) list.push(address);
-  }
-  return [...groups].map(([domain, list]) => ({
-    domain,
-    addresses: list,
-    outside: home !== null && domain !== home,
-  }));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function strings(value: unknown): string[] | null {
+export function strings(value: unknown): string[] | null {
   return Array.isArray(value) && value.every((v) => typeof v === "string") ? value : null;
 }
 
@@ -276,87 +217,6 @@ export function headline(input: {
     place: input.account,
     rest: "",
   };
-}
-
-/** One argument as the readable view lists it. Full values; nothing is shortened. */
-export interface ArgumentLine {
-  name: string;
-  value: string;
-  /** Long or structured values are shown as a block rather than inline. */
-  block: boolean;
-  /** null, "", [] or {}: the page names these on one line instead of a row each. */
-  empty?: true;
-}
-
-/**
- * Who or what a call reaches, then what it says, then everything else by
- * name. The definitions don't rank their fields yet; until they do, these
- * common names put the target and the content first for most tools.
- */
-const TARGET_FIELDS = [
-  "to",
-  "recipient",
-  "recipients",
-  "channel",
-  "repo",
-  "number",
-  "team",
-  "customer",
-  "payment_intent",
-  "amount",
-  "title",
-  "subject",
-  "name",
-  "path",
-  "url",
-];
-const CONTENT_FIELDS = ["text", "body", "message", "description", "content", "comment"];
-
-function fieldRank(name: string): number {
-  const target = TARGET_FIELDS.indexOf(name);
-  if (target >= 0) return target;
-  const content = CONTENT_FIELDS.indexOf(name);
-  if (content >= 0) return 100 + content;
-  return 200;
-}
-
-function isEmpty(value: unknown): boolean {
-  if (value === null || value === "") return true;
-  if (Array.isArray(value)) return value.length === 0;
-  return isRecord(value) && Object.keys(value).length === 0;
-}
-
-/**
- * Top-level arguments as name and value, for tools without a dedicated view:
- * the target first, then the content, then the rest by name. Empty values
- * are marked so the page can list them on one line. Full values; nothing is
- * shortened (I-57).
- */
-export function argumentLines(args: unknown): ArgumentLine[] {
-  if (!isRecord(args)) {
-    return [{ name: "value", value: JSON.stringify(args, null, 2) ?? "null", block: true }];
-  }
-  return Object.keys(args)
-    .sort((a, b) => fieldRank(a) - fieldRank(b) || (a < b ? -1 : a > b ? 1 : 0))
-    .map((name): ArgumentLine => {
-      const value = args[name];
-      const line = lineFor(name, value);
-      return isEmpty(value) ? { ...line, empty: true } : line;
-    });
-}
-
-function lineFor(name: string, value: unknown): ArgumentLine {
-  if (typeof value === "string") {
-    return { name, value, block: value.length > 80 || value.includes("\n") };
-  }
-  if (typeof value === "number" || typeof value === "boolean" || value === null) {
-    return { name, value: String(value), block: false };
-  }
-  const list = strings(value);
-  if (list !== null && list.every((v) => v.length <= 80)) {
-    return { name, value: list.length === 0 ? "none" : list.join(", "), block: false };
-  }
-  return { name, value: JSON.stringify(value, null, 2) ?? "", block: true };
 }
 
 /**

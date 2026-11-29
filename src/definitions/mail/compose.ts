@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { isPlainAddress, normalizeAddress } from "../../core/rules/address.ts";
 import { UpstreamError } from "../../gateway/pipeline/ports.ts";
-import { ComposeMismatchError, composeRaw, type Outgoing } from "./mime.ts";
+import { ComposeMismatchError, composeRaw } from "./mime.ts";
 
 /**
  * What every built-in mail provider's sending tools share: how an agent's
@@ -77,10 +77,36 @@ export function prefixed(prefix: "Re" | "Fwd", subject: string | null): string {
 /** An RFC 5322 message id, angle brackets included. */
 export const MESSAGE_ID = /^<[^<>\s]+>$/;
 
-/** `composeRaw`, with a mismatch reported as "not sent". */
-export async function composeOrRefuse(message: Outgoing): Promise<string> {
+/** A reply or forward: the message it answers, and the threading headers that point at it. */
+export interface ThreadedArgs extends ComposedArgs {
+  message_id: string;
+  /** The thread or conversation, for `all_in_thread`. */
+  thread_id: string;
+  in_reply_to?: string | undefined;
+  references: string[];
+}
+
+/**
+ * `composeRaw` for a message heel composes, with a forwarded original
+ * attached whole, and a mismatch reported as "not sent".
+ */
+export async function composeOrRefuse(
+  args: ComposedArgs & Partial<ThreadedArgs>,
+  forwarded?: Buffer,
+): Promise<string> {
   try {
-    return await composeRaw(message);
+    return await composeRaw({
+      from: args.from,
+      to: args.to,
+      cc: args.cc,
+      bcc: args.bcc,
+      subject: args.subject,
+      text: args.body,
+      html: args.html,
+      inReplyTo: args.in_reply_to,
+      references: args.references,
+      forwarded,
+    });
   } catch (error) {
     if (error instanceof ComposeMismatchError) throw notSent(error.message, 422);
     throw error;

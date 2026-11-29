@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { hidingFor, UNSURE_JUDGE } from "../../src/core/hide.ts";
-import { credentialSpec } from "../../src/definitions/cli/definition.ts";
+import { credentialSpec } from "../../src/definitions/cli/credential-spec.ts";
 import { npmRegistryKey, npmUserConfig } from "../../src/definitions/cli/npm.ts";
 import { cliSettings } from "../../src/definitions/cli/settings.ts";
 import { CredentialDeliveryRefused } from "../../src/definitions/credential-delivery.ts";

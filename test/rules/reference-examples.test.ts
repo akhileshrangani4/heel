@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type CliIo, EXIT, main } from "../../src/cli/main.ts";
+import { type CliIo, EXIT } from "../../src/cli/common.ts";
+import { main } from "../../src/cli/main.ts";
 import { DENY_REASONS } from "../../src/core/rules/evaluate.ts";
 import { FIXED_MATCH_KEYS } from "../../src/core/rules/schema.ts";
 import { tempDir } from "../helpers/store.ts";

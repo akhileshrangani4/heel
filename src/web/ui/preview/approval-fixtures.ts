@@ -8,8 +8,7 @@ import type { RequestCard, RequestPageProps } from "../requests.ts";
 import { NOW } from "./fixtures.ts";
 
 /**
- * Fixtures for connection requests and rule changes (the call page's are in
- * fixtures.ts).
+ * Fixtures for connection requests and rule changes.
  * Coverage is computed by heel's own `coverage()` from a real rules file and
  * the service's real tool list, so the preview shows what the page would.
  */

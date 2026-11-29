@@ -12,18 +12,21 @@ import {
   notSent,
   prefixed,
   sha256,
+  type ThreadedArgs,
   unique,
 } from "../mail/compose.ts";
-import { draftEnvelope, strictAddressList } from "../mail/mime.ts";
+import { strictAddressList } from "../mail/mime.ts";
 import { NotFoundError } from "../tool-table.ts";
-import { GmailError, type GmailMessage } from "./client.ts";
+import { GmailError } from "./client.ts";
 import type { Mailbox } from "./mailbox.ts";
 import { header, type MessageContent, messageContent } from "./messages.ts";
+import type { GmailMessage } from "./schemas.ts";
 import { GmailId, type GmailTool, gmailTool, type Preparation } from "./tool.ts";
 
 /**
  * Gmail's sending tools: `email.send` for send, reply, reply_all, forward
- * and send_draft; `email.draft` for the draft tools.
+ * and send_draft; `email.draft` for the draft tools, which are in
+ * `drafts.ts`.
  *
  * How heel keeps what it checks and what Gmail sends the same:
  * - `prepare` derives every recipient itself, from the original message for
@@ -43,13 +46,6 @@ import { GmailId, type GmailTool, gmailTool, type Preparation } from "./tool.ts"
  *   header can be forged by anyone, and a draft hasn't been sent.
  */
 
-interface ThreadedArgs extends ComposedArgs {
-  message_id: string;
-  thread_id: string;
-  in_reply_to?: string | undefined;
-  references: string[];
-}
-
 /** What a send returns to the agent. */
 interface Sent {
   id: string;
@@ -57,7 +53,7 @@ interface Sent {
 }
 
 /** Reads `run` makes before sending fail as "not sent", never as "outcome unknown". */
-async function beforeSending<T>(read: () => Promise<T>): Promise<T> {
+export async function beforeSending<T>(read: () => Promise<T>): Promise<T> {
   try {
     return await read();
   } catch (error) {
@@ -72,7 +68,7 @@ function sentByMailbox(message: GmailMessage): boolean {
   return message.labelIds.includes("SENT") && !message.labelIds.includes("DRAFT");
 }
 
-async function checkSender(
+export async function checkSender(
   mailbox: Mailbox,
   from: string,
   signal: AbortSignal,
@@ -101,23 +97,12 @@ async function sendComposed(
   signal: AbortSignal,
   forwarded?: Buffer,
 ): Promise<Sent> {
-  const raw = await composeOrRefuse({
-    from: args.from,
-    to: args.to,
-    cc: args.cc,
-    bcc: args.bcc,
-    subject: args.subject,
-    text: args.body,
-    html: args.html,
-    inReplyTo: args.in_reply_to,
-    references: args.references,
-    forwarded,
-  });
+  const raw = await composeOrRefuse(args, forwarded);
   const sent = await mailbox.client.sendMessage({ raw, threadId: args.thread_id }, signal);
   return { id: sent.id, thread_id: sent.threadId };
 }
 
-const sent = async (_mailbox: Mailbox, result: unknown) => result;
+export const sent = async (_mailbox: Mailbox, result: unknown) => result;
 
 const send = gmailTool({
   returns: '{"id", "thread_id"}',
@@ -263,7 +248,7 @@ const forward = gmailTool({
  * raw bytes, read so the two describe the same version: raw, then content,
  * then raw again. Null when the message changed in between.
  */
-async function pinnedContent(
+export async function pinnedContent(
   mailbox: Mailbox,
   messageId: string,
   signal: AbortSignal,
@@ -277,175 +262,11 @@ async function pinnedContent(
   return { content, sha256: sha256(after), raw: after };
 }
 
-const createDraft = gmailTool({
-  returns: '{"draft_id", "message_id"}',
-  description: "Save a draft. Drafts never send anything; send one later with send_draft.",
-  args: z.strictObject(Composed),
-  readOnly: false,
-  async prepare(mailbox, args, _hiding, signal): Promise<Preparation<ComposedArgs>> {
-    const denied = await checkSender(mailbox, args.from, signal);
-    if (denied !== null) return denied;
-    return {
-      args,
-      action: "email.draft",
-      recipients: unique([...args.to, ...args.cc, ...args.bcc]),
-    };
-  },
-  async run(mailbox, args, signal) {
-    const raw = await composeOrRefuse({ ...args, text: args.body });
-    const draft = await mailbox.client.createDraft({ raw }, signal);
-    return { draft_id: draft.id, message_id: draft.message.id };
-  },
-  show: sent,
-});
-
-/**
- * Reads a draft a call is aimed at and checks hiding on it, as for any
- * by-id call (I-42): a hidden draft is refused like a missing one.
- */
-async function targetDraft(
-  mailbox: Mailbox,
-  draftId: string,
-  hiding: Parameters<GmailTool["prepare"]>[2],
-  signal: AbortSignal,
-) {
-  const draft = await mailbox.client.getDraft(draftId, signal);
-  const { hidden } = await mailbox.target(draft.message.id, hiding, signal);
-  return { draft, hidden };
-}
-
-const updateDraft = gmailTool({
-  returns: '{"draft_id", "message_id"}',
-  description: "Replace a draft's whole content.",
-  args: z.strictObject({ draft_id: GmailId, ...Composed }),
-  readOnly: false,
-  async prepare(
-    mailbox,
-    args,
-    hiding,
-    signal,
-  ): Promise<Preparation<ComposedArgs & { draft_id: string }>> {
-    const { draft, hidden } = await targetDraft(mailbox, args.draft_id, hiding, signal);
-    if (hidden) return { deny: "not_available" };
-    const denied = await checkSender(mailbox, args.from, signal);
-    if (denied !== null) return denied;
-    return {
-      args,
-      action: "email.draft",
-      recipients: unique([...args.to, ...args.cc, ...args.bcc]),
-      targets: [draft.message.id],
-    };
-  },
-  async run(mailbox, args, signal) {
-    const raw = await composeOrRefuse({ ...args, text: args.body });
-    const draft = await mailbox.client.updateDraft(args.draft_id, { raw }, signal);
-    return { draft_id: draft.id, message_id: draft.message.id };
-  },
-  show: sent,
-});
-
-const deleteDraft = gmailTool({
-  returns: '{"deleted"} (the draft id)',
-  description: "Delete a draft. Only ever a draft: sent and received mail can't be deleted here.",
-  args: z.strictObject({ draft_id: GmailId }),
-  readOnly: false,
-  async prepare(mailbox, args, hiding, signal) {
-    const { draft, hidden } = await targetDraft(mailbox, args.draft_id, hiding, signal);
-    if (hidden) return { deny: "not_available" as const };
-    return { args, action: "email.draft", targets: [draft.message.id] };
-  },
-  async run(mailbox, args, signal) {
-    await mailbox.client.deleteDraft(args.draft_id, signal);
-    return { deleted: args.draft_id };
-  },
-  show: sent,
-});
-
-interface SendDraftArgs {
-  draft_id: string;
-  /** The draft's current message; Gmail gives a draft a new one on every update. */
-  draft_message_id: string;
-  from: string;
-  to: string[];
-  cc: string[];
-  bcc: string[];
-  subject: string;
-  /** The draft's text, HTML and attachments, so the approver sees what goes out. */
-  body: string;
-  html: string | null;
-  attachments: string[];
-  thread_id: string;
-  /** SHA-256 of the draft's raw bytes when heel checked them. */
-  raw_sha256: string;
-}
-
-const sendDraft = gmailTool({
-  returns: '{"id", "thread_id"}',
-  description:
-    "Send a saved draft exactly as it is now. If the draft changes after heel checks it, nothing is sent.",
-  args: z.strictObject({ draft_id: GmailId }),
-  readOnly: false,
-  async prepare(mailbox, args, hiding, signal): Promise<Preparation<SendDraftArgs>> {
-    const { draft, hidden } = await targetDraft(mailbox, args.draft_id, hiding, signal);
-    if (hidden) return { deny: "not_available" };
-    const pinned = await pinnedContent(mailbox, draft.message.id, signal);
-    if (pinned === null) return { deny: "lookup_unavailable" };
-    const envelope = draftEnvelope(pinned.raw);
-    if (envelope === null) return { deny: "address_unparseable" };
-    const denied = await checkSender(mailbox, envelope.from, signal);
-    if (denied !== null) return denied;
-    const recipients = unique([...envelope.to, ...envelope.cc, ...envelope.bcc]);
-    if (recipients.length === 0) return { deny: "unsupported" };
-    return {
-      args: {
-        draft_id: draft.id,
-        draft_message_id: draft.message.id,
-        ...envelope,
-        body: pinned.content.text,
-        html: pinned.content.html,
-        attachments: pinned.content.attachments,
-        thread_id: draft.message.threadId,
-        raw_sha256: pinned.sha256,
-      },
-      action: "email.send",
-      recipients,
-      targets: [draft.message.id],
-    };
-  },
-  async run(mailbox, args, signal) {
-    // The same source prepare hashed. An updated draft has a new message, so
-    // the old one is gone and nothing is sent.
-    const message = await beforeSending(() =>
-      mailbox.client.getRawMessage(args.draft_message_id, signal),
-    );
-    if (sha256(Buffer.from(message.raw, "base64url")) !== args.raw_sha256) {
-      throw notSent("the draft changed after heel checked it");
-    }
-    // The checked bytes, through messages.send: drafts.send would send
-    // whatever the draft holds by then.
-    const sentMessage = await mailbox.client.sendMessage(
-      { raw: message.raw, threadId: args.thread_id },
-      signal,
-    );
-    try {
-      await mailbox.client.deleteDraft(args.draft_id, signal);
-    } catch {
-      // The message went; a draft left behind is untidy, not a failure.
-    }
-    return { id: sentMessage.id, thread_id: sentMessage.threadId };
-  },
-  show: sent,
-});
-
 export const SEND_TOOLS: Record<string, GmailTool> = {
   send,
   reply: replyTool(false),
   reply_all: replyTool(true),
   forward,
-  create_draft: createDraft,
-  update_draft: updateDraft,
-  delete_draft: deleteDraft,
-  send_draft: sendDraft,
 };
 
 /**
