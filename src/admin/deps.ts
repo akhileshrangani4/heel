@@ -3,6 +3,7 @@ import type { ConfiguredSignIns } from "../definitions/sign-in-setup.ts";
 import type { HeelDb } from "../store/db.ts";
 import { LOCAL_OWNER_NAME } from "../store/install.ts";
 import { findPersonNamed } from "../store/people.ts";
+import type { Failure } from "../util/result.ts";
 import type { Vault } from "../vault/vault.ts";
 import type { AdminErrorCode, AdminMethod, AdminRequestOf } from "./protocol.ts";
 
@@ -45,22 +46,24 @@ export interface AdminDeps {
   now?: () => Date;
 }
 
-/** One function per admin method, each taking that method's request. */
+/** An expected refusal, answered as an error response with its code. */
+export type Refusal = Failure<AdminErrorCode>;
+
+/**
+ * One function per admin method, each taking that method's request. It
+ * returns the method's result, or a `Refusal`.
+ */
 export type AdminMethodHandlers = { [M in AdminMethod]: (request: AdminRequestOf<M>) => unknown };
 
-/** An expected refusal, answered as an error response with its code. */
-export class Refused extends Error {
-  override readonly name = "Refused";
-  readonly code: AdminErrorCode;
-  constructor(code: AdminErrorCode, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
-
-export function resolveOwner(db: HeelDb, orgId: string, name: string | undefined): string {
+export function resolveOwner(
+  db: HeelDb,
+  orgId: string,
+  name: string | undefined,
+): { ok: true; ownerId: string } | Failure<"not_found"> {
   const ownerName = name ?? LOCAL_OWNER_NAME;
   const owner = findPersonNamed(db, orgId, ownerName);
-  if (owner === null) throw new Refused("not_found", `no user named "${ownerName}"`);
-  return owner.id;
+  if (owner === null) {
+    return { ok: false, code: "not_found", message: `no user named "${ownerName}"` };
+  }
+  return { ok: true, ownerId: owner.id };
 }

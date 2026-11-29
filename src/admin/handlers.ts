@@ -6,7 +6,7 @@ import { ConnectError, type ConnectErrorCode } from "../vault/connect-error.ts";
 import { EnrollmentError } from "../web/enrollments.ts";
 import { accountMethods } from "./account-methods.ts";
 import { agentMethods } from "./agent-methods.ts";
-import { type AdminDeps, type AdminMethodHandlers, Refused } from "./deps.ts";
+import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
 import { oversightMethods } from "./oversight-methods.ts";
 import { type AdminErrorCode, type AdminRequest, adminError, adminOk } from "./protocol.ts";
 import type { AdminHandler } from "./server.ts";
@@ -70,6 +70,11 @@ function handlersFor(deps: AdminDeps, now: Date) {
 
 export type AdminHandlers = ReturnType<typeof handlersFor>;
 
+/** Handlers return their result or a `Refusal`; no result has `ok: false`. */
+function isRefusal(value: unknown): value is Refusal {
+  return typeof value === "object" && value !== null && "ok" in value && value.ok === false;
+}
+
 /**
  * Admin methods over the store. Expected failures (a taken name, an unknown
  * agent) become typed error responses; anything else propagates so the
@@ -81,9 +86,11 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
     try {
       // TypeScript can't pair the method with its handler's request type, so widen it.
       const handle = handlersFor(deps, now())[request.method] as (request: AdminRequest) => unknown;
-      return adminOk(handle(request));
+      const result = handle(request);
+      if (isRefusal(result)) return adminError(result.code, result.message);
+      return adminOk(result);
     } catch (error) {
-      if (error instanceof Refused) return adminError(error.code, error.message);
+      // The store's and enrollment's expected failures still arrive thrown.
       if (error instanceof AgentError) {
         return adminError(AGENT_ERROR_CODES[error.code], error.message);
       }

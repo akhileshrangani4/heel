@@ -163,7 +163,7 @@ function serveConnection(socket: Socket, handle: AdminHandler, log: Logger): voi
     socket.pause();
     const parsed = parseAdminRequest(Buffer.concat(chunks).toString("utf8"));
     if (!parsed.ok) {
-      reply(parsed.response);
+      reply(adminError(parsed.code, parsed.message));
       return;
     }
     const { method } = parsed.request;

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { CredentialDeliveryChoice } from "../definitions/credential-delivery.ts";
+import type { Failure } from "../util/result.ts";
+import type { Refusal } from "./deps.ts";
 import type { AdminHandlers } from "./handlers.ts";
 
 /**
@@ -253,8 +255,8 @@ export type AdminRequest = z.output<typeof AdminRequestSchema>;
 export type AdminMethod = AdminRequest["method"];
 /** A request for one method. */
 export type AdminRequestOf<M extends AdminMethod> = AdminRequest & { method: M };
-/** Each method's result, as its handler in handlers.ts returns it. */
-export type AdminResults = { [M in AdminMethod]: ReturnType<AdminHandlers[M]> };
+/** Each method's result, as its handler in handlers.ts returns it when it doesn't refuse. */
+export type AdminResults = { [M in AdminMethod]: Exclude<ReturnType<AdminHandlers[M]>, Refusal> };
 
 export const ADMIN_ERROR_CODES = [
   "bad_request",
@@ -288,9 +290,7 @@ export function adminError(code: AdminErrorCode, message: string): AdminResponse
   return { ok: false, error: { code, message } };
 }
 
-export type ParsedAdminRequest =
-  | { ok: true; request: AdminRequest }
-  | { ok: false; response: AdminResponse };
+export type ParsedAdminRequest = { ok: true; request: AdminRequest } | Failure<"bad_request">;
 
 /**
  * Pure: parses one request line. The error names the fields that failed but
@@ -301,14 +301,15 @@ export function parseAdminRequest(line: string): ParsedAdminRequest {
   try {
     json = JSON.parse(line);
   } catch {
-    return { ok: false, response: adminError("bad_request", "the request is not valid JSON") };
+    return { ok: false, code: "bad_request", message: "the request is not valid JSON" };
   }
   const parsed = AdminRequestSchema.safeParse(json);
   if (parsed.success) return { ok: true, request: parsed.data };
   const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".") || "(root)"))];
   return {
     ok: false,
-    response: adminError("bad_request", `invalid request fields: ${fields.join(", ")}`),
+    code: "bad_request",
+    message: `invalid request fields: ${fields.join(", ")}`,
   };
 }
 

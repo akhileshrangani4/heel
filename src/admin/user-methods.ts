@@ -2,21 +2,22 @@ import { oidcSubjectOf } from "../store/directory.ts";
 import { setUserEmail } from "../store/notifications.ts";
 import { addPerson } from "../store/people.ts";
 import { createEnrollment } from "../web/enrollments.ts";
-import { type AdminDeps, type AdminMethodHandlers, Refused } from "./deps.ts";
+import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
 
 /** `heel user`. */
 export function userMethods(deps: AdminDeps, now: Date) {
   const { db, orgId } = deps;
   return {
-    "user.add": (request) => {
+    "user.add": (request): { name: string } | Refusal => {
       if (deps.teamSignIn === true) {
-        throw new Refused(
-          "invalid",
-          "people join this heel by signing in with its sign-in provider, not by name",
-        );
+        return {
+          ok: false,
+          code: "invalid",
+          message: "people join this heel by signing in with its sign-in provider, not by name",
+        };
       }
       const added = addPerson(db, orgId, request.params.name, now);
-      if (!added.ok) throw new Refused("invalid", added.problem);
+      if (!added.ok) return { ok: false, code: "invalid", message: added.problem };
       return { name: request.params.name };
     },
     "user.enroll": (request) => {
@@ -35,10 +36,10 @@ export function userMethods(deps: AdminDeps, now: Date) {
         subject,
       };
     },
-    "user.email": (request) => {
+    "user.email": (request): { name: string; email: string | null } | Refusal => {
       const { name, email } = request.params;
       if (!setUserEmail(db, orgId, name, email)) {
-        throw new Refused("not_found", `no user named "${name}"`);
+        return { ok: false, code: "not_found", message: `no user named "${name}"` };
       }
       return { name, email };
     },

@@ -24,10 +24,11 @@ export function accountMethods(deps: AdminDeps, now: Date) {
   return {
     "account.connect": (request) => {
       const { provider, alias, owner, credential, url, stdio, oauth, http, cli } = request.params;
-      const ownerId = resolveOwner(db, orgId, owner);
+      const resolved = resolveOwner(db, orgId, owner);
+      if (!resolved.ok) return resolved;
       const input = {
         orgId,
-        ownerId,
+        ownerId: resolved.ownerId,
         provider,
         alias,
         ...(credential !== undefined && { credential }),

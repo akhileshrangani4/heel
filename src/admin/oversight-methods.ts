@@ -12,13 +12,14 @@ import { findAccount, listUserNames } from "../store/directory.ts";
 import { ADMIN_SOCKET_ACTOR, listPauses, type PauseKey, pause } from "../store/pauses.ts";
 import { orgPendingProposals } from "../store/proposals.ts";
 import { listStanding, revokeStanding } from "../store/standing.ts";
+import type { Failure } from "../util/result.ts";
 import {
   emailPreviewFrom,
   headline,
   httpPreviewFrom,
   mergePreviewFrom,
 } from "../web/ui/summary.ts";
-import { type AdminDeps, type AdminMethodHandlers, Refused, resolveOwner } from "./deps.ts";
+import { type AdminDeps, type AdminMethodHandlers, type Refusal, resolveOwner } from "./deps.ts";
 import type { AdminRequest } from "./protocol.ts";
 
 type PauseParams = Extract<AdminRequest, { method: "pause" }>["params"];
@@ -38,18 +39,27 @@ function ruleLabel(rule: RuleRef | null): string | null {
  * The pause row a `heel pause` names. Targets are checked to exist, so a
  * typo fails loudly instead of pausing nothing.
  */
-function pauseKeyFor(db: HeelDb, orgId: string, params: PauseParams): PauseKey {
+function pauseKeyFor(
+  db: HeelDb,
+  orgId: string,
+  params: PauseParams,
+): { ok: true; key: PauseKey } | Failure<"not_found"> {
   switch (params.scope) {
     case "global":
-      return { scope: "global", target: "" };
+      return { ok: true, key: { scope: "global", target: "" } };
     case "agent":
-      return { scope: "agent", target: agentIdByName(db, orgId, params.name) };
-    case "owner":
-      return { scope: "owner", target: resolveOwner(db, orgId, params.name) };
+      return { ok: true, key: { scope: "agent", target: agentIdByName(db, orgId, params.name) } };
+    case "owner": {
+      const owner = resolveOwner(db, orgId, params.name);
+      if (!owner.ok) return owner;
+      return { ok: true, key: { scope: "owner", target: owner.ownerId } };
+    }
     case "account": {
       const account = findAccount(db, orgId, params.name);
-      if (!account) throw new Refused("not_found", `no account named "${params.name}"`);
-      return { scope: "account", target: account.alias };
+      if (!account) {
+        return { ok: false, code: "not_found", message: `no account named "${params.name}"` };
+      }
+      return { ok: true, key: { scope: "account", target: account.alias } };
     }
   }
 }
@@ -62,8 +72,9 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
   const { db, orgId } = deps;
   return {
     pause: (request) => {
-      const key = pauseKeyFor(db, orgId, request.params);
-      return { ...key, ...pause(db, orgId, key, ADMIN_SOCKET_ACTOR, now) };
+      const named = pauseKeyFor(db, orgId, request.params);
+      if (!named.ok) return named;
+      return { ...named.key, ...pause(db, orgId, named.key, ADMIN_SOCKET_ACTOR, now) };
     },
     "approvals.list": () =>
       listOrgApprovals(db, orgId, now).map(({ row, agentName, status }) => {
@@ -151,13 +162,18 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
         pausedAt: row.pausedAt.toISOString(),
       }));
     },
-    "standing.revoke": (request) => {
-      const revoked = revokeStanding(db, orgId, request.params.id, null, now);
-      if (revoked.ok) return { id: request.params.id, revoked: true };
+    "standing.revoke": (request): { id: string; revoked: true } | Refusal => {
+      const { id } = request.params;
+      const revoked = revokeStanding(db, orgId, id, null, now);
+      if (revoked.ok) return { id, revoked: true };
       if (revoked.reason === "not_found") {
-        throw new Refused("not_found", `no standing approval "${request.params.id}"`);
+        return { ok: false, code: "not_found", message: `no standing approval "${id}"` };
       }
-      throw new Refused("conflict", `standing approval "${request.params.id}" is already revoked`);
+      return {
+        ok: false,
+        code: "conflict",
+        message: `standing approval "${id}" is already revoked`,
+      };
     },
     "standing.list": () =>
       listStanding(db, orgId).map(({ row, agentName, account, covers }) => ({
