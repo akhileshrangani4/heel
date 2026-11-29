@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { HeelDb } from "../store/db.ts";
-import { findUserByName } from "../store/directory.ts";
 import { findOpenEnrollment, type OpenEnrollment, saveEnrollment } from "../store/enrollments.ts";
 import { userHasPasskey } from "../store/passkeys.ts";
+import { findPersonNamed } from "../store/people.ts";
 import { relyingPartyFor } from "./passkeys.ts";
 
 /** How long a `heel user enroll` link stays valid. */
@@ -68,7 +68,7 @@ export function createEnrollment(
     anyPasskeyIsRecovery?: boolean;
   },
 ): Enrollment {
-  const user = findUserByName(db, input.orgId, input.userName);
+  const user = findPersonNamed(db, input.orgId, input.userName);
   if (user === null) {
     throw new EnrollmentError("unknown_user", `no user named "${input.userName}"`);
   }

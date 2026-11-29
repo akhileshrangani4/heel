@@ -2,13 +2,11 @@ import type { Call, PauseScope } from "../core/call.ts";
 import type { HeelDb } from "../store/db.ts";
 import {
   accountsWithOwners,
-  agentIdByName,
-  agentNameById,
+  agentNameOf,
   agentOwnerId,
   agentsWithOwners,
   findAccount,
-  findUserByName,
-  userNameById,
+  findAgentId,
 } from "../store/directory.ts";
 import {
   ADMIN_SOCKET_ACTOR,
@@ -17,6 +15,7 @@ import {
   type PauseKey,
   type PauseRow,
 } from "../store/pauses.ts";
+import { findPersonNamed, userNameById } from "../store/people.ts";
 import type { SessionView } from "./sessions.ts";
 import type { PauseNotice } from "./ui/layout.ts";
 
@@ -50,12 +49,12 @@ export function pauseKeyByName(
       return { scope, target: account.alias };
     }
     case "agent": {
-      const id = agentIdByName(db, orgId, name);
+      const id = findAgentId(db, orgId, name);
       if (id === null) return null;
       return { scope, target: id };
     }
     case "owner": {
-      const user = findUserByName(db, orgId, name);
+      const user = findPersonNamed(db, orgId, name);
       if (user === null) return null;
       return { scope, target: user.id };
     }
@@ -71,7 +70,7 @@ export function pauseTargetName(db: HeelDb, key: PauseKey): string | null {
     case "provider":
       return key.target;
     case "agent":
-      return agentNameById(db, key.target) ?? key.target;
+      return agentNameOf(db, key.target) ?? key.target;
     case "owner":
       return userNameById(db, key.target) ?? key.target;
   }

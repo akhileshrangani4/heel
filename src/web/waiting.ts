@@ -3,7 +3,7 @@ import { pendingProposals } from "../proposals/rules.ts";
 import { pendingRequests, serviceLabel } from "../requests/connection.ts";
 import { listApprovalsFor } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
-import { agentNameById } from "../store/directory.ts";
+import { agentNameOf } from "../store/directory.ts";
 import { pendingRecoveries } from "../store/enrollments.ts";
 import type { SessionView } from "./sessions.ts";
 import type { WaitingItem } from "./ui/home.ts";
@@ -78,7 +78,7 @@ export function waitingVersion(
 }
 
 function agentName(db: HeelDb, id: string): string {
-  return agentNameById(db, id) ?? "An agent";
+  return agentNameOf(db, id) ?? "An agent";
 }
 
 /**

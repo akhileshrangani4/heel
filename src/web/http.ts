@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { agentNameById, userNameById } from "../store/directory.ts";
+import { agentNameOf } from "../store/directory.ts";
+import { userNameById } from "../store/people.ts";
 import type { ChallengeBinding } from "./challenges.ts";
 import type { HumanPlaneDeps } from "./deps.ts";
 import type { AssertionSubject } from "./passkeys.ts";
@@ -72,7 +73,7 @@ export function notFoundPage(c: Context<SignedInEnv>, message: Html): Response {
   );
 }
 
-const NAME_BY_ID = { user: userNameById, agent: agentNameById };
+const NAME_BY_ID = { user: userNameById, agent: agentNameOf };
 
 /** A person's or an agent's name, or `unknown` once it's gone. */
 export function nameOf(deps: HumanPlaneDeps, table: "user" | "agent", id: string): string {

@@ -78,38 +78,20 @@ export function userName(db: HeelDb | HeelTx, orgId: string, userId: string): st
   return row?.name ?? null;
 }
 
-/** A person's name by id alone; null when the id is unknown. */
-export function userNameById(db: HeelDb, id: string): string | null {
-  return db.select({ name: users.name }).from(users).where(eq(users.id, id)).get()?.name ?? null;
-}
-
-/** An agent's name by id alone; null when the id is unknown. */
-export function agentNameById(db: HeelDb, id: string): string | null {
-  return db.select({ name: agents.name }).from(agents).where(eq(agents.id, id)).get()?.name ?? null;
-}
-
-/** The person named `name` in `orgId`, with when they were disabled; null when there is none. */
-export function findUserByName(
-  db: HeelDb,
-  orgId: string,
-  name: string,
-): { id: string; disabledAt: Date | null } | null {
-  const row = db
-    .select({ id: users.id, disabledAt: users.disabledAt })
-    .from(users)
-    .where(and(eq(users.orgId, orgId), eq(users.name, name)))
-    .get();
-  return row ?? null;
-}
-
-/** The id of the agent named `name` in `orgId`; null when there is none. */
-export function agentIdByName(db: HeelDb, orgId: string, name: string): string | null {
-  const row = db
+/** The id of the agent named `name`, revoked or not; null when there is none. */
+export function findAgentId(db: HeelDb, orgId: string, name: string): string | null {
+  const agent = db
     .select({ id: agents.id })
     .from(agents)
     .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
     .get();
-  return row?.id ?? null;
+  return agent?.id ?? null;
+}
+
+/** An agent's name; null when the id is unknown. */
+export function agentNameOf(db: HeelDb, agentId: string): string | null {
+  const agent = db.select({ name: agents.name }).from(agents).where(eq(agents.id, agentId)).get();
+  return agent?.name ?? null;
 }
 
 /** Who owns an agent, by the agent's id alone; null when the id is unknown. */

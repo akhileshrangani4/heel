@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
@@ -85,4 +85,29 @@ export function listPeople(db: HeelQuery, orgId: string): PersonView[] {
       passkeys: keys.get(u.id) ?? 0,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A person on this heel, enabled or not. */
+export interface PersonRecord {
+  id: string;
+  name: string;
+  disabledAt: Date | null;
+}
+
+/** The person named `name` in an org; null when there is none. */
+export function findPersonNamed(db: HeelDb, orgId: string, name: string): PersonRecord | null {
+  return (
+    db
+      .select({ id: users.id, name: users.name, disabledAt: users.disabledAt })
+      .from(users)
+      .where(and(eq(users.orgId, orgId), eq(users.name, name)))
+      .get() ?? null
+  );
+}
+
+/** A user's name by id alone, in any org; null when the id is unknown. */
+export function userNameById(db: HeelDb, userId: string): string | null {
+  return (
+    db.select({ name: users.name }).from(users).where(eq(users.id, userId)).get()?.name ?? null
+  );
 }
