@@ -1,10 +1,10 @@
 import { isValidAgentName } from "../gateway/agents.ts";
+import { findAgentByName } from "../store/agents.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
 import {
   addClient,
   addClientAgent,
-  agentNameTaken,
   type ClientRow,
   clientAgent,
   pruneUnusedClients,
@@ -93,7 +93,7 @@ export function plannedAgentForClient(
   for (let n = 1; n < 100; n++) {
     const name = nthName(base, n);
     if (!isValidAgentName(name)) continue;
-    if (!agentNameTaken(tx, input.orgId, name)) return { name, existing: false };
+    if (findAgentByName(tx, input.orgId, name) === null) return { name, existing: false };
   }
   return null;
 }
@@ -118,7 +118,7 @@ export function agentForClient(
   for (let n = 1; n < 100; n++) {
     const name = nthName(base, n);
     if (!isValidAgentName(name)) continue;
-    if (agentNameTaken(tx, input.orgId, name)) continue;
+    if (findAgentByName(tx, input.orgId, name) !== null) continue;
     const agentId = addClientAgent(tx, {
       orgId: input.orgId,
       ownerId: input.ownerId,

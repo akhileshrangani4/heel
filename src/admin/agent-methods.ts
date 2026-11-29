@@ -1,13 +1,12 @@
 import { addAgent, rotateAgentToken, setWorkRoots, workRootsByName } from "../gateway/agents.ts";
-import { listAgents, revokeAgent } from "../store/agents.ts";
+import { findAgentByName, listAgents, revokeAgent } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
-import { findAgentId } from "../store/directory.ts";
 import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";
 
 /** Stops a revoked or rotated agent's background scripts. */
 function stopScriptsOf(deps: AdminDeps, db: HeelDb, orgId: string, name: string): void {
-  const agentId = findAgentId(db, orgId, name);
-  if (agentId !== null) deps.backgroundScripts?.stopAgent(agentId);
+  const agent = findAgentByName(db, orgId, name);
+  if (agent !== null) deps.backgroundScripts?.stopAgent(agent.id);
 }
 
 /** Paths no agent may work in: heel's home, when the admin socket knows it. */

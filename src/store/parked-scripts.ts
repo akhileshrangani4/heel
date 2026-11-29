@@ -1,5 +1,5 @@
 import { and, count, eq, lte } from "drizzle-orm";
-import type { HeelDb } from "./db.ts";
+import type { HeelDb, HeelQuery } from "./db.ts";
 import { approvals } from "./schema/approvals.ts";
 import { type ParkedCall, parkedScripts } from "./schema/scripts.ts";
 
@@ -13,7 +13,7 @@ export type { ParkedCall };
 export type ParkedScriptRow = typeof parkedScripts.$inferSelect;
 
 /** Deletes every parked script whose approval has expired, whatever agent parked it. */
-export function purgeExpiredParked(db: HeelDb, now: Date): void {
+export function purgeExpiredParked(db: HeelQuery, now: Date): void {
   db.delete(parkedScripts).where(lte(parkedScripts.expiresAt, now)).run();
 }
 
@@ -36,7 +36,7 @@ export function saveParkedScript(
   now: Date,
 ): ParkOutcome {
   return db.transaction((tx): ParkOutcome => {
-    tx.delete(parkedScripts).where(lte(parkedScripts.expiresAt, now)).run();
+    purgeExpiredParked(tx, now);
     const waiting =
       tx
         .select({ n: count() })
