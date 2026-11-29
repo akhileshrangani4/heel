@@ -1,17 +1,9 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  OidcClient,
-  type OidcClientOptions,
-  type OidcErrorCode,
-  type OidcFailure,
-  type OidcIdentity,
-  type OidcSettings,
-  SIGN_IN_TTL_MS,
-} from "../../src/teams/oidc.ts";
+import { OidcClient, type OidcSettings, SIGN_IN_TTL_MS } from "../../src/teams/oidc.ts";
 import { Secret } from "../../src/vault/secret.ts";
 import { MockIssuer } from "../helpers/oidc-issuer.ts";
-import { ROLES } from "./oidc-helpers.ts";
+import { discover, expectOidcError, identityOf, ROLES } from "./oidc-helpers.ts";
 
 function settingsFor(issuer: MockIssuer, overrides: Partial<OidcSettings> = {}): OidcSettings {
   return {
@@ -24,29 +16,6 @@ function settingsFor(issuer: MockIssuer, overrides: Partial<OidcSettings> = {}):
     clientSecret: null,
     ...overrides,
   };
-}
-
-async function discover(settings: OidcSettings, options?: OidcClientOptions): Promise<OidcClient> {
-  const discovered = await OidcClient.discover(settings, options);
-  if (!discovered.ok) throw new Error(`expected discovery to succeed: ${discovered.message}`);
-  return discovered.client;
-}
-
-async function identityOf(
-  completed: Promise<{ ok: true; identity: OidcIdentity } | OidcFailure>,
-): Promise<OidcIdentity> {
-  const result = await completed;
-  if (!result.ok) throw new Error(`expected the sign-in to succeed: ${result.code}`);
-  return result.identity;
-}
-
-async function expectOidcError(
-  promise: Promise<{ ok: true } | OidcFailure>,
-  code: OidcErrorCode,
-): Promise<OidcFailure> {
-  const result = await promise;
-  expect(result).toMatchObject({ ok: false, code });
-  return result as OidcFailure;
 }
 
 describe("OIDC client against a mock issuer", () => {
