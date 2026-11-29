@@ -1,0 +1,16 @@
+# Decision records
+
+Why heel's code is shaped the way it is. Each file is one decision: what was decided, when, why, and what was turned down. Read the ones that touch your change before you write code.
+
+- One decision per file, numbered in order: `NNNN-what-was-decided.md`, the title a plain sentence.
+- The first line under the title is the date and the PR or person that settled it.
+- Never edit a decision after it lands. To change one, write a new record that says which one it replaces, and add "Replaced by NNNN" under the old title.
+- Where a decision can be a check (lint, a test, a drift script), make it one, and name the check in the record.
+
+Decisions made before this folder existed are in the project's decision log, kept outside the repo as the history of how heel came to be.
+
+| # | Decision |
+| --- | --- |
+| [0001](0001-every-convention-is-a-check.md) | Every convention is a check, and a file in src has at most 300 lines |
+| [0002](0002-no-ternaries.md) | No ternaries |
+| [0003](0003-errors-are-values-and-catch-only-at-boundaries.md) | Errors are values, and `catch` lives only at boundaries |
