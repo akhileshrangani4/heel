@@ -112,7 +112,9 @@ export function planSandbox(
   }
   if (egressSocket !== undefined) requirePath("egress socket", egressSocket);
   // These run with the credentials in their environment, so the agent mustn't be able to swap them (I-34).
-  for (const path of [host.prlimit, ...(egress ? [host.node, host.relay] : [])]) {
+  const trusted = [host.prlimit];
+  if (egress) trusted.push(host.node, host.relay);
+  for (const path of trusted) {
     if (overlaps(path, spec.workRoot)) {
       throw new SandboxSpecError(`${path} is inside the writable work root`);
     }
@@ -137,10 +139,8 @@ export function planSandbox(
     ...systemMounts(host, spec.proc !== false),
     ...programMounts(host, spec, egressSocket),
   ];
-  const files = [
-    ...(spec.files ?? []),
-    ...(trust === undefined ? [] : [{ name: SANDBOX_CA_FILE, content: trust }]),
-  ];
+  const files = [...(spec.files ?? [])];
+  if (trust !== undefined) files.push({ name: SANDBOX_CA_FILE, content: trust });
   for (const file of files) {
     const fd = allocate({ kind: "write", data: toBytes(file.content) });
     options.push("--ro-bind-data", String(fd), `${SANDBOX_RUN}/${file.name}`);
@@ -245,7 +245,7 @@ export function sandboxEnv(
   };
   if (egress) {
     const proxy = `http://127.0.0.1:${RELAY_PORT}`;
-    const noProxy = sandboxNoProxy(spec.network?.kind === "egress" ? spec.network.allow : []);
+    const noProxy = sandboxNoProxy(egressAllow(spec.network));
     Object.assign(env, {
       HTTPS_PROXY: proxy,
       HTTP_PROXY: proxy,
@@ -298,5 +298,11 @@ export function secretsOf(spec: SandboxSpec): string[] {
 }
 
 function toBytes(content: string | Uint8Array): Uint8Array {
-  return typeof content === "string" ? Buffer.from(content, "utf8") : content;
+  if (typeof content === "string") return Buffer.from(content, "utf8");
+  return content;
+}
+
+function egressAllow(network: SandboxSpec["network"]): readonly string[] {
+  if (network?.kind === "egress") return network.allow;
+  return [];
 }

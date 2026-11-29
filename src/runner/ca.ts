@@ -119,7 +119,7 @@ async function makeLeaf(ca: Authority, host: string, validity: Validity): Promis
   const leafKeys = await generateKeys();
   const cert = await x509.X509CertificateGenerator.create({
     serialNumber: serial(),
-    subject: isIP(host) === 0 ? `CN=${host}` : "CN=heel sandbox",
+    subject: leafSubject(host),
     issuer: ca.cert.subject,
     ...validity,
     publicKey: leafKeys.publicKey,
@@ -129,9 +129,7 @@ async function makeLeaf(ca: Authority, host: string, validity: Validity): Promis
       new x509.BasicConstraintsExtension(false, undefined, true),
       new x509.KeyUsagesExtension(x509.KeyUsageFlags.digitalSignature, true),
       new x509.ExtendedKeyUsageExtension([x509.ExtendedKeyUsage.serverAuth]),
-      new x509.SubjectAlternativeNameExtension([
-        { type: isIP(host) === 0 ? "dns" : "ip", value: host },
-      ]),
+      new x509.SubjectAlternativeNameExtension([{ type: nameType(host), value: host }]),
       await x509.AuthorityKeyIdentifierExtension.create(ca.keys.publicKey),
     ],
   });
@@ -194,11 +192,11 @@ export function nameConstraints(hosts: readonly string[]): Uint8Array {
   const dns = hosts.filter((host) => isIP(host) === 0);
   const ips = hosts.filter((host) => isIP(host) !== 0);
   const subtrees: Buffer[] = [];
-  for (const name of dns.length > 0 ? dns : ["heel.invalid"]) {
+  for (const name of permitted(dns, ["heel.invalid"])) {
     // GeneralName dNSName: [2] IMPLICIT IA5String.
     subtrees.push(der(0x30, der(0x82, Buffer.from(name, "ascii"))));
   }
-  for (const ip of ips.length > 0 ? ips : ["0.0.0.0", "::"]) {
+  for (const ip of permitted(ips, ["0.0.0.0", "::"])) {
     const address = ipBytes(ip);
     // GeneralName iPAddress: [7] IMPLICIT OCTET STRING, the address then an all-ones mask.
     const mask = Buffer.alloc(address.length, 0xff);
@@ -206,15 +204,15 @@ export function nameConstraints(hosts: readonly string[]): Uint8Array {
   }
   const excluded = dns.map((name) => der(0x30, der(0x82, Buffer.from(`.${name}`, "ascii"))));
   // NameConstraints ::= SEQUENCE { permittedSubtrees [0], excludedSubtrees [1] }
-  return new Uint8Array(
-    der(
-      0x30,
-      Buffer.concat([
-        der(0xa0, Buffer.concat(subtrees)),
-        ...(excluded.length === 0 ? [] : [der(0xa1, Buffer.concat(excluded))]),
-      ]),
-    ),
-  );
+  const constraints = [der(0xa0, Buffer.concat(subtrees))];
+  if (excluded.length > 0) constraints.push(der(0xa1, Buffer.concat(excluded)));
+  return new Uint8Array(der(0x30, Buffer.concat(constraints)));
+}
+
+/** The names of a kind a CA may sign for; with none, only one no server can hold. */
+function permitted(names: readonly string[], unheld: readonly string[]): readonly string[] {
+  if (names.length > 0) return names;
+  return unheld;
 }
 
 function der(tag: number, body: Buffer): Buffer {
@@ -238,13 +236,35 @@ export function ipBytes(ip: string): Buffer {
       .join(":"),
   );
   const [head = "", rest] = text.split("::");
-  const left = head === "" ? [] : head.split(":");
-  const right = rest === undefined || rest === "" ? [] : rest.split(":");
-  const fill = rest === undefined ? 0 : 8 - left.length - right.length;
+  const left = groupsOf(head);
+  const right = groupsOf(rest ?? "");
+  const fill = zeroGroups(rest, left.length + right.length);
   const groups = [...left, ...new Array<string>(fill).fill("0"), ...right].map((g) =>
     Number.parseInt(g, 16),
   );
   const bytes = Buffer.alloc(16);
   for (const [i, group] of groups.entries()) bytes.writeUInt16BE(group, i * 2);
   return bytes;
+}
+
+function groupsOf(text: string): string[] {
+  if (text === "") return [];
+  return text.split(":");
+}
+
+/** The zero groups `::` stands for; none without it. */
+function zeroGroups(rest: string | undefined, written: number): number {
+  if (rest === undefined) return 0;
+  return 8 - written;
+}
+
+/** A leaf names a host name as its subject; an IP address appears only as an alternative name. */
+function leafSubject(host: string): string {
+  if (isIP(host) === 0) return `CN=${host}`;
+  return "CN=heel sandbox";
+}
+
+function nameType(host: string): "dns" | "ip" {
+  if (isIP(host) === 0) return "dns";
+  return "ip";
 }

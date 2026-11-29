@@ -14,8 +14,13 @@ export function hostMatches(host: string | undefined, target: EgressTarget): boo
   const plain = /^([A-Za-z0-9.-]+)(?::(\d{1,5}))?$/.exec(host);
   const parts = bracketed ?? plain;
   if (parts?.[1] === undefined) return false;
-  const port = parts[2] === undefined ? 443 : Number(parts[2]);
-  return parts[1].toLowerCase() === target.host && port === target.port;
+  return parts[1].toLowerCase() === target.host && hostPort(parts[2]) === target.port;
+}
+
+/** A Host header without a port means 443. */
+function hostPort(text: string | undefined): number {
+  if (text === undefined) return 443;
+  return Number(text);
 }
 
 /** Request headers that belong to one hop and are never forwarded. */
@@ -63,7 +68,8 @@ export function singleHost(rawHeaders: readonly string[]): string | undefined {
   for (let i = 0; i < rawHeaders.length; i += 2) {
     if (rawHeaders[i]?.toLowerCase() === "host") hosts.push(rawHeaders[i + 1] ?? "");
   }
-  return hosts.length === 1 ? hosts[0] : undefined;
+  if (hosts.length === 1) return hosts[0];
+  return undefined;
 }
 
 /** A final status heel will pass on: informational and out-of-range ones become a 502. */

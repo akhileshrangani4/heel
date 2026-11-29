@@ -14,7 +14,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
-import { createSandboxCa, trustBundle } from "./ca.ts";
+import { createSandboxCa, type SandboxCa, trustBundle } from "./ca.ts";
 import { type EgressDecision, parseEgressAllow } from "./egress.ts";
 import { type EgressProxy, startEgressProxy } from "./egress-proxy.ts";
 import { ARGS_FD, planSandbox, type SandboxPlan } from "./plan.ts";
@@ -71,8 +71,7 @@ export async function startSandboxed(
   spec: SandboxSpec,
   options: SandboxRunOptions = {},
 ): Promise<SandboxProcess> {
-  const egress =
-    spec.network?.kind === "egress" ? await openEgress(spec.network, options) : undefined;
+  const egress = await egressFor(spec, options);
   let plan: SandboxPlan;
   try {
     plan = planSandbox(
@@ -109,6 +108,15 @@ export async function runSandboxed(
   return { outcome, stdout, stderr };
 }
 
+/** The egress proxy a sandbox on the egress network needs; none for any other network. */
+async function egressFor(
+  spec: SandboxSpec,
+  options: SandboxRunOptions,
+): Promise<OpenEgress | undefined> {
+  if (spec.network?.kind !== "egress") return undefined;
+  return openEgress(spec.network, options);
+}
+
 interface OpenEgress {
   readonly proxy: EgressProxy;
   /** The CA bundle the sandbox trusts, when it has credential hosts. */
@@ -126,38 +134,34 @@ async function openEgress(
   options: SandboxRunOptions,
 ): Promise<OpenEgress> {
   const inject = network.inject;
-  const ca =
-    inject === undefined
-      ? undefined
-      : await createSandboxCa(parseEgressAllow(inject.hosts).map((target) => target.host));
+  const ca = await caFor(inject);
   const dir = await mkdtemp(join(tmpdir(), "heel-egress-"));
   try {
     const proxy = await startEgressProxy({
       socketPath: join(dir, "egress.sock"),
       allow: network.allow,
-      ...(options.onEgress === undefined ? {} : { onDecision: options.onEgress }),
-      ...(options.onEgressError === undefined ? {} : { onError: options.onEgressError }),
-      ...(inject === undefined || ca === undefined
-        ? {}
-        : {
-            inject: {
-              hosts: inject.hosts,
-              intercept: {
-                ca,
-                auth: inject.auth,
-                placeholder: inject.placeholder,
-                credential: inject.credential,
-                ...(options.upstreamCa === undefined ? {} : { upstreamCa: options.upstreamCa }),
-                ...(options.onCredentialRequest === undefined
-                  ? {}
-                  : { onRequest: options.onCredentialRequest }),
-              },
+      ...(options.onEgress !== undefined && { onDecision: options.onEgress }),
+      ...(options.onEgressError !== undefined && { onError: options.onEgressError }),
+      ...(inject !== undefined &&
+        ca !== undefined && {
+          inject: {
+            hosts: inject.hosts,
+            intercept: {
+              ca,
+              auth: inject.auth,
+              placeholder: inject.placeholder,
+              credential: inject.credential,
+              ...(options.upstreamCa !== undefined && { upstreamCa: options.upstreamCa }),
+              ...(options.onCredentialRequest !== undefined && {
+                onRequest: options.onCredentialRequest,
+              }),
             },
-          }),
+          },
+        }),
     });
     return {
       proxy,
-      ...(ca === undefined ? {} : { trust: trustBundle(ca.certificate) }),
+      ...(ca !== undefined && { trust: trustBundle(ca.certificate) }),
       async close() {
         await proxy.close();
         await rm(dir, { recursive: true, force: true });
@@ -169,6 +173,24 @@ async function openEgress(
   }
 }
 
+/** A CA of the sandbox's own, for a network with credential hosts. */
+async function caFor(
+  inject: Extract<SandboxNetwork, { kind: "egress" }>["inject"],
+): Promise<SandboxCa | undefined> {
+  if (inject === undefined) return undefined;
+  return createSandboxCa(parseEgressAllow(inject.hosts).map((target) => target.host));
+}
+
+function stdinMode(spec: SandboxSpec): "pipe" | "ignore" {
+  if (spec.stdin === "pipe") return "pipe";
+  return "ignore";
+}
+
+function pipedStdin(spec: SandboxSpec, child: ChildProcess): Writable | null {
+  if (spec.stdin === "pipe") return child.stdin;
+  return null;
+}
+
 function launch(
   host: SandboxHost,
   spec: SandboxSpec,
@@ -176,7 +198,7 @@ function launch(
   egress: OpenEgress | undefined,
   options: SandboxRunOptions,
 ): SandboxProcess {
-  const stdio: StdioOptions = [spec.stdin === "pipe" ? "pipe" : "ignore", "pipe", "pipe"];
+  const stdio: StdioOptions = [stdinMode(spec), "pipe", "pipe"];
   plan.fds.forEach((fd, index) => {
     if (fd.fd !== ARGS_FD + index) throw new Error(`sandbox plan fds out of order at ${fd.fd}`);
     stdio.push("pipe");
@@ -219,7 +241,7 @@ function supervise(
   });
 
   return {
-    stdin: spec.stdin === "pipe" ? child.stdin : null,
+    stdin: pipedStdin(spec, child),
     stdout,
     stderr,
     done,

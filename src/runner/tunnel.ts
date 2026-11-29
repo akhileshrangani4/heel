@@ -15,7 +15,12 @@ import { isIP, type Socket } from "node:net";
 import { Transform } from "node:stream";
 import { checkServerIdentity, type PeerCertificate } from "node:tls";
 import { hostRoots, type SandboxCa } from "./ca.ts";
-import { type CredentialAuth, type RewriteRefusal, rewriteAuth } from "./credential-auth.ts";
+import {
+  authHeader,
+  type CredentialAuth,
+  type RewriteRefusal,
+  rewriteAuth,
+} from "./credential-auth.ts";
 import type { EgressTarget } from "./egress.ts";
 import { base64Middles, createScrubber, credentialForms } from "./scrub.ts";
 import { hostMatches, singleHost } from "./tunnel-headers.ts";
@@ -92,7 +97,7 @@ export async function prepare(req: IncomingMessage, tunnel: Tunnel): Promise<Pre
   }
   const rewritten = rewriteAuth(req.rawHeaders, options.auth, options.placeholder, credential);
   if (!rewritten.ok) return { ok: false, status: 403, reason: rewritten.reason };
-  const sent = rewritten.injected ? authValue(rewritten.headers, options.auth) : undefined;
+  const sent = sentAuth(rewritten, options.auth);
   return {
     ok: true,
     headers: rewritten.headers,
@@ -102,11 +107,16 @@ export async function prepare(req: IncomingMessage, tunnel: Tunnel): Promise<Pre
   };
 }
 
-/** The value heel put in the auth position. */
-function authValue(rawHeaders: readonly string[], auth: CredentialAuth): string | undefined {
-  const name = auth.type === "authorization" ? "authorization" : auth.name;
-  for (let i = 0; i < rawHeaders.length; i += 2) {
-    if (rawHeaders[i]?.toLowerCase() === name) return rawHeaders[i + 1];
+/** The value heel put in the auth position; none when it injected nothing. */
+function sentAuth(
+  rewritten: { headers: readonly string[]; injected: boolean },
+  auth: CredentialAuth,
+): string | undefined {
+  if (!rewritten.injected) return undefined;
+  const name = authHeader(auth);
+  const { headers } = rewritten;
+  for (let i = 0; i < headers.length; i += 2) {
+    if (headers[i]?.toLowerCase() === name) return headers[i + 1];
   }
   return undefined;
 }
@@ -141,7 +151,7 @@ export function dial(
     // The address the egress decision checked; never resolved again.
     host: address,
     port: target.port,
-    ...(named ? { servername: target.host } : {}),
+    ...(named && { servername: target.host }),
     ALPNProtocols: ["http/1.1"],
     agent: false,
     setHost: false,
@@ -149,7 +159,7 @@ export function dial(
     checkServerIdentity: (_host: string, cert: PeerCertificate) =>
       checkServerIdentity(target.host, cert),
     // The same roots the sandbox trusts for hosts heel tunnels blind.
-    ca: options.upstreamCa === undefined ? hostRoots() : [...options.upstreamCa],
+    ca: upstreamRoots(options.upstreamCa),
     method,
     path,
     headers,
@@ -171,10 +181,14 @@ export function dial(
   return upstream;
 }
 
+function upstreamRoots(upstreamCa: readonly string[] | undefined): string[] {
+  if (upstreamCa === undefined) return hostRoots();
+  return [...upstreamCa];
+}
+
 function authType(auth: CredentialAuth): { type: string } {
-  return {
-    type: auth.type === "authorization" && auth.schemes.includes("basic") ? "basic" : "bearer",
-  };
+  if (auth.type === "authorization" && auth.schemes.includes("basic")) return { type: "basic" };
+  return { type: "bearer" };
 }
 
 export function scrubbing(forms: readonly string[]): Transform {
@@ -201,7 +215,7 @@ export function report(
       target,
       method,
       injected,
-      ...(refused === undefined ? {} : { refused }),
+      ...(refused !== undefined && { refused }),
     });
   } catch {
     // An audit hook that throws must not take a request, or heel, down with it.

@@ -125,8 +125,7 @@ export class RunState {
       return { kind: "sandbox_error", detail: `can't start bwrap: ${spawnError.message}` };
     if (!started) {
       const early = Buffer.concat(this.earlyStderr).toString("utf8");
-      const detail =
-        early.trim() === "" && this.inputFailure !== undefined ? this.inputFailure : early;
+      const detail = failureDetail(early, this.inputFailure);
       // bwrap's errors can quote its options, and the credential --setenv values are among them.
       const scrubbed = scrubAll(Buffer.from(detail, "utf8"), this.plan.secrets).toString("utf8");
       return { kind: "sandbox_error", detail: sandboxErrorDetail(scrubbed, code) };
@@ -138,6 +137,12 @@ export class RunState {
 /** A process's status as a shell reports it: its exit code, or `128 + n` for signal `n`. */
 export function exitCode(code: number | null, signal: NodeJS.Signals | null): number {
   if (code !== null) return code;
-  const number = signal === null ? undefined : constants.signals[signal];
-  return 128 + (number ?? 0);
+  if (signal === null) return 128;
+  return 128 + (constants.signals[signal] ?? 0);
+}
+
+/** What bwrap said before it started; what failed feeding it its input when it said nothing. */
+function failureDetail(early: string, inputFailure: string | undefined): string {
+  if (early.trim() === "" && inputFailure !== undefined) return inputFailure;
+  return early;
 }

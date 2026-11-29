@@ -47,7 +47,8 @@ export function isAllowlisted(allow: readonly EgressTarget[], target: EgressTarg
 export function parseConnectRequest(head: string): EgressTarget | undefined {
   const line = head.split("\r\n", 1)[0] ?? "";
   const match = /^CONNECT (\S+) HTTP\/1\.[01]$/.exec(line);
-  return match?.[1] === undefined ? undefined : parseHostPort(match[1], undefined);
+  if (match?.[1] === undefined) return undefined;
+  return parseHostPort(match[1], undefined);
 }
 
 /**
@@ -72,7 +73,7 @@ export function parseHostPort(
     portText = plain[2];
     if (isIP(host) === 0 && !isHostname(host)) return undefined;
   }
-  const port = portText === undefined ? defaultPort : Number(portText);
+  const port = portOf(portText, defaultPort);
   if (port === undefined || !Number.isInteger(port) || port < 1 || port > 65535) return undefined;
   return { host: host.toLowerCase(), port };
 }
@@ -155,4 +156,9 @@ export async function decideEgress(
   if (!addresses.every(isPublicAddress))
     return { allowed: false, target, reason: "private_address" };
   return { allowed: true, target, address: first };
+}
+
+function portOf(text: string | undefined, defaultPort: number | undefined): number | undefined {
+  if (text === undefined) return defaultPort;
+  return Number(text);
 }

@@ -73,7 +73,7 @@ export function rewriteAuth(
   if (credential === "" || /[\r\n\0]/.test(credential)) {
     return { ok: false, reason: "credential_unusable" };
   }
-  const name = auth.type === "authorization" ? "authorization" : auth.name;
+  const name = authHeader(auth);
   const at: number[] = [];
   for (let i = 0; i < rawHeaders.length; i += 2) {
     if (rawHeaders[i]?.toLowerCase() === name) at.push(i);
@@ -82,13 +82,31 @@ export function rewriteAuth(
   if (at.length > 1) return { ok: false, reason: "credential_mismatch" };
   const index = at[0] as number;
   const value = (rawHeaders[index + 1] ?? "").trim();
-  let replaced: string | undefined;
-  if (auth.type === "header") replaced = value === placeholder ? credential : undefined;
-  else replaced = rewriteAuthorization(value, auth.schemes, placeholder, credential);
+  const replaced = replacedValue(value, auth, placeholder, credential);
   if (replaced === undefined) return { ok: false, reason: "credential_mismatch" };
   const headers = [...rawHeaders];
   headers[index + 1] = replaced;
   return { ok: true, headers, injected: true };
+}
+
+/** The header the credential goes in, lower case. */
+export function authHeader(auth: CredentialAuth): string {
+  if (auth.type === "authorization") return "authorization";
+  return auth.name;
+}
+
+/** The auth value with the credential in place of the placeholder; undefined when it doesn't hold the placeholder. */
+function replacedValue(
+  value: string,
+  auth: CredentialAuth,
+  placeholder: string,
+  credential: string,
+): string | undefined {
+  if (auth.type === "header") {
+    if (value === placeholder) return credential;
+    return undefined;
+  }
+  return rewriteAuthorization(value, auth.schemes, placeholder, credential);
 }
 
 function rewriteAuthorization(
@@ -102,7 +120,10 @@ function rewriteAuthorization(
   const scheme = match[1];
   const lower = scheme.toLowerCase();
   if (!(schemes as readonly string[]).includes(lower)) return undefined;
-  if (lower !== "basic") return match[2] === placeholder ? `${scheme} ${credential}` : undefined;
+  if (lower !== "basic") {
+    if (match[2] === placeholder) return `${scheme} ${credential}`;
+    return undefined;
+  }
   const userinfo = decodeBase64Strict(match[2]);
   if (userinfo === undefined) return undefined;
   const colon = userinfo.indexOf(":");
@@ -131,5 +152,6 @@ function decodeBase64Strict(text: string): string | undefined {
   const bytes = Buffer.from(text, "base64");
   if (bytes.toString("base64") !== text) return undefined;
   const decoded = bytes.toString("utf8");
-  return Buffer.from(decoded, "utf8").equals(bytes) ? decoded : undefined;
+  if (Buffer.from(decoded, "utf8").equals(bytes)) return decoded;
+  return undefined;
 }
