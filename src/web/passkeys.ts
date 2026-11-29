@@ -4,16 +4,11 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { type ChallengeRow, claimChallenge } from "../store/challenges.ts";
 import type { HeelDb } from "../store/db.ts";
-import { passkeys, users } from "../store/schema/org.ts";
-import {
-  type ChallengeBinding,
-  type ChallengeRow,
-  claimChallenge,
-  issueChallenge,
-} from "./challenges.ts";
+import { findPasskey, orgPasskeys, recordPasskeyUse, userPasskeys } from "../store/passkeys.ts";
+import { type ChallengeBinding, issueChallenge } from "./challenges.ts";
 
 /** The WebAuthn relying party: the human plane's public origin. */
 export interface RelyingParty {
@@ -25,14 +20,6 @@ export interface RelyingParty {
 /** Pure: the relying party for a `public_url`. Its host is the RP ID. */
 export function relyingPartyFor(publicUrl: URL): RelyingParty {
   return { id: publicUrl.hostname, origin: publicUrl.origin, name: "heel" };
-}
-
-/** True once anyone in the org has a passkey; the sign-in page says how to enroll otherwise. */
-export function anyPasskeyEnrolled(db: HeelDb, orgId: string): boolean {
-  return (
-    db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.orgId, orgId)).get() !==
-    undefined
-  );
 }
 
 export const base64url = z.string().regex(/^[A-Za-z0-9_-]*$/, "expected base64url");
@@ -98,15 +85,6 @@ export type AssertionRequest = AssertionSubject & {
   now: Date;
 };
 
-/** A person's passkeys: the ones an assertion may use, and the ones enrolling must not repeat. */
-export function userPasskeys(db: HeelDb, orgId: string, userId: string) {
-  return db
-    .select({ id: passkeys.id, transports: passkeys.transports })
-    .from(passkeys)
-    .where(and(eq(passkeys.orgId, orgId), eq(passkeys.userId, userId)))
-    .all();
-}
-
 /**
  * WebAuthn assertions for the human plane: signing in, and confirming with a
  * passkey. Every decision needs a fresh assertion with user verification whose
@@ -149,11 +127,7 @@ export class Passkeys {
     // ID `localhost`, so with none named the browser also offers passkeys made
     // for another heel, which this one would refuse. Their ids aren't secret:
     // heel accepts no other passkeys anyway.
-    const own = this.#db
-      .select({ id: passkeys.id, transports: passkeys.transports })
-      .from(passkeys)
-      .where(eq(passkeys.orgId, row.orgId))
-      .all();
+    const own = orgPasskeys(this.#db, row.orgId);
     return {
       ok: true,
       challengeId: row.id,
@@ -209,20 +183,8 @@ export class Passkeys {
     if (!parsed.success) return { ok: false, reason: "malformed_response" };
     const response: AuthenticationResponseJSON = parsed.data;
 
-    const passkey = this.#db
-      .select({
-        id: passkeys.id,
-        userId: passkeys.userId,
-        publicKey: passkeys.publicKey,
-        counter: passkeys.counter,
-        transports: passkeys.transports,
-        disabledAt: users.disabledAt,
-      })
-      .from(passkeys)
-      .innerJoin(users, eq(users.id, passkeys.userId))
-      .where(and(eq(passkeys.orgId, input.orgId), eq(passkeys.id, response.id)))
-      .get();
-    if (passkey === undefined) return { ok: false, reason: "unknown_passkey" };
+    const passkey = findPasskey(this.#db, input.orgId, response.id);
+    if (passkey === null) return { ok: false, reason: "unknown_passkey" };
     // A decision challenge names its person: another person's passkey can't answer it.
     if (claimed.row.userId !== null && passkey.userId !== claimed.row.userId) {
       return { ok: false, reason: "unknown_passkey" };
@@ -254,14 +216,13 @@ export class Passkeys {
     if (!verified.verified || !verified.authenticationInfo.userVerified) {
       return { ok: false, reason: "invalid_assertion" };
     }
-    // Compare-and-set on the counter: of two assertions verified against the
-    // same stored counter (a cloned authenticator), only one is accepted.
-    const updated = this.#db
-      .update(passkeys)
-      .set({ counter: verified.authenticationInfo.newCounter, lastUsedAt: input.now })
-      .where(and(eq(passkeys.id, passkey.id), eq(passkeys.counter, passkey.counter)))
-      .run();
-    if (updated.changes !== 1) return { ok: false, reason: "invalid_assertion" };
+    const recorded = recordPasskeyUse(this.#db, {
+      id: passkey.id,
+      verifiedCounter: passkey.counter,
+      newCounter: verified.authenticationInfo.newCounter,
+      now: input.now,
+    });
+    if (!recorded) return { ok: false, reason: "invalid_assertion" };
     return {
       ok: true,
       userId: passkey.userId,

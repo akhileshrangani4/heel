@@ -164,20 +164,7 @@
       }
     },
     {
-      "includes": [
-        "src/**",
-        "!src/store/**",
-        "!src/core/**",
-        "!src/web/challenges.ts",
-        "!src/web/decisions.ts",
-        "!src/web/enrollments.ts",
-        "!src/web/http.ts",
-        "!src/web/passkey-registration.ts",
-        "!src/web/passkeys.ts",
-        "!src/web/pause-targets.ts",
-        "!src/web/sessions.ts",
-        "!src/web/waiting.ts"
-      ],
+      "includes": ["src/**", "!src/store/**", "!src/core/**"],
       "linter": {
         "rules": {
           "style": {

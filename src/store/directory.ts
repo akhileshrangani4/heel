@@ -172,3 +172,23 @@ export function agentNameOf(db: HeelDb, agentId: string): string | null {
   const agent = db.select({ name: agents.name }).from(agents).where(eq(agents.id, agentId)).get();
   return agent?.name ?? null;
 }
+
+/** Who owns an agent, by the agent's id alone; null when the id is unknown. */
+export function agentOwnerId(db: HeelDb, agentId: string): string | null {
+  return (
+    db.select({ ownerId: agents.ownerId }).from(agents).where(eq(agents.id, agentId)).get()
+      ?.ownerId ?? null
+  );
+}
+
+/** Every account in the org, by alias, with its owner. */
+export function accountsWithOwners(
+  db: HeelDb,
+  orgId: string,
+): { alias: string; ownerId: string }[] {
+  return db
+    .select({ alias: accounts.alias, ownerId: accounts.ownerId })
+    .from(accounts)
+    .where(eq(accounts.orgId, orgId))
+    .all();
+}

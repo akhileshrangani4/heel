@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { agents, users } from "../store/schema/org.ts";
+import { agentNameOf } from "../store/directory.ts";
+import { userNameById } from "../store/people.ts";
 import type { ChallengeBinding } from "./challenges.ts";
 import type { HumanPlaneDeps } from "./deps.ts";
 import type { AssertionSubject } from "./passkeys.ts";
@@ -73,13 +73,11 @@ export function notFoundPage(c: Context<SignedInEnv>, message: Html): Response {
   );
 }
 
+const NAME_BY_ID = { user: userNameById, agent: agentNameOf };
+
 /** A person's or an agent's name, or `unknown` once it's gone. */
 export function nameOf(deps: HumanPlaneDeps, table: "user" | "agent", id: string): string {
-  const row =
-    table === "user"
-      ? deps.db.select({ name: users.name }).from(users).where(eq(users.id, id)).get()
-      : deps.db.select({ name: agents.name }).from(agents).where(eq(agents.id, id)).get();
-  return row?.name ?? "unknown";
+  return NAME_BY_ID[table](deps.db, id) ?? "unknown";
 }
 
 /** True for a browser page load or form post, which can show a page; false for a script's fetch. */

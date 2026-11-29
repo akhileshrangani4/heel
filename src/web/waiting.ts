@@ -1,12 +1,11 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { serviceLabel } from "../requests/connection.ts";
 import { pendingRequests } from "../store/agent-requests.ts";
 import { listApprovalsFor } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
+import { agentNameOf } from "../store/directory.ts";
+import { pendingRecoveries } from "../store/enrollments.ts";
 import { pendingProposals } from "../store/proposals.ts";
-import { agents } from "../store/schema/org.ts";
-import { pendingRecoveries } from "./enrollments.ts";
 import type { SessionView } from "./sessions.ts";
 import type { WaitingItem } from "./ui/home.ts";
 import { emailPreviewFrom, headline, httpPreviewFrom, mergePreviewFrom } from "./ui/summary.ts";
@@ -80,9 +79,7 @@ export function waitingVersion(
 }
 
 function agentName(db: HeelDb, id: string): string {
-  return (
-    db.select({ name: agents.name }).from(agents).where(eq(agents.id, id)).get()?.name ?? "An agent"
-  );
+  return agentNameOf(db, id) ?? "An agent";
 }
 
 /**

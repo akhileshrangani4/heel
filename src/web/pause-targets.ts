@@ -1,6 +1,13 @@
-import { and, eq } from "drizzle-orm";
 import type { Call, PauseScope } from "../core/call.ts";
+import { orgAgents } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
+import {
+  accountsWithOwners,
+  agentNameOf,
+  agentOwnerId,
+  findAccount,
+  findAgentId,
+} from "../store/directory.ts";
 import {
   ADMIN_SOCKET_ACTOR,
   broadestScope,
@@ -8,7 +15,7 @@ import {
   type PauseKey,
   type PauseRow,
 } from "../store/pauses.ts";
-import { accounts, agents, users } from "../store/schema/org.ts";
+import { findPersonNamed, userNameById } from "../store/people.ts";
 import type { SessionView } from "./sessions.ts";
 import type { PauseNotice } from "./ui/layout.ts";
 
@@ -37,28 +44,19 @@ export function pauseKeyByName(
     case "provider":
       return name === "" ? null : { scope, target: name };
     case "account": {
-      const row = db
-        .select({ alias: accounts.alias })
-        .from(accounts)
-        .where(and(eq(accounts.orgId, orgId), eq(accounts.alias, name)))
-        .get();
-      return row === undefined ? null : { scope, target: row.alias };
+      const account = findAccount(db, orgId, name);
+      if (account === null) return null;
+      return { scope, target: account.alias };
     }
     case "agent": {
-      const row = db
-        .select({ id: agents.id })
-        .from(agents)
-        .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
-        .get();
-      return row === undefined ? null : { scope, target: row.id };
+      const id = findAgentId(db, orgId, name);
+      if (id === null) return null;
+      return { scope, target: id };
     }
     case "owner": {
-      const row = db
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(users.orgId, orgId), eq(users.name, name)))
-        .get();
-      return row === undefined ? null : { scope, target: row.id };
+      const user = findPersonNamed(db, orgId, name);
+      if (user === null) return null;
+      return { scope, target: user.id };
     }
   }
 }
@@ -72,25 +70,16 @@ export function pauseTargetName(db: HeelDb, key: PauseKey): string | null {
     case "provider":
       return key.target;
     case "agent":
-      return (
-        db.select({ name: agents.name }).from(agents).where(eq(agents.id, key.target)).get()
-          ?.name ?? key.target
-      );
+      return agentNameOf(db, key.target) ?? key.target;
     case "owner":
-      return (
-        db.select({ name: users.name }).from(users).where(eq(users.id, key.target)).get()?.name ??
-        key.target
-      );
+      return userNameById(db, key.target) ?? key.target;
   }
 }
 
 /** Who paused, as the page shows it: a person's name, or the admin socket. */
 export function pausedByName(db: HeelDb, pausedBy: string): string {
   if (pausedBy === ADMIN_SOCKET_ACTOR) return "the admin socket";
-  return (
-    db.select({ name: users.name }).from(users).where(eq(users.id, pausedBy)).get()?.name ??
-    pausedBy
-  );
+  return userNameById(db, pausedBy) ?? pausedBy;
 }
 
 /** The broadest pause covering a call, as the banner and approval page show it. */
@@ -118,18 +107,9 @@ export function mayPause(db: HeelDb, session: SessionView, key: PauseKey): boole
     case "owner":
       return key.target === session.userId;
     case "agent":
-      return (
-        db.select({ ownerId: agents.ownerId }).from(agents).where(eq(agents.id, key.target)).get()
-          ?.ownerId === session.userId
-      );
+      return agentOwnerId(db, key.target) === session.userId;
     case "account":
-      return (
-        db
-          .select({ ownerId: accounts.ownerId })
-          .from(accounts)
-          .where(and(eq(accounts.orgId, session.orgId), eq(accounts.alias, key.target)))
-          .get()?.ownerId === session.userId
-      );
+      return findAccount(db, session.orgId, key.target)?.ownerId === session.userId;
   }
 }
 
@@ -144,16 +124,8 @@ export function pausableTargets(
   session: SessionView,
 ): { agents: string[]; accounts: string[] } {
   const own = session.role === "admin" ? undefined : session.userId;
-  const agentRows = db
-    .select({ name: agents.name, ownerId: agents.ownerId })
-    .from(agents)
-    .where(eq(agents.orgId, session.orgId))
-    .all();
-  const accountRows = db
-    .select({ alias: accounts.alias, ownerId: accounts.ownerId })
-    .from(accounts)
-    .where(eq(accounts.orgId, session.orgId))
-    .all();
+  const agentRows = orgAgents(db, session.orgId);
+  const accountRows = accountsWithOwners(db, session.orgId);
   return {
     agents: agentRows.filter((a) => own === undefined || a.ownerId === own).map((a) => a.name),
     accounts: accountRows.filter((a) => own === undefined || a.ownerId === own).map((a) => a.alias),

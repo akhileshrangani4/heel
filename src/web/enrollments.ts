@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
 import type { HeelDb } from "../store/db.ts";
-import { newId } from "../store/ids.ts";
-import { enrollments, passkeys, users } from "../store/schema/org.ts";
+import { findOpenEnrollment, type OpenEnrollment, saveEnrollment } from "../store/enrollments.ts";
+import { userHasPasskey } from "../store/passkeys.ts";
+import { findPersonNamed } from "../store/people.ts";
 import { relyingPartyFor } from "./passkeys.ts";
 
 /** How long a `heel user enroll` link stays valid. */
@@ -68,12 +68,8 @@ export function createEnrollment(
     anyPasskeyIsRecovery?: boolean;
   },
 ): Enrollment {
-  const user = db
-    .select({ id: users.id, disabledAt: users.disabledAt })
-    .from(users)
-    .where(and(eq(users.orgId, input.orgId), eq(users.name, input.userName)))
-    .get();
-  if (user === undefined) {
+  const user = findPersonNamed(db, input.orgId, input.userName);
+  if (user === null) {
     throw new EnrollmentError("unknown_user", `no user named "${input.userName}"`);
   }
   if (user.disabledAt !== null) {
@@ -83,19 +79,7 @@ export function createEnrollment(
   // public_url changes, the old ones can't sign in here, so enrolling isn't
   // recovery. A link made in the web app counts any passkey (another person
   // makes it, so it always waits).
-  const hasPasskey =
-    db
-      .select({ id: passkeys.id })
-      .from(passkeys)
-      .where(
-        and(
-          eq(passkeys.userId, user.id),
-          input.anyPasskeyIsRecovery === true
-            ? undefined
-            : or(isNull(passkeys.rpId), eq(passkeys.rpId, relyingPartyFor(input.publicUrl).id)),
-        ),
-      )
-      .get() !== undefined;
+  const hasPasskey = userHasPasskey(db, user.id, countedRpId(input));
   const recovery = hasPasskey && input.afterPasskey !== true;
   const notBefore = recovery ? new Date(input.now.getTime() + RECOVERY_DELAY_MS) : null;
   const token = randomBytes(32).toString("base64url");
@@ -103,21 +87,13 @@ export function createEnrollment(
     notBefore === null
       ? new Date(input.now.getTime() + ENROLLMENT_TTL_MS)
       : new Date(notBefore.getTime() + RECOVERY_WINDOW_MS);
-  db.transaction((tx) => {
-    tx.delete(enrollments)
-      .where(or(lt(enrollments.expiresAt, input.now), eq(enrollments.userId, user.id)))
-      .run();
-    tx.insert(enrollments)
-      .values({
-        id: newId("enrollment"),
-        orgId: input.orgId,
-        userId: user.id,
-        tokenHash: hashEnrollmentToken(token),
-        createdAt: input.now,
-        expiresAt,
-        notBefore,
-      })
-      .run();
+  saveEnrollment(db, {
+    orgId: input.orgId,
+    userId: user.id,
+    tokenHash: hashEnrollmentToken(token),
+    now: input.now,
+    expiresAt,
+    notBefore,
   });
   return {
     url: new URL(`/enroll/${token}`, input.publicUrl).href,
@@ -126,14 +102,10 @@ export function createEnrollment(
   };
 }
 
-export interface OpenEnrollment {
-  id: string;
-  orgId: string;
-  userId: string;
-  userName: string;
-  expiresAt: Date;
-  /** A recovery link that doesn't work yet: when it will. Null once it works. */
-  waitingUntil: Date | null;
+/** The relying party whose passkeys count as already enrolled; null when any passkey counts. */
+function countedRpId(input: { publicUrl: URL; anyPasskeyIsRecovery?: boolean }): string | null {
+  if (input.anyPasskeyIsRecovery === true) return null;
+  return relyingPartyFor(input.publicUrl).id;
 }
 
 /**
@@ -142,69 +114,5 @@ export interface OpenEnrollment {
  * the page says when it will, and registering refuses until then.
  */
 export function findEnrollment(db: HeelDb, token: string, now: Date): OpenEnrollment | null {
-  const row = db
-    .select({
-      id: enrollments.id,
-      orgId: enrollments.orgId,
-      userId: enrollments.userId,
-      userName: users.name,
-      expiresAt: enrollments.expiresAt,
-      notBefore: enrollments.notBefore,
-      disabledAt: users.disabledAt,
-    })
-    .from(enrollments)
-    .innerJoin(users, eq(users.id, enrollments.userId))
-    .where(and(eq(enrollments.tokenHash, hashEnrollmentToken(token)), isNull(enrollments.usedAt)))
-    .get();
-  if (row === undefined || row.disabledAt !== null) return null;
-  if (row.expiresAt.getTime() <= now.getTime()) return null;
-  return {
-    id: row.id,
-    orgId: row.orgId,
-    userId: row.userId,
-    userName: row.userName,
-    expiresAt: row.expiresAt,
-    waitingUntil:
-      row.notBefore !== null && row.notBefore.getTime() > now.getTime() ? row.notBefore : null,
-  };
-}
-
-/** A recovery link someone made that hasn't been used or cancelled, for the approval page. */
-export interface PendingRecovery {
-  id: string;
-  userId: string;
-  userName: string;
-  createdAt: Date;
-  activeFrom: Date;
-}
-
-export function pendingRecoveries(db: HeelDb, orgId: string, now: Date): PendingRecovery[] {
-  return db
-    .select({
-      id: enrollments.id,
-      userId: enrollments.userId,
-      userName: users.name,
-      createdAt: enrollments.createdAt,
-      activeFrom: enrollments.notBefore,
-      expiresAt: enrollments.expiresAt,
-    })
-    .from(enrollments)
-    .innerJoin(users, eq(users.id, enrollments.userId))
-    .where(and(eq(enrollments.orgId, orgId), isNull(enrollments.usedAt)))
-    .all()
-    .flatMap((row) =>
-      row.activeFrom === null || row.expiresAt.getTime() <= now.getTime()
-        ? []
-        : [{ ...row, activeFrom: row.activeFrom }],
-    );
-}
-
-/** Cancels an unused enrollment link. True when one was cancelled. */
-export function cancelEnrollment(db: HeelDb, orgId: string, id: string): boolean {
-  return (
-    db
-      .delete(enrollments)
-      .where(and(eq(enrollments.orgId, orgId), eq(enrollments.id, id), isNull(enrollments.usedAt)))
-      .run().changes === 1
-  );
+  return findOpenEnrollment(db, hashEnrollmentToken(token), now);
 }

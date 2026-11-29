@@ -1,5 +1,7 @@
 import { Hono } from "hono";
-import { issueChallenge, openChallenge } from "../challenges.ts";
+import { openChallenge } from "../../store/challenges.ts";
+import { anyPasskeyEnrolled } from "../../store/passkeys.ts";
+import { issueChallenge } from "../challenges.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   clearSessionCookie,
@@ -12,7 +14,6 @@ import {
   setSessionCookie,
   stringField,
 } from "../http.ts";
-import { anyPasskeyEnrolled } from "../passkeys.ts";
 import { endSession, readSession, startSession } from "../sessions.ts";
 import { clientScript } from "../ui/client.ts";
 import { oidcSignIn, passkeySignIn, type SignInNotice } from "../ui/sign-in.ts";

@@ -1,0 +1,155 @@
+import { and, eq, isNull, or } from "drizzle-orm";
+import type { HeelDb } from "./db.ts";
+import { enrollments, passkeys, users } from "./schema/org.ts";
+
+/** A passkey's id and transports, as WebAuthn options name it. */
+export interface PasskeyDescriptor {
+  id: string;
+  transports: string[];
+}
+
+/** True once anyone in the org has a passkey; the sign-in page says how to enroll otherwise. */
+export function anyPasskeyEnrolled(db: HeelDb, orgId: string): boolean {
+  return (
+    db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.orgId, orgId)).get() !==
+    undefined
+  );
+}
+
+/** A person's passkeys: the ones an assertion may use, and the ones enrolling must not repeat. */
+export function userPasskeys(db: HeelDb, orgId: string, userId: string): PasskeyDescriptor[] {
+  return db
+    .select({ id: passkeys.id, transports: passkeys.transports })
+    .from(passkeys)
+    .where(and(eq(passkeys.orgId, orgId), eq(passkeys.userId, userId)))
+    .all();
+}
+
+/**
+ * True when the user has a passkey. With `rpId`, only one made for that
+ * relying party (or made before heel recorded one) counts; with null, any.
+ */
+export function userHasPasskey(db: HeelDb, userId: string, rpId: string | null): boolean {
+  return (
+    db
+      .select({ id: passkeys.id })
+      .from(passkeys)
+      .where(and(eq(passkeys.userId, userId), madeFor(rpId)))
+      .get() !== undefined
+  );
+}
+
+function madeFor(rpId: string | null) {
+  if (rpId === null) return undefined;
+  return or(isNull(passkeys.rpId), eq(passkeys.rpId, rpId));
+}
+
+/** Every passkey in the org, for the sign-in options. */
+export function orgPasskeys(db: HeelDb, orgId: string): PasskeyDescriptor[] {
+  return db
+    .select({ id: passkeys.id, transports: passkeys.transports })
+    .from(passkeys)
+    .where(eq(passkeys.orgId, orgId))
+    .all();
+}
+
+/** What checking an assertion needs to know about the passkey that made it. */
+export interface StoredPasskey {
+  id: string;
+  userId: string;
+  publicKey: Buffer;
+  counter: number;
+  transports: string[];
+  /** When the passkey's person was disabled; null while they can sign in. */
+  disabledAt: Date | null;
+}
+
+/** The passkey with credential id `id` in the org, with its person's disabled time; null if none. */
+export function findPasskey(db: HeelDb, orgId: string, id: string): StoredPasskey | null {
+  const row = db
+    .select({
+      id: passkeys.id,
+      userId: passkeys.userId,
+      publicKey: passkeys.publicKey,
+      counter: passkeys.counter,
+      transports: passkeys.transports,
+      disabledAt: users.disabledAt,
+    })
+    .from(passkeys)
+    .innerJoin(users, eq(users.id, passkeys.userId))
+    .where(and(eq(passkeys.orgId, orgId), eq(passkeys.id, id)))
+    .get();
+  return row ?? null;
+}
+
+/**
+ * Records a verified assertion's new counter, as a compare-and-set on the
+ * counter it was verified against: of two assertions verified against the
+ * same stored counter (a cloned authenticator), only one is accepted. True
+ * when this one was.
+ */
+export function recordPasskeyUse(
+  db: HeelDb,
+  input: { id: string; verifiedCounter: number; newCounter: number; now: Date },
+): boolean {
+  const updated = db
+    .update(passkeys)
+    .set({ counter: input.newCounter, lastUsedAt: input.now })
+    .where(and(eq(passkeys.id, input.id), eq(passkeys.counter, input.verifiedCounter)))
+    .run();
+  return updated.changes === 1;
+}
+
+export interface EnrolledPasskey {
+  enrollmentId: string;
+  orgId: string;
+  userId: string;
+  id: string;
+  publicKey: Uint8Array;
+  counter: number;
+  transports: string[];
+  rpId: string;
+  now: Date;
+}
+
+export type EnrollPasskeyResult =
+  | { ok: true }
+  | { ok: false; reason: "already_enrolled" | "enrollment_invalid" };
+
+/**
+ * Stores a verified new passkey and uses up the enrollment link it came
+ * through, in one transaction: a link enrolls exactly one passkey.
+ */
+export function enrollPasskey(db: HeelDb, input: EnrolledPasskey): EnrollPasskeyResult {
+  return db.transaction(
+    (tx): EnrollPasskeyResult => {
+      // Checked before the link is used up, so a duplicate leaves the link usable.
+      const existing = tx
+        .select({ id: passkeys.id })
+        .from(passkeys)
+        .where(eq(passkeys.id, input.id))
+        .get();
+      if (existing !== undefined) return { ok: false, reason: "already_enrolled" };
+      const used = tx
+        .update(enrollments)
+        .set({ usedAt: input.now })
+        .where(and(eq(enrollments.id, input.enrollmentId), isNull(enrollments.usedAt)))
+        .run();
+      if (used.changes !== 1) return { ok: false, reason: "enrollment_invalid" };
+      tx.insert(passkeys)
+        .values({
+          id: input.id,
+          orgId: input.orgId,
+          userId: input.userId,
+          publicKey: Buffer.from(input.publicKey),
+          counter: input.counter,
+          transports: input.transports,
+          rpId: input.rpId,
+          createdAt: input.now,
+        })
+        .run();
+      return { ok: true };
+    },
+    { behavior: "immediate" },
+  );
+}

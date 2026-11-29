@@ -1,7 +1,6 @@
 import { type DecisionIntent, isStandingDuration } from "../core/approvals.ts";
 import { PAUSE_SCOPES, type PauseScope } from "../core/call.ts";
-import { STANDING_SCOPES } from "../store/schema/approvals.ts";
-import type { StandingChoice } from "../store/standing.ts";
+import { isStandingScope, type StandingChoice } from "../store/standing.ts";
 import type { ChallengeBinding } from "./challenges.ts";
 
 /**
@@ -71,10 +70,6 @@ export function resumeFromBinding(binding: ChallengeBinding): Resume | null {
   const { scope, target } = binding;
   if (!isPauseScope(scope) || target === undefined) return null;
   return { scope, target };
-}
-
-function isStandingScope(value: unknown): value is StandingChoice["scope"] {
-  return (STANDING_SCOPES as readonly unknown[]).includes(value);
 }
 
 function isPauseScope(value: unknown): value is PauseScope {
