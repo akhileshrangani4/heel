@@ -12,8 +12,8 @@ import {
 import { consent, planes, REDIRECT } from "./connector-setup.ts";
 
 /**
- * OAuth for cloud connectors (A2), step by step by hand: the token endpoint,
- * client registration and the consent page, and what each refuses.
+ * OAuth for cloud connectors (A2), driven by hand: the token endpoint, client
+ * registration and the consent page, and what each refuses.
  */
 
 describe("the token endpoint", () => {
