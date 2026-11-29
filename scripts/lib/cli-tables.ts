@@ -1,8 +1,8 @@
 /**
  * Pure parsing for `pnpm gen:cli-tables`: reads gh's `gh help reference` and
  * kubectl's `--help` pages into the command tree, and classifies the probes
- * that confirm each flag's arity against the real binary. The script owns the
- * process spawning; everything here is text in, data out.
+ * that confirm each flag's arity against the real binary. cli-probes.ts runs
+ * the probes; everything here is text in, data out.
  */
 import type {
   CommandDef,
@@ -127,92 +127,6 @@ export function parseGhHelpFlags(text: string, section: "FLAGS" | "INHERITED FLA
 export function withHelpFlags(listed: ListedCommand, help: readonly ListedFlag[]): ListedCommand {
   const missing = help.filter((flag) => !listed.flags.some((own) => own.long === flag.long));
   return missing.length === 0 ? listed : { ...listed, flags: [...listed.flags, ...missing] };
-}
-
-/** The flag `--long` as a command at `path` parses it: its own, or a parent's persistent one. */
-export function reachingFlag(
-  table: CommandTable,
-  path: readonly string[],
-  long: string,
-): FlagDef | undefined {
-  for (let i = path.length; i >= 0; i--) {
-    const def = table.commands[path.slice(0, i).join(" ")];
-    const flags =
-      i === path.length
-        ? [...(def?.local ?? []), ...(def?.persistent ?? [])]
-        : (def?.persistent ?? []);
-    const flag = flags.find(([name]) => name === long);
-    if (flag !== undefined) return flag;
-  }
-  return undefined;
-}
-
-/**
- * The flags a gh help page lists as inherited that the table doesn't give
- * the command through a parent's persistent flags, as `-s/--long` strings.
- */
-export function missingInheritedFlags(
-  table: CommandTable,
-  path: readonly string[],
-  inherited: readonly ListedFlag[],
-): string[] {
-  const ancestors = Array.from({ length: path.length }, (_, i) => path.slice(0, i).join(" "));
-  return inherited
-    .filter(
-      (flag) =>
-        !ancestors.some((key) =>
-          (table.commands[key]?.persistent ?? []).some(
-            ([long, short]) => long === flag.long && short === flag.short,
-          ),
-        ),
-    )
-    .map((flag) => (flag.short === "" ? `--${flag.long}` : `-${flag.short}/--${flag.long}`));
-}
-
-/**
- * Where gh 2.99.0 adds `-R/--repo` (`cmdutil.EnableRepoOverride`): on these
- * commands, as a persistent flag, so each of them and every command below
- * takes it. heel's repo rules depend on parsing it.
- */
-export const GH_REPO_FLAG_ROOTS: readonly string[] = [
-  "agent-task create",
-  "agent-task view",
-  "browse",
-  "cache",
-  "discussion",
-  "issue",
-  "label",
-  "pr",
-  "project link",
-  "project unlink",
-  "release",
-  "repo autolink",
-  "repo deploy-key",
-  "repo read-dir",
-  "repo read-file",
-  "repo rename",
-  "ruleset",
-  "run",
-  "secret",
-  "variable",
-  "workflow",
-];
-
-/**
- * The commands at or below `GH_REPO_FLAG_ROOTS` that the table doesn't give
- * `-R/--repo` taking a value (a root missing from the table counts too).
- * Commands that take their arguments raw parse no flags, so they're skipped.
- */
-export function missingRepoFlags(table: CommandTable): string[] {
-  const missing = GH_REPO_FLAG_ROOTS.filter((root) => table.commands[root] === undefined);
-  for (const [key, def] of Object.entries(table.commands)) {
-    if (def.rawArgs === true) continue;
-    const under = GH_REPO_FLAG_ROOTS.some((root) => key === root || key.startsWith(`${root} `));
-    if (!under) continue;
-    const flag = reachingFlag(table, key.split(" "), "repo");
-    if (flag?.[1] !== "R" || flag[2] !== "value") missing.push(key);
-  }
-  return missing;
 }
 
 const KUBECTL_FLAG_LINE = /^ {4}(?:-(\S), )?--([A-Za-z0-9][\w.-]*)=(.*):$/;
