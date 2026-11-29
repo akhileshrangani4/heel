@@ -1,5 +1,11 @@
 import type { PublicAddresses, SetupOutcome } from "./approve-from.ts";
 import type { ExecFn } from "./common.ts";
+import {
+  chooseTailnetPorts,
+  PREFERRED,
+  type ServedBy,
+  type TailnetPorts,
+} from "./tailnet-ports.ts";
 
 /**
  * `heel init --approve-from tailscale`: both planes on the tailnet with
@@ -29,9 +35,6 @@ interface ServeConfig {
   Web?: Record<string, { Handlers?: Record<string, { Proxy?: string } | null> } | null>;
   Foreground?: Record<string, ServeConfig | null>;
 }
-
-/** What a tailnet port of this machine serves: one of heel's planes, or something else. */
-export type ServedBy = "approvals" | "agents" | "other";
 
 /**
  * Who serves each tailnet port of this machine, from `tailscale serve status
@@ -95,10 +98,6 @@ export function servedPorts(
   return served;
 }
 
-/** Each plane's preferred tailnet port; past those, heel tries 7443 up to 7499. */
-const PREFERRED = { approvals: 443, agents: 8443 } as const;
-const SPARE_PORTS = Array.from({ length: 57 }, (_, i) => 7443 + i);
-
 /** An HTTPS address on this machine's tailnet name; 443 needs no port. */
 function tailnetAddress(name: string, port: number): string {
   return port === 443 ? `https://${name}` : `https://${name}:${port}`;
@@ -110,44 +109,6 @@ function tailnetPort(address: string | null, name: string): number | null {
   const url = new URL(address);
   if (url.protocol !== "https:" || url.hostname !== name.toLowerCase()) return null;
   return url.port === "" ? 443 : Number(url.port);
-}
-
-type TailnetPorts = { approvals: number; agents: number };
-
-/**
- * The tailnet ports for heel's two planes. An address heel.yaml already has on
- * this machine stays (a passkey is tied to it); then a port Tailscale already
- * serves that plane on (a rerun); then 443 for approvals and 8443 for agents;
- * then the first free port from 7443. Never a port something else serves.
- */
-export function chooseTailnetPorts(
-  served: ReadonlyMap<number, ServedBy>,
-  configured: { approvals: number | null; agents: number | null },
-):
-  | { ok: true; ports: TailnetPorts }
-  | { ok: false; why: "none" | "taken" | "same"; plane: "approvals" | "agents"; port: number } {
-  const pick = (plane: "approvals" | "agents", not: number | null): number | null => {
-    const ours = [...served]
-      .filter(([port, by]) => by === plane && port !== not)
-      .map(([port]) => port)
-      .sort((a, b) => a - b);
-    if (ours.length > 0)
-      return ours.includes(PREFERRED[plane]) ? PREFERRED[plane] : (ours[0] ?? null);
-    return [PREFERRED[plane], ...SPARE_PORTS].find((p) => p !== not && !served.has(p)) ?? null;
-  };
-  const approvals = configured.approvals ?? pick("approvals", configured.agents);
-  if (approvals === null) return { ok: false, why: "none", plane: "approvals", port: 0 };
-  const agents = configured.agents ?? pick("agents", approvals);
-  if (agents === null) return { ok: false, why: "none", plane: "agents", port: 0 };
-  if (approvals === agents) return { ok: false, why: "same", plane: "agents", port: agents };
-  for (const [plane, port] of [
-    ["approvals", approvals],
-    ["agents", agents],
-  ] as const) {
-    const by = served.get(port);
-    if (by !== undefined && by !== plane) return { ok: false, why: "taken", plane, port };
-  }
-  return { ok: true, ports: { approvals, agents } };
 }
 
 /** The commands and heel.yaml lines that set up Tailscale for heel by hand, ready to copy. */
