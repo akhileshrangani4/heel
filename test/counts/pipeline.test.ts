@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { COUNT_RETENTION_MS, HOUR_MS } from "../../src/core/counts.ts";
 import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
-import { fakeNormalize, type PipelineHarness, pipelineHarness } from "../helpers/pipeline.ts";
+import { fakeNormalize } from "../helpers/fake-provider.ts";
+import { type PipelineHarness, pipelineHarness } from "../helpers/pipeline.ts";
 
 /**
  * Count conditions through the whole pipeline, over real SQLite (spec:

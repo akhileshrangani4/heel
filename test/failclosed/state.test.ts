@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StateCheck } from "../../src/core/rules/compile.ts";
-import { type LookupBehavior, pipelineHarness } from "../helpers/pipeline.ts";
+import type { LookupBehavior } from "../helpers/fake-provider.ts";
+import { pipelineHarness } from "../helpers/pipeline.ts";
 
 /**
  * Fail-closed row "A state lookup errors or times out after 5 s" (spec:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { removes } from "../../../src/definitions/gmail/organize.ts";
-import type { FakeMessage } from "../../helpers/fake-gmail.ts";
+import type { FakeMessage } from "../../helpers/fake-gmail-mailbox.ts";
 import { gmailPipeline } from "../../helpers/gmail-pipeline.ts";
 
 /**

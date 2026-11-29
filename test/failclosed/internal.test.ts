@@ -5,7 +5,8 @@ import {
   UNREPRESENTABLE_CALL_HASH,
 } from "../../src/core/call-hash.ts";
 import { ResponseUnparseableError } from "../../src/gateway/pipeline/ports.ts";
-import { fakeNormalize, oneRule, pipelineHarness } from "../helpers/pipeline.ts";
+import { fakeNormalize } from "../helpers/fake-provider.ts";
+import { oneRule, pipelineHarness } from "../helpers/pipeline.ts";
 
 /**
  * Fail-closed rows "Any exception between normalizing the call and
