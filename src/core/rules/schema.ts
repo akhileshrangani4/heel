@@ -101,7 +101,10 @@ export const ParentCondition = textOf(
       new RegExp(`(?:${UUID.source})|(?:^workspace$)`),
       "expected a Notion page or database id, or workspace",
     )
-    .transform((id) => (id === "workspace" ? id : dashedUuid(id))),
+    .transform((id) => {
+      if (id === "workspace") return id;
+      return dashedUuid(id);
+    }),
   "a Notion page or database id",
   "ParentCondition",
 );
