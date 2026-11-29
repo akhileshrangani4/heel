@@ -4,7 +4,7 @@ import { isLoopbackUrl } from "../config/schema.ts";
 import type { UserRole } from "../store/directory.ts";
 import { Secret } from "../vault/secret.ts";
 import { loadSecret } from "../vault/secret-file.ts";
-import { readGroupsClaim, roleForGroups } from "./roles.ts";
+import { type GroupsClaim, readGroupsClaim, roleForGroups } from "./roles.ts";
 
 /**
  * The OIDC relying party for team sign-in: discovery,
@@ -124,7 +124,30 @@ export interface OidcClientOptions {
 
 function stringClaim(claims: Readonly<Record<string, unknown>>, name: string): string | null {
   const value = claims[name];
-  return typeof value === "string" && value !== "" ? value : null;
+  if (typeof value === "string" && value !== "") return value;
+  return null;
+}
+
+/** An address the IdP hasn't verified could be anyone's; notifications would go there. */
+function verifiedEmail(claims: Readonly<Record<string, unknown>>): string | null {
+  if (claims["email_verified"] !== true) return null;
+  return stringClaim(claims, "email");
+}
+
+function claimedGroups(claim: GroupsClaim): string[] {
+  if (claim.state === "present") return claim.groups;
+  return [];
+}
+
+/** A public client has no secret to authenticate to the token endpoint with. */
+function clientAuth(clientSecret: Secret | null): oidc.ClientAuth {
+  if (clientSecret) return oidc.ClientSecretBasic(clientSecret.reveal());
+  return oidc.None();
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }
 
 /** Pure: the display name heel uses for a set of claims. */
@@ -178,9 +201,7 @@ export class OidcClient {
     if (settings.issuer.protocol === "http:" && isLoopbackUrl(settings.issuer)) {
       execute.push(oidc.allowInsecureRequests);
     }
-    const auth = settings.clientSecret
-      ? oidc.ClientSecretBasic(settings.clientSecret.reveal())
-      : oidc.None();
+    const auth = clientAuth(settings.clientSecret);
     let config: oidc.Configuration;
     try {
       config = await oidc.discovery(settings.issuer, settings.clientId, undefined, auth, {
@@ -190,7 +211,7 @@ export class OidcClient {
     } catch (error) {
       throw new OidcError(
         "discovery_failed",
-        `could not discover ${settings.issuer.href}: ${error instanceof Error ? error.message : String(error)}`,
+        `could not discover ${settings.issuer.href}: ${messageOf(error)}`,
         { cause: error },
       );
     }
@@ -261,13 +282,12 @@ export class OidcClient {
         `the "${this.#settings.groupsClaim}" claim is not a list of group names`,
       );
     }
-    const groups = groupsClaim.state === "present" ? groupsClaim.groups : [];
+    const groups = claimedGroups(groupsClaim);
     return {
       issuer: claims.iss,
       subject: claims.sub,
       name: displayName(claims, claims.sub),
-      // An address the IdP hasn't verified could be anyone's; notifications would go there.
-      email: claims["email_verified"] === true ? stringClaim(claims, "email") : null,
+      email: verifiedEmail(claims),
       groups,
       role: roleForGroups(groups, this.#settings.roles),
     };

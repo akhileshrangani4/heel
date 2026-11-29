@@ -45,13 +45,24 @@ export function isSiemBacklogged(
   );
 }
 
+/** The auth header's value: the token, after its scheme when there is one. */
+function authValue(scheme: string, token: string): string {
+  if (scheme === "") return token;
+  return `${scheme} ${token}`;
+}
+
+function pendingAgeMs(oldestAt: Date | null, now: Date): number {
+  if (oldestAt === null) return 0;
+  return now.getTime() - oldestAt.getTime();
+}
+
 /** Pure: a short, value-free description of a failed delivery. */
 export function describeDeliveryError(error: unknown): string {
   if (error instanceof Error) {
     if (error.name === "TimeoutError") return "timeout";
     if (error.name === "AbortError") return "aborted";
-    const cause = error.cause instanceof Error ? `: ${error.cause.message}` : "";
-    return `${error.name}${cause}`;
+    if (error.cause instanceof Error) return `${error.name}: ${error.cause.message}`;
+    return error.name;
   }
   return "unknown error";
 }
@@ -136,8 +147,7 @@ export class SiemSink {
       } catch (error) {
         return { kind: "failed", error: `token unavailable: ${(error as Error).message}` };
       }
-      headers[config.auth.header.toLowerCase()] =
-        config.auth.scheme === "" ? token : `${config.auth.scheme} ${token}`;
+      headers[config.auth.header.toLowerCase()] = authValue(config.auth.scheme, token);
     }
 
     let response: Response;
@@ -177,7 +187,7 @@ export class SiemSink {
         kind: "siem_backlog",
         sink: this.#sink,
         pendingRows: backlog.rows,
-        oldestPendingAgeMs: backlog.oldestAt ? now.getTime() - backlog.oldestAt.getTime() : 0,
+        oldestPendingAgeMs: pendingAgeMs(backlog.oldestAt, now),
         lastError: this.#lastError,
       });
     } else if (!backlogged && this.#alerting) {
