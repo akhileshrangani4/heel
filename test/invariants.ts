@@ -32,7 +32,7 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   "I-55":
     "A pending request expires after its TTL (24 h) and an unused approval 1 h after the decision, both configurable; an expired request returns `expired`, can't be approved and is audited.",
   "I-58":
-    "A passkey is enrolled only through a one-time link from the admin socket; the sign-in page can't start enrollment and a link can't be reused.",
+    "A passkey is enrolled only through a one-time link from the admin socket; the sign-in page can't start enrollment and a link can't be reused. A live agent token, static or OAuth, sent as a Bearer header, the session cookie or a query parameter, opens no human-plane route: every route outside sign-in, enrollment links, the app shell and OAuth's endpoints answers it as signed out and changes nothing, and `/oauth/token` doesn't take it as a code or refresh token.",
   "I-60":
     "A pause is checked before the rules: every call in its scope returns `paused` and reaches no upstream, even an already-approved one.",
   "I-61":
