@@ -1,10 +1,12 @@
-import { and, count, desc, eq, gt, lt } from "drizzle-orm";
 import { z } from "zod";
 import { publicHostProblem, publicUrlProblem } from "../definitions/mcp/public-only.ts";
+import {
+  addConnectionRequest,
+  type ConnectionRequestDetails,
+  expireRequests,
+} from "../store/agent-requests.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { agents, users } from "../store/schema/org.ts";
-import { agentRequests, type ConnectionRequestDetails } from "../store/schema/proposals.ts";
 
 /**
  * Connection requests: an agent asks its owner to connect an
@@ -142,155 +144,20 @@ export function requestConnection(
           oauth: input.oauth ?? true,
         }
       : { provider: input.service, alias: input.alias };
-  const id = newId("agentRequest");
-  const expiresAt = new Date(now.getTime() + REQUEST_TTL_MS);
-  return db.transaction((tx) => {
-    const waiting = tx
-      .select({ id: agentRequests.id, details: agentRequests.details })
-      .from(agentRequests)
-      .where(and(eq(agentRequests.agentId, who.agentId), eq(agentRequests.status, "pending")))
-      .all();
-    const lastHour =
-      tx
-        .select({ n: count() })
-        .from(agentRequests)
-        .where(
-          and(
-            eq(agentRequests.agentId, who.agentId),
-            gt(agentRequests.createdAt, new Date(now.getTime() - 60 * 60 * 1000)),
-          ),
-        )
-        .get()?.n ?? 0;
-    if (lastHour >= MAX_PER_HOUR) {
-      return {
-        ok: false as const,
-        problem: `you've asked ${MAX_PER_HOUR} times in the last hour; wait for your owner`,
-      };
-    }
-    const replaced = waiting.filter((r) => r.details.alias === details.alias).map((r) => r.id);
-    if (waiting.length - replaced.length >= MAX_PENDING_PER_AGENT) {
-      return {
-        ok: false as const,
-        problem: `you already have ${MAX_PENDING_PER_AGENT} requests waiting for your owner; wait for them to decide`,
-      };
-    }
-    for (const old of replaced) {
-      tx.update(agentRequests)
-        .set({ status: "superseded", decidedAt: now })
-        .where(eq(agentRequests.id, old))
-        .run();
-    }
-    tx.insert(agentRequests)
-      .values({
-        id,
-        orgId: who.orgId,
-        ownerId: who.ownerId,
-        agentId: who.agentId,
-        kind: "connection",
-        details,
-        why: oneLine(input.why, MAX_WHY_CHARS),
-        status: "pending",
-        createdAt: now,
-        expiresAt,
-      })
-      .run();
-    return { ok: true as const, requestId: id, expiresAt };
-  });
-}
-
-export type RequestRow = typeof agentRequests.$inferSelect;
-
-/** Marks waiting requests past their time as expired. */
-export function expireRequests(db: HeelDb, now: Date): void {
-  db.update(agentRequests)
-    .set({ status: "expired", decidedAt: now })
-    .where(and(eq(agentRequests.status, "pending"), lt(agentRequests.expiresAt, now)))
-    .run();
-}
-
-/** An owner's waiting requests, newest first. */
-export function pendingRequests(db: HeelDb, ownerId: string, now: Date): RequestRow[] {
-  expireRequests(db, now);
-  return db
-    .select()
-    .from(agentRequests)
-    .where(and(eq(agentRequests.ownerId, ownerId), eq(agentRequests.status, "pending")))
-    .orderBy(desc(agentRequests.createdAt))
-    .all();
-}
-
-/** Every waiting request in the org with its agent's and owner's names, newest first. */
-export function orgPendingRequests(
-  db: HeelDb,
-  orgId: string,
-  now: Date,
-): { row: RequestRow; agentName: string; ownerName: string }[] {
-  expireRequests(db, now);
-  return db
-    .select({ row: agentRequests, agentName: agents.name, ownerName: users.name })
-    .from(agentRequests)
-    .innerJoin(agents, eq(agents.id, agentRequests.agentId))
-    .innerJoin(users, eq(users.id, agentRequests.ownerId))
-    .where(and(eq(agentRequests.orgId, orgId), eq(agentRequests.status, "pending")))
-    .orderBy(desc(agentRequests.createdAt))
-    .all();
-}
-
-export function findRequest(db: HeelDb, orgId: string, id: string): RequestRow | null {
-  return (
-    db
-      .select()
-      .from(agentRequests)
-      .where(and(eq(agentRequests.orgId, orgId), eq(agentRequests.id, id)))
-      .get() ?? null
+  return addConnectionRequest(
+    db,
+    {
+      id: newId("agentRequest"),
+      orgId: who.orgId,
+      ownerId: who.ownerId,
+      agentId: who.agentId,
+      details,
+      why: oneLine(input.why, MAX_WHY_CHARS),
+      expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
+    },
+    { pending: MAX_PENDING_PER_AGENT, perHour: MAX_PER_HOUR },
+    now,
   );
-}
-
-/** Rejecting only keeps things as they are, so it needs no passkey. */
-export function rejectRequest(db: HeelDb, row: RequestRow, by: string, now: Date): boolean {
-  if (row.status !== "pending") return false;
-  return (
-    db
-      .update(agentRequests)
-      .set({ status: "rejected", decidedBy: by, decidedAt: now })
-      .where(and(eq(agentRequests.id, row.id), eq(agentRequests.status, "pending")))
-      .run().changes === 1
-  );
-}
-
-/**
- * Approves a waiting request and makes its account, all or nothing: one
- * transaction claims the request (only if it still waits and hasn't
- * expired, so one rejected, replaced or expired a moment ago can't be
- * approved), makes the account and records it. If making it fails, nothing
- * changed and the request still waits.
- */
-export function approveRequest(
-  db: HeelDb,
-  row: RequestRow,
-  by: string,
-  now: Date,
-  connect: () => string,
-): { ok: true; accountId: string } | { ok: false; problem: string } {
-  return db.transaction((tx) => {
-    const claimed =
-      tx
-        .update(agentRequests)
-        .set({ status: "approved", decidedBy: by, decidedAt: now })
-        .where(
-          and(
-            eq(agentRequests.id, row.id),
-            eq(agentRequests.status, "pending"),
-            gt(agentRequests.expiresAt, now),
-          ),
-        )
-        .run().changes === 1;
-    if (!claimed) return { ok: false as const, problem: "That request isn't waiting for you." };
-    // `connect` writes through heel's db; better-sqlite3 nests its transaction as a savepoint.
-    const accountId = connect();
-    tx.update(agentRequests).set({ accountId }).where(eq(agentRequests.id, row.id)).run();
-    return { ok: true as const, accountId };
-  });
 }
 
 /** Pure: heel's own name for what is asked for. */

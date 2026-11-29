@@ -1,5 +1,6 @@
 import { pendingProposals } from "../../proposals/rules.ts";
-import { pendingRequests, serviceLabel } from "../../requests/connection.ts";
+import { serviceLabel } from "../../requests/connection.ts";
+import { pendingRequests } from "../../store/agent-requests.ts";
 import type { ApprovalRecord } from "../../store/approvals.ts";
 import { hintsFor } from "../../store/hints.ts";
 import type { HumanPlaneDeps } from "../deps.ts";

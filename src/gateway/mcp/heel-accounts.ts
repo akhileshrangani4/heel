@@ -5,8 +5,8 @@ import {
 } from "@modelcontextprotocol/server";
 import { and, eq, gt } from "drizzle-orm";
 import { pendingProposals } from "../../proposals/rules.ts";
-import { pendingRequests } from "../../requests/connection.ts";
 import { accountsUsableBy } from "../../store/account-access.ts";
+import { pendingRequests } from "../../store/agent-requests.ts";
 import { agentRequests, ruleProposals } from "../../store/schema/proposals.ts";
 import { isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
