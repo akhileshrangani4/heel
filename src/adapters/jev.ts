@@ -34,6 +34,12 @@ export function argumentsCut(input: ApprovalHintInput): boolean {
   return (JSON.stringify(input.call.args) ?? "null").length > MAX_ARGUMENTS;
 }
 
+/** The arguments whole, or the start of their JSON when they're too long to send. */
+function shownArguments(args: unknown, json: string): unknown {
+  if (json.length <= MAX_ARGUMENTS) return args;
+  return `${json.slice(0, MAX_ARGUMENTS)}… (cut: ${json.length} characters in all)`;
+}
+
 /** What Jev is shown: the call and the agent's recent work (see docs/approvals.md, "Hints"). */
 export function jevState(input: ApprovalHintInput): JevState {
   const json = JSON.stringify(input.call.args) ?? "null";
@@ -44,10 +50,7 @@ export function jevState(input: ApprovalHintInput): JevState {
     call: {
       tool: input.call.tool,
       action: input.call.action ?? null,
-      arguments:
-        json.length <= MAX_ARGUMENTS
-          ? input.call.args
-          : `${json.slice(0, MAX_ARGUMENTS)}… (cut: ${json.length} characters in all)`,
+      arguments: shownArguments(input.call.args, json),
     },
     recent_calls: input.recentCalls.map((c) => ({
       account: c.account,

@@ -47,6 +47,9 @@ export interface ExposureWarning {
   message: string;
 }
 
+/** Each kind of sandboxed program, as the warnings name it. */
+const PROGRAM: Record<SandboxedKind, string> = { mcp: "local MCP server", cli: "CLI" };
+
 /** An account whose credential a sandboxed program uses, and how it gets there. */
 export interface SandboxedAccount {
   alias: string;
@@ -71,7 +74,7 @@ export function credentialDeliveryWarnings(
 ): ExposureWarning[] {
   const warnings: ExposureWarning[] = [];
   for (const account of accounts) {
-    const program = account.kind === "mcp" ? "local MCP server" : "CLI";
+    const program = PROGRAM[account.kind];
     if (account.delivery === "env") {
       warnings.push({
         code: "credential_in_sandbox",
@@ -113,8 +116,9 @@ function isWildcardHost(host: string): boolean {
  * docs recommend, so it doesn't count.
  */
 function inside(path: string, dir: string): boolean {
-  const base = dir.endsWith("/") ? dir : `${dir}/`;
-  return path !== dir && path.startsWith(base);
+  if (path === dir) return false;
+  if (dir.endsWith("/")) return path.startsWith(dir);
+  return path.startsWith(`${dir}/`);
 }
 
 export function exposureWarnings(facts: ExposureFacts): ExposureWarning[] {
