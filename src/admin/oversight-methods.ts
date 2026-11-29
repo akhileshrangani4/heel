@@ -1,4 +1,5 @@
 import { exportAuditPage } from "../audit/export.ts";
+import type { RuleRef } from "../core/call.ts";
 import { agentIdByName } from "../gateway/agents.ts";
 import { describeProposal } from "../proposals/describe.ts";
 import { serviceLabel } from "../requests/connection.ts";
@@ -21,6 +22,18 @@ import { type AdminDeps, type AdminMethodHandlers, Refused, resolveOwner } from 
 import type { AdminRequest } from "./protocol.ts";
 
 type PauseParams = Extract<AdminRequest, { method: "pause" }>["params"];
+
+/** Whose rules a proposal changes, or its own heel run when it only adds workdirs. */
+function proposalTarget(changesRules: boolean, ownerName: string): string {
+  if (changesRules) return `for ${ownerName}'s rules`;
+  return "for its heel run";
+}
+
+/** A rule as people read it: its name, else where it is. */
+function ruleLabel(rule: RuleRef | null): string | null {
+  if (rule === null) return null;
+  return rule.name ?? `${rule.file}:${rule.line}`;
+}
 
 /**
  * The pause row a `heel pause` names. Targets are checked to exist, so a
@@ -86,7 +99,7 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
           rules: row.rules.length,
           hide: row.hide.length,
           workdirs: row.workdirs.length,
-          summary: `${agentName} proposes ${describeProposal(row.rules.length, row.hide.length, row.workdirs.length)}${row.rules.length + row.hide.length > 0 ? ` for ${ownerName}'s rules` : " for its heel run"}`,
+          summary: `${agentName} proposes ${describeProposal(row.rules.length, row.hide.length, row.workdirs.length)} ${proposalTarget(row.rules.length + row.hide.length > 0, ownerName)}`,
           reason: row.reason,
           createdAt: row.createdAt.toISOString(),
           expiresAt: row.expiresAt.toISOString(),
@@ -117,7 +130,7 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
         agentId: row.agentId,
         account: row.account,
         action: row.action ?? row.tool,
-        rule: row.rule === null ? null : (row.rule.name ?? `${row.rule.file}:${row.rule.line}`),
+        rule: ruleLabel(row.rule),
         reason: row.reason,
       }));
     },
@@ -125,14 +138,12 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
       // Agents and owners are stored by id; people read them by name.
       const agentNames = new Map(listAgents(db, orgId).map((a) => [a.id, a.name]));
       const ownerNames = new Map(listUserNames(db, orgId).map((u) => [u.id, u.name]));
-      const nameOf = (scope: string, target: string): string =>
-        scope === "agent"
-          ? (agentNames.get(target) ?? target)
-          : scope === "owner"
-            ? (ownerNames.get(target) ?? target)
-            : scope === "global"
-              ? "everything"
-              : target;
+      const nameOf = (scope: string, target: string): string => {
+        if (scope === "agent") return agentNames.get(target) ?? target;
+        if (scope === "owner") return ownerNames.get(target) ?? target;
+        if (scope === "global") return "everything";
+        return target;
+      };
       return listPauses(db, orgId).map((row) => ({
         scope: row.scope,
         target: row.target,
@@ -144,9 +155,10 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
     "standing.revoke": (request) => {
       const revoked = revokeStanding(db, orgId, request.params.id, null, now);
       if (revoked.ok) return { id: request.params.id, revoked: true };
-      throw revoked.reason === "not_found"
-        ? new Refused("not_found", `no standing approval "${request.params.id}"`)
-        : new Refused("conflict", `standing approval "${request.params.id}" is already revoked`);
+      if (revoked.reason === "not_found") {
+        throw new Refused("not_found", `no standing approval "${request.params.id}"`);
+      }
+      throw new Refused("conflict", `standing approval "${request.params.id}" is already revoked`);
     },
     "standing.list": () =>
       listStanding(db, orgId).map(({ row, agentName, account, covers }) => ({
@@ -165,9 +177,9 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
       return exportAuditPage(db, orgId, {
         afterId,
         limit,
-        ...(since === undefined ? {} : { since: new Date(since) }),
-        ...(until === undefined ? {} : { until: new Date(until) }),
-        ...(throughId === undefined ? {} : { throughId }),
+        ...(since !== undefined && { since: new Date(since) }),
+        ...(until !== undefined && { until: new Date(until) }),
+        ...(throughId !== undefined && { throughId }),
       });
     },
   } satisfies Partial<AdminMethodHandlers>;

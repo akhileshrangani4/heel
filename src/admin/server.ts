@@ -37,6 +37,11 @@ function ownUid(): number {
   return process.getuid();
 }
 
+function errorCode(error: unknown): string {
+  if (error instanceof Error && "code" in error) return String(error.code);
+  return "error";
+}
+
 /**
  * The socket's directory must be ours and not writable by anyone else;
  * otherwise another user could replace the socket file with their own.
@@ -47,7 +52,7 @@ function prepareSocketDir(dir: string): void {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
   } catch (error) {
     throw new AdminSocketError(
-      `can't create the admin socket's directory ${dir} (${error instanceof Error && "code" in error ? String(error.code) : "error"}); set HEEL_HOME to a directory you own, or admin_socket in heel.yaml`,
+      `can't create the admin socket's directory ${dir} (${errorCode(error)}); set HEEL_HOME to a directory you own, or admin_socket in heel.yaml`,
     );
   }
   const stat = lstatSync(dir);
@@ -113,6 +118,12 @@ function listen(server: Server, path: string): Promise<void> {
   });
 }
 
+/** The bytes before the newline at `newline`, or the whole chunk when it has none (-1). */
+function beforeNewline(chunk: Buffer, newline: number): Buffer {
+  if (newline === -1) return chunk;
+  return chunk.subarray(0, newline);
+}
+
 /** Re-asserts and verifies the socket's owner and mode after binding. */
 function lockDownSocket(path: string): void {
   chmodSync(path, ADMIN_SOCKET_MODE);
@@ -142,7 +153,7 @@ function serveConnection(socket: Socket, handle: AdminHandler, log: Logger): voi
   socket.on("data", (chunk: Buffer) => {
     if (answered) return;
     const newline = chunk.indexOf(0x0a);
-    const take = newline === -1 ? chunk : chunk.subarray(0, newline);
+    const take = beforeNewline(chunk, newline);
     received += take.length;
     if (received > ADMIN_MAX_REQUEST_BYTES) {
       reply(adminError("bad_request", "the request is too large"));
@@ -198,7 +209,10 @@ export async function startAdminServer(options: {
     path,
     close: () =>
       new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
+        server.close((error) => {
+          if (error) reject(error);
+          else resolve();
+        });
       }),
   };
 }
