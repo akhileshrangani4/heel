@@ -78,6 +78,44 @@ export async function waitFor(
   }
 }
 
+/** How many calls one agent may have held at once; more answer at once. */
+export const MAX_HELD_PER_AGENT = 8;
+
+/** One surface's held calls: each held until it's decided, at most MAX_HELD_PER_AGENT per agent. */
+export function holder(approvalWait: ApprovalWait) {
+  /** Calls held right now, per agent. */
+  const heldCalls = new Map<string, number>();
+
+  /**
+   * Holds the request until `decided()` or the call's window ends;
+   * true once decided. A script that asks twice shares one window.
+   */
+  async function hold(held: Held, decided: () => boolean): Promise<boolean> {
+    if (!canHold(held)) return decided();
+    heldCalls.set(held.agentId, (heldCalls.get(held.agentId) ?? 0) + 1);
+    try {
+      return await waitFor(decided, {
+        windowMs: Math.max(0, held.until - Date.now()),
+        pollMs: approvalWait.pollMs,
+        beatMs: approvalWait.beatMs,
+        signal: held.signal,
+        beat: held.beat,
+      });
+    } finally {
+      const left = (heldCalls.get(held.agentId) ?? 1) - 1;
+      if (left === 0) heldCalls.delete(held.agentId);
+      else heldCalls.set(held.agentId, left);
+    }
+  }
+
+  /** Whether `hold` would hold this call: its window hasn't ended and its agent has a slot. */
+  function canHold(held: Held): boolean {
+    return held.until > Date.now() && (heldCalls.get(held.agentId) ?? 0) < MAX_HELD_PER_AGENT;
+  }
+
+  return { hold, canHold };
+}
+
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {

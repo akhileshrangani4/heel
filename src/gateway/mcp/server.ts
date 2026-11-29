@@ -5,54 +5,32 @@ import {
   ProtocolError,
   ProtocolErrorCode,
   Server,
-  type Tool,
 } from "@modelcontextprotocol/server";
-import { eq } from "drizzle-orm";
-import { BackgroundRunner } from "../../codemode/background.ts";
-import {
-  type ClaimedScript,
-  findParked,
-  modulesHash,
-  openParked,
-  purgeExpiredParked,
-  releaseParked,
-  type Sealer,
-} from "../../codemode/parking.ts";
-import { type CallRecord, runScript, type ScriptStatus } from "../../codemode/run.ts";
-import { accountModule } from "../../codemode/stubs.ts";
-import { type CodeWorker, DEFAULT_LIMITS } from "../../codemode/worker.ts";
+import type { BackgroundRunner } from "../../codemode/background.ts";
+import type { Sealer } from "../../codemode/parking.ts";
+import type { CodeWorker } from "../../codemode/worker.ts";
 import type { LearningThreshold } from "../../core/learning.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import { RUN_ID_META_KEY } from "../../core/run-id.ts";
 import type { Logger } from "../../log.ts";
-import { accountsUsableBy } from "../../store/account-access.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import type { HeelDb } from "../../store/db.ts";
-import { type AccountRecord, findAccount } from "../../store/directory.ts";
-import { agentTokens } from "../../store/schema/org.ts";
-import { errorShape } from "../../util/error-shape.ts";
-import { isBuiltInProvider, isMcpProvider } from "../../vault/providers.ts";
+import { findAccount } from "../../store/directory.ts";
+import { isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";
-import { TOKEN_WARNING_DAYS } from "../agents.ts";
 import type { Pipeline } from "../pipeline/pipeline.ts";
-import type { Definition, DefinitionRegistry, PauseStore } from "../pipeline/ports.ts";
-import { type SandboxSlots, UNLIMITED_SLOT } from "../sandbox-slots.ts";
-import { clientNameFrom } from "./client-info.ts";
+import type { DefinitionRegistry, PauseStore } from "../pipeline/ports.ts";
+import type { SandboxSlots } from "../sandbox-slots.ts";
+import { noteClient } from "./client-info.ts";
+import { codeMode } from "./code-mode.ts";
 import { heelTools } from "./heel-tools.ts";
-import {
-  directName,
-  HEEL_STUBS,
-  HEEL_STUBS_TOOL,
-  listedTool,
-  RUN_CODE,
-  RUN_CODE_TOOL,
-  splitDirectName,
-  takeReason,
-} from "./names.ts";
-import { decisionResult, toolResult, usedDecision } from "./results.ts";
+import { toolLister } from "./listing.ts";
+import { splitDirectName, takeReason } from "./names.ts";
+import { decisionResult, toolResult, usedDecision, withExpiryNote } from "./results.ts";
 import { SETUP_PROMPT_NAME, setupPrompt } from "./setup-prompt.ts";
-import { type ApprovalWait, type Held, NO_APPROVAL_WAIT, waitFor } from "./wait.ts";
+import { HEEL_STUBS, RUN_CODE } from "./tool-descriptions.ts";
+import { type ApprovalWait, type Held, holder, NO_APPROVAL_WAIT } from "./wait.ts";
 
 /**
  * heel's MCP endpoints on the agent plane.
@@ -105,40 +83,6 @@ export interface McpSurfaceDeps {
   approvalWait?: ApprovalWait;
 }
 
-/** How many calls one agent may have held at once; more answer at once. */
-export const MAX_HELD_PER_AGENT = 8;
-
-/**
- * What a parked script's answer tells the agent to do. In a dry run an agent
- * holding only a bare `resume` id rewrote the waiting call instead, which
- * drops the rest of the script.
- */
-export function resumeMessage(resume: string): string {
-  return (
-    "The script is parked at the call waiting for approval; nothing after it has run. " +
-    `Once heel_status says it's decided, call run_code with {"resume": "${resume}"} and no code: ` +
-    "the script carries on from that call, with everything it already read. Don't resend the call or the script yourself."
-  );
-}
-
-/**
- * A finished script's last expression, beside what it printed, like a REPL:
- * an agent that ends with `rows[:3]` sees the rows.
- * None (a script ending in an assignment) adds nothing. A value larger than
- * the stdout cap is left out with a note, so it can't flood the agent's context.
- */
-export function lastExpression(output: unknown): { output?: unknown; output_omitted?: string } {
-  if (output === undefined || output === null) return {};
-  const text = JSON.stringify(output);
-  if (text === undefined) return {};
-  if (text.length > DEFAULT_LIMITS.maxStdout) {
-    return {
-      output_omitted: `the last expression's value is ${text.length} characters, more than heel returns; print the part you need`,
-    };
-  }
-  return { output };
-}
-
 export interface McpSurface {
   /** Whether bare `/mcp` serves code mode: only with a sandboxed worker. */
   readonly codeMode: boolean;
@@ -152,13 +96,10 @@ export interface McpSurface {
 /** What a held call tells the client while it waits. */
 const WAITING_NOTE = "Waiting for approval on heel's approval page.";
 
-type ListingAccount = { account: AccountRecord; tools: NonNullable<Definition["tools"]> };
-
 export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
   const now = deps.now ?? (() => new Date());
   const approvalWait = deps.approvalWait ?? NO_APPROVAL_WAIT;
-  /** Calls held right now, per agent. */
-  const heldCalls = new Map<string, number>();
+  const { hold, canHold } = holder(approvalWait);
   /**
    * Each tools/call in flight, by agent token and JSON-RPC id, so a client's
    * `notifications/cancelled` (which arrives as its own request, to another
@@ -170,339 +111,17 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
   const flightKey = (tokenId: string, requestId: string | number) =>
     `${tokenId}\0${typeof requestId}:${requestId}`;
 
-  /**
-   * Holds the request until `decided()` or the call's window ends;
-   * true once decided. A script that asks twice shares one window.
-   */
-  async function hold(held: Held, decided: () => boolean): Promise<boolean> {
-    if (!canHold(held)) return decided();
-    heldCalls.set(held.agentId, (heldCalls.get(held.agentId) ?? 0) + 1);
-    try {
-      return await waitFor(decided, {
-        windowMs: Math.max(0, held.until - Date.now()),
-        pollMs: approvalWait.pollMs,
-        beatMs: approvalWait.beatMs,
-        signal: held.signal,
-        beat: held.beat,
-      });
-    } finally {
-      const left = (heldCalls.get(held.agentId) ?? 1) - 1;
-      if (left === 0) heldCalls.delete(held.agentId);
-      else heldCalls.set(held.agentId, left);
-    }
-  }
-
-  /** Whether `hold` would hold this call: its window hasn't ended and its agent has a slot. */
-  function canHold(held: Held): boolean {
-    return held.until > Date.now() && (heldCalls.get(held.agentId) ?? 0) < MAX_HELD_PER_AGENT;
-  }
-
   /** Whether an approval this agent asked for has been decided (or has expired). */
   function approvalDecided(agent: AuthenticatedAgent, approvalId: string): boolean {
     const status = approvalStatusForAgent(deps.db, agent, approvalId, now());
     return status !== "pending";
   }
 
-  /** Of the accounts an agent may use, those whose definition lists tools. */
-  function accountsWithTools(agent: AuthenticatedAgent): ListingAccount[] {
-    return accountsUsableBy(deps.db, agent.orgId, agent.ownerId).flatMap((account) => {
-      const tools = deps.definitions.forAccount(account)?.tools;
-      return tools === undefined ? [] : [{ account, tools }];
-    });
-  }
-
-  /** An account's tools as this scope lists them. */
-  async function accountTools(
-    { account, tools }: ListingAccount,
-    rename: (tool: string) => string,
-  ): Promise<Tool[]> {
-    const listed = await tools(AbortSignal.timeout(10_000));
-    const builtIn = isBuiltInProvider(account.provider);
-    return listed
-      .filter((tool) => !heel.has(tool.name))
-      .map((tool) => listedTool(tool, rename(tool.name), builtIn));
-  }
-
-  async function listTools(agent: AuthenticatedAgent, scope: McpScope): Promise<Tool[]> {
-    if (scope.kind === "code") return [RUN_CODE_TOOL, HEEL_STUBS_TOOL, ...heelListed];
-    const accounts = accountsWithTools(agent);
-    if (scope.kind === "account") {
-      const listing = accounts.find(({ account }) => account.alias === scope.alias);
-      const tools = listing === undefined ? [] : await accountTools(listing, (name) => name);
-      return [...tools, ...heelListed];
-    }
-    const perAccount = await Promise.all(
-      accounts.map(async (listing) => {
-        const { alias } = listing.account;
-        try {
-          return await accountTools(listing, (name) => directName(alias, name));
-        } catch (error) {
-          // One unreachable upstream must not hide every other account's tools.
-          deps.log.warn(
-            { account: alias, error: errorShape(error) },
-            "account's tools couldn't be listed; they are left out",
-          );
-          return [];
-        }
-      }),
-    );
-    return [...perAccount.flat(), ...heelListed];
-  }
-
-  /** Every account the agent may use, as a Python module. */
-  async function modulesFor(agent: AuthenticatedAgent) {
-    const modules = await Promise.all(
-      accountsWithTools(agent).map(async ({ account, tools }) => {
-        try {
-          // Built-in accounts' reads get `_async` twins; heel marks those, not the server.
-          const module = accountModule(account.alias, await tools(AbortSignal.timeout(10_000)), {
-            asyncReads: isBuiltInProvider(account.provider),
-          });
-          return module === null ? [] : [{ ...module, account: account.alias }];
-        } catch (error) {
-          deps.log.warn(
-            { account: account.alias, error: errorShape(error) },
-            "account's tools couldn't be listed; it's left out of code mode",
-          );
-          return [];
-        }
-      }),
-    );
-    return modules.flat();
-  }
-
-  // Background scripts need code mode and somewhere to park.
-  const background =
-    deps.codeWorker !== undefined && deps.parking !== undefined
-      ? new BackgroundRunner({
-          db: deps.db,
-          sealer: deps.parking.sealer,
-          pipeline: deps.pipeline,
-          codeWorker: deps.codeWorker,
-          slots: deps.slots,
-          modulesFor,
-          log: deps.log,
-          now,
-        })
-      : null;
+  const { background, heelStubs, runCodeHeld } = codeMode({ deps, now, hold, approvalDecided });
 
   // heel's own tools: listed last on every scope, and answered before any account's.
   const heel = heelTools({ deps, now, background, hold, canHold });
-  const heelListed = [...heel.values()].map(({ tool }) => tool);
-
-  async function heelStubs(
-    agent: AuthenticatedAgent,
-    args: Record<string, unknown>,
-  ): Promise<CallToolResult> {
-    const wanted = typeof args["account"] === "string" ? args["account"] : null;
-    const modules = (await modulesFor(agent)).filter(
-      (m) => wanted === null || m.account === wanted,
-    );
-    const text = modules
-      .map((m) => `# ${m.module}.pyi (account ${m.account})\n${m.stubs}`)
-      .join("\n");
-    return { content: [{ type: "text", text: text === "" ? "# no accounts" : text }] };
-  }
-
-  async function runCode(
-    agent: AuthenticatedAgent,
-    args: Record<string, unknown>,
-    metaRunId: unknown,
-    signal: AbortSignal,
-  ): Promise<CallToolResult> {
-    const makeWorker = deps.codeWorker;
-    if (makeWorker === undefined) {
-      throw new ProtocolError(
-        ProtocolErrorCode.InvalidParams,
-        "Code mode isn't available on this host",
-      );
-    }
-    const { args: scriptArgs, reason } = takeReason(args);
-    const code = typeof scriptArgs["code"] === "string" ? scriptArgs["code"] : "";
-    const resumeId = typeof scriptArgs["resume"] === "string" ? scriptArgs["resume"] : undefined;
-    const runId =
-      typeof scriptArgs["run_id"] === "string"
-        ? scriptArgs["run_id"]
-        : typeof metaRunId === "string"
-          ? metaRunId
-          : undefined;
-    const answer = (error: string): CallToolResult =>
-      runCodeResult({ status: "error", stdout: "", calls: [], error });
-    if (resumeId !== undefined && code !== "")
-      return answer("send either code or resume, not both");
-    if (resumeId === undefined && code === "") return answer("send the script as code");
-    if (scriptArgs["background"] === true) {
-      if (resumeId !== undefined) return answer("a background script can't resume a parked one");
-      if (background === null) return answer("background scripts aren't available on this heel");
-      const started = background.start(agent, { code, runId, reason });
-      if (!started.ok) {
-        return runCodeResult({ status: "busy", stdout: "", calls: [], error: started.message });
-      }
-      return runCodeResult({
-        status: "running",
-        script: started.id,
-        message: `Running in the background. Follow it with heel_status({"script_id": "${started.id}"}); it carries on by itself after any approval.`,
-        stdout: "",
-        calls: [],
-        error: null,
-      });
-    }
-    // A background script that parked is heel's to resume, once its approval is decided.
-    if (resumeId !== undefined && background?.isParkedBackground(resumeId) === true) {
-      return answer(
-        "heel resumes this background script by itself once its approval is decided; follow it with heel_status",
-      );
-    }
-    if (deps.parking !== undefined) purgeExpiredParked(deps.db, now());
-    // A parked script still waiting on its approval: say so without taking a slot or loading it.
-    if (resumeId !== undefined) {
-      const parked =
-        deps.parking === undefined ? null : findParked(deps.db, agent, resumeId, now());
-      if (parked === null) {
-        return answer(
-          "there's no parked script with that resume id: it already ran, expired, your owner stopped it, or it isn't yours",
-        );
-      }
-      const status = approvalStatusForAgent(deps.db, agent, parked.approvalId, now());
-      if (status === "pending") {
-        return runCodeResult({
-          status: "pending",
-          approvalId: parked.approvalId,
-          resume: parked.id,
-          message:
-            "Still waiting for approval. Check again with heel_status, then resume the same way.",
-          stdout: "",
-          calls: [],
-          error: null,
-        });
-      }
-    }
-    const slot = deps.slots?.tryAcquire(agent.agentId) ?? UNLIMITED_SLOT;
-    if (!slot.ok)
-      return runCodeResult({ status: "busy", stdout: "", calls: [], error: slot.message });
-    const worker = makeWorker(agent.agentId);
-    // An aborted request (the HTTP request closing) stops its script, so its slot frees now.
-    const stop = () => void worker.stop().catch(() => {});
-    signal.addEventListener("abort", stop, { once: true });
-    // A listener added to a signal that already fired never runs: a client that hung up
-    // before this point gets its script stopped now, before it starts.
-    if (signal.aborted) stop();
-    try {
-      const modules = await modulesFor(agent);
-      let resume: ClaimedScript | undefined;
-      if (resumeId !== undefined && deps.parking !== undefined) {
-        // Read, not taken: it's removed only once the script is back at its call (onRestored),
-        // so a resume that fails before that leaves it to try again.
-        const claimed = openParked(deps.db, deps.parking.sealer, agent, resumeId, now());
-        if (claimed === null) {
-          return answer("that parked script can't be resumed: it already ran, or expired");
-        }
-        // The script was checked against these modules when it started; different ones now
-        // (an account added, removed or changed) could leave it calling what isn't there.
-        if (claimed.modulesHash !== modulesHash(modules)) {
-          return answer(
-            "your accounts changed since this script parked, so it can't carry on; send the rest as a new script",
-          );
-        }
-        resume = claimed;
-      }
-      // A resumed script keeps the run id and reason it started with.
-      const scriptReason = resume?.reason ?? reason;
-      const result = await runScript({
-        code,
-        agent,
-        runId: resume?.runId ?? runId,
-        ...(scriptReason === undefined ? {} : { reason: scriptReason }),
-        modules,
-        pipeline: deps.pipeline,
-        worker,
-        // A revoked agent, a disabled owner or an expired token stops the script at its next call.
-        stillLive: () => agentStillLive(deps.db, agent, now()),
-        ...(resume === undefined || resumeId === undefined
-          ? {}
-          : { resume, onRestored: () => releaseParked(deps.db, agent, resumeId) }),
-        ...(deps.parking === undefined
-          ? {}
-          : { parking: { db: deps.db, sealer: deps.parking.sealer, now } }),
-      });
-      return runCodeResult({
-        status: result.status,
-        ...(result.approvalId === undefined ? {} : { approvalId: result.approvalId }),
-        ...(result.resume === undefined
-          ? {}
-          : { resume: result.resume, message: resumeMessage(result.resume) }),
-        ...(result.notParked === undefined ? {} : { notParked: result.notParked }),
-        stdout: result.stdout,
-        ...lastExpression(result.output),
-        calls: result.calls,
-        error: result.error,
-      });
-    } finally {
-      signal.removeEventListener("abort", stop);
-      // runScript stops the worker when the script ends; this covers a throw on the way.
-      await worker.stop().catch(() => {});
-      slot.release();
-    }
-  }
-
-  /**
-   * `run_code`, held: a script parked at a call that asks waits for
-   * the decision and carries on from that call in the same answer.
-   */
-  async function runCodeHeld(
-    agent: AuthenticatedAgent,
-    args: Record<string, unknown>,
-    runId: unknown,
-    held: Held,
-  ): Promise<CallToolResult> {
-    let result = await runCode(agent, args, runId, held.signal);
-    for (;;) {
-      const body = (result.structuredContent ?? {}) as Record<string, unknown>;
-      const { status, approvalId, resume } = body;
-      if (status !== "pending" || typeof approvalId !== "string" || typeof resume !== "string") {
-        return result;
-      }
-      if (!(await hold(held, () => approvalDecided(agent, approvalId)))) return result;
-      const next = await runCode(agent, { resume }, runId, held.signal);
-      const after = (next.structuredContent ?? {}) as Record<string, unknown>;
-      if (after["status"] === "busy") {
-        // No slot to carry it on now: the agent keeps its resume id and does it itself.
-        return runCodeResult({
-          ...(body as Parameters<typeof runCodeResult>[0]),
-          message: `The approval is decided, but heel is running as many scripts as it allows. Shortly, call run_code with {"resume": "${resume}"} and no code; don't send the script again.`,
-        });
-      }
-      if (typeof after["stdout"] !== "string" || !Array.isArray(after["calls"])) return next;
-      // A resumed script reports only what it did from the parked call on, that call included:
-      // put the two together, without the parked call's earlier "ask".
-      const before = (body["calls"] as CallRecord[] | undefined) ?? [];
-      result = runCodeResult({
-        ...(after as Parameters<typeof runCodeResult>[0]),
-        stdout: String(body["stdout"] ?? "") + after["stdout"],
-        calls: [...before.slice(0, -1), ...after["calls"]],
-      });
-    }
-  }
-
-  function runCodeResult(body: {
-    status: ScriptStatus | "busy" | "running";
-    script?: string;
-    approvalId?: string;
-    resume?: string;
-    message?: string;
-    notParked?: string;
-    stdout: string;
-    output?: unknown;
-    output_omitted?: string;
-    calls: CallRecord[];
-    error: string | null;
-  }): CallToolResult {
-    return {
-      ...((body.status === "error" || body.status === "busy") && { isError: true }),
-      content: [{ type: "text", text: JSON.stringify(body) }],
-      structuredContent: body,
-    };
-  }
+  const listTools = toolLister(deps, heel);
 
   async function callTool(
     agent: AuthenticatedAgent,
@@ -565,26 +184,6 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
       }
     }
     return toolResult(result, label);
-  }
-
-  /**
-   * Records the client an `initialize` names on the token it came with, so a
-   * later request can say "via Claude Code". Best effort: a body that isn't
-   * JSON is left for the SDK to refuse.
-   */
-  async function noteClient(request: Request, agent: AuthenticatedAgent): Promise<void> {
-    if (request.method !== "POST") return;
-    const body: unknown = await request
-      .clone()
-      .json()
-      .catch(() => null);
-    const name = clientNameFrom(body);
-    if (name === null || name === agent.clientName) return;
-    deps.db
-      .update(agentTokens)
-      .set({ clientName: name })
-      .where(eq(agentTokens.id, agent.tokenId))
-      .run();
   }
 
   const handler: McpHttpHandler = createMcpHandler(({ authInfo }) => {
@@ -682,7 +281,7 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
     codeMode: deps.codeWorker !== undefined,
     background,
     serve: async (request, agent, scope) => {
-      await noteClient(request, agent);
+      await noteClient(deps.db, request, agent);
       return handler.fetch(request, {
         // Pass-through to the factory; the SDK never reads it as a credential.
         authInfo: {
@@ -698,25 +297,4 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
       await handler.close();
     },
   };
-}
-
-/**
- * A static token close to its expiry adds one line to every tool result, so
- * the agent can tell its person before calls start failing.
- * OAuth access tokens renew themselves and are left alone.
- */
-export function withExpiryNote(
-  result: CallToolResult,
-  agent: Pick<AuthenticatedAgent, "agentName" | "tokenExpiresAt">,
-  now: Date,
-): CallToolResult {
-  const expiresAt = agent.tokenExpiresAt ?? null;
-  if (expiresAt === null) return result;
-  const days = Math.ceil((expiresAt.getTime() - now.getTime()) / 86_400_000);
-  if (days > TOKEN_WARNING_DAYS) return result;
-  const text =
-    `heel: this agent's token expires on ${expiresAt.toISOString().slice(0, 10)} ` +
-    `(in ${days} day${days === 1 ? "" : "s"}). Ask the person who runs heel to issue a new one ` +
-    `with \`heel agent rotate ${agent.agentName}\` and put it in this agent's configuration.`;
-  return { ...result, content: [...(result.content ?? []), { type: "text", text }] };
 }

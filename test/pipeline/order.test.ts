@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { callHash } from "../../src/core/call-hash.ts";
-import {
-  normalizationViolations,
-  pauseTarget,
-  UNKNOWN_PROVIDER,
-} from "../../src/gateway/pipeline/pipeline.ts";
+import { pauseTarget } from "../../src/gateway/pipeline/decide.ts";
+import { normalizationViolations } from "../../src/gateway/pipeline/normalize.ts";
+import { UNKNOWN_PROVIDER } from "../../src/gateway/pipeline/pipeline.ts";
 import {
   fakeNormalize,
   markReconnectRequired,

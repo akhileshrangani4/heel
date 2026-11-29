@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { ApprovalTtls } from "../../src/core/approvals.ts";
-import type { PipelineResult } from "../../src/gateway/pipeline/ports.ts";
+import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
 import { type Approver, SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { type DecideResult, decideApproval } from "../../src/store/decide-approval.ts";
 import { newId } from "../../src/store/ids.ts";

@@ -6,7 +6,7 @@ import { CodemodeLanes, defaultLanes } from "../../src/codemode/lanes.ts";
 import { runScript } from "../../src/codemode/run.ts";
 import { accountModule } from "../../src/codemode/stubs.ts";
 import type { Pipeline } from "../../src/gateway/pipeline/pipeline.ts";
-import type { PipelineResult } from "../../src/gateway/pipeline/ports.ts";
+import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
 
 /**
  * Lanes: one code-mode helper per agent, a few at a time. Agents never

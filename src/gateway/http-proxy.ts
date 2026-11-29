@@ -11,7 +11,7 @@ import { isHttpProvider } from "../vault/providers.ts";
 import type { AuthenticatedAgent } from "./agent-tokens.ts";
 import { cleanReason } from "./mcp/names.ts";
 import type { Pipeline } from "./pipeline/pipeline.ts";
-import type { PipelineResult } from "./pipeline/ports.ts";
+import type { PipelineResult } from "./pipeline/result.ts";
 
 /**
  * The HTTP proxy surface:

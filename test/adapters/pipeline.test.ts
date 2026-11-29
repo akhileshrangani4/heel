@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Call } from "../../src/core/call.ts";
-import { checkAdapterNames } from "../../src/gateway/pipeline/pipeline.ts";
+import { checkAdapterNames } from "../../src/gateway/pipeline/adapters.ts";
 import type {
   AdapterInput,
   DecisionAdapter,
