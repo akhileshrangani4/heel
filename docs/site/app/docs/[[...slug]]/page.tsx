@@ -13,7 +13,7 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { getPageImageUrl, githubUrl, gitConfig } from '@/lib/shared';
 
 function sourceFile(path: string): string {
-  if (path === 'index.md') return 'README.md';
+  if (path === 'index.md') return 'docs/introduction.md';
   return `docs/${path}`;
 }
 
