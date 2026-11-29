@@ -1,7 +1,12 @@
 import { z } from "zod";
 import type { OAuthRefresher } from "../../vault/refresh.ts";
 import { type ConfidentialClient, exchangeCode, oauthRefresher } from "../oauth-client.ts";
-import { type FetchFn, grantedScopes, type ProviderSignIn, SignInError } from "../sign-in.ts";
+import {
+  type FetchFn,
+  grantedScopes,
+  type ProviderSignIn,
+  type SignInFailure,
+} from "../sign-in.ts";
 
 /**
  * Signing in to Microsoft for an Outlook account. heel is a
@@ -116,16 +121,20 @@ export async function outlookMailbox(
   fetch: FetchFn,
   accessToken: string,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ ok: true; mailbox: string } | SignInFailure> {
   const response = await fetch(new URL("me?$select=mail,userPrincipalName", GRAPH_API_BASE), {
     headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
     signal,
   });
   const address = await readAddress(response);
   if (address === null || address === undefined || address === "") {
-    throw new SignInError("heel couldn't read the mailbox's address.");
+    return {
+      ok: false,
+      code: "address_unreadable",
+      message: "heel couldn't read the mailbox's address.",
+    };
   }
-  return address.toLowerCase();
+  return { ok: true, mailbox: address.toLowerCase() };
 }
 
 /** Microsoft's part of signing an Outlook account in. */
@@ -144,13 +153,17 @@ export function microsoftSignIn(
         ...input,
         extra: { scope: OUTLOOK_SCOPES.join(" ") },
       });
-      if (tokens === null) throw new SignInError("Microsoft didn't accept the sign-in.");
-      if (!REQUIRED_SCOPES.every((scope) => hasScope(tokens.scope, scope))) {
-        throw new SignInError(
-          "heel needs permission to read, manage and send mail. Accept every one.",
-        );
+      if (tokens === null) {
+        return { ok: false, code: "not_accepted", message: "Microsoft didn't accept the sign-in." };
       }
-      return tokens;
+      if (!REQUIRED_SCOPES.every((scope) => hasScope(tokens.scope, scope))) {
+        return {
+          ok: false,
+          code: "scope_missing",
+          message: "heel needs permission to read, manage and send mail. Accept every one.",
+        };
+      }
+      return { ok: true, tokens };
     },
     mailbox: (accessToken, signal) => outlookMailbox(deps.fetch, accessToken, signal),
   };

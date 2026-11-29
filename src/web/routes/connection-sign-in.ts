@@ -6,12 +6,7 @@ import {
   startUpstreamSignIn,
   UPSTREAM_CALLBACK_PATH,
 } from "../../definitions/mcp/upstream-oauth.ts";
-import {
-  finishSignIn,
-  type ProviderSignIn,
-  SignInError,
-  startSignIn,
-} from "../../definitions/sign-in.ts";
+import { finishSignIn, type ProviderSignIn, startSignIn } from "../../definitions/sign-in.ts";
 import { accountsOwnedBy } from "../../store/directory.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -89,11 +84,6 @@ function pendingAccount(
 function withScheme(typed: string): string {
   if (/^https?:\/\//i.test(typed)) return typed;
   return `http://${typed}`;
-}
-
-function signInFailure(error: unknown, provider: ProviderSignIn): string {
-  if (error instanceof SignInError) return error.message;
-  return `${provider.label} didn't accept the sign-in.`;
 }
 
 export function connectionSignInRoutes(
@@ -282,25 +272,35 @@ export function connectionSignInRoutes(
         );
       }
       if (provider.loopback === true) loopbacks.close(account.id);
+      let finished: Awaited<ReturnType<typeof finishSignIn>>;
       try {
-        const { mailbox } = await finishSignIn(
+        finished = await finishSignIn(
           { db: deps.db, vault: oauth.vault },
           provider,
           pending,
           params,
         );
-        deps.log.info(
-          { account: account.alias, mailbox, by: session.userId },
-          `signed in to ${provider.label}`,
-        );
       } catch (error) {
+        // The network or the store failed, not the sign-in itself.
         deps.log.warn(
           { account: account.alias, error: errorShape(error) },
           `${provider.label} sign-in failed`,
         );
-        const failed = failures.add(account.alias, signInFailure(error, provider));
+        const failed = failures.add(account.alias, `${provider.label} didn't accept the sign-in.`);
         return c.redirect(back({ account: account.alias, failed }), 303);
       }
+      if (!finished.ok) {
+        deps.log.warn(
+          { account: account.alias, code: finished.code },
+          `${provider.label} sign-in failed`,
+        );
+        const failed = failures.add(account.alias, finished.message);
+        return c.redirect(back({ account: account.alias, failed }), 303);
+      }
+      deps.log.info(
+        { account: account.alias, mailbox: finished.mailbox, by: session.userId },
+        `signed in to ${provider.label}`,
+      );
       return c.redirect(back({ account: account.alias, connected: "1" }), 303);
     });
   }

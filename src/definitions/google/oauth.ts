@@ -1,7 +1,12 @@
 import { z } from "zod";
 import type { OAuthRefresher } from "../../vault/refresh.ts";
 import { type ConfidentialClient, exchangeCode, oauthRefresher } from "../oauth-client.ts";
-import { type FetchFn, grantedScopes, type ProviderSignIn, SignInError } from "../sign-in.ts";
+import {
+  type FetchFn,
+  grantedScopes,
+  type ProviderSignIn,
+  type SignInFailure,
+} from "../sign-in.ts";
 
 /**
  * Signing in to Google for a Gmail account. heel is a confidential
@@ -81,15 +86,20 @@ export async function gmailMailbox(
   fetch: FetchFn,
   accessToken: string,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ ok: true; mailbox: string } | SignInFailure> {
   const response = await fetch(new URL("users/me/profile", GMAIL_API_BASE), {
     headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
     signal,
   });
-  if (!response.ok) throw new SignInError("heel couldn't read the mailbox's address.");
+  const unreadable: SignInFailure = {
+    ok: false,
+    code: "address_unreadable",
+    message: "heel couldn't read the mailbox's address.",
+  };
+  if (!response.ok) return unreadable;
   const body = ProfileSchema.safeParse(await response.json());
-  if (!body.success) throw new SignInError("heel couldn't read the mailbox's address.");
-  return body.data.emailAddress.toLowerCase();
+  if (!body.success) return unreadable;
+  return { ok: true, mailbox: body.data.emailAddress.toLowerCase() };
 }
 
 /**
@@ -102,7 +112,11 @@ export interface GoogleProfile {
   required: string;
   missing: string;
   /** The address the token opens: the mailbox, or the primary calendar's id. */
-  address(fetch: FetchFn, accessToken: string, signal: AbortSignal): Promise<string>;
+  address(
+    fetch: FetchFn,
+    accessToken: string,
+    signal: AbortSignal,
+  ): Promise<{ ok: true; mailbox: string } | SignInFailure>;
 }
 
 export const GMAIL_PROFILE: GoogleProfile = {
@@ -132,7 +146,7 @@ export async function primaryCalendar(
   fetch: FetchFn,
   accessToken: string,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ ok: true; mailbox: string } | SignInFailure> {
   // calendarList/primary, not calendars/primary: `calendars.get` doesn't accept
   // the events scope, and the primary id only "usually" matches the address.
   const response = await fetch(new URL("users/me/calendarList/primary", CALENDAR_API_BASE), {
@@ -140,8 +154,14 @@ export async function primaryCalendar(
     signal,
   });
   const id = await primaryId(response);
-  if (id === null) throw new SignInError("heel couldn't read the primary calendar.");
-  return id;
+  if (id === null) {
+    return {
+      ok: false,
+      code: "address_unreadable",
+      message: "heel couldn't read the primary calendar.",
+    };
+  }
+  return { ok: true, mailbox: id };
 }
 
 export const CALENDAR_PROFILE: GoogleProfile = {
@@ -171,11 +191,13 @@ export function googleSignIn(
     authorizeUrl: (input) => googleAuthorizeUrl(client, input, profile.scopes),
     async exchange(input) {
       const tokens = await exchangeCode(deps, GOOGLE_TOKEN_URL, client, input);
-      if (tokens === null) throw new SignInError("Google didn't accept the sign-in.");
-      if (!grantedScopes(tokens.scope).has(profile.required)) {
-        throw new SignInError(profile.missing);
+      if (tokens === null) {
+        return { ok: false, code: "not_accepted", message: "Google didn't accept the sign-in." };
       }
-      return tokens;
+      if (!grantedScopes(tokens.scope).has(profile.required)) {
+        return { ok: false, code: "scope_missing", message: profile.missing };
+      }
+      return { ok: true, tokens };
     },
     mailbox: (accessToken, signal) => profile.address(deps.fetch, accessToken, signal),
   };
