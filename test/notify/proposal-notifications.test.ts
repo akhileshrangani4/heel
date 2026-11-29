@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createAdminHandler } from "../../src/admin/handlers.ts";
-import { type ApprovalItem, type ProposalItem, withProposals } from "../../src/cli/tui.ts";
+import { type ApprovalItem, type ProposalItem, withProposals } from "../../src/cli/tui-state.ts";
 import { addAgent } from "../../src/gateway/agents.ts";
 import {
   type ChannelSender,
