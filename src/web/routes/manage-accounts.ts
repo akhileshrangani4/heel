@@ -62,7 +62,6 @@ async function checkedKey(
   return null;
 }
 
-/** Who an unshare names: a group, or a person. */
 function principalKind(kind: unknown): "group" | "user" {
   if (kind === "group") return "group";
   return "user";
