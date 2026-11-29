@@ -1,5 +1,5 @@
 import type { SignInSetup } from "../../definitions/sign-in-setup.ts";
-import type { Coverage } from "../../requests/coverage.ts";
+import type { ActionDecision, Coverage } from "../../requests/coverage.ts";
 import type { AgentRequestStatus } from "../../store/proposals.ts";
 import {
   actionBar,
@@ -55,7 +55,7 @@ export function requestCards(cards: readonly RequestCard[], now: Date): Html | "
             <a class="req-title req-link" href="/requests/${encodeURIComponent(card.id)}"
               >${shorten(card.agent, 12, 8)} wants to connect <mark>${shorten(card.service, 24, 12)}</mark></a
             >
-            ${card.why === null ? "" : cardReason(card.why)}
+            ${card.why !== null && cardReason(card.why)}
             ${soonFoot(card.expiresAt, now)}
           </span>
           <span class="req-go" aria-hidden="true">${trusted(CHEVRON_RIGHT)}</span>
@@ -67,9 +67,10 @@ export function requestCards(cards: readonly RequestCard[], now: Date): Html | "
 
 /** A card's expiry, only when it's close (under a day). */
 export function soonFoot(expiresAt: Date, now: Date): Html | "" {
-  return expiresAt.getTime() - now.getTime() < 24 * 3_600_000
-    ? html`<span class="req-foot muted">Expires ${formatRelative(expiresAt, now)}</span>`
-    : "";
+  if (expiresAt.getTime() - now.getTime() < 24 * 3_600_000) {
+    return html`<span class="req-foot muted">Expires ${formatRelative(expiresAt, now)}</span>`;
+  }
+  return "";
 }
 
 export interface RequestPageProps {
@@ -126,10 +127,18 @@ function coverageFold(props: RequestPageProps): Html {
   return html`<details class="ap-more cov-more" name="ap-page">
     <summary><span class="fold-label cov-summary">${line}<span class="visually-hidden"> See what it can do.</span></span></summary>
     <div class="ap-fold-body">
-      ${props.coverageLayout === "list" ? listView(a.actions) : groupsView(a.actions)}
+      ${actionsView(props.coverageLayout, a.actions)}
       <p class="cov-change"><a href="/rules">Change rules</a></p>
     </div>
   </details>`;
+}
+
+function actionsView(
+  layout: RequestPageProps["coverageLayout"],
+  actions: readonly ActionDecision[],
+): Html {
+  if (layout === "list") return listView(actions);
+  return groupsView(actions);
 }
 
 // ── The page ────────────────────────────────────────────────────────────────
@@ -157,17 +166,15 @@ function detailsFold(props: RequestPageProps): Html {
     "Details",
     html`<dl class="facts ap-facts-list">
         ${
-          shorten(props.agent, 12, 8) === props.agent
-            ? ""
-            : html`<dt>Agent</dt>
+          shorten(props.agent, 12, 8) !== props.agent &&
+          html`<dt>Agent</dt>
               <dd>${codeChip(props.agent, `agent-${props.id}`)}</dd>`
         }
         <dt>Name</dt>
         <dd>${codeChip(props.alias, `alias-${props.id}`)}</dd>
         ${
-          props.url === null
-            ? ""
-            : html`<dt>Server</dt>
+          props.url !== null &&
+          html`<dt>Server</dt>
               <dd>${codeChip(props.url, `url-${props.id}`)}</dd>`
         }
       </dl>
@@ -176,23 +183,25 @@ function detailsFold(props: RequestPageProps): Html {
         <dd>${codeChip(props.id, `id-${props.id}`)}</dd>
         <dt>Asked</dt>
         <dd>${time(props.createdAt)}</dd>
-        ${
-          props.decision === null
-            ? html`<dt>Expires</dt>
-              <dd>${time(props.expiresAt)}</dd>`
-            : html`<dt>Decided</dt>
-              <dd>By ${props.decision.by}, ${time(props.decision.at)}</dd>`
-        }
+        ${decidedOrExpires(props)}
         <dt>Rules</dt>
         <dd>${decidingRules(props.coverage)}</dd>
         ${
-          a.kind === "opaque"
-            ? ""
-            : html`<dt>Tools</dt>
+          a.kind !== "opaque" &&
+          html`<dt>Tools</dt>
               <dd class="mono">${a.actions.map((d) => d.tool).join(", ")}</dd>`
         }
       </dl>`)}`,
   );
+}
+
+function decidedOrExpires(props: RequestPageProps): Html {
+  if (props.decision === null) {
+    return html`<dt>Expires</dt>
+              <dd>${time(props.expiresAt)}</dd>`;
+  }
+  return html`<dt>Decided</dt>
+              <dd>By ${props.decision.by}, ${time(props.decision.at)}</dd>`;
 }
 
 /** One line of what the agent could do, then the page's folds side by side. */
@@ -200,9 +209,8 @@ function coverageView(props: RequestPageProps): Html {
   return html`<section class="cov" aria-label="What it could do">
     ${coverageFold(props)}
     ${
-      props.coverage.mode === "watch"
-        ? notice("warn", html`<p>Watch mode is on: calls run even where this says ask.</p>`)
-        : ""
+      props.coverage.mode === "watch" &&
+      notice("warn", html`<p>Watch mode is on: calls run even where this says ask.</p>`)
     }
     <div class="ap-folds">${detailsFold(props)}</div>
   </section>`;
@@ -237,46 +245,29 @@ function keyField(props: RequestPageProps): Html | "" {
 function pendingPage(props: RequestPageProps): Html {
   const helpId = "request-passkey";
   const trust =
-    props.url === null
-      ? ""
-      : html`<p class="ap-warn" role="note">Only connect servers you trust.</p>`;
-  const problem = props.problem === null ? "" : notice("error", html`<p>${props.problem}</p>`);
+    props.url !== null && html`<p class="ap-warn" role="note">Only connect servers you trust.</p>`;
+  const problem = props.problem !== null && notice("error", html`<p>${props.problem}</p>`);
   const setup =
-    props.setup === null
-      ? ""
-      : notice(
-          "warn",
-          html`<p>
+    props.setup !== null &&
+    notice(
+      "warn",
+      html`<p>
             ${props.setup.label} sign-in isn't set up here. Set
             <span class="mono">${props.setup.configKey}</span> (<a href="${props.setup.docsUrl}">how</a>).
           </p>`,
-        );
-  const expiring = props.expiresAt.getTime() - props.now.getTime() < 24 * 3_600_000;
+    );
   return approvalShell({
     kind: "connection",
     crumb: "",
     dock: props.dock ?? "pinned",
     title: html`${shorten(props.agent, 12, 8)} wants to connect ${serviceTitle(props)}${asAlias(props)}`,
     quote: quote(props.agent, props.why),
-    status: expiring
-      ? html`<span class="badge" data-tone="warn">Expires ${formatRelative(props.expiresAt, props.now)}</span>`
-      : "",
+    status: expiryBadge(props.expiresAt, props.now),
     side: html`${trust}${problem}${setup}
       <section class="ap-decide" aria-label="Decide">
         ${keyField(props)}
         ${actionBar({
-          yes:
-            props.problem === null
-              ? ceremonyButton({
-                  callback: { handler: "approveConnection" },
-                  intent: "connect",
-                  label: "Connect it",
-                  tone: "primary",
-                  binding: { requestId: props.id, hash: props.hash },
-                  describedBy: helpId,
-                  ...(props.key === null ? {} : { optionsFrom: "request-key" }),
-                })
-              : "",
+          yes: connectButton(props, helpId),
           no: postForm(
             props.reject,
             {},
@@ -290,35 +281,62 @@ function pendingPage(props: RequestPageProps): Html {
   });
 }
 
+/** The badge beside the status, only when the request expires within a day. */
+function expiryBadge(expiresAt: Date, now: Date): Html | "" {
+  if (expiresAt.getTime() - now.getTime() < 24 * 3_600_000) {
+    return html`<span class="badge" data-tone="warn">Expires ${formatRelative(expiresAt, now)}</span>`;
+  }
+  return "";
+}
+
+/** Nothing to connect while there is a problem; a key, when the service takes one, rides with the passkey. */
+function connectButton(props: RequestPageProps, helpId: string): Html | "" {
+  if (props.problem !== null) return "";
+  return ceremonyButton({
+    callback: { handler: "approveConnection" },
+    intent: "connect",
+    label: "Connect it",
+    tone: "primary",
+    binding: { requestId: props.id, hash: props.hash },
+    describedBy: helpId,
+    ...(props.key !== null && { optionsFrom: "request-key" }),
+  });
+}
+
 /** After approving: the page becomes the confirmation (note 11). */
 function connectedPage(props: RequestPageProps): Html {
   const needsSignIn = props.signIn !== null;
   const name = html`<code class="ap-short" title="${props.alias}">${shorten(props.alias)}</code>`;
   // No "Back to Approvals" button: the link back is already at the top.
-  const next = needsSignIn
-    ? html`<div class="ap-next-action">${postForm(
-        props.signIn as FormTarget,
-        { alias: props.alias },
-        html`<button type="submit" class="${btn()}">Sign in to ${props.service}</button>`,
-      )}</div>`
-    : "";
+  const next =
+    needsSignIn &&
+    html`<div class="ap-next-action">${postForm(
+      props.signIn as FormTarget,
+      { alias: props.alias },
+      html`<button type="submit" class="${btn()}">Sign in to ${props.service}</button>`,
+    )}</div>`;
   return approvalShell({
     kind: "connection",
     crumb: "",
     dock: "inline",
-    title: needsSignIn ? html`${name} is added` : html`${name} is connected`,
-    ...(needsSignIn ? { why: "Sign in to finish." } : {}),
+    title: html`${name} is ${addedOrConnected(needsSignIn)}`,
+    ...(needsSignIn && { why: "Sign in to finish." }),
     side: html`${
-      props.unchecked === true
-        ? notice(
-            "warn",
-            html`<p>heel couldn't check the key. If calls fail, replace it on Connections.</p>`,
-          )
-        : ""
+      props.unchecked === true &&
+      notice(
+        "warn",
+        html`<p>heel couldn't check the key. If calls fail, replace it on Connections.</p>`,
+      )
     }
       ${next}`,
     main: coverageView(props),
   });
+}
+
+/** Added while it still needs a sign-in; connected once agents can use it. */
+function addedOrConnected(needsSignIn: boolean): string {
+  if (needsSignIn) return "added";
+  return "connected";
 }
 
 const CLOSED: Record<Exclude<AgentRequestStatus, "pending" | "approved">, string> = {
@@ -327,17 +345,22 @@ const CLOSED: Record<Exclude<AgentRequestStatus, "pending" | "approved">, string
   superseded: "Replaced by a newer request",
 };
 
+/** A pending request past its expiry reads as expired. */
+function closedTitle(status: Exclude<AgentRequestStatus, "approved">): string {
+  if (status === "pending") return CLOSED.expired;
+  return CLOSED[status];
+}
+
 /** One request: what the agent asks for, what it would let the agent do, and the controls. */
 export function requestPage(props: RequestPageProps): Html {
   if (props.status === "approved") return connectedPage(props);
   const pending = props.status === "pending" && props.expiresAt > props.now;
   if (pending) return pendingPage(props);
-  const title = CLOSED[props.status === "pending" ? "expired" : props.status];
   return approvalShell({
     kind: "connection",
     crumb: "",
     dock: "inline",
-    title: html`${title}`,
+    title: html`${closedTitle(props.status)}`,
     side: html`<div class="ap-folds">${detailsFold(props)}</div>`,
   });
 }
