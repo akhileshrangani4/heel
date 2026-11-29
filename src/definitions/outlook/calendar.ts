@@ -2,8 +2,8 @@ import { z } from "zod";
 import { Address, unique } from "../mail/compose.ts";
 import { GRAPH_API_BASE } from "../microsoft/oauth.ts";
 import type { Preparation } from "../tool-table.ts";
-import type { GraphEvent } from "./client.ts";
 import type { OutlookMailbox } from "./messages.ts";
+import type { GraphEvent } from "./schemas.ts";
 import { OutlookId, type OutlookTool, outlookTool } from "./tool.ts";
 
 /**

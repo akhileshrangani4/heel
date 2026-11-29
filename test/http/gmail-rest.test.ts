@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gmailRest } from "../../src/definitions/http/rest.ts";
+import { gmailRest } from "../../src/definitions/http/gmail-rest.ts";
 import { readPlainMessage } from "../../src/definitions/mail/raw-read.ts";
 import { createAgentApp } from "../../src/gateway/app.ts";
 import { gmailPipeline } from "../helpers/gmail-pipeline.ts";
