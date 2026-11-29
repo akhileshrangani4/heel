@@ -14,3 +14,4 @@ Decisions made before this folder existed are in the project's decision log, kep
 | [0001](0001-every-convention-is-a-check.md) | Every convention is a check, and a file in src has at most 300 lines |
 | [0002](0002-no-ternaries.md) | No ternaries |
 | [0003](0003-errors-are-values-and-catch-only-at-boundaries.md) | Errors are values, and `catch` lives only at boundaries |
+| [0004](0004-database-access-lives-in-src-store.md) | Database access lives in src/store |
