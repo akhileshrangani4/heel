@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { MontyWorker } from "../../src/codemode/monty.ts";
 import { revokeAgent } from "../../src/store/agents.ts";
@@ -7,6 +8,7 @@ import { SqlitePauseStore } from "../../src/store/pauses.ts";
 import { approvals } from "../../src/store/schema/approvals.ts";
 import { backgroundScripts, parkedScripts } from "../../src/store/schema/scripts.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
+import { addOtherOrg } from "../helpers/store.ts";
 
 /**
  * Code mode round 2, C6 (Avi's design): background scripts run with no
@@ -214,5 +216,27 @@ describe("background scripts (C6)", () => {
     expect(h.upstream.calls.map((c) => c.arguments)).toEqual([{ query: "a" }]);
     void started;
     void settled;
+  });
+
+  it("doesn't act on a decision in another org, whatever approval id it was parked on", async () => {
+    const { h, call, settled } = await setUp();
+    const started = await call("run_code", { code: ASKS, background: true });
+    const approvalId = (await settled(started.script ?? "", "parked")).approvalId ?? "";
+    // The approval it names, as if it were another org's, denied there.
+    const other = addOtherOrg(h.t.db);
+    h.t.db
+      .update(approvals)
+      .set({ orgId: other.orgId, status: "denied" })
+      .where(eq(approvals.id, approvalId))
+      .run();
+
+    h.mcp.background?.approvalDecided(approvalId);
+
+    const row = h.t.db
+      .select({ status: backgroundScripts.status })
+      .from(backgroundScripts)
+      .where(eq(backgroundScripts.id, started.script ?? ""))
+      .get();
+    expect(row?.status).toBe("parked");
   });
 });

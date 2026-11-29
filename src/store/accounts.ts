@@ -27,7 +27,7 @@ export function addAccount(db: HeelDb, row: AccountRow): boolean {
 
 /**
  * Deletes a just-registered account that nothing points at yet.
- * Any org's: the vault and sign-ins hold only an id `findAccount` resolved in its org.
+ * Any org's: its callers hold an account id already resolved in its org.
  */
 export function unregisterAccount(db: HeelDb, accountId: string): void {
   db.delete(accounts).where(eq(accounts.id, accountId)).run();
@@ -35,7 +35,7 @@ export function unregisterAccount(db: HeelDb, accountId: string): void {
 
 /**
  * An account's provider and status, or null when there is no such account.
- * Any org's: the vault and sign-ins hold only an id `findAccount` resolved in its org.
+ * Any org's: its callers hold an account id already resolved in its org.
  */
 export function accountState(
   db: HeelDb,
@@ -50,14 +50,14 @@ export function accountState(
   );
 }
 
-/** Any org's: the vault and sign-ins hold only an id `findAccount` resolved in its org. */
+/** Any org's: its callers hold an account id already resolved in its org. */
 export function setAccountStatus(db: HeelDb, accountId: string, status: AccountStatus): void {
   db.update(accounts).set({ status }).where(eq(accounts.id, accountId)).run();
 }
 
 /**
  * An account's settings, or null when there is no such account.
- * Any org's: the vault and sign-ins hold only an id `findAccount` resolved in its org.
+ * Any org's: its callers hold an account id already resolved in its org.
  */
 export function accountSettings(db: HeelDb, accountId: string): Record<string, unknown> | null {
   const row = db
@@ -68,7 +68,7 @@ export function accountSettings(db: HeelDb, accountId: string): Record<string, u
   return row?.settings ?? null;
 }
 
-/** Any org's: the vault and sign-ins hold only an id `findAccount` resolved in its org. */
+/** Any org's: its callers hold an account id already resolved in its org. */
 export function setAccountSettings(
   db: HeelDb,
   accountId: string,

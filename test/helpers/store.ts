@@ -5,7 +5,7 @@ import { onTestFinished } from "vitest";
 import { type HeelDb, openStore, type Store } from "../../src/store/db.ts";
 import { newId } from "../../src/store/ids.ts";
 import { ensureInstall, ensureLocalOwner } from "../../src/store/install.ts";
-import { accounts } from "../../src/store/schema/org.ts";
+import { accounts, agents, orgs, users } from "../../src/store/schema/org.ts";
 
 /** A private temp directory removed when the current test finishes. */
 export function tempDir(prefix = "heel-test-"): string {
@@ -69,4 +69,34 @@ export function addAccount(
     })
     .run();
   return id;
+}
+
+/** A second org on the same heel: one admin and one agent of theirs. */
+export interface OtherOrg {
+  orgId: string;
+  userId: string;
+  userName: string;
+  agentId: string;
+  agentName: string;
+}
+
+/**
+ * Adds another org with a person and an agent, named so a page or a message
+ * that shows them gives itself away. Org ids, user ids and agent ids are
+ * unique across heel; names are unique only within an org.
+ */
+export function addOtherOrg(db: HeelDb, userName = "org-b-person"): OtherOrg {
+  const now = new Date();
+  const orgId = newId("org");
+  db.insert(orgs).values({ id: orgId, name: "org b", createdAt: now }).run();
+  const userId = newId("user");
+  db.insert(users)
+    .values({ id: userId, orgId, name: userName, role: "admin", oidcSubject: null, createdAt: now })
+    .run();
+  const agentName = "org-b-agent";
+  const agentId = newId("agent");
+  db.insert(agents)
+    .values({ id: agentId, orgId, ownerId: userId, name: agentName, createdAt: now })
+    .run();
+  return { orgId, userId, userName, agentId, agentName };
 }

@@ -254,7 +254,7 @@ export class BackgroundRunner {
     return readView(this.#deps, agent, id);
   }
 
-  /** An org's running and parked scripts of these agents or owners, for the Agents page and heel status. */
+  /** Running and parked scripts of these agents or owners, for the Agents page and heel status. */
   list(
     orgId: string,
     ids: readonly string[] | null,

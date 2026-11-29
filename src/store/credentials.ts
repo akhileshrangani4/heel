@@ -22,7 +22,7 @@ export interface SealedCredential {
 
 /**
  * An account's sealed credential, or null when it has none.
- * Any org's: the vault and sign-ins hold only an id `findAccount` resolved in its org.
+ * Any org's: its callers hold an account id already resolved in its org.
  */
 export function sealedCredential(db: HeelDb, accountId: string): CredentialRow | null {
   return db.select().from(credentials).where(eq(credentials.accountId, accountId)).get() ?? null;
@@ -30,7 +30,7 @@ export function sealedCredential(db: HeelDb, accountId: string): CredentialRow |
 
 /**
  * Whether an account has a stored credential.
- * Any org's: the vault and sign-ins hold only an id `findAccount` resolved in its org.
+ * Any org's: its callers hold an account id already resolved in its org.
  */
 export function hasCredential(db: HeelDb, accountId: string): boolean {
   return (
