@@ -9,7 +9,12 @@ import type { Call } from "../core/call.ts";
 import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import { type ApprovalRow, type Approver, userNameOf } from "./approvals.ts";
 import { newId } from "./ids.ts";
-import { approvals, type StandingScope, standingApprovals } from "./schema/approvals.ts";
+import {
+  approvals,
+  STANDING_SCOPES,
+  type StandingScope,
+  standingApprovals,
+} from "./schema/approvals.ts";
 import { agents } from "./schema/org.ts";
 
 export type StandingRow = typeof standingApprovals.$inferSelect;
@@ -17,6 +22,10 @@ export type StandingRow = typeof standingApprovals.$inferSelect;
 export interface StandingChoice {
   scope: StandingScope;
   duration: StandingDuration;
+}
+
+export function isStandingScope(value: unknown): value is StandingScope {
+  return (STANDING_SCOPES as readonly unknown[]).includes(value);
 }
 
 /** The longest a run-scoped standing approval lasts. */
