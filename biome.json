@@ -14,7 +14,6 @@
       "!schema/heel-rules.schema.json",
       "!src/lookslike/weights.json",
       "!corpus/looks-like/manifest.json",
-      "!docs/site",
       "!src/web/ui/styles/tailwind.ts"
     ]
   },
@@ -132,11 +131,23 @@
       }
     },
     {
-      "includes": ["**", "!src/**", "src/definitions/cli/generated/**"],
+      "includes": ["**", "!src/**"],
       "linter": {
         "rules": {
           "style": {
-            "noProcessEnv": "off",
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/definitions/cli/generated/**",
+        "scripts/lib/lookslike/synthetic/families.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
             "noExcessiveLinesPerFile": "off"
           }
         }
@@ -157,23 +168,10 @@
         "src/**",
         "!src/store/**",
         "!src/core/**",
-        "!src/admin/agent-methods.ts",
-        "!src/admin/deps.ts",
-        "!src/admin/handlers.ts",
-        "!src/admin/oversight-methods.ts",
-        "!src/admin/user-methods.ts",
-        "!src/cli/approve-from.ts",
         "!src/definitions/mcp/upstream-oauth.ts",
         "!src/definitions/sign-in.ts",
-        "!src/notify/channels.ts",
-        "!src/notify/notifier.ts",
         "!src/oauth/clients.ts",
         "!src/oauth/tokens.ts",
-        "!src/requests/connection.ts",
-        "!src/requests/coverage.ts",
-        "!src/teams/oidc.ts",
-        "!src/teams/roles.ts",
-        "!src/teams/sign-in.ts",
         "!src/vault/configure.ts",
         "!src/vault/connect.ts",
         "!src/vault/manage.ts",
@@ -225,6 +223,36 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["docs/site/**"],
+      "formatter": {
+        "enabled": false
+      },
+      "assist": {
+        "enabled": false
+      },
+      "linter": {
+        "rules": {
+          "preset": "none",
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": {
+                "maxLines": 300
+              }
+            },
+            "useImportType": "off",
+            "noNonNullAssertion": "off",
+            "useNodejsImportProtocol": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off",
+            "noExplicitAny": "off",
+            "noConsole": "off"
           }
         }
       }

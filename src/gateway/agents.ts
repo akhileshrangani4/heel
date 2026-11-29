@@ -5,12 +5,12 @@ import {
   type AgentSummary,
   checkWorkRootsFree,
   createAgent,
-  findAgentByName,
   replaceAgentToken,
   requireLiveAgent,
   saveWorkRoots,
 } from "../store/agents.ts";
 import type { HeelDb, HeelQuery } from "../store/db.ts";
+import { findAgentId } from "../store/directory.ts";
 import { generateAgentToken, hashAgentToken } from "./agent-tokens.ts";
 import {
   EXACT_SYSTEM_DIRS,
@@ -45,9 +45,9 @@ export interface IssuedAgent {
 
 /** The id of the agent with this name, revoked or not; pausing a revoked agent is harmless. */
 export function agentIdByName(db: HeelDb, orgId: string, name: string): string {
-  const agent = findAgentByName(db, orgId, name);
-  if (!agent) throw new AgentError("not_found", `no agent named "${name}"`);
-  return agent.id;
+  const agentId = findAgentId(db, orgId, name);
+  if (agentId === null) throw new AgentError("not_found", `no agent named "${name}"`);
+  return agentId;
 }
 
 /** How long a new agent token lasts unless the operator says otherwise. */

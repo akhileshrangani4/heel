@@ -1,7 +1,6 @@
-import { count, eq } from "drizzle-orm";
 import { AgentError, type AgentErrorCode } from "../store/agents.ts";
-import { pushSubscriptions } from "../store/schema/notifications.ts";
-import { passkeys } from "../store/schema/org.ts";
+import { countPushDevices } from "../store/notifications.ts";
+import { countPasskeys } from "../store/people.ts";
 import { SharingError } from "../store/sharing.ts";
 import { ConnectError, type ConnectErrorCode } from "../vault/connect-error.ts";
 import { EnrollmentError } from "../web/enrollments.ts";
@@ -41,14 +40,8 @@ function handlersFor(deps: AdminDeps, now: Date) {
       pid: process.pid,
       background: deps.background ?? false,
       // For `heel status`, and an agent setting heel up: whether anyone can approve yet.
-      passkeys:
-        db.select({ n: count() }).from(passkeys).where(eq(passkeys.orgId, orgId)).get()?.n ?? 0,
-      notifiedDevices:
-        db
-          .select({ n: count() })
-          .from(pushSubscriptions)
-          .where(eq(pushSubscriptions.orgId, orgId))
-          .get()?.n ?? 0,
+      passkeys: countPasskeys(db, orgId),
+      notifiedDevices: countPushDevices(db, orgId),
       // For `heel status`: a heel whose code mode can't run says so, not just "running".
       codeMode: deps.codeMode?.() ?? null,
     }),

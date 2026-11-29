@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import Database from "better-sqlite3";
 import { isMap, isScalar, parseDocument } from "yaml";
+import { passkeyRpIdsIn } from "../store/db.ts";
 
 /**
  * Where the owner approves from, set up by `heel init
@@ -136,19 +136,8 @@ export function writeAddresses(
 export function passkeyProblem(databasePath: string, addresses: PublicAddresses): string | null {
   if (!existsSync(databasePath)) return null;
   const target = new URL(addresses.approvals).hostname;
-  let rpIds: (string | null)[] = [];
-  try {
-    const db = new Database(databasePath, { readonly: true, fileMustExist: true });
-    try {
-      rpIds = (
-        db.prepare("SELECT rp_id AS rpId FROM passkeys").all() as { rpId: string | null }[]
-      ).map((row) => row.rpId);
-    } finally {
-      db.close();
-    }
-  } catch {
-    return null;
-  }
+  const rpIds = passkeyRpIdsIn(databasePath);
+  if (rpIds === null) return null;
   const elsewhere = rpIds.filter((rp) => rp !== target);
   if (elsewhere.length === 0) return null;
   const where = [...new Set(elsewhere.map((rp) => rp ?? "an earlier address"))].join(", ");

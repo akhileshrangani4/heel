@@ -1,18 +1,13 @@
-import { and, eq } from "drizzle-orm";
 import { addAgent, rotateAgentToken, setWorkRoots, workRootsByName } from "../gateway/agents.ts";
 import { listAgents, revokeAgent } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
-import { agents } from "../store/schema/org.ts";
+import { findAgentId } from "../store/directory.ts";
 import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";
 
 /** Stops a revoked or rotated agent's background scripts. */
 function stopScriptsOf(deps: AdminDeps, db: HeelDb, orgId: string, name: string): void {
-  const agent = db
-    .select({ id: agents.id })
-    .from(agents)
-    .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
-    .get();
-  if (agent !== undefined) deps.backgroundScripts?.stopAgent(agent.id);
+  const agentId = findAgentId(db, orgId, name);
+  if (agentId !== null) deps.backgroundScripts?.stopAgent(agentId);
 }
 
 /** `heel agent`, and the background scripts `heel status` lists. */

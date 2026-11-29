@@ -1,15 +1,15 @@
-import { and, eq } from "drizzle-orm";
 import { exportAuditPage } from "../audit/export.ts";
 import { agentIdByName } from "../gateway/agents.ts";
 import { describeProposal } from "../proposals/describe.ts";
-import { orgPendingRequests, serviceLabel } from "../requests/connection.ts";
+import { serviceLabel } from "../requests/connection.ts";
 import { readActivity } from "../store/activity.ts";
+import { orgPendingRequests } from "../store/agent-requests.ts";
 import { listAgents } from "../store/agents.ts";
 import { listOrgApprovals } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
+import { findAccount, listUserNames } from "../store/directory.ts";
 import { ADMIN_SOCKET_ACTOR, listPauses, type PauseKey, pause } from "../store/pauses.ts";
 import { orgPendingProposals } from "../store/proposals.ts";
-import { accounts, users } from "../store/schema/org.ts";
 import { listStanding, revokeStanding } from "../store/standing.ts";
 import {
   emailPreviewFrom,
@@ -35,11 +35,7 @@ function pauseKeyFor(db: HeelDb, orgId: string, params: PauseParams): PauseKey {
     case "owner":
       return { scope: "owner", target: resolveOwner(db, orgId, params.name) };
     case "account": {
-      const account = db
-        .select({ alias: accounts.alias })
-        .from(accounts)
-        .where(and(eq(accounts.orgId, orgId), eq(accounts.alias, params.name)))
-        .get();
+      const account = findAccount(db, orgId, params.name);
       if (!account) throw new Refused("not_found", `no account named "${params.name}"`);
       return { scope: "account", target: account.alias };
     }
@@ -128,14 +124,7 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
     "pause.list": () => {
       // Agents and owners are stored by id; people read them by name.
       const agentNames = new Map(listAgents(db, orgId).map((a) => [a.id, a.name]));
-      const ownerNames = new Map(
-        db
-          .select({ id: users.id, name: users.name })
-          .from(users)
-          .where(eq(users.orgId, orgId))
-          .all()
-          .map((u) => [u.id, u.name]),
-      );
+      const ownerNames = new Map(listUserNames(db, orgId).map((u) => [u.id, u.name]));
       const nameOf = (scope: string, target: string): string =>
         scope === "agent"
           ? (agentNames.get(target) ?? target)

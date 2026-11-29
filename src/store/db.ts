@@ -48,6 +48,26 @@ export function openStore(path: string): Store {
   }
 }
 
+/**
+ * The relying-party id of every passkey in the database at `path`, read
+ * without opening heel's store: read-only, no migrations. Null when the file
+ * can't be read as heel's database.
+ */
+export function passkeyRpIdsIn(path: string): (string | null)[] | null {
+  try {
+    const db = new Database(path, { readonly: true, fileMustExist: true });
+    try {
+      return (
+        db.prepare("SELECT rp_id AS rpId FROM passkeys").all() as { rpId: string | null }[]
+      ).map((row) => row.rpId);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
+  }
+}
+
 const MAX_CAUSE_DEPTH = 5;
 
 /**

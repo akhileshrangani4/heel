@@ -3,9 +3,8 @@ import {
   ProtocolError,
   ProtocolErrorCode,
 } from "@modelcontextprotocol/server";
-import { pendingRequests } from "../../requests/connection.ts";
 import { accountsUsableBy } from "../../store/account-access.ts";
-import { connectedAccountIds, waitingAskIds } from "../../store/agent-requests.ts";
+import { connectedAccountIds, pendingRequests, waitingAskIds } from "../../store/agent-requests.ts";
 import { pendingProposals } from "../../store/proposals.ts";
 import { isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
