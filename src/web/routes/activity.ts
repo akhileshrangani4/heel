@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { AUDIT_EXPORT_MAX_PAGE } from "../../admin/protocol.ts";
@@ -11,8 +10,7 @@ import {
   readActivity,
   wouldHaveStopped,
 } from "../../store/activity.ts";
-import { listAgents, workRootsOf } from "../../store/agents.ts";
-import { agents } from "../../store/schema/org.ts";
+import { agentNames, listAgents, workRootsOf } from "../../store/agents.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   readSessionCookie,
@@ -87,15 +85,8 @@ export function activityRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   }
 
   function agentChoices(session: SessionView) {
-    return deps.db
-      .select({ id: agents.id, name: agents.name })
-      .from(agents)
-      .where(
-        session.role === "admin"
-          ? eq(agents.orgId, deps.orgId)
-          : and(eq(agents.orgId, deps.orgId), eq(agents.ownerId, session.userId)),
-      )
-      .all();
+    if (session.role === "admin") return agentNames(deps.db, deps.orgId, null);
+    return agentNames(deps.db, deps.orgId, session.userId);
   }
 
   app.get("/agents", signedIn, (c) => {

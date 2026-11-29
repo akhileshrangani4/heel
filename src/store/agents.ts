@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { overlaps } from "../gateway/work-root-paths.ts";
 import { insertAgentToken, type NewAgentToken, revokeAgentTokens } from "./agent-tokens.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
@@ -24,13 +24,15 @@ export class AgentError extends Error {
 
 export type AgentRow = typeof agents.$inferSelect;
 
-/** The agent with this name, revoked or not. */
-export function findAgentByName(db: HeelQuery, orgId: string, name: string): AgentRow | undefined {
-  return db
-    .select()
-    .from(agents)
-    .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
-    .get();
+/** The agent with this name, revoked or not; null when there is none. */
+export function findAgentByName(db: HeelQuery, orgId: string, name: string): AgentRow | null {
+  return (
+    db
+      .select()
+      .from(agents)
+      .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
+      .get() ?? null
+  );
 }
 
 /** The agent with this name; throws an AgentError when there is none or it is revoked. */
@@ -167,11 +169,7 @@ export function checkWorkRootsFree(
   workRoots: readonly string[],
 ): string {
   const agent = requireLiveAgent(db, orgId, name);
-  const others = db
-    .select({ ownerId: agents.ownerId, workRoots: agents.workRoots })
-    .from(agents)
-    .where(eq(agents.orgId, orgId))
-    .all()
+  const others = orgAgents(db, orgId)
     .filter((a) => a.ownerId !== agent.ownerId)
     .flatMap((a) => a.workRoots);
   for (const root of workRoots) {
@@ -189,8 +187,16 @@ export function checkWorkRootsFree(
 export function saveWorkRoots(db: HeelDb, orgId: string, name: string, workRoots: string[]): void {
   db.transaction((tx) => {
     const agentId = checkWorkRootsFree(tx, orgId, name, workRoots);
-    tx.update(agents).set({ workRoots }).where(eq(agents.id, agentId)).run();
+    saveWorkRootsUnchecked(tx, agentId, workRoots);
   });
+}
+
+/**
+ * Replaces an agent's work roots as given, without `checkWorkRootsFree`: for
+ * removing one, which only takes power away, or roots already checked.
+ */
+export function saveWorkRootsUnchecked(db: HeelQuery, agentId: string, workRoots: string[]): void {
+  db.update(agents).set({ workRoots }).where(eq(agents.id, agentId)).run();
 }
 
 /** An agent's work roots; empty for an unknown agent. */
@@ -201,4 +207,44 @@ export function workRootsOf(db: HeelDb, agentId: string): string[] {
     .where(eq(agents.id, agentId))
     .get();
   return row?.workRoots ?? [];
+}
+
+/** Every agent in an org, revoked ones too. */
+export function orgAgents(db: HeelQuery, orgId: string): AgentRow[] {
+  return db.select().from(agents).where(eq(agents.orgId, orgId)).all();
+}
+
+/** Agents' ids and names in an org; only one owner's when `ownerId` is given. */
+export function agentNames(
+  db: HeelDb,
+  orgId: string,
+  ownerId: string | null,
+): { id: string; name: string }[] {
+  const conditions: SQL[] = [eq(agents.orgId, orgId)];
+  if (ownerId !== null) conditions.push(eq(agents.ownerId, ownerId));
+  return db
+    .select({ id: agents.id, name: agents.name })
+    .from(agents)
+    .where(and(...conditions))
+    .all();
+}
+
+/** Who owns an agent in an org; null when there is no such agent. */
+export function agentOwner(db: HeelDb, orgId: string, agentId: string): string | null {
+  const row = db
+    .select({ ownerId: agents.ownerId })
+    .from(agents)
+    .where(and(eq(agents.orgId, orgId), eq(agents.id, agentId)))
+    .get();
+  return row?.ownerId ?? null;
+}
+
+/** Whether an agent exists, by id, and isn't revoked. */
+export function agentIsLive(db: HeelDb, agentId: string): boolean {
+  const agent = db
+    .select({ revokedAt: agents.revokedAt })
+    .from(agents)
+    .where(eq(agents.id, agentId))
+    .get();
+  return agent !== undefined && agent.revokedAt === null;
 }

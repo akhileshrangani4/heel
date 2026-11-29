@@ -1,12 +1,11 @@
-import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { lineDiff } from "../../drafting/draft.ts";
 import { applyProposal, rejectProposal } from "../../proposals/decide.ts";
 import { ownerRulesFile, previewProposal, ruleYaml } from "../../proposals/preview.ts";
 import { rememberRejected, stillSuggested } from "../../store/learning.ts";
+import { userNameById } from "../../store/people.ts";
 import { findProposal, type ProposalRow, pendingProposals } from "../../store/proposals.ts";
 import { listRuleChanges } from "../../store/rule-changes.ts";
-import { users } from "../../store/schema/org.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   jsonBody,
@@ -73,14 +72,9 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   function target(row: ProposalRow) {
     const files = deps.ruleFiles;
     if (files === undefined) return null;
-    const ownerRow = deps.db
-      .select({ name: users.name })
-      .from(users)
-      .where(eq(users.id, row.ownerId))
-      .get();
-    const owner = ownerRow?.name;
-    const file = owner === undefined ? null : ownerRulesFile(files.paths, owner);
-    if (owner === undefined || file === null) return null;
+    const owner = userNameById(deps.db, row.ownerId);
+    const file = owner === null ? null : ownerRulesFile(files.paths, owner);
+    if (owner === null || file === null) return null;
     return {
       file,
       display: `rules/${owner}.yaml`,

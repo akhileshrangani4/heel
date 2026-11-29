@@ -1,14 +1,18 @@
-import { and, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { rulesFor } from "../../core/rules/evaluate.ts";
 import { TOKEN_WARNING_DAYS } from "../../gateway/agents.ts";
-import { agentInventory, readActivity, wouldHaveStopped } from "../../store/activity.ts";
+import {
+  agentInventory,
+  callCountsByDay,
+  DAY_MS,
+  readActivity,
+  wouldHaveStopped,
+} from "../../store/activity.ts";
 import { listAgents } from "../../store/agents.ts";
 
 import { accountsOwnedBy } from "../../store/directory.ts";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
-import { auditLog } from "../../store/schema/audit.ts";
-import { passkeys } from "../../store/schema/org.ts";
+import { hasPasskey } from "../../store/people.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { renderPage, requireSession, type SignedInEnv, viewerOf } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
@@ -22,18 +26,7 @@ import { waitingCounts, waitingItems } from "../waiting.ts";
  * the page where it can be acted on, and members see only their own agents.
  */
 
-const DAY_MS = 24 * 60 * 60_000;
 const WEEK_MS = 7 * DAY_MS;
-/** Kinds that record a call's first decision, so one call counts once. */
-const CALL_KINDS = [
-  "allow",
-  "deny",
-  "ask",
-  "paused",
-  "would_allow",
-  "would_deny",
-  "would_ask",
-] as const;
 
 function visibleOwners(session: SessionView): string[] | null {
   return session.role === "admin" ? null : [session.userId];
@@ -55,22 +48,7 @@ function callsByDay(
     asked: 0,
   }));
   if (ownerIds !== null && ownerIds.length === 0) return days;
-  const conditions: SQL[] = [
-    eq(auditLog.orgId, deps.orgId),
-    gte(auditLog.at, since),
-    inArray(auditLog.kind, [...CALL_KINDS]),
-  ];
-  if (ownerIds !== null) conditions.push(inArray(auditLog.ownerId, [...ownerIds]));
-  const rows = deps.db
-    .select({
-      day: sql<number>`cast(${auditLog.at} / ${DAY_MS} as integer)`,
-      kind: auditLog.kind,
-      n: sql<number>`count(*)`,
-    })
-    .from(auditLog)
-    .where(and(...conditions))
-    .groupBy(sql`1`, auditLog.kind)
-    .all();
+  const rows = callCountsByDay(deps.db, { orgId: deps.orgId, ownerIds, since });
   for (const row of rows) {
     const slot = days[Number(row.day) - (today - 6)];
     if (slot === undefined) continue;
@@ -132,13 +110,6 @@ export function homeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       account: row.account,
     }));
 
-    const hasPasskey =
-      deps.db
-        .select({ id: passkeys.id })
-        .from(passkeys)
-        .where(eq(passkeys.userId, session.userId))
-        .get() !== undefined;
-
     return renderPage(c, {
       title: "Home",
       viewer: viewerOf(session),
@@ -157,7 +128,7 @@ export function homeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
             ? { loaded: false, count: 0, stopped }
             : { loaded: true, count: rulesFor(set, session.userId).length, stopped },
         setup: {
-          passkey: hasPasskey,
+          passkey: hasPasskey(deps.db, session.userId),
           notifications: pushSubscriptionsOf(deps.db, session.userId).length > 0,
           account: accounts.length > 0,
           agent: agents.length > 0,

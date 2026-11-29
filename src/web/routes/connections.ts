@@ -1,4 +1,3 @@
-import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { GOOGLE_CALLBACK_PATH, MICROSOFT_CALLBACK_PATH } from "../../config/resolve.ts";
 import { CALENDAR_PROFILE, GMAIL_PROFILE, googleSignIn } from "../../definitions/google/oauth.ts";
@@ -8,7 +7,7 @@ import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { needsKey } from "../../requests/connection.ts";
 import { lastUsedByAccount } from "../../store/activity.ts";
 import { accountsOwnedBy } from "../../store/directory.ts";
-import { users } from "../../store/schema/org.ts";
+import { activePeople } from "../../store/people.ts";
 import { sharingOf } from "../../store/sharing.ts";
 import { accountNotes } from "../account-notes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -106,11 +105,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         now: deps.now(),
         manage: {
           csrfToken: session.csrfToken,
-          people: deps.db
-            .select({ id: users.id, name: users.name })
-            .from(users)
-            .where(and(eq(users.orgId, session.orgId), isNull(users.disabledAt)))
-            .all()
+          people: activePeople(deps.db, session.orgId)
             .filter((u) => u.id !== session.userId)
             .map((u) => u.name)
             .sort(),

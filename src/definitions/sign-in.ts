@@ -1,9 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { accountSettings, setAccountSettings } from "../store/accounts.ts";
 import type { HeelDb } from "../store/db.ts";
 import type { AccountRecord } from "../store/directory.ts";
-import { accounts } from "../store/schema/org.ts";
 import type { OAuthTokens } from "../vault/refresh.ts";
 import type { Vault } from "../vault/vault.ts";
 import type { PendingSignIn, UpstreamSignIns } from "./mcp/upstream-oauth.ts";
@@ -122,25 +121,15 @@ export async function finishSignIn(
   }
   const mailbox = await provider.mailbox(tokens.accessToken, AbortSignal.timeout(10_000));
 
-  const row = deps.db
-    .select({ settings: accounts.settings })
-    .from(accounts)
-    .where(eq(accounts.id, pending.accountId))
-    .get();
-  if (row === undefined) throw new SignInError("The account was removed.");
-  const previous = mailboxSettings(row.settings);
+  const settings = accountSettings(deps.db, pending.accountId);
+  if (settings === null) throw new SignInError("The account was removed.");
+  const previous = mailboxSettings(settings);
   if (previous !== null && previous.mailbox !== mailbox) {
     throw new SignInError(
       `This account is ${previous.mailbox}; you signed in as ${mailbox}. Connect a new account for it.`,
     );
   }
-  if (previous === null) {
-    deps.db
-      .update(accounts)
-      .set({ settings: { mailbox } })
-      .where(eq(accounts.id, pending.accountId))
-      .run();
-  }
+  if (previous === null) setAccountSettings(deps.db, pending.accountId, { mailbox });
   deps.vault.put(pending.accountId, {
     type: "oauth",
     accessToken: tokens.accessToken,

@@ -12,6 +12,7 @@ import { newId } from "./ids.ts";
 import { approvals, type StandingScope, standingApprovals } from "./schema/approvals.ts";
 import { agents } from "./schema/org.ts";
 
+export type { StandingScope };
 export type StandingRow = typeof standingApprovals.$inferSelect;
 
 export interface StandingChoice {

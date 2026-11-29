@@ -1,16 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
 import { hashAgentToken, issueAgentToken } from "../gateway/agent-tokens.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
-import { agents, agentTokens } from "../store/schema/org.ts";
-import { oauthCodes } from "../store/schema/sign-in.ts";
-import { OAuthError } from "./clients.ts";
 import {
-  ACCESS_TOKEN_TTL_MS,
-  CODE_TTL_MS,
-  REFRESH_TOKEN_TTL_MS,
-  verifierMatches,
-} from "./rules.ts";
+  addOAuthCode,
+  redeemOAuthCode,
+  rotateRefreshToken,
+  type TokenAgent,
+} from "../store/oauth.ts";
+import { OAuthError } from "./clients.ts";
+import { ACCESS_TOKEN_TTL_MS, CODE_TTL_MS, REFRESH_TOKEN_TTL_MS } from "./rules.ts";
 
 /**
  * OAuth codes and token pairs. Access and refresh tokens are
@@ -35,18 +33,16 @@ export function issueCode(
   },
 ): string {
   const code = randomBytes(32).toString("base64url");
-  tx.insert(oauthCodes)
-    .values({
-      codeHash: hashCode(code),
-      orgId: input.orgId,
-      clientId: input.clientId,
-      agentId: input.agentId,
-      redirectUri: input.redirectUri,
-      codeChallenge: input.codeChallenge,
-      createdAt: input.now,
-      expiresAt: new Date(input.now.getTime() + CODE_TTL_MS),
-    })
-    .run();
+  addOAuthCode(tx, {
+    codeHash: hashCode(code),
+    orgId: input.orgId,
+    clientId: input.clientId,
+    agentId: input.agentId,
+    redirectUri: input.redirectUri,
+    codeChallenge: input.codeChallenge,
+    createdAt: input.now,
+    expiresAt: new Date(input.now.getTime() + CODE_TTL_MS),
+  });
   return code;
 }
 
@@ -56,7 +52,7 @@ export interface TokenPair {
   expiresInSeconds: number;
 }
 
-function issuePair(tx: HeelTx, agent: { orgId: string; agentId: string }, now: Date): TokenPair {
+function issuePair(tx: HeelTx, agent: TokenAgent, now: Date): TokenPair {
   return {
     accessToken: issueAgentToken(tx, agent, now, {
       kind: "oauth_access",
@@ -86,31 +82,22 @@ export function redeemCode(
     now: Date;
   },
 ): TokenPair {
-  return db.transaction(
-    (tx) => {
-      const row = tx
-        .select()
-        .from(oauthCodes)
-        .where(
-          and(eq(oauthCodes.orgId, input.orgId), eq(oauthCodes.codeHash, hashCode(input.code))),
-        )
-        .get();
-      const invalid = new OAuthError(
-        "invalid_grant",
-        "the code is unknown, used, expired or not yours",
-      );
-      if (row === undefined || row.usedAt !== null) throw invalid;
-      if (row.expiresAt.getTime() <= input.now.getTime()) throw invalid;
-      if (row.clientId !== input.clientId || row.redirectUri !== input.redirectUri) throw invalid;
-      if (!verifierMatches(input.verifier, row.codeChallenge)) throw invalid;
-      tx.update(oauthCodes)
-        .set({ usedAt: input.now })
-        .where(eq(oauthCodes.codeHash, row.codeHash))
-        .run();
-      return issuePair(tx, { orgId: row.orgId, agentId: row.agentId }, input.now);
+  const pair = redeemOAuthCode(
+    db,
+    {
+      orgId: input.orgId,
+      codeHash: hashCode(input.code),
+      clientId: input.clientId,
+      redirectUri: input.redirectUri,
+      verifier: input.verifier,
+      now: input.now,
     },
-    { behavior: "immediate" },
+    (tx, agent) => issuePair(tx, agent, input.now),
   );
+  if (pair === null) {
+    throw new OAuthError("invalid_grant", "the code is unknown, used, expired or not yours");
+  }
+  return pair;
 }
 
 /**
@@ -121,41 +108,13 @@ export function refreshTokens(
   db: HeelDb,
   input: { orgId: string; refreshToken: string; now: Date },
 ): TokenPair {
-  return db.transaction(
-    (tx) => {
-      const row = tx
-        .select({
-          id: agentTokens.id,
-          agentId: agentTokens.agentId,
-          kind: agentTokens.kind,
-          expiresAt: agentTokens.expiresAt,
-          revokedAt: agentTokens.revokedAt,
-          agentRevokedAt: agents.revokedAt,
-        })
-        .from(agentTokens)
-        .innerJoin(agents, eq(agents.id, agentTokens.agentId))
-        .where(
-          and(
-            eq(agentTokens.orgId, input.orgId),
-            eq(agentTokens.tokenHash, hashAgentToken(input.refreshToken)),
-          ),
-        )
-        .get();
-      const live =
-        row !== undefined &&
-        row.kind === "oauth_refresh" &&
-        row.revokedAt === null &&
-        row.agentRevokedAt === null &&
-        row.expiresAt !== null &&
-        row.expiresAt.getTime() > input.now.getTime();
-      if (!live)
-        throw new OAuthError(
-          "invalid_grant",
-          "the refresh token is unknown, used, revoked or expired",
-        );
-      tx.update(agentTokens).set({ revokedAt: input.now }).where(eq(agentTokens.id, row.id)).run();
-      return issuePair(tx, { orgId: input.orgId, agentId: row.agentId }, input.now);
-    },
-    { behavior: "immediate" },
+  const pair = rotateRefreshToken(
+    db,
+    { orgId: input.orgId, tokenHash: hashAgentToken(input.refreshToken), now: input.now },
+    (tx, agent) => issuePair(tx, agent, input.now),
   );
+  if (pair === null) {
+    throw new OAuthError("invalid_grant", "the refresh token is unknown, used, revoked or expired");
+  }
+  return pair;
 }

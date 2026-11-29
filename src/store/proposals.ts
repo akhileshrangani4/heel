@@ -1,4 +1,5 @@
 import { and, desc, eq, lt } from "drizzle-orm";
+import { saveWorkRootsUnchecked } from "./agents.ts";
 import type { HeelDb } from "./db.ts";
 import { agents, users } from "./schema/org.ts";
 import {
@@ -14,6 +15,7 @@ import {
  * are never changed once decided, so they are the change history too.
  */
 
+export type { AgentRequestStatus, RuleProposalStatus } from "./schema/proposals.ts";
 export type { ProposedHide, ProposedRule, ProposedWorkdir };
 export type ProposalRow = typeof ruleProposals.$inferSelect;
 
@@ -118,9 +120,7 @@ export function markProposalApplied(
   now: Date,
 ): void {
   db.transaction((tx) => {
-    if (workRoots !== null) {
-      tx.update(agents).set({ workRoots }).where(eq(agents.id, proposal.agentId)).run();
-    }
+    if (workRoots !== null) saveWorkRootsUnchecked(tx, proposal.agentId, workRoots);
     tx.update(ruleProposals)
       .set({ status: "applied", decidedBy: by, decidedAt: now })
       .where(eq(ruleProposals.id, proposal.id))
