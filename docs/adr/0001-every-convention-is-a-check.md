@@ -1,5 +1,7 @@
 # Every convention is a check, and a file in src has at most 300 lines
 
+Scope widened by [0005](0005-the-300-line-limit-covers-the-whole-repo.md).
+
 2026-11-28, Avi. Landed in #279; files split in #280 to #287.
 
 heel's code should be understandable when a person looks at it. A rule written only in prose drifts, so where a convention can be checked by a machine, it is a check that fails CI, and the prose docs keep only the judgement calls. The idea comes from mattpocock/cookout, whose coding standards are 32 lines because everything else is lint.
