@@ -88,10 +88,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
         match: s.own,
         evidence: s.evidence,
       })),
-      message:
-        suggestions.length === 0
-          ? "No rule to suggest yet. Propose one with heel_propose_rules only if your owner keeps approving the same kind of call."
-          : 'To ask for a suggested rule, call heel_propose_rules with {"suggestion": "<its suggestion id>"}. heel writes the rule, adds the conditions of your owner\'s rule that asked, and places it before that rule; nothing changes until your owner adds it with a passkey.',
+      message: historyMessage(suggestions.length),
     };
     return jsonResult(body);
   }
@@ -217,7 +214,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
       const answer = view ?? { scriptId: args["script_id"], status: "unknown" };
       return jsonResult(answer as Record<string, unknown>, view === null);
     }
-    const approvalId = typeof args["approval_id"] === "string" ? args["approval_id"] : "";
+    const approvalId = textArg(args["approval_id"]);
     const status = approvalStatusForAgent(deps.db, agent, approvalId, now());
     return jsonResult({ approvalId, status: status ?? "unknown" }, status === null);
   }
@@ -230,4 +227,17 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     { tool: HEEL_REQUEST_CONNECTION_TOOL, call: requestConnectionTool },
   ];
   return new Map(tools.map((entry) => [entry.tool.name, entry]));
+}
+
+function historyMessage(suggestions: number): string {
+  if (suggestions === 0) {
+    return "No rule to suggest yet. Propose one with heel_propose_rules only if your owner keeps approving the same kind of call.";
+  }
+  return 'To ask for a suggested rule, call heel_propose_rules with {"suggestion": "<its suggestion id>"}. heel writes the rule, adds the conditions of your owner\'s rule that asked, and places it before that rule; nothing changes until your owner adds it with a passkey.';
+}
+
+/** A text argument, or "" when the agent sent something else. */
+function textArg(value: unknown): string {
+  if (typeof value === "string") return value;
+  return "";
 }

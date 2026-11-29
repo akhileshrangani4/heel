@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { RUN_ID_HEADER } from "../core/run-id.ts";
-import type { HttpArgs, HttpResponse } from "../definitions/http/definition.ts";
+import type { HttpArgs } from "../definitions/http/definition.ts";
 import { HTTP_METHODS } from "../definitions/http/openapi.ts";
 import { type RestCall, type RestRequest, restMapFor } from "../definitions/http/rest.ts";
 import type { Logger } from "../log.ts";
@@ -9,9 +9,9 @@ import type { HeelDb } from "../store/db.ts";
 import { findAccount } from "../store/directory.ts";
 import { isHttpProvider } from "../vault/providers.ts";
 import type { AuthenticatedAgent } from "./agent-tokens.ts";
+import { respond } from "./http-proxy-respond.ts";
 import { cleanReason } from "./mcp/names.ts";
 import type { Pipeline } from "./pipeline/pipeline.ts";
-import type { PipelineResult } from "./pipeline/result.ts";
 
 /**
  * The HTTP proxy surface:
@@ -119,66 +119,19 @@ async function readCapped(body: ReadableStream<Uint8Array> | null): Promise<Buff
   return Buffer.concat(chunks);
 }
 
-/** Statuses whose response can't carry a body. */
-const NULL_BODY = new Set([101, 103, 204, 205, 304]);
-
 function queryOf(url: URL): Record<string, string | string[]> {
   const out: Record<string, string | string[]> = {};
   for (const [key, value] of url.searchParams) {
-    const prior = out[key];
-    out[key] =
-      prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
+    out[key] = withValue(out[key], value);
   }
   return out;
 }
 
-function respond(c: Context, result: PipelineResult): Response {
-  switch (result.status) {
-    case "allowed": {
-      const upstream = result.result as HttpResponse;
-      return new Response(
-        NULL_BODY.has(upstream.status) ? null : Buffer.from(upstream.body, "base64"),
-        {
-          status: upstream.status,
-          // heel's own answers from the hide step (a hidden item) carry their own decision.
-          headers: { "heel-decision": "allow", ...upstream.headers },
-        },
-      );
-    }
-    case "pending":
-      return c.json(
-        {
-          status: "pending",
-          approvalId: result.approvalId,
-          check: `/approvals/${result.approvalId}`,
-        },
-        202,
-        { "heel-decision": "ask" },
-      );
-    case "denied":
-      // An internal failure is the spec's 503 "heel error", not a rule's 403.
-      if (result.reason === "internal") {
-        return c.json({ status: "denied", reason: "heel error" }, 503, { "heel-decision": "deny" });
-      }
-      return c.json({ status: "denied", reason: result.reason, rule: result.rule }, 403, {
-        "heel-decision": "deny",
-      });
-    case "paused":
-      return c.json({ status: "paused", scope: result.scope }, 423, { "heel-decision": "paused" });
-    case "expired":
-      return c.json({ status: "expired", approvalId: result.approvalId }, 410);
-    case "upstream_error":
-      return c.json(
-        {
-          status: "upstream_error",
-          upstreamStatus: result.upstreamStatus,
-          ...(result.message === undefined ? {} : { message: result.message }),
-        },
-        502,
-      );
-    case "upstream_outcome_unknown":
-      return c.json({ status: "upstream_outcome_unknown" }, 502);
-  }
+/** A repeated query key keeps every value, in order. */
+function withValue(prior: string | string[] | undefined, value: string): string | string[] {
+  if (prior === undefined) return value;
+  if (Array.isArray(prior)) return [...prior, value];
+  return [prior, value];
 }
 
 /**
@@ -188,7 +141,8 @@ function respond(c: Context, result: PipelineResult): Response {
  */
 function reasonOf(c: Context): { reason?: string } {
   const reason = cleanReason(c.req.header("heel-reason"));
-  return reason === undefined ? {} : { reason };
+  if (reason === undefined) return {};
+  return { reason };
 }
 
 export async function handleHttpProxy(
@@ -205,13 +159,12 @@ export async function handleHttpProxy(
     return c.json(refuse(400, "host_override").body, 400);
   }
   const account = findAccount(deps.db, agent.orgId, target.account);
-  const restMap = account === null ? undefined : restMapFor(account.provider);
   // Someone else's account, or one with no REST surface, reads as unknown.
-  if (
-    account === null ||
-    !mayUseAccount(deps.db, account, agent.ownerId) ||
-    (!isHttpProvider(account.provider) && restMap === undefined)
-  ) {
+  if (account === null || !mayUseAccount(deps.db, account, agent.ownerId)) {
+    return c.json(refuse(404, "unknown_endpoint").body, 404);
+  }
+  const restMap = restMapFor(account.provider);
+  if (!isHttpProvider(account.provider) && restMap === undefined) {
     return c.json(refuse(404, "unknown_endpoint").body, 404);
   }
   const method = c.req.method.toUpperCase();
@@ -246,8 +199,8 @@ export async function handleHttpProxy(
     method: method as HttpArgs["method"],
     path: target.path,
     query: queryOf(url),
-    ...(contentType === undefined ? {} : { contentType }),
-    ...(bytes === null || bytes.length === 0 ? {} : { body: bytes.toString("base64") }),
+    ...(contentType !== undefined && { contentType }),
+    ...(bytes !== null && bytes.length > 0 && { body: bytes.toString("base64") }),
   };
   const result = await deps.pipeline.run({
     agent,

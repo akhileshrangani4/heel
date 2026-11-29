@@ -48,13 +48,9 @@ const NOT_BUILT = { status: "denied", reason: "surface_unavailable", rule: null 
  */
 export function createAgentApp(deps: AgentAppDeps): Hono<AgentPlaneEnv> {
   const app = new Hono<AgentPlaneEnv>();
-  app.use(
-    "*",
-    requireServedHost([
-      ...(deps.hosts ?? []),
-      ...(deps.oauth ? [deps.oauth.agentPublicUrl.hostname] : []),
-    ]),
-  );
+  const hosts = [...(deps.hosts ?? [])];
+  if (deps.oauth) hosts.push(deps.oauth.agentPublicUrl.hostname);
+  app.use("*", requireServedHost(hosts));
   const oauth = deps.oauth ?? null;
   if (oauth !== null) {
     // Before authentication: a client reads this to find out how to get a token.

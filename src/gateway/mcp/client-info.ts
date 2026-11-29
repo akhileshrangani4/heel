@@ -17,15 +17,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Pure: the client name an `initialize` request (or a batch holding one) carries, or null. */
 export function clientNameFrom(body: unknown): string | null {
-  const messages = Array.isArray(body) ? body : [body];
-  for (const message of messages) {
+  for (const message of messagesOf(body)) {
     if (!isRecord(message) || message["method"] !== "initialize") continue;
     const params = message["params"];
-    const info = isRecord(params) ? params["clientInfo"] : undefined;
-    const name = isRecord(info) ? info["name"] : undefined;
+    if (!isRecord(params)) continue;
+    const info = params["clientInfo"];
+    if (!isRecord(info)) continue;
+    const name = info["name"];
     if (typeof name === "string" && CLIENT_NAME.test(name.trim())) return name.trim();
   }
   return null;
+}
+
+/** A JSON-RPC body is one message or a batch of them. */
+function messagesOf(body: unknown): unknown[] {
+  if (Array.isArray(body)) return body;
+  return [body];
 }
 
 /**
