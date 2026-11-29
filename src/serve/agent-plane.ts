@@ -27,13 +27,9 @@ import type { Closer } from "./closers.ts";
 import { codeModeWorkers } from "./code-mode.ts";
 import { boundUrl, closeHttp, listenHttp, type PlaneState } from "./listen.ts";
 
-/**
- * What the agent plane fills in as it starts. The admin socket and the human
- * plane start first and reach the agent plane through this.
- */
+/** What the agent plane fills in as it starts, for the admin socket and the human plane. */
 export interface AgentPlaneHandles {
   evictLocalServer: (accountId: string) => void;
-  /** Background code-mode scripts live on the agent plane. */
   backgroundRunner: BackgroundRunner | null;
   /** Whether code mode can run, checked once the agent plane starts; `heel status` shows it. */
   codeModeCheck: CodeModeCheck | null;
@@ -52,7 +48,6 @@ export interface AgentPlaneInput {
   approvalAdapters: ApprovalAdapter[];
   notifier: Notifier;
   hideCounts: HideCounts;
-  /** heel's install directory, for the code-mode worker. */
   installDir: string;
   handles: AgentPlaneHandles;
   closers: Closer[];

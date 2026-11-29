@@ -14,7 +14,6 @@ import type { Closer } from "./closers.ts";
  */
 export function codeModeWorkers(
   sandbox: SandboxProbe,
-  /** heel's install directory (the repo root): mounted read-only into the code-mode worker. */
   installDir: string,
   log: Logger,
 ): {
