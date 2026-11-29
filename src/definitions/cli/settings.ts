@@ -1,6 +1,6 @@
 import { parse } from "yaml";
 import { z } from "zod";
-import { parseCredentialAuth } from "../../runner/intercept.ts";
+import { parseCredentialAuth } from "../../runner/credential-auth.ts";
 import {
   CredentialDeliveryChoice,
   effectiveDelivery,

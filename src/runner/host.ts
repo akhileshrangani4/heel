@@ -8,8 +8,8 @@
 import { accessSync, constants, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SandboxHost, SystemDir } from "./plan.ts";
 import { type SeccompArch, seccompArch } from "./seccomp.ts";
+import type { SandboxHost, SystemDir } from "./spec.ts";
 
 export const BWRAP_CANDIDATES: readonly string[] = ["/usr/bin/bwrap", "/usr/local/bin/bwrap"];
 export const PRLIMIT_CANDIDATES: readonly string[] = ["/usr/bin/prlimit"];

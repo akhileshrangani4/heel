@@ -12,8 +12,8 @@ import {
   parseConnectRequest,
   parseEgressAllow,
   parseHostPort,
-  startEgressProxy,
 } from "../../src/runner/egress.ts";
+import { startEgressProxy } from "../../src/runner/egress-proxy.ts";
 
 describe("parseHostPort", () => {
   it.each([

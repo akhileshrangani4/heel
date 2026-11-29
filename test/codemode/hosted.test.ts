@@ -1,12 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import {
-  CodemodeHost,
   type HelperExit,
-  HostedCodeWorker,
   helperStoppedError,
   startupReason,
-} from "../../src/codemode/hosted.ts";
+} from "../../src/codemode/helper-process.ts";
+import { CodemodeHost, HostedCodeWorker } from "../../src/codemode/hosted.ts";
 import { runScript } from "../../src/codemode/run.ts";
 import { accountModule } from "../../src/codemode/stubs.ts";
 import type { Pipeline } from "../../src/gateway/pipeline/pipeline.ts";
