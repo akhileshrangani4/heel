@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OUTLOOK_TOOLS } from "../../../src/definitions/outlook/definition.ts";
-import { type FakeGraphMessage, MAILBOX } from "../../helpers/fake-graph.ts";
+import { MAILBOX } from "../../helpers/fake-graph.ts";
+import type { FakeGraphMessage } from "../../helpers/fake-graph-mailbox.ts";
 import { outlookPipeline } from "../../helpers/outlook-pipeline.ts";
 
 /**

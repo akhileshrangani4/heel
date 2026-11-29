@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LooksLikeJudge } from "../../../src/core/hide.ts";
 import { GMAIL_TOOLS } from "../../../src/definitions/gmail/definition.ts";
 import { nativeResult } from "../../../src/gateway/mcp/results.ts";
-import type { FakeMessage } from "../../helpers/fake-gmail.ts";
+import type { FakeMessage } from "../../helpers/fake-gmail-mailbox.ts";
 import { gmailPipeline } from "../../helpers/gmail-pipeline.ts";
 
 /**

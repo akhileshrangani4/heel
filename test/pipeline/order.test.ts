@@ -3,12 +3,8 @@ import { callHash } from "../../src/core/call-hash.ts";
 import { pauseTarget } from "../../src/gateway/pipeline/decide.ts";
 import { normalizationViolations } from "../../src/gateway/pipeline/normalize.ts";
 import { UNKNOWN_PROVIDER } from "../../src/gateway/pipeline/pipeline.ts";
-import {
-  fakeNormalize,
-  markReconnectRequired,
-  oneRule,
-  pipelineHarness,
-} from "../helpers/pipeline.ts";
+import { fakeNormalize } from "../helpers/fake-provider.ts";
+import { markReconnectRequired, oneRule, pipelineHarness } from "../helpers/pipeline.ts";
 
 /**
  * The pipeline order (spec: Call model, "Pipeline order"): account and
