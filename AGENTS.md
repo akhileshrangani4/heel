@@ -25,6 +25,7 @@ Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:bro
 | `skills/heel/SKILL.md` | The skill agents install to work through heel |
 | `docs/*.md` | The user docs, published at useheel.dev by `docs/site` |
 | `docs/design/` | The original spec and research (not published) |
+| `docs/adr/` | Decision records: why the code is shaped as it is. Read the ones your change touches |
 
 ## Rules that don't bend
 
