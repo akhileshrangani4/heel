@@ -55,7 +55,7 @@ function ownRequest(
   session: SessionView,
   id: string | undefined,
 ): RequestRow | null {
-  if (id === undefined) return null;
+  if (typeof id !== "string") return null;
   const row = findRequest(deps.db, deps.orgId, id);
   if (row !== null && row.ownerId === session.userId) return row;
   return null;

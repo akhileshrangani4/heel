@@ -49,7 +49,7 @@ function ownProposal(
   session: SessionView,
   id: string | undefined,
 ): ProposalRow | null {
-  if (id === undefined) return null;
+  if (typeof id !== "string") return null;
   const row = findProposal(deps.db, deps.orgId, id);
   if (row !== null && row.ownerId === session.userId) return row;
   return null;
