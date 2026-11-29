@@ -107,6 +107,7 @@ export function shellBrowser(): {
         publicUrl,
         now: h.clock.now,
       });
+      if (!link.ok) throw new Error(link.message);
       await page.goto(link.url);
       await page.getByRole("button", { name: "Create a passkey" }).click();
       await page.waitForURL(/\/welcome$/);

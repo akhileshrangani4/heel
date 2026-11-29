@@ -47,13 +47,8 @@ export function safeNext(value: string | undefined, publicUrl?: URL): string {
     return HOME;
   }
   const base = publicUrl ?? new URL("https://heel.invalid");
-  let resolved: URL;
-  try {
-    resolved = new URL(value, base);
-  } catch {
-    return HOME;
-  }
-  if (resolved.origin !== base.origin) return HOME;
+  const resolved = URL.parse(value, base);
+  if (resolved === null || resolved.origin !== base.origin) return HOME;
   if (resolved.pathname.startsWith("/sign-in")) return HOME;
   // Resolving collapses dot segments: `/.//evil.example` becomes the path
   // `//evil.example`, which a browser reads as another host. Check what is
@@ -139,7 +134,7 @@ export function signInRoutes(deps: HumanPlaneDeps): Hono {
       now,
     });
     if (!verified.ok) {
-      deps.log.info({ reason: verified.reason }, "passkey sign-in refused");
+      deps.log.info({ reason: verified.code }, "passkey sign-in refused");
       return c.json({ ok: false, message: "That passkey didn't sign you in." }, 401);
     }
     const started = startSession(deps.db, {
