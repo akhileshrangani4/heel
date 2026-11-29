@@ -46,6 +46,11 @@ export function formEncode(params: Params): string {
   return out.toString();
 }
 
+function idempotencyKey(method: "GET" | "POST"): string | undefined {
+  if (method !== "POST") return undefined;
+  return `heel-${randomUUID()}`;
+}
+
 export class StripeClient {
   readonly #fetch: FetchFn;
   readonly #token: () => Promise<string>;
@@ -64,20 +69,18 @@ export class StripeClient {
     if (url.origin !== STRIPE_API) throw new Error("the request left Stripe's API");
     const encoded = formEncode(params);
     if (method === "GET" && encoded !== "") url.search = encoded;
-    const key = method === "POST" ? `heel-${randomUUID()}` : undefined;
+    const key = idempotencyKey(method);
     const response = await this.#fetch(url, {
       method,
       headers: {
         authorization: `Bearer ${await this.#token()}`,
         "stripe-version": STRIPE_VERSION,
-        ...(method === "POST"
-          ? {
-              "content-type": "application/x-www-form-urlencoded",
-              "idempotency-key": key as string,
-            }
-          : {}),
+        ...(method === "POST" && {
+          "content-type": "application/x-www-form-urlencoded",
+          "idempotency-key": key as string,
+        }),
       },
-      ...(method === "POST" ? { body: encoded } : {}),
+      ...(method === "POST" && { body: encoded }),
       redirect: "error",
       signal,
     });

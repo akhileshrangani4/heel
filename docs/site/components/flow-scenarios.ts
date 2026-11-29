@@ -3,7 +3,7 @@
 export type Verdict = 'allow' | 'deny' | 'ask';
 export type Step = 'call' | 'travel' | 'check' | 'phone' | 'passkey' | 'run' | 'bounce' | 'done';
 
-interface Scenario {
+export interface Scenario {
   verdict: Verdict;
   tab: string;
   /** What the agent asks, as heel names it. */

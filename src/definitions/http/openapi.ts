@@ -93,10 +93,10 @@ export function parseOpenApi(text: string): Operation[] {
       operations.push({
         method: method as HttpMethod,
         template,
-        ...(hide === undefined ? {} : { hide }),
-        ...(typeof o["operationId"] === "string" ? { operationId: o["operationId"] } : {}),
-        ...(typeof action === "string" ? { action } : {}),
-        ...(kind === "read" || kind === "write" ? { kind } : {}),
+        ...(hide !== undefined && { hide }),
+        ...(typeof o["operationId"] === "string" && { operationId: o["operationId"] }),
+        ...(typeof action === "string" && { action }),
+        ...((kind === "read" || kind === "write") && { kind }),
       });
     }
   }
@@ -105,6 +105,11 @@ export function parseOpenApi(text: string): Operation[] {
 
 /** Whether a template segment is one `{param}`. */
 const isParam = (part: string) => /^\{[^/{}]+\}$/.test(part);
+
+function sameLiteral(part: string, segment: string, fold: boolean): boolean {
+  if (fold) return part.toLowerCase() === segment.toLowerCase();
+  return part === segment;
+}
 
 /**
  * Which segments of `path` a template matches literally, from the left, or
@@ -121,7 +126,7 @@ function literalMask(template: string, path: string, fold: boolean): boolean[] |
     if (isParam(part)) {
       if (segment === "") return null;
       mask.push(false);
-    } else if (fold ? part.toLowerCase() === segment.toLowerCase() : part === segment) {
+    } else if (sameLiteral(part, segment, fold)) {
       mask.push(true);
     } else {
       return null;

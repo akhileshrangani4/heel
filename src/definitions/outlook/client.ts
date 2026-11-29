@@ -28,6 +28,21 @@ function literal(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
+function nextPage(link: string | undefined): URL | null {
+  if (link === undefined) return null;
+  return new URL(link);
+}
+
+function calendarPath(calendarId: string | null, leaf: string): string {
+  if (calendarId === null) return leaf;
+  return `calendars/${encodeURIComponent(calendarId)}/${leaf}`;
+}
+
+function messagesPath(folder: string | null): string {
+  if (folder === null) return "messages";
+  return `mailFolders/${encodeURIComponent(folder)}/messages`;
+}
+
 export class OutlookClient {
   readonly #graph: Graph;
 
@@ -82,10 +97,7 @@ export class OutlookClient {
     folder: string | null,
     signal: AbortSignal,
   ): Promise<OutlookMessage[]> {
-    const url = new URL(
-      folder === null ? "messages" : `mailFolders/${encodeURIComponent(folder)}/messages`,
-      MAILBOX_PREFIX,
-    );
+    const url = new URL(messagesPath(folder), MAILBOX_PREFIX);
     url.searchParams.set("$filter", `conversationId eq ${literal(conversationId)}`);
     url.searchParams.set("$top", "100");
     const messages: OutlookMessage[] = [];
@@ -97,7 +109,7 @@ export class OutlookClient {
         signal,
       );
       messages.push(...list.value);
-      next = list["@odata.nextLink"] === undefined ? null : new URL(list["@odata.nextLink"]);
+      next = nextPage(list["@odata.nextLink"]);
     }
     if (next !== null) throw new OutlookError("the conversation is too long to read in full");
     return messages.sort((a, b) =>
@@ -135,7 +147,7 @@ export class OutlookClient {
             );
           }
         }
-        next = page["@odata.nextLink"] === undefined ? null : new URL(page["@odata.nextLink"]);
+        next = nextPage(page["@odata.nextLink"]);
       }
     }
     return folders;
@@ -210,12 +222,7 @@ export class OutlookClient {
     if ("nextLink" in input) {
       url = new URL(input.nextLink);
     } else {
-      url = new URL(
-        input.calendarId === null
-          ? "calendarView"
-          : `calendars/${encodeURIComponent(input.calendarId)}/calendarView`,
-        MAILBOX_PREFIX,
-      );
+      url = new URL(calendarPath(input.calendarId, "calendarView"), MAILBOX_PREFIX);
       url.searchParams.set("startDateTime", input.start);
       url.searchParams.set("endDateTime", input.end);
       url.searchParams.set("$top", String(input.top));
@@ -238,8 +245,7 @@ export class OutlookClient {
     event: Record<string, unknown>,
     signal: AbortSignal,
   ) {
-    const path =
-      calendarId === null ? "events" : `calendars/${encodeURIComponent(calendarId)}/events`;
+    const path = calendarPath(calendarId, "events");
     return GraphEventSchema.parse(await this.#graph.write("POST", path, { json: event }, signal));
   }
 

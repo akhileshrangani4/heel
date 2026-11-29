@@ -60,14 +60,16 @@ const github_api = tool({
     body: z.unknown().optional(),
   }),
   readOnly: false,
-  prepare: async (_box, args) =>
-    rawPathProblem(args.method, args.path, args.query, args.body)
-      ? { deny: "unsupported" }
-      : { args, action: "github.api", persistence: true },
+  prepare: async (_box, args) => {
+    if (rawPathProblem(args.method, args.path, args.query, args.body)) {
+      return { deny: "unsupported" };
+    }
+    return { args, action: "github.api", persistence: true };
+  },
   run: (box, a, signal) =>
     box.client.request(a.method, a.path, signal, {
       query: a.query,
-      ...(a.body === undefined ? {} : { body: a.body }),
+      ...(a.body !== undefined && { body: a.body }),
     }),
   show: passThrough,
 });
@@ -98,7 +100,7 @@ function rawPathProblem(
   if (COVERED.some((pattern) => pattern.test(path))) return true;
   // A path the REST map would turn into a native tool is never raw.
   return (
-    githubRest({ method, path, query, ...(body === undefined ? {} : { json: body }) })?.tool !==
+    githubRest({ method, path, query, ...(body !== undefined && { json: body }) })?.tool !==
     "github_api"
   );
 }
@@ -119,7 +121,8 @@ export function githubDefinition(account: AccountRecord, deps: ApiDeps): Definit
       }
       const { sha, base } = call.args as { sha?: unknown; base?: unknown };
       if (typeof sha !== "string" || typeof base !== "string") return "fail";
-      return (await b.api.checksPass(call.repo, sha, base, signal)) ? "pass" : "fail";
+      if (await b.api.checksPass(call.repo, sha, base, signal)) return "pass";
+      return "fail";
     },
   });
 }

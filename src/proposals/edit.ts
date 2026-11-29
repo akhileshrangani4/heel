@@ -52,6 +52,30 @@ export function rulesCheck(
   }
 }
 
+function asObject(value: unknown): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
+function asList(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  return [];
+}
+
+function stringField(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key];
+  if (typeof value === "string") return value;
+  return undefined;
+}
+
+const EDITED_LIST: Record<Exclude<RulesEdit["kind"], "replace">, "rules" | "hide"> = {
+  decision: "rules",
+  "remove-rule": "rules",
+  "remove-hide": "hide",
+};
+
 /** The rules and hide entries a file holds, in order, as plain objects. */
 export function viewRules(text: string, display: string): RulesFileView {
   let parsed: unknown = null;
@@ -61,23 +85,16 @@ export function viewRules(text: string, display: string): RulesFileView {
     parsed = null;
   }
   const file = (parsed ?? {}) as { rules?: unknown; hide?: unknown };
-  const asObject = (value: unknown): Record<string, unknown> =>
-    typeof value === "object" && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  const rules = (Array.isArray(file.rules) ? file.rules : []).map((raw, index) => {
+  const rules = asList(file.rules).map((raw, index) => {
     const rule = asObject(raw);
     return {
       index,
-      name: typeof rule["name"] === "string" ? rule["name"] : null,
-      decision: typeof rule["then"] === "string" ? rule["then"] : "?",
+      name: stringField(rule, "name") ?? null,
+      decision: stringField(rule, "then") ?? "?",
       rule,
     };
   });
-  const hide = (Array.isArray(file.hide) ? file.hide : []).map((raw, index) => ({
-    index,
-    entry: asObject(raw),
-  }));
+  const hide = asList(file.hide).map((raw, index) => ({ index, entry: asObject(raw) }));
   return { rules, hide, problems: rulesProblems(text, display) };
 }
 
@@ -94,7 +111,7 @@ export function applyEdit(
       problem: "The file doesn't read as a rules file; edit it directly to fix it first.",
     };
   }
-  const list = doc.get(edit.kind === "remove-hide" ? "hide" : "rules", true);
+  const list = doc.get(EDITED_LIST[edit.kind], true);
   if (!isSeq(list) || edit.index < 0 || edit.index >= list.items.length) {
     return { ok: false, problem: "That rule isn't in the file any more. Reload the page." };
   }

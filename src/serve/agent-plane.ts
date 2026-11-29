@@ -16,7 +16,12 @@ import type { Logger } from "../log.ts";
 import { defaultLooksLikeJudge, type HideCounts } from "../lookslike/judge.ts";
 import { logAdminAlerts } from "../notify/admin-alerts.ts";
 import type { Notifier } from "../notify/notifier.ts";
-import { probeSandbox, startSandboxed } from "../runner/index.ts";
+import {
+  probeSandbox,
+  type SandboxHost,
+  type SandboxProbe,
+  startSandboxed,
+} from "../runner/index.ts";
 import { workRootsOf } from "../store/agents.ts";
 import { SqliteApprovalStore } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
@@ -54,6 +59,19 @@ export interface AgentPlaneInput {
 }
 
 /** The agent plane, with an open vault: what agents call through MCP, the HTTP proxy and `heel run`. */
+function sandboxHost(sandbox: SandboxProbe): SandboxHost | null {
+  if (sandbox.ok) return sandbox.host;
+  return null;
+}
+
+/** OAuth for connectors, on when heel.yaml names `agent_public_url`. */
+function connectorOAuth(
+  config: HeelConfig,
+): { agentPublicUrl: URL; authorizationServer: URL } | null {
+  if (config.agentPublicUrl === null) return null;
+  return { agentPublicUrl: config.agentPublicUrl, authorizationServer: config.publicUrl };
+}
+
 export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneState> {
   const { config, db, orgId, log, version, now, vault, rules, watch, handles, closers } = input;
   const { approvalAdapters, notifier, hideCounts } = input;
@@ -113,7 +131,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
     // `heel run`: every command runs in the sandbox, so without it each is denied.
     cli: {
       vault,
-      sandbox: sandbox.ok ? sandbox.host : null,
+      sandbox: sandboxHost(sandbox),
       start: startSandboxed,
       workRoots: (agentId) => workRootsOf(db, agentId),
       fetch,
@@ -182,10 +200,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
     mcp,
     run: { pipeline, sandbox: sandbox.ok, slots },
     hosts: [config.listen.agent.host],
-    oauth:
-      config.agentPublicUrl === null
-        ? null
-        : { agentPublicUrl: config.agentPublicUrl, authorizationServer: config.publicUrl },
+    oauth: connectorOAuth(config),
   });
   const server = await listenHttp(app.fetch, config.listen.agent);
   closers.push(() => closeHttp(server));

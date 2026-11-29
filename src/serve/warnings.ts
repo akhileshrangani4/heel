@@ -1,4 +1,5 @@
 import type { HeelConfig } from "../config/resolve.ts";
+import type { SandboxedKind } from "../definitions/credential-delivery.ts";
 import { expiringTokens } from "../gateway/agents.ts";
 import type { Logger } from "../log.ts";
 import {
@@ -12,13 +13,18 @@ import type { HeelDb } from "../store/db.ts";
 import { listAccounts } from "../vault/connect.ts";
 import { isCliProvider } from "../vault/providers.ts";
 
+function sandboxedKind(provider: string): SandboxedKind {
+  if (isCliProvider(provider)) return "cli";
+  return "mcp";
+}
+
 /** Accounts whose credential a sandboxed program uses, for `credentialDeliveryWarnings`. */
 function sandboxedAccounts(db: HeelDb, orgId: string): SandboxedAccount[] {
   return listAccounts(db, orgId)
     .filter((account) => account.credentialDelivery !== null)
     .map((account) => ({
       alias: account.alias,
-      kind: isCliProvider(account.provider) ? "cli" : "mcp",
+      kind: sandboxedKind(account.provider),
       delivery: account.credentialDelivery,
     }));
 }
@@ -39,14 +45,25 @@ export function logBootWarnings(
     else log.warn({ code: warning.code }, warning.message);
   }
   for (const token of expiringTokens(listAgents(db, orgId), now())) {
-    const when = token.expiresAt.toISOString().slice(0, 10);
     log.warn(
       { code: "token_expiring", agent: token.name, expiresAt: token.expiresAt.toISOString() },
-      token.expiresAt.getTime() <= now().getTime()
-        ? `agent "${token.name}"'s token expired on ${when}; its calls are refused. Issue a new one: heel agent rotate ${token.name}`
-        : `agent "${token.name}"'s token expires on ${when}. Issue a new one before then: heel agent rotate ${token.name}`,
+      tokenExpiryMessage(token.name, token.expiresAt, now()),
     );
   }
+}
+
+function tokenExpiryMessage(name: string, expiresAt: Date, now: Date): string {
+  const when = expiresAt.toISOString().slice(0, 10);
+  if (expiresAt.getTime() <= now.getTime()) {
+    return `agent "${name}"'s token expired on ${when}; its calls are refused. Issue a new one: heel agent rotate ${name}`;
+  }
+  return `agent "${name}"'s token expires on ${when}. Issue a new one before then: heel agent rotate ${name}`;
+}
+
+function portOf(url: URL): number {
+  if (url.port !== "") return Number(url.port);
+  if (url.protocol === "https:") return 443;
+  return 80;
 }
 
 /**
@@ -60,7 +77,7 @@ export function publicUrlPortProblem(
 ): string | null {
   const url = config.publicUrl;
   if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return null;
-  const port = url.port === "" ? (url.protocol === "https:" ? 443 : 80) : Number(url.port);
+  const port = portOf(url);
   if (port === config.listen.human.port || config.listen.human.port === 0) return null;
   return (
     `public_url is ${url.origin}, but the approval page listens on port ${config.listen.human.port}, ` +

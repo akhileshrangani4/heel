@@ -3,14 +3,17 @@ import { z } from "zod";
 import type { Definition } from "../../gateway/pipeline/ports.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import { type ApiDeps, accountToken } from "../api-deps.ts";
-import {
-  listedTools,
-  NotFoundError,
-  type ToolRow,
-  toolRow,
-  toolTableDefinition,
-} from "../tool-table.ts";
+import { listedTools, type ToolRow, toolRow, toolTableDefinition } from "../tool-table.ts";
 import { StripeClient } from "./client.ts";
+import {
+  type Box,
+  customerExists,
+  customerOf,
+  num,
+  shownPayment,
+  shownPayments,
+  str,
+} from "./objects.ts";
 
 /**
  * The Stripe definition: heel's own tools on Stripe's API
@@ -39,10 +42,6 @@ import { StripeClient } from "./client.ts";
  * POST /v1/subscriptions/{id}.
  */
 
-interface Box {
-  client: StripeClient;
-}
-
 type StripeTool = ToolRow<Box>;
 const tool = toolRow<Box>();
 
@@ -58,26 +57,6 @@ const Currency = z
   .transform((c) => c.toLowerCase());
 const Amount = z.number().int().min(1).max(99_999_999);
 const Limit = z.number().int().min(1).max(100).default(25);
-
-const str = (v: unknown) => (typeof v === "string" ? v : null);
-const num = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) ? v : null);
-const customerOf = (v: unknown) =>
-  typeof v === "string" ? v : str((v as { id?: unknown } | null)?.id);
-
-async function customerExists(box: Box, customer: string, signal: AbortSignal) {
-  const c = await box.client.request("GET", `/v1/customers/${customer}`, {}, signal);
-  if (c["id"] !== customer || c["deleted"] === true) throw new NotFoundError(customer);
-}
-
-const shownPayment = (p: Record<string, unknown>) => ({
-  id: p["id"],
-  amount: p["amount"],
-  amount_received: p["amount_received"] ?? null,
-  currency: p["currency"],
-  status: p["status"],
-  customer: customerOf(p["customer"]),
-  description: p["description"] ?? null,
-});
 
 const TOOLS: Record<string, StripeTool> = {
   list_payments: tool({
@@ -103,9 +82,7 @@ const TOOLS: Record<string, StripeTool> = {
         signal,
       ),
     show: async (_box, body: Record<string, unknown>) => ({
-      payments: Array.isArray(body["data"])
-        ? (body["data"] as Record<string, unknown>[]).map(shownPayment)
-        : [],
+      payments: shownPayments(body["data"]),
       has_more: body["has_more"] === true,
     }),
   }),
@@ -168,7 +145,7 @@ const TOOLS: Record<string, StripeTool> = {
         fields: {
           amount,
           currency: currency.toLowerCase(),
-          ...(customer === null ? {} : { customer }),
+          ...(customer !== null && { customer }),
         },
       };
     },
@@ -228,7 +205,7 @@ const TOOLS: Record<string, StripeTool> = {
           customer: a.customer,
           payment_method: a.payment_method,
           description: a.description,
-          ...(a.confirm ? { confirm: true, off_session: true } : {}),
+          ...(a.confirm && { confirm: true, off_session: true }),
         },
         signal,
       ),
@@ -253,7 +230,7 @@ const TOOLS: Record<string, StripeTool> = {
         fields: { customer: args.customer },
         targets: [args.customer],
         // Receipts and invoices go to the new address from now on.
-        ...(args.email === undefined ? {} : { recipients: [args.email.toLowerCase()] }),
+        ...(args.email !== undefined && { recipients: [args.email.toLowerCase()] }),
       };
     },
     run: (box, { customer, ...change }, signal) =>
@@ -286,9 +263,7 @@ const TOOLS: Record<string, StripeTool> = {
         action: "stripe.subscription.update",
         fields: {
           customer,
-          ...(str(sub["currency"]) === null
-            ? {}
-            : { currency: String(sub["currency"]).toLowerCase() }),
+          ...(str(sub["currency"]) !== null && { currency: String(sub["currency"]).toLowerCase() }),
         },
         targets: [args.subscription],
       };

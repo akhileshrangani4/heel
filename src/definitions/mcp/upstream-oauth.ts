@@ -81,10 +81,11 @@ export interface UpstreamOAuthDeps {
 
 function httpUpstream(db: HeelDb, accountId: string): HttpUpstream {
   const settings = accountSettings(db, accountId);
-  const upstream = settings === null ? null : upstreamSettings(settings);
-  if (upstream === null || upstream.transport !== "http")
-    throw new Error(`account ${accountId} isn't a remote MCP server`);
-  return upstream;
+  if (settings !== null) {
+    const upstream = upstreamSettings(settings);
+    if (upstream !== null && upstream.transport === "http") return upstream;
+  }
+  throw new Error(`account ${accountId} isn't a remote MCP server`);
 }
 
 /**
@@ -157,13 +158,11 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
     return {
       access_token: credential.accessToken.reveal(),
       token_type: "Bearer",
-      ...(credential.refreshToken === null
-        ? {}
-        : { refresh_token: credential.refreshToken.reveal() }),
-      ...(credential.expiresAt === null
-        ? {}
-        : { expires_in: Math.max(0, Math.floor((credential.expiresAt.getTime() - now) / 1_000)) }),
-      ...(credential.scope === null ? {} : { scope: credential.scope }),
+      ...(credential.refreshToken !== null && { refresh_token: credential.refreshToken.reveal() }),
+      ...(credential.expiresAt !== null && {
+        expires_in: Math.max(0, Math.floor((credential.expiresAt.getTime() - now) / 1_000)),
+      }),
+      ...(credential.scope !== null && { scope: credential.scope }),
     } as StoredOAuthTokens;
   }
 
@@ -174,11 +173,11 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
     this.#deps.vault.put(this.#accountId, {
       type: "oauth",
       accessToken: tokens.access_token,
-      ...(refreshToken === undefined ? {} : { refreshToken }),
-      ...(tokens.expires_in === undefined
-        ? {}
-        : { expiresAt: this.#deps.now().getTime() + tokens.expires_in * 1_000 }),
-      ...(tokens.scope === undefined ? {} : { scope: tokens.scope }),
+      ...(refreshToken !== undefined && { refreshToken }),
+      ...(tokens.expires_in !== undefined && {
+        expiresAt: this.#deps.now().getTime() + tokens.expires_in * 1_000,
+      }),
+      ...(tokens.scope !== undefined && { scope: tokens.scope }),
     });
   }
 
@@ -234,7 +233,7 @@ export async function startUpstreamSignIn(
   const fetchFn = signInFetch(deps, upstream);
   const result = await auth(provider, {
     serverUrl: upstream.url,
-    ...(fetchFn === undefined ? {} : { fetchFn }),
+    ...(fetchFn !== undefined && { fetchFn }),
   });
   if (result !== "REDIRECT" || provider.authorizationUrl === null) {
     throw new Error("the server didn't ask for sign-in");
@@ -259,7 +258,7 @@ export async function finishUpstreamSignIn(
   const result = await auth(provider, {
     serverUrl: upstream.url,
     authorizationCode: code,
-    ...(fetchFn === undefined ? {} : { fetchFn }),
+    ...(fetchFn !== undefined && { fetchFn }),
   });
   if (result !== "AUTHORIZED") throw new Error("the server didn't accept the sign-in");
 }

@@ -16,7 +16,8 @@ export function defaultHeelHome(
   exists: (path: string) => boolean = existsSync,
   userHome: string = homedir(),
 ): string {
-  return exists(SERVER_HOME) ? SERVER_HOME : join(userHome, ".heel");
+  if (exists(SERVER_HOME)) return SERVER_HOME;
+  return join(userHome, ".heel");
 }
 
 /** Where the config comes from; `explicit` means a person named the file. */

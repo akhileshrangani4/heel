@@ -3,7 +3,8 @@ import { UpstreamError } from "../gateway/pipeline/ports.ts";
 /** Sends a GET by calling `send`, and once more if the answer was 429 or 5xx. */
 export async function getWithRetry(send: () => Promise<Response>): Promise<Response> {
   const response = await send();
-  return response.status === 429 || response.status >= 500 ? send() : response;
+  if (response.status === 429 || response.status >= 500) return send();
+  return response;
 }
 
 /**

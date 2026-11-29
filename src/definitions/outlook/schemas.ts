@@ -25,11 +25,13 @@ const FIELDS_HIDING_NEEDS = [
   "isDraft",
 ] as const;
 
+function withCompleteness(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null) return raw;
+  return { ...raw, complete: FIELDS_HIDING_NEEDS.every((key) => key in raw) };
+}
+
 export const OutlookMessageSchema = z.preprocess(
-  (raw) =>
-    typeof raw === "object" && raw !== null
-      ? { ...raw, complete: FIELDS_HIDING_NEEDS.every((key) => key in raw) }
-      : raw,
+  withCompleteness,
   z.object({
     id: z.string(),
     complete: z.boolean(),

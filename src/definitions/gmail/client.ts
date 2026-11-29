@@ -97,9 +97,9 @@ export class GmailClient {
       headers: {
         authorization: `Bearer ${await this.#token()}`,
         accept: "application/json",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body !== undefined && { "content-type": "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
       signal,
     });
     await throwIfWriteFailed(response, "Gmail");
@@ -142,7 +142,7 @@ export class GmailClient {
   async sendMessage(input: { raw: string; threadId?: string | undefined }, signal: AbortSignal) {
     const message = {
       raw: input.raw,
-      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+      ...(input.threadId !== undefined && { threadId: input.threadId }),
     };
     return (await this.#write(
       "POST",
@@ -157,7 +157,7 @@ export class GmailClient {
   async createDraft(input: { raw: string; threadId?: string | undefined }, signal: AbortSignal) {
     const message = {
       raw: input.raw,
-      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+      ...(input.threadId !== undefined && { threadId: input.threadId }),
     };
     return (await this.#write(
       "POST",
@@ -176,7 +176,7 @@ export class GmailClient {
   ) {
     const message = {
       raw: input.raw,
-      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+      ...(input.threadId !== undefined && { threadId: input.threadId }),
     };
     return (await this.#write(
       "PUT",

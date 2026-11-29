@@ -86,12 +86,13 @@ export function cliAccountSettings(input: ConnectInput): Record<string, unknown>
   } catch {
     real = null;
   }
+  if (real === null) {
+    throw new ConnectError("invalid_settings", `--bin ${cli.bin} doesn't exist on this host`);
+  }
   if (real !== cli.bin) {
     throw new ConnectError(
       "invalid_settings",
-      real === null
-        ? `--bin ${cli.bin} doesn't exist on this host`
-        : `--bin must be the binary itself, not a link: use ${real}`,
+      `--bin must be the binary itself, not a link: use ${real}`,
     );
   }
   if (cli.command === "kubectl") {
@@ -127,11 +128,15 @@ export function cliAccountSettings(input: ConnectInput): Record<string, unknown>
   }
   const npm = cli.command === "npm";
   if (cli.credentialEnv === null && !(npm && (cli.credentialHosts ?? []).length > 0)) {
+    if (npm) {
+      throw new ConnectError(
+        "invalid_settings",
+        "npm needs --credential-host <registry host>: heel writes npm's token for it as a placeholder",
+      );
+    }
     throw new ConnectError(
       "invalid_settings",
-      npm
-        ? "npm needs --credential-host <registry host>: heel writes npm's token for it as a placeholder"
-        : "a CLI heel doesn't know needs --credential-env <NAME>",
+      "a CLI heel doesn't know needs --credential-env <NAME>",
     );
   }
   if (cli.credentialEnv !== null) checkCredentialEnv(cli.credentialEnv, npm);

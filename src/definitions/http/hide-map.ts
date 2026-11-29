@@ -134,6 +134,14 @@ function strings(item: unknown, path: string): string[] | null {
   return out;
 }
 
+/** No body mapped: unreadable, so a looks_like entry hides it. */
+function mappedBody(mapping: HideMapping, body: string[]) {
+  if (mapping.body === undefined) {
+    return { body: "", bodyFormat: "text" as const, unreadable: "unparseable" as const };
+  }
+  return { body: body.join("\n"), bodyFormat: "text" as const };
+}
+
 /**
  * One item as hiding sees it, or null when a mapped field can't be read
  * plainly (the caller hides it). `withBody` only when an entry uses
@@ -145,7 +153,10 @@ export function candidateOf(
   mapping: HideMapping,
   withBody: boolean,
 ): HideCandidate | null {
-  const read = (path: string | undefined) => (path === undefined ? [] : strings(item, path));
+  const read = (path: string | undefined) => {
+    if (path === undefined) return [];
+    return strings(item, path);
+  };
   const from = read(mapping.from);
   const subject = read(mapping.subject);
   const to = read(mapping.to);
@@ -160,13 +171,7 @@ export function candidateOf(
     to: to.map((a) => a.toLowerCase()),
     subject: subject[0] ?? null,
     labels,
-    // No body mapped: unreadable, so a looks_like entry hides it.
-    ...(withBody && {
-      body:
-        mapping.body === undefined
-          ? { body: "", bodyFormat: "text" as const, unreadable: "unparseable" as const }
-          : { body: body.join("\n"), bodyFormat: "text" as const },
-    }),
+    ...(withBody && { body: mappedBody(mapping, body) }),
   };
 }
 
@@ -187,9 +192,8 @@ export function filterResponse(
   const steps = parsePath(mapping.items);
   if (steps.length === 0) {
     const candidate = candidateOf(response, mapping, withBody);
-    return candidate === null || isHidden(candidate)
-      ? { kind: "hidden_item" }
-      : { kind: "list", value: response, hidden: 0 };
+    if (candidate === null || isHidden(candidate)) return { kind: "hidden_item" };
+    return { kind: "list", value: response, hidden: 0 };
   }
   const parents = select(response, steps.slice(0, -1));
   if (parents.length !== 1 || !Array.isArray(parents[0])) return { kind: "unreadable" };

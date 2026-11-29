@@ -148,7 +148,8 @@ export class SqliteApprovalStore implements ApprovalStore {
             repo: call.repo,
           }),
         );
-        return row === undefined ? null : { id: row.id };
+        if (row === undefined) return null;
+        return { id: row.id };
       },
     };
   }
@@ -220,7 +221,8 @@ export function approvalStatusForAgent(
       ),
     )
     .get();
-  return row === undefined ? null : statusAt(row, now);
+  if (row === undefined) return null;
+  return statusAt(row, now);
 }
 
 /**
