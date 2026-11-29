@@ -47,6 +47,11 @@ export function testTitles(source: string): TestTitle[] {
   });
 }
 
+/** Pure: every invariant id any test title names, whether or not the test proves it. */
+export function namedIds(titles: readonly TestTitle[]): Set<string> {
+  return new Set(titles.flatMap(({ title }) => title.match(INVARIANT_ID_IN_TEXT) ?? []));
+}
+
 /** Pure: how many proving tests tag each invariant id. */
 export function countTaggedIds(titles: readonly TestTitle[]): Map<string, number> {
   const counts = new Map<string, number>();
@@ -63,19 +68,26 @@ export function countTaggedIds(titles: readonly TestTitle[]): Map<string, number
 export interface InvariantReport {
   /** Required ids with no proving test. */
   missing: string[];
-  /** Ids tagged in tests but not on the required list: a typo, or a list to extend. */
+  /**
+   * Ids a test names but the required list doesn't: a typo, or an
+   * invariant to add to the list. Either way the check fails.
+   */
   unlisted: string[];
 }
 
-/** Pure: compares the required list with what the tests claim. */
+/**
+ * Pure: compares the required list with what the tests claim. `named` is
+ * every id any title names, so a skipped test can't name an unlisted id.
+ */
 export function checkInvariants(
   required: readonly string[],
   tagged: ReadonlyMap<string, number>,
+  named: ReadonlySet<string>,
 ): InvariantReport {
   const requiredSet = new Set(required);
   return {
     missing: required.filter((id) => (tagged.get(id) ?? 0) === 0),
-    unlisted: [...tagged.keys()].filter((id) => !requiredSet.has(id)).sort(compareIds),
+    unlisted: [...named].filter((id) => !requiredSet.has(id)).sort(compareIds),
   };
 }
 

@@ -2,7 +2,7 @@
  * The invariants (from the spec's requirements map, REQ I-xx) that must each
  * have at least one passing test tagged with the id in its title, e.g.
  * `it("I-03: rejects an unknown token", …)`. `pnpm test:invariants` fails
- * when a listed id has no tagged test.
+ * when a listed id has no tagged test, or a test names an id not listed here.
  *
  * Each deliverable adds the ids its acceptance criteria cite; never remove
  * one, since a listed invariant stays a release requirement.
@@ -17,6 +17,28 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   "I-56":
     "Deciding needs a passkey assertion bound to the call hash; no control decides without one.",
   "I-57": "The approval page shows the full arguments, never truncated.",
+  // D4: approvals, standing approvals, pause and the human plane
+  "I-14":
+    "A standing approval sits just above its parent rule: a deny above that rule, or any org deny, still wins.",
+  "I-15":
+    "A standing approval only turns its own parent rule's `ask` into `allow`; it never allows a call that rule doesn't ask about.",
+  "I-16":
+    "A standing approval lapses when its parent rule is edited in any way or deleted, and stays lapsed if the rule returns changed; moving the rule unchanged keeps it.",
+  "I-50": "An ask returns pending at once, and nothing reaches the upstream.",
+  "I-53":
+    "Approving executes nothing by itself; only the identical call, sent again, runs. A different call doesn't use the approval.",
+  "I-54":
+    "An approved call executes at most once, even under concurrent re-sends or when the upstream fails; the next identical call is a new call, and a re-send that is now denied leaves the approval unused.",
+  "I-55":
+    "A pending request expires after its TTL (24 h) and an unused approval 1 h after the decision, both configurable; an expired request returns `expired`, can't be approved and is audited.",
+  "I-58":
+    "A passkey is enrolled only through a one-time link from the admin socket; the sign-in page can't start enrollment and a link can't be reused.",
+  "I-60":
+    "A pause is checked before the rules: every call in its scope returns `paused` and reaches no upstream, even an already-approved one.",
+  "I-61":
+    "Approving a request in a paused scope is refused; denying still works, and a pause on another agent doesn't block the decision.",
+  "I-63":
+    "After resume, pending requests become approvable again unless their TTL passed, and nothing called during the pause is replayed.",
   // D2: rules engine
   "I-10": "A call that matches no rule is denied.",
   "I-12": "An org rule with `then: allow` is a load error.",
@@ -65,6 +87,9 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   "I-20":
     "`kind: read` matches only tools a built-in definition marks read-only, never an unknown server's.",
   "I-74": "Two accounts of one provider are separate namespaces; a call names exactly one account.",
+  // D7: HTTP proxy
+  "I-46":
+    "A hide rule on a response whose shape heel doesn't know (an OpenAPI operation with no `x-heel-hide` mapping) hides nothing; the response passes through as it is.",
   // D8a: CLI sandbox core (D8b adds the `heel run` enforcement proofs)
   "I-30": "No shell runs a command: `sh -c …` is matched as `sh`, never as its inner command.",
   "I-31": "Every command form that prints a credential is classified as such, in any flag order.",
