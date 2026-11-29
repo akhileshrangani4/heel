@@ -15,7 +15,8 @@ import {
   shareAccount,
   unshareAccount,
 } from "../../store/sharing.ts";
-import { ConnectError, connectAccount, isValidAlias } from "../../vault/connect.ts";
+import { connectAccount, isValidAlias } from "../../vault/connect.ts";
+import { ConnectError } from "../../vault/connect-error.ts";
 import { removeAccount, setAccountCredential } from "../../vault/manage.ts";
 import { accountNotes } from "../account-notes.ts";
 import {
@@ -51,7 +52,6 @@ import { typedName } from "../typed-name.ts";
  */
 
 const MAX_KEY_CHARS = 8_192;
-
 /** The groups an approvers form lists, one per line: a group name may itself hold a comma. */
 export function groupLines(text: string): string[] {
   return text

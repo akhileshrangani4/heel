@@ -31,7 +31,7 @@ import { type AccountRecord, findAccount } from "../../store/directory.ts";
 import { agentTokens } from "../../store/schema.ts";
 import { accountsUsableBy } from "../../store/sharing.ts";
 import { errorShape } from "../../util/error-shape.ts";
-import { isBuiltInProvider, isMcpProvider } from "../../vault/connect.ts";
+import { isBuiltInProvider, isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";
 import { TOKEN_WARNING_DAYS } from "../agents.ts";

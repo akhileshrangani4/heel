@@ -18,7 +18,7 @@ import { historyFor, proposeSuggestion } from "../../store/learning.ts";
 import { SqlitePauseStore } from "../../store/pauses.ts";
 import { agentRequests, ruleProposals } from "../../store/schema.ts";
 import { accountsUsableBy } from "../../store/sharing.ts";
-import { isMcpProvider } from "../../vault/connect.ts";
+import { isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";
 import { CONNECTED_NOTE_MS, connectedKeyNote } from "./connected.ts";

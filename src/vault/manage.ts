@@ -11,7 +11,7 @@ import {
   grants,
   standingApprovals,
 } from "../store/schema.ts";
-import { ConnectError, requireAccount } from "./connect.ts";
+import { ConnectError, requireAccount } from "./connect-error.ts";
 import type { CredentialPayload } from "./credential.ts";
 import type { Vault } from "./vault.ts";
 

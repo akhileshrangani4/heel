@@ -34,13 +34,9 @@ import {
   sharingOf,
   unshareAccount,
 } from "../store/sharing.ts";
-import {
-  ConnectError,
-  type ConnectErrorCode,
-  configureAccount,
-  connectAccount,
-  listAccounts,
-} from "../vault/connect.ts";
+import { configureAccount } from "../vault/configure.ts";
+import { connectAccount, listAccounts } from "../vault/connect.ts";
+import { ConnectError, type ConnectErrorCode } from "../vault/connect-error.ts";
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
 import type { Vault } from "../vault/vault.ts";
 import { createEnrollment, EnrollmentError } from "../web/passkeys.ts";

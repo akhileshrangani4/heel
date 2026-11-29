@@ -20,7 +20,8 @@ import { coverage } from "../../requests/coverage.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
 import { accounts, agents } from "../../store/schema.ts";
-import { ConnectError, connectAccount } from "../../vault/connect.ts";
+import { connectAccount } from "../../vault/connect.ts";
+import { ConnectError } from "../../vault/connect-error.ts";
 import {
   type HumanPlaneDeps,
   jsonBody,
@@ -63,7 +64,6 @@ function ownRequest(deps: HumanPlaneDeps, session: SessionView, id: string): Req
   const row = findRequest(deps.db, deps.orgId, id);
   return row !== null && row.ownerId === session.userId ? row : null;
 }
-
 /** Longer than any real API key; a paste past it is a mistake. */
 const MAX_KEY_CHARS = 8_192;
 
