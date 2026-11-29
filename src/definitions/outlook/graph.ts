@@ -81,8 +81,7 @@ export class Graph {
       signal,
     });
     await throwIfWriteFailed(response, "Graph");
-    return response.status === 202 || response.status === 204
-      ? null
-      : await response.json().catch(() => null);
+    if (response.status === 202 || response.status === 204) return null;
+    return await response.json().catch(() => null);
   }
 }

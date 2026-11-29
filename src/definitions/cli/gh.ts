@@ -108,7 +108,8 @@ function ghRepo(value: CliFlagValue | undefined): string | undefined {
   if (value === undefined || value === true) return undefined;
   // pflag keeps the last value of a repeated string flag.
   const last = Array.isArray(value) ? value[value.length - 1] : value;
-  return last === undefined ? undefined : normalizeGhRepo(last);
+  if (last === undefined) return undefined;
+  return normalizeGhRepo(last);
 }
 
 /**
@@ -245,7 +246,8 @@ const GH_OWNER_SCOPE_FLAGS: Readonly<Record<string, readonly string[]>> = {
 function ghOwnerScope(gh: ParsedArgs): string | undefined {
   const flags = GH_OWNER_SCOPE_FLAGS[gh.path[0] ?? ""] ?? [];
   const given = flags.find((name) => gh.flags[name] !== undefined);
-  return given === undefined ? undefined : `--${given}`;
+  if (given === undefined) return undefined;
+  return `--${given}`;
 }
 
 /**
@@ -280,7 +282,8 @@ export function ghPull(arg: string | undefined): { number: number; repo?: string
   const url = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]{0,9})\/?$/i.exec(arg);
   if (url === null) return undefined;
   const repo = normalizeGhRepo(`${url[1]}/${url[2]}`);
-  return repo === undefined ? undefined : { number: Number(url[3]), repo };
+  if (repo === undefined) return undefined;
+  return { number: Number(url[3]), repo };
 }
 
 /** The flags on a `gh pr merge` that skip required checks (denied under `checks: passing`). */

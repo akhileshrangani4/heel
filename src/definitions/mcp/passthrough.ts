@@ -44,9 +44,9 @@ export function scrubValue(value: unknown, secret: string): unknown {
 /** The arguments a tool call carries upstream: an object, never absent. */
 function argumentsOf(call: Call): Record<string, unknown> {
   const { args } = call;
-  return typeof args === "object" && args !== null && !Array.isArray(args)
-    ? (args as Record<string, unknown>)
-    : {};
+  if (typeof args === "object" && args !== null && !Array.isArray(args))
+    return args as Record<string, unknown>;
+  return {};
 }
 
 export function mcpPassthrough(account: AccountRecord, upstream: UpstreamPool): Definition {
@@ -77,7 +77,8 @@ export function mcpPassthrough(account: AccountRecord, upstream: UpstreamPool): 
     async execute(call, signal) {
       const result = await upstream.callTool(account, call.tool, argumentsOf(call), signal);
       const token = await upstream.credential(account);
-      return token === null ? result : scrubValue(result, token.reveal());
+      if (token === null) return result;
+      return scrubValue(result, token.reveal());
     },
   };
 }

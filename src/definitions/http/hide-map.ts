@@ -187,9 +187,8 @@ export function filterResponse(
   const steps = parsePath(mapping.items);
   if (steps.length === 0) {
     const candidate = candidateOf(response, mapping, withBody);
-    return candidate === null || isHidden(candidate)
-      ? { kind: "hidden_item" }
-      : { kind: "list", value: response, hidden: 0 };
+    if (candidate === null || isHidden(candidate)) return { kind: "hidden_item" };
+    return { kind: "list", value: response, hidden: 0 };
   }
   const parents = select(response, steps.slice(0, -1));
   if (parents.length !== 1 || !Array.isArray(parents[0])) return { kind: "unreadable" };

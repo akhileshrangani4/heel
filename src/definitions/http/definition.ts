@@ -92,7 +92,8 @@ export type HttpSettings = z.output<typeof HttpSettingsSchema>;
 
 export function httpSettings(settings: Record<string, unknown>): HttpSettings | null {
   const parsed = HttpSettingsSchema.safeParse(settings);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return parsed.data;
+  return null;
 }
 
 /** A request as the proxy route hands it to the pipeline, before any rule sees it. */

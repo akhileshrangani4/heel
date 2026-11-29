@@ -40,7 +40,8 @@ async function checkTargets(
     const target = await mailbox.target(id, hiding, signal);
     return target.hidden;
   });
-  return hidden.some(Boolean) ? { deny: "not_available" } : null;
+  if (hidden.some(Boolean)) return { deny: "not_available" };
+  return null;
 }
 
 const done = async (_mailbox: OutlookMailbox, result: unknown) => result;

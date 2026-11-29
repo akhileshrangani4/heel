@@ -127,7 +127,8 @@ export class UpstreamPool {
       const settings = upstreamSettings(account.settings);
       if (settings?.transport === "http" && settings.oauth) {
         const stored = this.#deps.vault.get(account.id);
-        return stored.type === "oauth" ? stored.accessToken : null;
+        if (stored.type === "oauth") return stored.accessToken;
+        return null;
       }
       return await this.#deps.vault.accessToken(account.id);
     } catch (error) {

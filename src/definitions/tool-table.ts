@@ -74,7 +74,8 @@ export function toolRow<M>() {
 /** `outputSchema` for a tool whose `returns` describes an object; nothing otherwise. */
 function outputSchemaOf(returns: string): { outputSchema?: Tool["outputSchema"] } {
   const schema = returnsSchema(returns);
-  return schema === null ? {} : { outputSchema: schema as Tool["outputSchema"] };
+  if (schema === null) return {};
+  return { outputSchema: schema as Tool["outputSchema"] };
 }
 
 /** The tools as MCP lists them. */

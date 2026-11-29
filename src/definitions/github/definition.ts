@@ -119,7 +119,8 @@ export function githubDefinition(account: AccountRecord, deps: ApiDeps): Definit
       }
       const { sha, base } = call.args as { sha?: unknown; base?: unknown };
       if (typeof sha !== "string" || typeof base !== "string") return "fail";
-      return (await b.api.checksPass(call.repo, sha, base, signal)) ? "pass" : "fail";
+      if (await b.api.checksPass(call.repo, sha, base, signal)) return "pass";
+      return "fail";
     },
   });
 }

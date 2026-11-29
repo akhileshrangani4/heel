@@ -63,7 +63,8 @@ const graphAttendees = (emails: readonly string[]) =>
   emails.map((address) => ({ emailAddress: { address }, type: "required" }));
 
 function calendarFact(box: OutlookMailbox, calendarId: string): string {
-  return calendarId === DEFAULT ? box.address : calendarId;
+  if (calendarId === DEFAULT) return box.address;
+  return calendarId;
 }
 
 function shown(event: GraphEvent) {

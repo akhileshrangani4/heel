@@ -44,7 +44,8 @@ export function openPageToken(token: string): string | null {
   const expected = Buffer.from(pageMac(link));
   const given = Buffer.from(mac);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-  return link.startsWith(`${GRAPH_API_BASE}me/messages`) ? link : null;
+  if (link.startsWith(`${GRAPH_API_BASE}me/messages`)) return link;
+  return null;
 }
 
 export interface SearchResult {

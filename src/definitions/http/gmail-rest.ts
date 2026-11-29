@@ -20,7 +20,8 @@ function restMap(prefix: string, routes: readonly Route[]) {
       if (route.method !== request.method) continue;
       const match = route.path.exec(below);
       if (match === null) continue;
-      return only(request.query, route.query) ? route.build(match, request) : null;
+      if (only(request.query, route.query)) return route.build(match, request);
+      return null;
     }
     return null;
   };
@@ -85,7 +86,8 @@ export const gmailRest = restMap("/gmail/v1/users/me", [
       if (Object.keys(json).length !== 1 || typeof raw !== "string") return null;
       if (!/^[A-Za-z0-9_-]+={0,2}$/.test(raw)) return null;
       const message = readPlainMessage(Buffer.from(raw, "base64url"));
-      return message === null ? null : { tool: "send", args: { ...message } };
+      if (message === null) return null;
+      return { tool: "send", args: { ...message } };
     },
   },
 ]);

@@ -85,5 +85,6 @@ export async function mergeChecksPass(
   const api = new GitHubApi(credential, fetch);
   // The base branch decides which checks are required; the head stays the one pinned.
   const { base } = await api.pullHead(call.repo, number, signal);
-  return (await api.checksPass(call.repo, sha, base, signal)) ? "pass" : "fail";
+  if (await api.checksPass(call.repo, sha, base, signal)) return "pass";
+  return "fail";
 }

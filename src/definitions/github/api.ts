@@ -169,9 +169,9 @@ export class GitHubApi {
       `/repos/${repo}/commits/${sha}/check-runs`,
       (body) => {
         const b = body as { total_count?: unknown; check_runs?: unknown };
-        return Array.isArray(b.check_runs) && typeof b.total_count === "number"
-          ? { items: b.check_runs, total: b.total_count }
-          : null;
+        if (Array.isArray(b.check_runs) && typeof b.total_count === "number")
+          return { items: b.check_runs, total: b.total_count };
+        return null;
       },
       signal,
     );
@@ -183,9 +183,9 @@ export class GitHubApi {
       `/repos/${repo}/commits/${sha}/check-suites`,
       (body) => {
         const b = body as { total_count?: unknown; check_suites?: unknown };
-        return Array.isArray(b.check_suites) && typeof b.total_count === "number"
-          ? { items: b.check_suites, total: b.total_count }
-          : null;
+        if (Array.isArray(b.check_suites) && typeof b.total_count === "number")
+          return { items: b.check_suites, total: b.total_count };
+        return null;
       },
       signal,
     );

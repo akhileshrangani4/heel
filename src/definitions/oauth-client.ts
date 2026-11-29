@@ -66,7 +66,8 @@ export async function exchangeCode(
   });
   if (!response.ok) return null;
   const body = TokenResponseSchema.safeParse(await response.json().catch(() => null));
-  return body.success ? toTokens(body.data, deps.now()) : null;
+  if (body.success) return toTokens(body.data, deps.now());
+  return null;
 }
 
 /**

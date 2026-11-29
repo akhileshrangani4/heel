@@ -102,5 +102,6 @@ export function repoHost(repo: string): string | undefined {
     }
   }
   const parts = repo.split("/");
-  return parts.length >= 3 ? (parts[0] as string).toLowerCase() : undefined;
+  if (parts.length >= 3) return (parts[0] as string).toLowerCase();
+  return undefined;
 }

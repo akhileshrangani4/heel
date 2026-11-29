@@ -67,7 +67,8 @@ export type MailboxSettings = z.output<typeof MailboxSettingsSchema>;
 /** The account's mailbox, or null before its first sign-in. */
 export function mailboxSettings(settings: Record<string, unknown>): MailboxSettings | null {
   const parsed = MailboxSettingsSchema.safeParse(settings);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return parsed.data;
+  return null;
 }
 
 /** Opens a sign-in and returns the provider's URL to send the person's browser to. */

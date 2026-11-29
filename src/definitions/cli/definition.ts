@@ -113,9 +113,8 @@ export interface CliDeps {
 
 function refusalReason(refusals: readonly CliRefusal[]): HardDenyReason | null {
   if (refusals.length === 0) return null;
-  return refusals.some((r) => r.kind === "prints_credentials")
-    ? "credential_exposure"
-    : "unsupported";
+  if (refusals.some((r) => r.kind === "prints_credentials")) return "credential_exposure";
+  return "unsupported";
 }
 
 /** The work root holding `dir`, both already resolved; null when none does. */

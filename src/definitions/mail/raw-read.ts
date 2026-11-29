@@ -131,7 +131,8 @@ function leaf(
 ): { kind: "text" | "html"; text: string } | null {
   if (type !== "text/plain" && type !== "text/html") return null;
   const text = decodeText(body, encoding, params.get("charset"));
-  return text === null ? null : { kind: type === "text/plain" ? "text" : "html", text };
+  if (text === null) return null;
+  return { kind: type === "text/plain" ? "text" : "html", text };
 }
 
 export function readPlainMessage(raw: Buffer): PlainMessage | null {
@@ -141,7 +142,8 @@ export function readPlainMessage(raw: Buffer): PlainMessage | null {
   if (envelope === null || headers === null || split === null) return null;
   const single = (name: string) => {
     const values = headers.get(name);
-    return values !== undefined && values.length > 1 ? null : values?.[0];
+    if (values !== undefined && values.length > 1) return null;
+    return values?.[0];
   };
   if (headers.has("in-reply-to") || headers.has("references")) return null;
   // Reply-To decides where answers go and heel wouldn't carry it over; refused rather than dropped.

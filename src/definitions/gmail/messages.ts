@@ -87,7 +87,8 @@ export function messageBody(message: GmailMessage): MessageBody {
   if (encrypted) return unreadable("encrypted");
   const chosen: GmailPart | null = plain ?? htmlPart;
   if (chosen === null) {
-    return images ? unreadable("image_only") : { body: "", bodyFormat: "text" };
+    if (images) return unreadable("image_only");
+    return { body: "", bodyFormat: "text" };
   }
   const data = chosen.body?.data;
   // A body Gmail moved to an attachment, or bytes that aren't UTF-8.

@@ -161,7 +161,8 @@ function collect(path: readonly string[], state: FlagParseState): ParseResult {
 function flagValue(occurrences: readonly Occurrence[]): CliFlagValue {
   const last = occurrences[occurrences.length - 1] as Occurrence;
   if (last.flag[2] === "bool") {
-    return last.value === true || parseGoBool(last.value) === true ? true : "false";
+    if (last.value === true || parseGoBool(last.value) === true) return true;
+    return "false";
   }
   if (occurrences.length === 1) return last.value;
   return occurrences.map(({ value }) => (value === true ? "" : value));
@@ -175,7 +176,8 @@ function parseGoBool(value: string): boolean | undefined {
 }
 
 export function normalize(table: CommandTable, name: string): string {
-  return table.normalizeUnderscores ? name.replaceAll("_", "-") : name;
+  if (table.normalizeUnderscores) return name.replaceAll("_", "-");
+  return name;
 }
 
 export function failure(reason: ParseFailureReason, detail: string): ParseResult {

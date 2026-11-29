@@ -224,7 +224,8 @@ export function draftEnvelope(raw: Buffer) {
     if (values.length > 1) return null;
     // Bytes outside ASCII would be read as latin1 here and as UTF-8 elsewhere.
     if (values.some((value) => [...value].some((c) => c.charCodeAt(0) > 0x7f))) return null;
-    return values.length === 0 ? [] : strictAddressList(values[0] ?? "");
+    if (values.length === 0) return [];
+    return strictAddressList(values[0] ?? "");
   };
   const from = single("from");
   const to = single("to");

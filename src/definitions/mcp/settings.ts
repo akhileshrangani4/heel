@@ -80,7 +80,8 @@ export type HttpUpstream = z.output<typeof HttpSettings>;
 /** The account's upstream settings, or null when they don't describe one. */
 export function upstreamSettings(settings: Record<string, unknown>): UpstreamSettings | null {
   const parsed = UpstreamSettingsSchema.safeParse(settings);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return parsed.data;
+  return null;
 }
 
 export function isEnvName(name: string): boolean {

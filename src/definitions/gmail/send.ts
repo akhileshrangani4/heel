@@ -73,7 +73,8 @@ export async function checkSender(
   from: string,
   signal: AbortSignal,
 ): Promise<{ deny: "sender_not_allowed" } | null> {
-  return (await mailbox.sendAs(signal)).has(from) ? null : { deny: "sender_not_allowed" };
+  if ((await mailbox.sendAs(signal)).has(from)) return null;
+  return { deny: "sender_not_allowed" };
 }
 
 /** The threading headers for a message that answers `original` (RFC 5322 §3.6.4). */
@@ -295,5 +296,6 @@ export async function allInThread(
       }
     }
   }
-  return recipients.every((r) => allowed.has(r)) ? "pass" : "fail";
+  if (recipients.every((r) => allowed.has(r))) return "pass";
+  return "fail";
 }

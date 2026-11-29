@@ -46,7 +46,8 @@ export function checkSender(
   mailbox: OutlookMailbox,
   from: string,
 ): { deny: "sender_not_allowed" } | null {
-  return from === mailbox.address ? null : { deny: "sender_not_allowed" };
+  if (from === mailbox.address) return null;
+  return { deny: "sender_not_allowed" };
 }
 
 /** Reads `run` makes before sending fail as "not sent", never as "outcome unknown". */
@@ -258,5 +259,6 @@ export async function allInThread(
       for (const address of plainRecipients(list) ?? []) allowed.add(address);
     }
   }
-  return wanted.every((r) => allowed.has(r)) ? "pass" : "fail";
+  if (wanted.every((r) => allowed.has(r))) return "pass";
+  return "fail";
 }

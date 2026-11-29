@@ -49,7 +49,8 @@ export type CliSettings = z.output<typeof CliSettingsSchema>;
 
 export function cliSettings(settings: Record<string, unknown>): CliSettings | null {
   const parsed = CliSettingsSchema.safeParse(settings);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return parsed.data;
+  return null;
 }
 
 /**
@@ -98,5 +99,6 @@ export function kubeconfigServers(kubeconfig: string): string[] | null {
     if (url.protocol !== "https:") return null;
     hosts.push(`${url.hostname}:${url.port === "" ? "443" : url.port}`);
   }
-  return hosts.length === 0 ? null : hosts;
+  if (hosts.length === 0) return null;
+  return hosts;
 }
