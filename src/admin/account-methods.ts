@@ -1,6 +1,7 @@
 import { missingSignInSetup, signInSetupFor } from "../definitions/sign-in-setup.ts";
 import { setApprovers, shareAccount, sharingOf, unshareAccount } from "../store/sharing.ts";
-import { configureAccount, connectAccount, listAccounts } from "../vault/connect.ts";
+import { configureAccount } from "../vault/configure.ts";
+import { connectAccount, listAccounts } from "../vault/connect.ts";
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
 import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";
 

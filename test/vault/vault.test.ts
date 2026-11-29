@@ -10,7 +10,8 @@ import {
   type OAuthTokens,
   RefreshUnavailableError,
 } from "../../src/vault/refresh.ts";
-import { Vault, VaultError, type VaultErrorCode } from "../../src/vault/vault.ts";
+import { Vault } from "../../src/vault/vault.ts";
+import { VaultError, type VaultErrorCode } from "../../src/vault/vault-error.ts";
 import { addAccount, reopen, testStore } from "../helpers/store.ts";
 
 function masterKey(): MasterKey {

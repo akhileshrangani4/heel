@@ -101,7 +101,7 @@ export function humanPlaneHarness(
     rulesHome?: string;
     /** Checks pasted keys (roadmap T12); none when absent, as in every other test. */
     checkKey?: (provider: string, key: string) => Promise<KeyCheck>;
-    /** Background scripts (C6), as serve.ts hands them to the human plane. */
+    /** Background scripts (C6), as serve/human-plane.ts hands them to the human plane. */
     background?: HumanPlaneDeps["background"];
     /** heel's built-in Google client (roadmap 1.14), used when `providerClients.google` is unset. */
     builtInGoogle?: BuiltInGoogleClient;

@@ -16,7 +16,7 @@ import { type CallRecord, runScript } from "../../codemode/run.ts";
 import { accountModule } from "../../codemode/stubs.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import { errorShape } from "../../util/error-shape.ts";
-import { isBuiltInProvider } from "../../vault/connect.ts";
+import { isBuiltInProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";
 import { UNLIMITED_SLOT } from "../sandbox-slots.ts";

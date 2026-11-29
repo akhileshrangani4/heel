@@ -3,7 +3,7 @@ import { AgentError, type AgentErrorCode } from "../gateway/agents.ts";
 import { pushSubscriptions } from "../store/schema/notifications.ts";
 import { passkeys } from "../store/schema/org.ts";
 import { SharingError } from "../store/sharing.ts";
-import { ConnectError, type ConnectErrorCode } from "../vault/connect.ts";
+import { ConnectError, type ConnectErrorCode } from "../vault/connect-error.ts";
 import { EnrollmentError } from "../web/enrollments.ts";
 import { accountMethods } from "./account-methods.ts";
 import { agentMethods } from "./agent-methods.ts";

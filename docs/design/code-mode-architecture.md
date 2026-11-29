@@ -34,7 +34,7 @@ agent -> run_code -> gateway/mcp/code-mode.ts takes a slot, makes a CodeWorker, 
 
 `run.ts` knows nothing about processes. It only sees a `CodeWorker`, so the same loop drives both paths, and tests drive `MontyWorker` directly.
 
-`serve.ts` picks the path once, at boot: bubblewrap if `probeSandbox()` says it works, the helper if not.
+`serve/code-mode.ts` picks the path once, at boot: bubblewrap if `probeSandbox()` says it works, the helper if not.
 
 ## The two paths side by side
 
@@ -146,7 +146,7 @@ On the bubblewrap path the same event is smaller: one sandbox dying fails one sc
 | The sandbox process and its temp directory | `SandboxedCodeWorker.stop()` | Kill, wait, remove |
 | A script's worker thread in the helper | `discard()` in `host-main.ts` | When the script's last step is sent, or on `stop` |
 | heel's record of a helper script | `CodemodeHost.stop()` | Dropped once the worker is known to be gone |
-| The helper process | `CodemodeHost`, made and closed by `serve.ts` | Started on the first script, restarted after a crash, closed first when heel closes, so a running script's result can still reach its client |
+| The helper process | `CodemodeHost`, made and closed by `serve/code-mode.ts` | Started on the first script, restarted after a crash, closed first when heel closes, so a running script's result can still reach its client |
 
 `stop()` is called more than once for the same script, and sometimes before `start()`. Every `CodeWorker` has to be safe both ways. The slot is only released after `stop()` settles, so a `stop()` that settles early lets an agent run more scripts than its limit.
 

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { CliResult } from "../definitions/cli/definition.ts";
 import { accountsUsableBy } from "../store/account-access.ts";
 import type { HeelDb } from "../store/db.ts";
-import { cliProvider, isCliProvider } from "../vault/connect.ts";
+import { cliProvider, isCliProvider } from "../vault/providers.ts";
 import type { AuthenticatedAgent } from "./agent-tokens.ts";
 import { cleanReason } from "./mcp/names.ts";
 import type { Pipeline } from "./pipeline/pipeline.ts";

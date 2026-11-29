@@ -7,7 +7,7 @@ import type { Logger } from "../log.ts";
 import { mayUseAccount } from "../store/account-access.ts";
 import type { HeelDb } from "../store/db.ts";
 import { findAccount } from "../store/directory.ts";
-import { isHttpProvider } from "../vault/connect.ts";
+import { isHttpProvider } from "../vault/providers.ts";
 import type { AuthenticatedAgent } from "./agent-tokens.ts";
 import { cleanReason } from "./mcp/names.ts";
 import type { Pipeline } from "./pipeline/pipeline.ts";

@@ -8,7 +8,7 @@ import {
   withGenerated,
 } from "../../scripts/lib/rules-reference.ts";
 import { actionsFor } from "../../src/drafting/draft.ts";
-import { BUILT_IN_PROVIDERS } from "../../src/vault/connect.ts";
+import { BUILT_IN_PROVIDERS } from "../../src/vault/providers.ts";
 
 const PAGE = join(import.meta.dirname, "..", "..", "docs", "rules-reference.md");
 

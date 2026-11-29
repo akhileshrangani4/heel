@@ -2,7 +2,7 @@ import type { Tool } from "@modelcontextprotocol/server";
 import { accountsUsableBy } from "../../store/account-access.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import { errorShape } from "../../util/error-shape.ts";
-import { isBuiltInProvider } from "../../vault/connect.ts";
+import { isBuiltInProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import type { Definition } from "../pipeline/ports.ts";
 import type { HeelTool } from "./heel-tools.ts";

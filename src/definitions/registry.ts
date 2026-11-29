@@ -1,6 +1,6 @@
 import type { Definition, DefinitionRegistry } from "../gateway/pipeline/ports.ts";
 import type { AccountRecord } from "../store/directory.ts";
-import { isCliProvider, isHttpProvider, isMcpProvider } from "../vault/connect.ts";
+import { isCliProvider, isHttpProvider, isMcpProvider } from "../vault/providers.ts";
 import type { ApiDeps } from "./api-deps.ts";
 import { googleCalendarDefinition } from "./calendar/google.ts";
 import { type CliDeps, cliDefinition } from "./cli/definition.ts";

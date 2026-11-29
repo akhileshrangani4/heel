@@ -16,7 +16,7 @@ import type { Logger } from "../../log.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import type { HeelDb } from "../../store/db.ts";
 import { findAccount } from "../../store/directory.ts";
-import { isMcpProvider } from "../../vault/connect.ts";
+import { isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";
 import type { Pipeline } from "../pipeline/pipeline.ts";

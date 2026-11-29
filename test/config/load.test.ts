@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultHeelHome, loadConfig, resolveConfigSource } from "../../src/config/load.ts";
 import { humanPlaneUrlProblem, parseListenAddress } from "../../src/config/schema.ts";
 import { YamlValidationError } from "../../src/config/yaml.ts";
-import { publicUrlPortProblem } from "../../src/serve.ts";
+import { publicUrlPortProblem } from "../../src/serve/warnings.ts";
 
 let home: string;
 

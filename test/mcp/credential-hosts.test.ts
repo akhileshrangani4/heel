@@ -9,12 +9,9 @@ import { type StdioLauncher, UpstreamPool } from "../../src/definitions/mcp/upst
 import { credentialDeliveryWarnings } from "../../src/security/exposure.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { accounts } from "../../src/store/schema/org.ts";
-import {
-  ConnectError,
-  configureAccount,
-  connectAccount,
-  listAccounts,
-} from "../../src/vault/connect.ts";
+import { configureAccount } from "../../src/vault/configure.ts";
+import { connectAccount, listAccounts } from "../../src/vault/connect.ts";
+import { ConnectError } from "../../src/vault/connect-error.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { captureLogger } from "../helpers/log.ts";

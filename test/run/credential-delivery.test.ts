@@ -15,13 +15,10 @@ import { planSandbox } from "../../src/runner/plan.ts";
 import type { SandboxHost } from "../../src/runner/spec.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { accounts } from "../../src/store/schema/org.ts";
-import {
-  ConnectError,
-  type ConnectInput,
-  configureAccount,
-  connectAccount,
-  listAccounts,
-} from "../../src/vault/connect.ts";
+import { configureAccount } from "../../src/vault/configure.ts";
+import { connectAccount, listAccounts } from "../../src/vault/connect.ts";
+import { ConnectError } from "../../src/vault/connect-error.ts";
+import type { ConnectInput } from "../../src/vault/connect-input.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { cliPipeline } from "../helpers/cli-pipeline.ts";
