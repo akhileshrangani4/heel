@@ -1,18 +1,21 @@
-import { RE2JS, RE2JSException } from "re2js";
 import type { RuleRef } from "../call.ts";
 import { PROVIDER_FIELDS } from "../call.ts";
 import { canonicalHash } from "../canonical.ts";
-import { normalizeAddress, parseDomainPattern } from "./address.ts";
+import {
+  type ConditionInput,
+  compileCondition,
+  dottedField,
+  type IssuePath,
+  literalStrings,
+  type Report,
+} from "./condition.ts";
 import { type FieldRef, TEXT_FIELDS, type TextField } from "./facts.ts";
-import type { Check, Condition, Scalar } from "./match.ts";
+import { type CompiledHideEntry, compileHideEntry } from "./hide-entry.ts";
+import type { Condition } from "./match.ts";
 import {
   type Decision,
   FIXED_MATCH_KEYS,
-  type HideEmailInput,
-  type LOOKS_LIKE,
   type MatchInput,
-  NAMED_KEY_PATTERN,
-  PATH_KEY_PATTERN,
   type RuleInput,
   type RulesFileInput,
   ValueCondition,
@@ -78,16 +81,6 @@ export interface CompiledRule {
   excludesPersistence: boolean;
 }
 
-export type HideField = "from" | "to" | "subject" | "labels";
-export type LooksLike = (typeof LOOKS_LIKE)[number];
-
-export interface CompiledHideEntry {
-  file: string;
-  line: number;
-  conditions: readonly Condition<HideField>[];
-  looksLike: readonly LooksLike[];
-}
-
 export interface CompiledRulesFile {
   file: string;
   layer: Layer;
@@ -96,8 +89,6 @@ export interface CompiledRulesFile {
   /** sha256 of the hide entries as written; hidden-id verdict caches key on it. */
   hideHash: string;
 }
-
-export type IssuePath = readonly (string | number)[];
 
 /** A problem found while compiling; the loader turns the path into file:line:col. */
 export interface RuleIssue {
@@ -115,25 +106,7 @@ export interface CompileSource {
   lineOf(path: IssuePath): number;
 }
 
-/**
- * What every operator object can hold once Zod has checked it for its field.
- * Zod types optional keys as `?: T | undefined`, hence the explicit undefined.
- */
-interface OperatorInput {
-  equals?: Scalar | readonly Scalar[] | undefined;
-  one_of?: readonly Scalar[] | undefined;
-  any_of?: readonly Scalar[] | undefined;
-  matches?: string | undefined;
-  any_domain_in?: readonly string[] | undefined;
-  all_domain_in?: readonly string[] | undefined;
-  max?: number | undefined;
-  all_in_thread?: true | undefined;
-}
-type ConditionInput = Scalar | OperatorInput;
-
 const FIXED = new Set<string>(FIXED_MATCH_KEYS);
-const PATH_KEY = new RegExp(PATH_KEY_PATTERN);
-const NAMED_KEY = new RegExp(NAMED_KEY_PATTERN);
 
 /** The fixed keys that read one text field; `kind` is one of them. */
 const TEXT_KEYS = TEXT_FIELDS satisfies readonly (TextField & (typeof FIXED_MATCH_KEYS)[number])[];
@@ -163,8 +136,6 @@ export function compileRulesFile(input: RulesFileInput, source: CompileSource): 
     },
   };
 }
-
-type Report = (path: IssuePath, message: string) => void;
 
 function compileRule(
   rule: RuleInput,
@@ -251,140 +222,6 @@ export function ruleContentHash(rule: Pick<RuleInput, "match" | "then">): string
   return canonicalHash({ match: rule.match, then: rule.then });
 }
 
-function dottedField(key: string): FieldRef | null {
-  if (PATH_KEY.test(key)) {
-    const [root, ...path] = key.split(".");
-    return { kind: "path", root: root === "body" ? "body" : "args", path };
-  }
-  if (NAMED_KEY.test(key)) {
-    const dot = key.indexOf(".");
-    const root = key.slice(0, dot) === "flags" ? "flags" : "query";
-    return { kind: "named", root, key: key.slice(dot + 1) };
-  }
-  return null;
-}
-
-/** Fields whose call values heel normalizes; literal rule values get the same treatment. */
-const CASED_FIELDS: Readonly<Record<string, (value: string) => string>> = {
-  repo: (value) => value.toLowerCase(),
-  method: (value) => value.toUpperCase(),
-};
-
-/**
- * Fields whose call values heel stores in one case (repo, addresses and
- * currency lower, method and team upper, Linear and Notion ids lower-case
- * hex). A `matches` pattern on them ignores case: `team: { matches: "eng" }`
- * means ENG. Changing the pattern's own letters instead would change escapes
- * such as \D into \d.
- */
-const ONE_CASE_FIELDS: ReadonlySet<string> = new Set([
-  "repo",
-  "method",
-  "team",
-  "currency",
-  "project",
-  "parent",
-  "recipients",
-]);
-
-function compileCondition<F>(
-  key: string,
-  raw: ConditionInput,
-  field: F,
-  addresses: boolean,
-  at: IssuePath,
-  report: Report,
-): { condition: Condition<F>; allInThread: boolean } {
-  const ops: OperatorInput = isOperatorInput(raw) ? raw : { equals: raw };
-  const checks: Check[] = [];
-  const cased = CASED_FIELDS[key];
-  // A query parameter or a CLI flag's value is always text on the call, so a
-  // number in the rule means its text: `query.limit: 100` matches `?limit=100`.
-  // (A bare flag is `true`, which stays a boolean; a JSON body keeps its numbers.)
-  const textual = key.startsWith("query.") || key.startsWith("flags.");
-  const operand = (value: Scalar, path: IssuePath): Scalar => {
-    if (textual && typeof value === "number") return String(value);
-    // A call's repo is lower case and its method upper case; a rule written
-    // `repo: Acme/Web` or `method: get` means the same and must match it.
-    if (cased !== undefined && typeof value === "string") return cased(value);
-    if (!addresses) return value;
-    const address = typeof value === "string" ? normalizeAddress(value) : null;
-    if (address === null) {
-      report(path, `not an email address: ${JSON.stringify(value)}`);
-      return String(value);
-    }
-    return address;
-  };
-
-  if (ops.equals !== undefined) {
-    const value = ops.equals;
-    checks.push({
-      op: "equals",
-      value: isScalarList(value)
-        ? value.map((v, j) => operand(v, [...at, "equals", j]))
-        : operand(value, [...at, "equals"]),
-    });
-  }
-  for (const op of ["one_of", "any_of"] as const) {
-    const values = ops[op];
-    if (values === undefined) continue;
-    checks.push({ op, values: new Set(values.map((v, j) => operand(v, [...at, op, j]))) });
-  }
-  if (ops.matches !== undefined) {
-    const regex = compileRegex(
-      ops.matches,
-      [...at, "matches"],
-      report,
-      ONE_CASE_FIELDS.has(key) || addresses,
-    );
-    if (regex !== null) checks.push({ op: "matches", source: ops.matches, regex });
-  }
-  for (const op of ["any_domain_in", "all_domain_in"] as const) {
-    const values = ops[op];
-    if (values === undefined) continue;
-    const domains = values.flatMap((text, j) => {
-      const pattern = parseDomainPattern(text);
-      if (pattern === null) report([...at, op, j], `not a domain: ${JSON.stringify(text)}`);
-      return pattern === null ? [] : [pattern];
-    });
-    checks.push({ op, domains });
-  }
-  if (ops.max !== undefined) checks.push({ op: "max", n: ops.max });
-
-  const allInThread = ops.all_in_thread === true;
-  // Count what was written, not what compiled, so a bad operand reports once.
-  const written = Object.values(ops).some((value) => value !== undefined);
-  if (!written) report(at, `${key} needs at least one operator`);
-  return { condition: { key, field, addresses, checks }, allInThread };
-}
-
-function isOperatorInput(raw: ConditionInput): raw is OperatorInput {
-  return typeof raw === "object" && raw !== null;
-}
-
-function isScalarList(value: Scalar | readonly Scalar[]): value is readonly Scalar[] {
-  return Array.isArray(value);
-}
-
-/**
- * Patterns use RE2 syntax and match the whole value (anchored), so a rule
- * can't hang heel on a crafted input and `prod` never matches `nonprod`.
- */
-function compileRegex(
-  source: string,
-  at: IssuePath,
-  report: Report,
-  caseInsensitive = false,
-): RE2JS | null {
-  try {
-    return RE2JS.compile(source, caseInsensitive ? RE2JS.CASE_INSENSITIVE : 0);
-  } catch (error) {
-    if (!(error instanceof RE2JSException)) throw error;
-    report(at, `invalid RE2 pattern: ${error.message}`);
-    return null;
-  }
-}
-
 /**
  * I-23: a state check only exists on the services that have it, so the rule
  * must pin `action` (and `provider`, if it names one) to those with literal
@@ -421,20 +258,6 @@ function checkStateServices(
       }
     }
   }
-}
-
-type TextInput = MatchInput["action"];
-
-/** The values a text condition names literally (shorthand, equals, one_of, any_of). */
-function literalStrings(condition: TextInput): ReadonlySet<string> {
-  if (condition === undefined) return new Set();
-  if (typeof condition === "string") return new Set([condition]);
-  const values = [
-    ...(condition.equals === undefined ? [] : [condition.equals]),
-    ...(condition.one_of ?? []),
-    ...(condition.any_of ?? []),
-  ];
-  return new Set(values);
 }
 
 function duplicateNames(rules: readonly RuleInput[]): RuleIssue[] {
@@ -478,33 +301,4 @@ function lintRules(rules: readonly CompiledRule[], inputs: readonly RuleInput[])
     }
   });
   return warnings;
-}
-
-function compileHideEntry(
-  entry: HideEmailInput,
-  at: IssuePath,
-  source: CompileSource,
-  report: Report,
-): CompiledHideEntry {
-  const conditions: Condition<HideField>[] = [];
-  const add = (field: HideField, raw: ConditionInput | undefined, addresses: boolean) => {
-    if (raw === undefined) return;
-    conditions.push(
-      compileCondition(field, raw, field, addresses, [...at, field], report).condition,
-    );
-  };
-  add("from", entry.from, true);
-  add("to", entry.to, true);
-  add("subject", entry.subject, false);
-  add("labels", entry.labels, false);
-  const looksLike =
-    entry.looks_like === undefined
-      ? []
-      : typeof entry.looks_like === "string"
-        ? [entry.looks_like]
-        : [...new Set(entry.looks_like)];
-  if (conditions.length === 0 && looksLike.length === 0) {
-    report(at, "a hide entry needs at least one of from, to, subject, labels or looks_like");
-  }
-  return { file: source.file, line: source.lineOf(at), conditions, looksLike };
 }
