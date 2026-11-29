@@ -28,7 +28,7 @@ import { cliPipeline } from "../../test/helpers/cli-pipeline.ts";
 import { headerOf, httpsUpstream } from "../../test/helpers/https-upstream.ts";
 import { leakedForms } from "../../test/helpers/token-forms.ts";
 
-const FAKE_CLI = fileURLToPath(new URL("./fake-cli.ts", import.meta.url));
+const FAKE_CLI = fileURLToPath(new URL("./credential-hunt-cli.ts", import.meta.url));
 /** 40 random characters, so a match anywhere can't be chance. */
 const TOKEN = randomBytes(30).toString("base64url");
 
@@ -167,7 +167,7 @@ describe.skipIf(!probe.ok)("credentials added at heel's egress proxy, under bubb
     // IP-literal registry, and this upstream must be an allowlisted IP literal. That npm honours
     // NPM_CONFIG_USERCONFIG, the //host:port/ key and NODE_EXTRA_CA_CERTS was checked against npm
     // 11.9 outside the sandbox.
-    const script = join(h.root, "fake-cli.ts");
+    const script = join(h.root, "credential-hunt-cli.ts");
     copyFileSync(FAKE_CLI, script);
     const out = join(h.repo, "npm.json");
     const before = upstream.seen.length;
