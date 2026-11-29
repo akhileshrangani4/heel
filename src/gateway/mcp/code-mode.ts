@@ -8,6 +8,7 @@ import { type ClaimedScript, modulesHash, openParked } from "../../codemode/park
 import { type CallRecord, runScript } from "../../codemode/run.ts";
 import { accountModule } from "../../codemode/stubs.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
+import type { HeelDb } from "../../store/db.ts";
 import { findParked, purgeExpiredParked, releaseParked } from "../../store/parked-scripts.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { isBuiltInProvider } from "../../vault/providers.ts";
@@ -22,6 +23,17 @@ import type { Held } from "./wait.ts";
 
 const NO_PARKED_SCRIPT =
   "there's no parked script with that resume id: it already ran, expired, your owner stopped it, or it isn't yours";
+
+/** A resumed script's parked state, and the hook that takes its row once it's back at its call. */
+function resumeInput(
+  db: HeelDb,
+  agent: AuthenticatedAgent,
+  resume: ClaimedScript | undefined,
+  resumeId: string | undefined,
+) {
+  if (resume === undefined || resumeId === undefined) return {};
+  return { resume, onRestored: () => releaseParked(db, agent, resumeId) };
+}
 
 function asString(value: unknown): string | undefined {
   if (typeof value === "string") return value;
@@ -202,11 +214,7 @@ export function codeMode({ deps, now, hold, approvalDecided }: CodeModeContext) 
         worker,
         // A revoked agent, a disabled owner or an expired token stops the script at its next call.
         stillLive: () => agentStillLive(deps.db, agent, now()),
-        ...(resume !== undefined &&
-          resumeId !== undefined && {
-            resume,
-            onRestored: () => releaseParked(deps.db, agent, resumeId),
-          }),
+        ...resumeInput(deps.db, agent, resume, resumeId),
         ...(deps.parking !== undefined && {
           parking: { db: deps.db, sealer: deps.parking.sealer, now },
         }),

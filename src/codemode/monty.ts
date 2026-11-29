@@ -125,9 +125,7 @@ export class MontyWorker implements CodeWorker {
     try {
       snap = await next();
       while (snap instanceof FunctionSnapshot && snap.isOsFunction) {
-        const os = snap;
-        if (os.functionName.startsWith("import")) snap = await os.resumeAuto();
-        else snap = await os.resumeNotHandled();
+        snap = await resumeOsCall(snap);
       }
     } catch (error) {
       return { kind: "failed", error: messageOf(error) };
@@ -136,11 +134,7 @@ export class MontyWorker implements CodeWorker {
     let kwargs: Record<string, unknown>;
     try {
       if (snap instanceof MontyComplete) output = plainValue(snap.output, "output");
-      if (snap instanceof FunctionSnapshot) {
-        kwargs = plainValue(snap.kwargs, "argument") as Record<string, unknown>;
-      } else {
-        kwargs = {};
-      }
+      kwargs = kwargsOf(snap);
     } catch (error) {
       return { kind: "failed", error: messageOf(error) };
     }
@@ -231,4 +225,18 @@ function splitName(name: string): { module: string; fn: string } {
 function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
+}
+
+/** Python's own imports run inside Monty; any other OS call is refused. */
+function resumeOsCall(os: FunctionSnapshot): Promise<Snapshot> {
+  if (os.functionName.startsWith("import")) return os.resumeAuto();
+  return os.resumeNotHandled();
+}
+
+/** A call's keyword arguments; a snapshot that isn't a call has none. */
+function kwargsOf(snap: Snapshot): Record<string, unknown> {
+  if (snap instanceof FunctionSnapshot) {
+    return plainValue(snap.kwargs, "argument") as Record<string, unknown>;
+  }
+  return {};
 }

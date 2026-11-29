@@ -74,10 +74,14 @@ export function nativeResult(data: unknown): CallToolResult {
   }
   return {
     content,
-    ...(typeof data === "object" &&
-      data !== null &&
-      !Array.isArray(data) && { structuredContent: data as Record<string, unknown> }),
+    ...structuredOf(data),
   };
+}
+
+/** An object result is also the structured content; anything else is text only. */
+function structuredOf(data: unknown): { structuredContent?: Record<string, unknown> } {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return {};
+  return { structuredContent: data as Record<string, unknown> };
 }
 
 function deniedMessage(what: string, reason: string, detail: string | undefined): string {

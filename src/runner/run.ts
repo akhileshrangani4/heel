@@ -142,22 +142,7 @@ async function openEgress(
       allow: network.allow,
       ...(options.onEgress !== undefined && { onDecision: options.onEgress }),
       ...(options.onEgressError !== undefined && { onError: options.onEgressError }),
-      ...(inject !== undefined &&
-        ca !== undefined && {
-          inject: {
-            hosts: inject.hosts,
-            intercept: {
-              ca,
-              auth: inject.auth,
-              placeholder: inject.placeholder,
-              credential: inject.credential,
-              ...(options.upstreamCa !== undefined && { upstreamCa: options.upstreamCa }),
-              ...(options.onCredentialRequest !== undefined && {
-                onRequest: options.onCredentialRequest,
-              }),
-            },
-          },
-        }),
+      ...injection(inject, ca, options),
     });
     return {
       proxy,
@@ -173,12 +158,32 @@ async function openEgress(
   }
 }
 
+type EgressInject = Extract<SandboxNetwork, { kind: "egress" }>["inject"];
+
 /** A CA of the sandbox's own, for a network with credential hosts. */
-async function caFor(
-  inject: Extract<SandboxNetwork, { kind: "egress" }>["inject"],
-): Promise<SandboxCa | undefined> {
+async function caFor(inject: EgressInject): Promise<SandboxCa | undefined> {
   if (inject === undefined) return undefined;
   return createSandboxCa(parseEgressAllow(inject.hosts).map((target) => target.host));
+}
+
+/** With credential hosts, the proxy opens their TLS with the sandbox's CA and adds the credential. */
+function injection(inject: EgressInject, ca: SandboxCa | undefined, options: SandboxRunOptions) {
+  if (inject === undefined || ca === undefined) return {};
+  return {
+    inject: {
+      hosts: inject.hosts,
+      intercept: {
+        ca,
+        auth: inject.auth,
+        placeholder: inject.placeholder,
+        credential: inject.credential,
+        ...(options.upstreamCa !== undefined && { upstreamCa: options.upstreamCa }),
+        ...(options.onCredentialRequest !== undefined && {
+          onRequest: options.onCredentialRequest,
+        }),
+      },
+    },
+  };
 }
 
 function stdinMode(spec: SandboxSpec): "pipe" | "ignore" {
