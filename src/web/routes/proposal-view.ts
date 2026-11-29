@@ -99,7 +99,7 @@ function effectView(
       diff: lineDiff(effect.before, effect.after),
     };
   }
-  return effect;
+  return { ok: false, problem: effect.message };
 }
 
 /** Only the outcome the proposal actually had, whatever the link says. */

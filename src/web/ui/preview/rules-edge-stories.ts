@@ -47,7 +47,7 @@ function brokenPreview(): RulesPreview {
 function untrustedPreview(): RulesPreview {
   const edit = { kind: "remove-rule", index: 0 } as const;
   const after = applyEdit(RULES_TEXT, edit);
-  if (!after.ok) throw new Error(after.problem);
+  if (!after.ok) throw new Error(after.message);
   return {
     edit,
     text: after.text,

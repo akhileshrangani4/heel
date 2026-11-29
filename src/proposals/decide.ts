@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import type { HeelDb } from "../store/db.ts";
 import { markProposalApplied, markProposalRejected, type ProposalRow } from "../store/proposals.ts";
 import { recordProposalChange } from "../store/rule-changes.ts";
+import type { Failure } from "../util/result.ts";
 import type { ProposalPreview } from "./preview.ts";
 
 function messageOf(error: unknown): string {
@@ -27,14 +28,15 @@ export function applyProposal(
   now: Date,
   /** The file as the history names it, relative to heel's home; the path when absent. */
   display: string = file,
-): { ok: true } | { ok: false; problem: string } {
+): { ok: true } | Failure<"not_waiting" | "changed" | "write_failed"> {
   if (proposal.status !== "pending" || proposal.expiresAt < now) {
-    return { ok: false, problem: "This proposal is no longer waiting." };
+    return { ok: false, code: "not_waiting", message: "This proposal is no longer waiting." };
   }
   if (preview.sha !== signedSha) {
     return {
       ok: false,
-      problem:
+      code: "changed",
+      message:
         "The rules file or the agent's workdirs changed since you opened this page. Reload it.",
     };
   }
@@ -45,7 +47,8 @@ export function applyProposal(
     } catch (error) {
       return {
         ok: false,
-        problem: `heel couldn't write ${file}: ${messageOf(error)}`,
+        code: "write_failed",
+        message: `heel couldn't write ${file}: ${messageOf(error)}`,
       };
     }
     // Recorded in the same synchronous step as the write, so the reload it sets off

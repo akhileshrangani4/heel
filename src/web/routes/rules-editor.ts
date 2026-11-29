@@ -122,7 +122,7 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     trusted: boolean,
   ): RulesPreview | string {
     const after = applyEdit(file.text, edit);
-    if (!after.ok) return after.problem;
+    if (!after.ok) return after.message;
     if (Buffer.byteLength(after.text) > MAX_RULES_BYTES)
       return "That's larger than heel keeps a rules file.";
     return {
