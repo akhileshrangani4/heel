@@ -115,7 +115,7 @@ export interface ProposalPageProps {
         placedBefore?: { rule: string; above: number } | null;
         diff: string;
       }
-    | { ok: false; problem: string };
+    | { ok: false; message: string };
   reject: FormTarget;
   /** `applied` or `rejected` just now, for the notice at the top. */
   outcome: "applied" | "rejected" | null;
@@ -129,7 +129,7 @@ function effectView(props: ProposalPageProps): Html {
     return notice(
       "error",
       html`<p><strong>This can't be added as it is.</strong></p>
-      <p>${effect.problem}</p>`,
+      <p>${effect.message}</p>`,
     );
   }
   const hiding = hidingNote(props);

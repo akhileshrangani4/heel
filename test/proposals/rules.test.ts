@@ -67,7 +67,7 @@ describe("proposing rules", () => {
     const proposal = findProposal(t.db, t.orgId, outcome.proposalId);
     if (proposal === null) throw new Error("missing");
     const preview = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     // The why stays inside one comment line: the file still has just the two rules.
     const compiled = compileRulesText(preview.after, file, "rules/owner.yaml", "owner");
     if (!compiled.ok) throw new Error(compiled.message);
@@ -88,7 +88,7 @@ describe("applying a proposal", () => {
   it("puts the rules first, with the agent's why, and keeps the file's comments", () => {
     const { t, proposal, file, paths } = proposed(ASKS);
     const preview = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     expect(preview.existing).toBe(1);
     expect(applyProposal(t.db, proposal, file, preview, preview.sha, t.ownerId, NOW)).toEqual({
       ok: true,
@@ -112,7 +112,7 @@ describe("applying a proposal", () => {
   it("creates the owner's file when there is none", () => {
     const { t, proposal, file } = proposed();
     const preview = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     expect(preview.existing).toBe(0);
     applyProposal(t.db, proposal, file, preview, preview.sha, t.ownerId, NOW);
     expect(readFileSync(file, "utf8")).toContain("read-repos");
@@ -121,10 +121,10 @@ describe("applying a proposal", () => {
   it("refuses when the file changed after the passkey signed", () => {
     const { t, proposal, file } = proposed(ASKS);
     const signed = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!signed.ok) throw new Error(signed.problem);
+    if (!signed.ok) throw new Error(signed.message);
     writeFileSync(file, `${ASKS}  - match: { action: email.send }\n    then: deny\n`);
     const now = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!now.ok) throw new Error(now.problem);
+    if (!now.ok) throw new Error(now.message);
     expect(applyProposal(t.db, proposal, file, now, signed.sha, t.ownerId, NOW)).toMatchObject({
       ok: false,
     });
@@ -153,7 +153,7 @@ describe("applying a proposal", () => {
     if (rejected === null) throw new Error("missing");
     expect(rejectProposal(t.db, rejected, t.ownerId, NOW)).toBe(false);
     const preview = previewProposal(rejected, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     expect(applyProposal(t.db, rejected, file, preview, preview.sha, t.ownerId, NOW).ok).toBe(
       false,
     );
@@ -174,7 +174,7 @@ describe("the file heel writes", () => {
     const { t, proposal, file } = applied(ASKS);
     chmodSync(file, 0o644);
     const preview = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     applyProposal(t.db, proposal, file, preview, preview.sha, t.ownerId, NOW);
     expect(statSync(file).mode & 0o777).toBe(0o644);
   });
@@ -186,7 +186,7 @@ describe("the file heel writes", () => {
     rmSync(file);
     symlinkSync(target, file);
     const preview = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     applyProposal(t.db, proposal, file, preview, preview.sha, t.ownerId, NOW);
     expect(lstatSync(file).isSymbolicLink()).toBe(true);
     expect(readFileSync(target, "utf8")).toContain("read-repos");
@@ -196,7 +196,7 @@ describe("the file heel writes", () => {
     const { t, proposal, paths } = applied(ASKS);
     const file = join(paths.home, "fresh", "owner.yaml");
     const preview = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     expect(applyProposal(t.db, proposal, file, preview, preview.sha, t.ownerId, NOW)).toEqual({
       ok: true,
     });

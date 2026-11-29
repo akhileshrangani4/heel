@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isMap, isSeq, parse, parseDocument } from "yaml";
 import { compileRulesText } from "../config/rules.ts";
 import { formatYamlIssue } from "../config/yaml.ts";
+import type { Failure } from "../util/result.ts";
 
 /**
  * Editing an owner's rules file from the web app, mostly
@@ -100,22 +101,28 @@ export function viewRules(text: string, display: string): RulesFileView {
 export function applyEdit(
   text: string,
   edit: RulesEdit,
-): { ok: true; text: string } | { ok: false; problem: string } {
+): { ok: true; text: string } | Failure<"unreadable_file" | "rule_gone" | "not_a_rule"> {
   if (edit.kind === "replace") return { ok: true, text: edit.text };
   const doc = parseDocument(text);
   if (doc.errors.length > 0 || !isMap(doc.contents)) {
     return {
       ok: false,
-      problem: "The file doesn't read as a rules file; edit it directly to fix it first.",
+      code: "unreadable_file",
+      message: "The file doesn't read as a rules file; edit it directly to fix it first.",
     };
   }
   const list = doc.get(EDITED_LIST[edit.kind], true);
   if (!isSeq(list) || edit.index < 0 || edit.index >= list.items.length) {
-    return { ok: false, problem: "That rule isn't in the file any more. Reload the page." };
+    return {
+      ok: false,
+      code: "rule_gone",
+      message: "That rule isn't in the file any more. Reload the page.",
+    };
   }
   if (edit.kind === "decision") {
     const rule = list.items[edit.index];
-    if (!isMap(rule)) return { ok: false, problem: "That rule doesn't read as a rule." };
+    if (!isMap(rule))
+      return { ok: false, code: "not_a_rule", message: "That rule doesn't read as a rule." };
     rule.set("then", edit.decision);
   } else {
     list.items.splice(edit.index, 1);

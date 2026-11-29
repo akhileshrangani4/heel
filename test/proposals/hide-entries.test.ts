@@ -57,7 +57,7 @@ hide:
     ]);
 
     const preview = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     expect(applyProposal(t.db, proposal, file, preview, preview.sha, t.ownerId, NOW)).toEqual({
       ok: true,
     });
@@ -79,7 +79,7 @@ hide:
     const proposal = findProposal(t.db, t.orgId, outcome.proposalId);
     if (proposal === null) throw new Error("missing");
     const preview = previewProposal(proposal, file, "rules/owner.yaml", "my-agent");
-    if (!preview.ok) throw new Error(preview.problem);
+    if (!preview.ok) throw new Error(preview.message);
     expect(preview.existing).toBe(1);
     const compiled = compileRulesText(preview.after, file, "rules/owner.yaml", "owner");
     if (!compiled.ok) throw new Error(compiled.message);

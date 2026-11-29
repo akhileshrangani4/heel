@@ -46,7 +46,7 @@ export function rulesFile(text: string) {
 export function decisionPreview(): RulesPreview {
   const edit = { kind: "decision", index: 1, decision: "deny" } as const;
   const after = applyEdit(RULES_TEXT, edit);
-  if (!after.ok) throw new Error(after.problem);
+  if (!after.ok) throw new Error(after.message);
   return {
     edit,
     text: after.text,

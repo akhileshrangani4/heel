@@ -11,6 +11,7 @@ import { AgentError, findAgentByName } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
 import type { ProposalRow } from "../store/proposals.ts";
 import { hasErrnoCode } from "../util/errno.ts";
+import type { Failure } from "../util/result.ts";
 
 /** The owner's rules file: where it is, and what applying a proposal would make it. */
 
@@ -54,7 +55,15 @@ export type ProposalPreview =
        */
       added: string[];
     }
-  | { ok: false; problem: string };
+  | Failure<
+      | "workdirs_unavailable"
+      | "workdirs_refused"
+      | "file_invalid"
+      | "not_a_mapping"
+      | "anchor_gone"
+      | "rules_invalid"
+      | "would_change_file"
+    >;
 
 /** What a preview needs to check proposed workdirs: the agent's own and heel's home. */
 export interface WorkdirContext {
@@ -114,7 +123,11 @@ export function previewProposal(
   let added: string[] = [];
   if (proposal.workdirs.length > 0) {
     if (workdirs === undefined) {
-      return { ok: false, problem: "heel can't change this agent's workdirs from here." };
+      return {
+        ok: false,
+        code: "workdirs_unavailable",
+        message: "heel can't change this agent's workdirs from here.",
+      };
     }
     try {
       const current = currentWorkRoots(workdirs.db, workdirs.orgId, agentName);
@@ -129,7 +142,11 @@ export function previewProposal(
       workRoots = [...new Set(checked)];
     } catch (error) {
       if (!(error instanceof AgentError)) throw error;
-      return { ok: false, problem: `heel can't add these workdirs: ${error.message}.` };
+      return {
+        ok: false,
+        code: "workdirs_refused",
+        message: `heel can't add these workdirs: ${error.message}.`,
+      };
     }
   }
   // Workdirs alone leave the rules file exactly as it is.
@@ -152,7 +169,8 @@ export function previewProposal(
     if (!compiled.ok) {
       return {
         ok: false,
-        problem: `${display} has an error, so heel can't add to it until it's fixed: ${compiled.issues
+        code: "file_invalid",
+        message: `${display} has an error, so heel can't add to it until it's fixed: ${compiled.issues
           .map(formatYamlIssue)
           .join("; ")}`,
       };
@@ -163,7 +181,8 @@ export function previewProposal(
   let doc = parseDocument(source);
   // A file with only comments compiles as an empty mapping; keep the comments.
   if (doc.contents === null) doc = parseDocument(`${source.replace(/\n?$/, "\n")}rules: []\n`);
-  if (!isMap(doc.contents)) return { ok: false, problem: `${display} isn't a mapping` };
+  if (!isMap(doc.contents))
+    return { ok: false, code: "not_a_mapping", message: `${display} isn't a mapping` };
   let seq = doc.get("rules", true);
   if (!isSeq(seq)) {
     seq = new YAMLSeq();
@@ -186,7 +205,8 @@ export function previewProposal(
     if (node === undefined) {
       return {
         ok: false,
-        problem:
+        code: "anchor_gone",
+        message:
           "The rule this suggestion goes before has changed or gone since heel suggested it. Reject it; heel suggests it again if it still fits.",
       };
     }
@@ -219,7 +239,8 @@ export function previewProposal(
   if (!compiledAfter.ok) {
     return {
       ok: false,
-      problem: `these rules can't be added to ${display}: ${compiledAfter.issues.map((i) => i.message).join("; ")}`,
+      code: "rules_invalid",
+      message: `these rules can't be added to ${display}: ${compiledAfter.issues.map((i) => i.message).join("; ")}`,
     };
   }
   const merged = compiledAfter.file;
@@ -250,7 +271,8 @@ export function previewProposal(
   if (!placedRight || !sameHide) {
     return {
       ok: false,
-      problem: `heel couldn't add these without changing what ${display} already says. Add them by hand.`,
+      code: "would_change_file",
+      message: `heel couldn't add these without changing what ${display} already says. Add them by hand.`,
     };
   }
   return {

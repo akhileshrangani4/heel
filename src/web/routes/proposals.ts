@@ -107,7 +107,8 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         where,
         effect: {
           ok: false as const,
-          problem: "heel can't write this person's rules file from the approval page.",
+          code: "not_writable" as const,
+          message: "heel can't write this person's rules file from the approval page.",
         },
       };
     }
@@ -174,7 +175,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       return c.json({ ok: false, message: "That proposal isn't waiting for you." }, 404);
     }
     const { effect } = preview(row);
-    if (!effect.ok) return c.json({ ok: false, message: effect.problem }, 409);
+    if (!effect.ok) return c.json({ ok: false, message: effect.message }, 409);
     const stale = staleSuggestion(row);
     if (stale !== null) return c.json({ ok: false, message: stale }, 409);
     // The page showed the file as it was when it loaded; sign only that file.
@@ -204,7 +205,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const stale = staleSuggestion(row);
     if (stale !== null) return c.json({ ok: false, message: stale }, 409);
     const { where, effect } = preview(row);
-    if (!effect.ok) return c.json({ ok: false, message: effect.problem }, 409);
+    if (!effect.ok) return c.json({ ok: false, message: effect.message }, 409);
     if (where === null) return c.json({ ok: false, message: "heel can't write rules here." }, 409);
     const applied = applyProposal(
       deps.db,
