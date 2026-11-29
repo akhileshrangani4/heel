@@ -47,7 +47,6 @@ export interface ExposureWarning {
   message: string;
 }
 
-/** Each kind of sandboxed program, as the warnings name it. */
 const PROGRAM: Record<SandboxedKind, string> = { mcp: "local MCP server", cli: "CLI" };
 
 /** An account whose credential a sandboxed program uses, and how it gets there. */

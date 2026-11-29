@@ -4,7 +4,6 @@ import type { HeelDb } from "./db.ts";
 import { approvalHints } from "./schema/approvals.ts";
 import { auditLog } from "./schema/audit.ts";
 
-/** The columns for one answer: its hints, or why there are none. */
 function hintsRow(
   result: ApprovalHints,
   at: Date,

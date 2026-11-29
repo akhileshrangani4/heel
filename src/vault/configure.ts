@@ -61,7 +61,6 @@ function sandboxedOf(
   return cli;
 }
 
-/** With env delivery only an auth given now counts; otherwise an unset one keeps the current. */
 function nextCredentialAuth(
   delivery: CredentialDeliveryChoice | null,
   given: string | null,

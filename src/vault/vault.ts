@@ -47,13 +47,11 @@ function dataKeyContext(credentialId: string, keyVersion: number): string {
   return `heel/data-key/v1\0${credentialId}\0${keyVersion}`;
 }
 
-/** Pure: when an OAuth access token expires; null for a static credential or no expiry. */
 function expiryOf(payload: CredentialPayload): Date | null {
   if (payload.type !== "oauth" || payload.expiresAt === undefined) return null;
   return new Date(payload.expiresAt);
 }
 
-/** Only a SealError may be kept as the cause. */
 function sealCause(error: unknown): ErrorOptions {
   if (error instanceof SealError) return { cause: error };
   return {};

@@ -29,7 +29,6 @@ function proposalTarget(changesRules: boolean, ownerName: string): string {
   return "for its heel run";
 }
 
-/** A rule as people read it: its name, else where it is. */
 function ruleLabel(rule: RuleRef | null): string | null {
   if (rule === null) return null;
   return rule.name ?? `${rule.file}:${rule.line}`;

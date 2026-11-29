@@ -70,7 +70,6 @@ function stringField(record: Record<string, unknown>, key: string): string | und
   return undefined;
 }
 
-/** Which list in the file each edit changes. */
 const EDITED_LIST: Record<Exclude<RulesEdit["kind"], "replace">, "rules" | "hide"> = {
   decision: "rules",
   "remove-rule": "rules",

@@ -33,7 +33,6 @@ export type DecideResult =
   | { ok: true; status: "approved" | "denied"; standingApprovalId: string | null }
   | { ok: false; reason: DecisionRefusal | "not_found" | "hash_mismatch"; pauseScope?: PauseScope };
 
-/** The standing approval the person chose with this approval, if they chose one. */
 function grantChosen(
   tx: HeelQuery,
   row: ApprovalRow,

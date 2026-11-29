@@ -118,7 +118,6 @@ function listen(server: Server, path: string): Promise<void> {
   });
 }
 
-/** The bytes before the newline at `newline`, or the whole chunk when it has none (-1). */
 function beforeNewline(chunk: Buffer, newline: number): Buffer {
   if (newline === -1) return chunk;
   return chunk.subarray(0, newline);

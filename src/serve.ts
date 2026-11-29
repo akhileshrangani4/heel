@@ -59,7 +59,6 @@ export interface StartOptions {
 /** heel's install directory (the repo root): mounted read-only into the code-mode worker. */
 const INSTALL_DIR = fileURLToPath(new URL("..", import.meta.url));
 
-/** The vault, or null when it didn't open. */
 function openedVault(opening: VaultOpening): Vault | null {
   if (opening.ok) return opening.vault;
   return null;

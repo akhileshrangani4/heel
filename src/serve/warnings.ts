@@ -60,7 +60,6 @@ function tokenExpiryMessage(name: string, expiresAt: Date, now: Date): string {
   return `agent "${name}"'s token expires on ${when}. Issue a new one before then: heel agent rotate ${name}`;
 }
 
-/** The port a URL reaches: the one it names, else its scheme's default. */
 function portOf(url: URL): number {
   if (url.port !== "") return Number(url.port);
   if (url.protocol === "https:") return 443;

@@ -45,7 +45,6 @@ export function isSiemBacklogged(
   );
 }
 
-/** The auth header's value: the token, after its scheme when there is one. */
 function authValue(scheme: string, token: string): string {
   if (scheme === "") return token;
   return `${scheme} ${token}`;

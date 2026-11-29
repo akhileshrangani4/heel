@@ -59,7 +59,6 @@ export interface AgentPlaneInput {
 }
 
 /** The agent plane, with an open vault: what agents call through MCP, the HTTP proxy and `heel run`. */
-/** The sandbox host, or null when this machine has none. */
 function sandboxHost(sandbox: SandboxProbe): SandboxHost | null {
   if (sandbox.ok) return sandbox.host;
   return null;

@@ -55,7 +55,6 @@ export const KEY_HINTS: Readonly<Record<(typeof KEY_SERVICES)[number], string>> 
   stripe: "A restricted key (rk_…) with only what the agent needs.",
 };
 
-/** Another service an alias for a keyed service starts with. */
 function keyServiceInAlias(service: string, alias: string): string | undefined {
   if (!needsKey(service)) return undefined;
   return REQUESTABLE_SERVICES.find((name) => name !== service && alias.startsWith(name));

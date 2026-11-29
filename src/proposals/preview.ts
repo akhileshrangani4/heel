@@ -76,13 +76,11 @@ function proposalSha(after: string, workRoots: readonly string[] | null): string
  * comment naming the agent and its why, and checks the result compiles.
  * Comments and layout already in the file stay as they are.
  */
-/** A comment that was on the list, above the first rule's own. */
 function joinComments(above: string, own: string | null | undefined): string {
   if (own) return `${above}\n${own}`;
   return above;
 }
 
-/** The node of the rule with this hash; undefined when it has changed or gone. */
 function ruleNode(list: YAMLSeq, current: CompiledRulesFile | null, hash: string): unknown {
   const target = current?.rules.find((rule) => rule.hash === hash);
   if (target === undefined) return undefined;

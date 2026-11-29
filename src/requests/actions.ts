@@ -71,7 +71,6 @@ export function toolLabel(tool: string): string {
   return tool.replaceAll("_", " ");
 }
 
-/** Only a write carries a risk note. */
 function riskOf(tool: string, read: boolean): string | null {
   if (read) return null;
   return RISKS[tool] ?? null;

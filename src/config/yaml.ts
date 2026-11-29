@@ -136,7 +136,6 @@ export function parseYamlStrict<S extends z.ZodType>(
  * Finds the source offset for a schema path: the deepest node that exists on
  * that path. A missing key points at its parent mapping.
  */
-/** The document as plain data; an empty file reads as an empty mapping. */
 function plainValue(doc: Document): unknown {
   if (doc.contents === null) return {};
   return doc.toJS({ maxAliasCount: 100 });

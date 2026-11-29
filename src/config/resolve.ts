@@ -108,7 +108,6 @@ function optionalUrl(url: string | undefined): URL | null {
   return new URL(url);
 }
 
-/** `admin_socket` from heel.yaml, else the server install's, else one in home. */
 function adminSocketPath(
   adminSocket: string | undefined,
   home: string,
