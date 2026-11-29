@@ -23,15 +23,19 @@ interface Sent {
   auth: string | null;
 }
 
+/** heel.yaml's drafting section, pointing at a model that isn't there, when drafting is on. */
+function draftingSection(drafting: boolean): string {
+  if (!drafting) return "";
+  return "drafting:\n  base_url: http://127.0.0.1:9/v1\n  model: test-model\n";
+}
+
 function setUp(answer: (sent: Sent) => Response | Promise<Response>, drafting = true) {
   const dir = tempDir("heel-draft-");
   mkdirSync(join(dir, "rules"), { recursive: true });
   writeFileSync(join(dir, "rules", "alice.yaml"), CURRENT);
   writeFileSync(
     join(dir, "heel.yaml"),
-    `admin_socket: ${join(dir, "missing.sock")}\n${
-      drafting ? "drafting:\n  base_url: http://127.0.0.1:9/v1\n  model: test-model\n" : ""
-    }`,
+    `admin_socket: ${join(dir, "missing.sock")}\n${draftingSection(drafting)}`,
   );
   const sent: Sent[] = [];
   const run = async (argv: string[], env: Record<string, string> = {}) => {

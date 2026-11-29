@@ -203,7 +203,7 @@ describe("cases with provider fields", () => {
       owner:
         "rules:\n  - match: { action: slack.post, external: true }\n    then: deny\n  - match: { action: slack.post }\n    then: allow\n",
     });
-    const post = (external: boolean) =>
+    const post = (external: boolean, decision: "deny" | "allow") =>
       caseOf({
         call: {
           agent: "bot",
@@ -211,10 +211,10 @@ describe("cases with provider fields", () => {
           action: "slack.post",
           fields: { channel: "C0123", external },
         },
-        expect: { decision: external ? "deny" : "allow" },
+        expect: { decision },
       });
-    expect(runCase(slack, post(true), OWNER).outcome).toBe("pass");
-    expect(runCase(slack, post(false), OWNER).outcome).toBe("pass");
+    expect(runCase(slack, post(true, "deny"), OWNER).outcome).toBe("pass");
+    expect(runCase(slack, post(false, "allow"), OWNER).outcome).toBe("pass");
   });
 });
 

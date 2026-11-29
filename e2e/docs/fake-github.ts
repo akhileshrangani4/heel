@@ -42,9 +42,8 @@ export async function fakeGitHub(
     return Response.json({ total_count: 0, check_suites: [] });
   }
   if (method === "GET" && p.endsWith("/files")) {
-    return Response.json(
-      url.searchParams.get("page") === "1" ? [{ filename: "src/login.ts" }] : [],
-    );
+    if (url.searchParams.get("page") === "1") return Response.json([{ filename: "src/login.ts" }]);
+    return Response.json([]);
   }
   if (method === "GET" && p.includes("/rules/branches/")) return Response.json([]);
   if (method === "PUT" && p.endsWith("/merge"))

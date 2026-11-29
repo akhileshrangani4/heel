@@ -5,7 +5,12 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EgressConfigError } from "../../src/runner/egress.ts";
 import { runSandboxed, startSandboxed } from "../../src/runner/run.ts";
-import { exitCode, sandboxErrorDetail, statusShowsStarted } from "../../src/runner/run-state.ts";
+import {
+  exitCode,
+  type SandboxOutcome,
+  sandboxErrorDetail,
+  statusShowsStarted,
+} from "../../src/runner/run-state.ts";
 import { type SandboxHost, type SandboxSpec, SandboxSpecError } from "../../src/runner/spec.ts";
 
 // These tests stand a shell script in for bwrap: it sees the same argv, options
@@ -48,12 +53,17 @@ async function fakeBwrap(body: string): Promise<SandboxHost> {
   };
 }
 
+function errorDetail(outcome: SandboxOutcome): string {
+  if (outcome.kind === "sandbox_error") return outcome.detail;
+  return "";
+}
+
 describe("runSandboxed", () => {
   it("I-34: scrubs the credential from bwrap's own error, even when it quotes its options", async () => {
     const host = await fakeBwrap(`/usr/bin/tr '\\000' ' ' <&3 >&2\nexit 1`);
     const result = await runSandboxed(host, SPEC);
     expect(result.outcome.kind).toBe("sandbox_error");
-    const detail = result.outcome.kind === "sandbox_error" ? result.outcome.detail : "";
+    const detail = errorDetail(result.outcome);
     expect(detail).toContain("--setenv GH_TOKEN [redacted by heel]");
     expect(detail).not.toContain(TOKEN);
     // Before the program starts, stderr is bwrap's and goes into the outcome, not to the caller.

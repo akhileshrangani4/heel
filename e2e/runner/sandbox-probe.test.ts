@@ -5,10 +5,15 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { probeSandbox } from "../../src/runner/index.ts";
+import { probeSandbox, type SandboxProbe } from "../../src/runner/index.ts";
 import { host, probe, requireHost } from "./sandbox-harness.ts";
 
 const PROBE_ONCE = fileURLToPath(new URL("./probe-once.ts", import.meta.url));
+
+function detailOf(probe: SandboxProbe): string {
+  if (probe.ok) return "";
+  return probe.detail;
+}
 
 describe("boot probe", () => {
   it.skipIf(host === undefined)("passes on a host that can run the sandbox", () => {
@@ -18,7 +23,7 @@ describe("boot probe", () => {
   it("reports a missing bubblewrap", async () => {
     const missing = await probeSandbox({ bwrap: "/nonexistent/bwrap" });
     expect(missing).toMatchObject({ ok: false, reason: "bwrap_missing" });
-    expect(missing.ok ? "" : missing.detail).toMatch(/install the bubblewrap package/);
+    expect(detailOf(missing)).toMatch(/install the bubblewrap package/);
   });
 
   it.skipIf(host === undefined)(

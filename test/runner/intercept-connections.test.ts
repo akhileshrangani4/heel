@@ -15,6 +15,21 @@ import {
   useUpstream,
 } from "./intercept-helpers.ts";
 
+function firstRequest(kind: string, target: string): string {
+  if (kind === "upgrade") {
+    return [
+      `GET /socket HTTP/1.1`,
+      `Host: ${target}`,
+      "Connection: Upgrade",
+      "Upgrade: websocket",
+      `Authorization: Bearer ${PLACEHOLDER}`,
+      "",
+      "",
+    ].join("\r\n");
+  }
+  return "CONNECT 127.0.0.1:1 HTTP/1.1\r\nHost: 127.0.0.1:1\r\n\r\n";
+}
+
 describe("credential injection at the egress proxy", () => {
   useUpstream();
 
@@ -148,19 +163,7 @@ describe("credential injection at the egress proxy", () => {
       });
       const tls = await p.open();
       tls.on("error", () => {});
-      tls.write(
-        kind === "upgrade"
-          ? [
-              `GET /socket HTTP/1.1`,
-              `Host: ${p.target}`,
-              "Connection: Upgrade",
-              "Upgrade: websocket",
-              `Authorization: Bearer ${PLACEHOLDER}`,
-              "",
-              "",
-            ].join("\r\n")
-          : "CONNECT 127.0.0.1:1 HTTP/1.1\r\nHost: 127.0.0.1:1\r\n\r\n",
-      );
+      tls.write(firstRequest(kind, p.target));
       await new Promise((resolve) => setTimeout(resolve, 50));
       tls.raw.destroy();
       await new Promise((resolve) => setTimeout(resolve, 50));

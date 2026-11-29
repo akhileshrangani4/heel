@@ -63,7 +63,7 @@ export function drain(
       ...window,
       afterId,
       limit,
-      ...(throughId === undefined ? {} : { throughId }),
+      ...(throughId !== undefined && { throughId }),
     });
     lines.push(...page.lines);
     if (page.done) return { lines, pages };

@@ -32,6 +32,12 @@ if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
   throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.detail}`);
 }
 
+/** As connect stores it: env delivery without credential hosts, the proxy with them. */
+function deliveryFor(credentialHosts: readonly string[] | undefined): "proxy" | "env" {
+  if ((credentialHosts ?? []).length > 0) return "proxy";
+  return "env";
+}
+
 function setUp(
   settings: Partial<StdioUpstream>,
   credential: string,
@@ -49,8 +55,7 @@ function setUp(
     credentialEnv: "NOTES_TOKEN",
     credentialHosts: [],
     credentialAuth: null,
-    // As connect stores it: the case without credential hosts chose env delivery, one with hosts the proxy.
-    credentialDelivery: (settings.credentialHosts ?? []).length > 0 ? "proxy" : "env",
+    credentialDelivery: deliveryFor(settings.credentialHosts),
     // The server's code and its dependencies, read-only; nothing else of the checkout.
     mounts: [dirname(FIXTURE), join(ROOT, "node_modules"), join(ROOT, "package.json")],
     ...settings,
@@ -86,7 +91,8 @@ function setUp(
 
 function text(result: CallToolResult): string {
   const [first] = result.content;
-  return first?.type === "text" ? first.text : "";
+  if (first?.type === "text") return first.text;
+  return "";
 }
 
 describe.skipIf(!probe.ok)("a local MCP server in the sandbox", () => {

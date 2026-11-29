@@ -229,15 +229,7 @@
       }
     },
     {
-      "includes": [
-        "src/web/routes/**",
-        "src/web/*.ts",
-        "src/cli/**",
-        "test/**",
-        "e2e/**",
-        "scripts/**",
-        "bin/**"
-      ],
+      "includes": ["src/web/routes/**", "src/web/*.ts", "src/cli/**"],
       "linter": {
         "rules": {
           "style": {

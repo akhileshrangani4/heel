@@ -17,7 +17,10 @@ describe("Vault OAuth refresh", () => {
     const t = testStore();
     const onReconnectRequired = vi.fn<(accountId: string) => void>();
     const vault = Vault.open(t.db, masterKey(), {
-      refreshers: (provider) => (provider === "gmail" ? refresher : undefined),
+      refreshers: (provider) => {
+        if (provider === "gmail") return refresher;
+        return undefined;
+      },
       now: () => T0,
       onReconnectRequired,
     });

@@ -36,7 +36,7 @@ export function outlookPipeline(options: { owner: string; org?: string; judge?: 
     rules: {
       set: compileRules({
         owner: options.owner,
-        ...(options.org === undefined ? {} : { org: options.org }),
+        ...(options.org !== undefined && { org: options.org }),
       }),
     },
     definitions: definitionRegistry({

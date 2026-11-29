@@ -101,7 +101,10 @@ describe("code-mode lanes", () => {
     if (step.kind !== "await") throw new Error(`expected await, got ${step.kind}`);
     // An undefined value doesn't survive JSON on the way to the helper; it arrives as None.
     const done = await step.resolve(
-      ids.map((callId, i) => ({ callId, value: i === 0 ? undefined : callId })),
+      ids.map((callId, i) => {
+        if (i === 0) return { callId, value: undefined };
+        return { callId, value: callId };
+      }),
     );
     await worker.stop();
     expect(done).toEqual({ kind: "done", output: [null, ...ids.slice(1)] });

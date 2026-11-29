@@ -92,6 +92,12 @@ async function pageWithAuthenticator(context: BrowserContext): Promise<Page> {
   return page;
 }
 
+/** Records the run as video when CI gives the test an artifacts directory. */
+function contextOptions(artifacts: string | undefined) {
+  if (!artifacts) return {};
+  return { recordVideo: { dir: join(artifacts, "approval-page") } };
+}
+
 describe("the approval page in a browser", () => {
   let browser: Browser;
 
@@ -108,9 +114,7 @@ describe("the approval page in a browser", () => {
     const { h, server, origin, home } = await startHumanPlane();
     onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
     const artifacts = process.env["HEEL_E2E_ARTIFACTS_DIR"];
-    const context = await browser.newContext(
-      artifacts ? { recordVideo: { dir: join(artifacts, "approval-page") } } : {},
-    );
+    const context = await browser.newContext(contextOptions(artifacts));
     const page = await pageWithAuthenticator(context);
     let step = 0;
     const shot = async (name: string) => {

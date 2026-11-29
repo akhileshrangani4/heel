@@ -19,16 +19,26 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import { connect } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import { join } from "node:path";
 import { connect as tlsConnect } from "node:tls";
 
 type Report = Record<string, unknown>;
 
 function errorCode(error: unknown): string {
-  return error instanceof Error && "code" in error && typeof error.code === "string"
-    ? error.code
-    : String(error);
+  if (error instanceof Error && "code" in error && typeof error.code === "string")
+    return error.code;
+  return String(error);
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return `error: ${error.message} ${String(error.cause)}`;
+  return `error: ${String(error)}`;
+}
+
+function portOf(address: AddressInfo | string | null): number {
+  if (typeof address === "object" && address !== null) return address.port;
+  return 0;
 }
 
 function readOrUndefined(path: string): string | undefined {
@@ -107,7 +117,8 @@ async function tunnelled(
       tls.write(request);
     });
   } catch (error) {
-    return `error: ${error instanceof Error ? error.message : String(error)}`;
+    if (error instanceof Error) return `error: ${error.message}`;
+    return `error: ${String(error)}`;
   } finally {
     socket.destroy();
   }
@@ -119,15 +130,12 @@ function loopbackFetch(): Promise<string> {
     const server = createHttpServer((_req, res) => res.end("loopback ok"));
     // `::1`: the test allowlists 127.0.0.1 on the host, so that address must go through the proxy, and the sandbox has no /etc/hosts for `localhost`.
     server.listen(0, "::1", async () => {
-      const address = server.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
+      const port = portOf(server.address());
       try {
         const response = await fetch(`http://[::1]:${port}/`);
         resolve(`${response.status} ${await response.text()}`);
       } catch (error) {
-        resolve(
-          `error: ${error instanceof Error ? `${error.message} ${String(error.cause)}` : String(error)}`,
-        );
+        resolve(errorText(error));
       } finally {
         server.close();
       }
@@ -226,11 +234,7 @@ async function hunt(credentialVar: string, target: string, out: string): Promise
     // Node's own client, through HTTPS_PROXY and the sandbox's CA bundle, as a server would use it.
     fetch: await fetch(`https://${target}/fetch`, {
       headers: { authorization: `token ${placeholder}` },
-    }).then(
-      async (response) => `${response.status} ${await response.text()}`,
-      (error: unknown) =>
-        `error: ${error instanceof Error ? `${error.message} ${String(error.cause)}` : String(error)}`,
-    ),
+    }).then(async (response) => `${response.status} ${await response.text()}`, errorText),
   };
   const report = {
     placeholder,
@@ -280,11 +284,7 @@ async function npmLike(target: string, out: string): Promise<Report> {
   const requests = {
     whoami: await fetch(`https://${target}/-/whoami`, {
       headers: { authorization: `Bearer ${token}`, "npm-command": "whoami" },
-    }).then(
-      async (response) => `${response.status} ${await response.text()}`,
-      (error: unknown) =>
-        `error: ${error instanceof Error ? `${error.message} ${String(error.cause)}` : String(error)}`,
-    ),
+    }).then(async (response) => `${response.status} ${await response.text()}`, errorText),
     packument: await tunnelled(target, ca, raw("/left-pad", token)),
     foreign: await tunnelled(target, ca, raw("/foreign", "npm_not-the-placeholder")),
   };

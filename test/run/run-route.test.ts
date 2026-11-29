@@ -2,10 +2,16 @@ import { mkdirSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { SandboxNetwork } from "../../src/runner/spec.ts";
 import type { PauseTarget } from "../../src/store/pauses.ts";
 import { approvals } from "../../src/store/schema/approvals.ts";
 import { cliPipeline, GH_TEST_TOKEN } from "../helpers/cli-pipeline.ts";
 import { ALLOW_GH } from "./run-route-helpers.ts";
+
+function egressOf(network: SandboxNetwork | undefined) {
+  if (network?.kind === "egress") return network;
+  return undefined;
+}
 
 /** `/run` (D8b): the CLI runner's endpoint, through the real pipeline, with a fake sandbox. */
 
@@ -38,7 +44,7 @@ describe("/run", () => {
         placeholder,
       },
     });
-    const inject = spec?.network?.kind === "egress" ? spec.network.inject : undefined;
+    const inject = egressOf(spec?.network)?.inject;
     expect(await inject?.credential()).toBe(GH_TEST_TOKEN);
     // Still scrubbed from the output, in case an upstream echoes it.
     expect(spec?.secrets).toContain(GH_TEST_TOKEN);
@@ -56,7 +62,7 @@ describe("/run", () => {
     });
     await h.run({ argv: ["gh", "pr", "list", "-R", "acme/web"], cwd: h.repo });
     const network = h.started[0]?.network;
-    const inject = network?.kind === "egress" ? network.inject : undefined;
+    const inject = egressOf(network)?.inject;
     expect(await inject?.credential()).toBe(GH_TEST_TOKEN);
     paused = true;
     await expect(inject?.credential()).rejects.toThrow(/paused/);
@@ -90,7 +96,7 @@ describe("/run", () => {
       allow: ["api.github.com", "github.com", "uploads.github.com"],
       inject: { hosts: ["api.github.com", "github.com", "uploads.github.com"] },
     });
-    const inject = network?.kind === "egress" ? network.inject : undefined;
+    const inject = egressOf(network)?.inject;
     expect(await inject?.credential()).toBe(GH_TEST_TOKEN);
   });
 

@@ -166,7 +166,7 @@ export class MockIssuer {
         subject_types_supported: ["public"],
         id_token_signing_alg_values_supported: ["RS256"],
         token_endpoint_auth_methods_supported: ["client_secret_basic", "none"],
-        ...(methods === null ? {} : { code_challenge_methods_supported: methods ?? ["S256"] }),
+        ...(methods !== null && { code_challenge_methods_supported: methods ?? ["S256"] }),
       });
       return;
     }
@@ -188,6 +188,14 @@ export class MockIssuer {
       return;
     }
     json(response, 404, { error: "not_found" });
+  }
+
+  /** The key ID tokens are signed with: a stranger's when a test wants a forged token. */
+  #idTokenKey(): KeyObject {
+    if (this.signWithForeignKey) {
+      return generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+    }
+    return this.#signingKey.privateKey;
   }
 
   async #token(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -229,16 +237,14 @@ export class MockIssuer {
       aud: issued.clientId,
       iat: now,
       exp: now + 300,
-      ...(issued.nonce === null ? {} : { nonce: issued.nonce }),
+      ...(issued.nonce !== null && { nonce: issued.nonce }),
       ...this.idTokenClaims,
     };
     for (const [name, value] of Object.entries(this.idTokenOverrides)) {
       if (value === undefined) delete claims[name];
       else claims[name] = value;
     }
-    const key = this.signWithForeignKey
-      ? generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey
-      : this.#signingKey.privateKey;
+    const key = this.#idTokenKey();
     json(response, 200, {
       access_token: "access-token",
       token_type: "Bearer",

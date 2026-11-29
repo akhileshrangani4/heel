@@ -20,6 +20,16 @@ function encode(text: string): string {
   return Buffer.from(text, "utf8").toString("base64url");
 }
 
+function apiPath(url: URL): string | null {
+  if (!url.toString().startsWith(GMAIL_API_BASE)) return null;
+  return url.pathname.replace(new URL(GMAIL_API_BASE).pathname, "");
+}
+
+function formatQuery(format: string): string {
+  if (format === "") return "";
+  return `?format=${format}`;
+}
+
 export class FakeGmail {
   readonly messages = new Map<string, FakeMessage>();
   readonly drafts = new Map<string, FakeDraft>();
@@ -100,12 +110,12 @@ export class FakeGmail {
       labelIds: ["DRAFT"],
       raw: draft.raw,
       text: body,
-      ...(draft.html === undefined ? {} : { html: draft.html }),
-      ...(headers["from"] === undefined ? {} : { from: headers["from"] }),
-      ...(headers["to"] === undefined ? {} : { to: headers["to"] }),
-      ...(headers["cc"] === undefined ? {} : { cc: headers["cc"] }),
-      ...(headers["bcc"] === undefined ? {} : { bcc: headers["bcc"] }),
-      ...(headers["subject"] === undefined ? {} : { subject: headers["subject"] }),
+      ...(draft.html !== undefined && { html: draft.html }),
+      ...(headers["from"] !== undefined && { from: headers["from"] }),
+      ...(headers["to"] !== undefined && { to: headers["to"] }),
+      ...(headers["cc"] !== undefined && { cc: headers["cc"] }),
+      ...(headers["bcc"] !== undefined && { bcc: headers["bcc"] }),
+      ...(headers["subject"] !== undefined && { subject: headers["subject"] }),
     };
   }
 
@@ -166,9 +176,10 @@ export class FakeGmail {
     const trashed = /^users\/me\/(messages|threads)\/([^/]+)\/trash$/.exec(path);
     if (method === "POST" && trashed !== null) {
       const [, kind, id] = trashed;
-      const targets = [...this.messages.values()].filter((m) =>
-        kind === "messages" ? m.id === id : m.threadId === id,
-      );
+      const targets = [...this.messages.values()].filter((m) => {
+        if (kind === "messages") return m.id === id;
+        return m.threadId === id;
+      });
       if (targets.length === 0) return Response.json({ error: { code: 404 } }, { status: 404 });
       for (const m of targets) m.labelIds = ["TRASH"];
       return Response.json({ id });
@@ -212,11 +223,9 @@ export class FakeGmail {
   readonly fetch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(input.toString());
     const auth = new Headers(init?.headers).get("authorization");
-    const path = url.toString().startsWith(GMAIL_API_BASE)
-      ? url.pathname.replace(new URL(GMAIL_API_BASE).pathname, "")
-      : null;
+    const path = apiPath(url);
     const format = url.searchParams.get("format") ?? "";
-    this.requests.push(`${init?.method ?? "GET"} ${path}${format ? `?format=${format}` : ""}`);
+    this.requests.push(`${init?.method ?? "GET"} ${path}${formatQuery(format)}`);
     if (path === null) return Response.json({ error: "not found" }, { status: 404 });
     if (auth !== `Bearer ${GMAIL_TEST_TOKEN}`) {
       return Response.json({ error: { code: 401 } }, { status: 401 });
@@ -274,9 +283,8 @@ export class FakeGmail {
     if (thread?.[1] !== undefined) {
       const id = decodeURIComponent(thread[1]);
       const messages = this.#everyMessage().filter((m) => m.threadId === id);
-      return messages.length === 0
-        ? Response.json({ error: { code: 404 } }, { status: 404 })
-        : Response.json({ id, messages: messages.map((m) => this.#serve(m, format)) });
+      if (messages.length === 0) return Response.json({ error: { code: 404 } }, { status: 404 });
+      return Response.json({ id, messages: messages.map((m) => this.#serve(m, format)) });
     }
     return Response.json({ error: "not found" }, { status: 404 });
   };

@@ -14,6 +14,22 @@ export interface FakeEvent {
   end?: { dateTime?: string; date?: string };
 }
 
+/** `primary` names the owner's own calendar. */
+function calendarId(calendar: string): string {
+  if (calendar === "primary") return OWNER_CALENDAR;
+  return calendar;
+}
+
+function decodedPart(part: string | undefined): string | undefined {
+  if (part === undefined) return undefined;
+  return decodeURIComponent(part);
+}
+
+function jsonBody(init: RequestInit | undefined): unknown {
+  if (init?.body === undefined) return null;
+  return JSON.parse(String(init.body));
+}
+
 export class FakeCalendar {
   readonly events = new Map<string, FakeEvent>();
   /** Each write, with its `sendUpdates`. */
@@ -56,10 +72,10 @@ export class FakeCalendar {
     const match = /^calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(path);
     if (match === null) return Response.json({}, { status: 404 });
     const calendar = decodeURIComponent(match[1] ?? "");
-    const resolved = calendar === "primary" ? OWNER_CALENDAR : calendar;
-    const id = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
+    const resolved = calendarId(calendar);
+    const id = decodedPart(match[2]);
     if (method !== "GET") {
-      const body = init?.body === undefined ? null : JSON.parse(String(init.body));
+      const body = jsonBody(init);
       this.writes.push({ method, path, sendUpdates: url.searchParams.get("sendUpdates"), body });
       if (this.writeAnswer !== null) return this.writeAnswer();
     }

@@ -130,4 +130,5 @@ if (values.report) {
   const out = { manifestSha256: sha256(manifestText), gate: GATE, elapsedMs, ...report };
   writeFileSync(resolve(values.report), `${JSON.stringify(out, null, 2)}\n`);
 }
-process.exit(report.pass ? 0 : 1);
+if (!report.pass) process.exit(1);
+process.exit(0);

@@ -56,7 +56,7 @@ const MAIL: FakeGraphMessage[] = [
 ];
 
 export function setUp(owner = ALL, org?: string) {
-  const h = outlookPipeline({ owner, ...(org === undefined ? {} : { org }) });
+  const h = outlookPipeline({ owner, ...(org !== undefined && { org }) });
   h.graph.add(...MAIL);
   return h;
 }

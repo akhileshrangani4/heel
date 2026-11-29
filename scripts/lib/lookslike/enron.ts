@@ -21,8 +21,11 @@ export interface EnronMessage {
 function splitHeaders(text: string): { headers: Map<string, string>; body: string } {
   const normalized = text.replace(/\r\n?/g, "\n");
   const split = normalized.indexOf("\n\n");
-  const head = split === -1 ? normalized : normalized.slice(0, split);
-  const body = split === -1 ? "" : normalized.slice(split + 2);
+  if (split === -1) return { headers: parseHeaders(normalized), body: "" };
+  return { headers: parseHeaders(normalized.slice(0, split)), body: normalized.slice(split + 2) };
+}
+
+function parseHeaders(head: string): Map<string, string> {
   const headers = new Map<string, string>();
   let last: string | undefined;
   for (const line of head.split("\n")) {
@@ -36,7 +39,7 @@ function splitHeaders(text: string): { headers: Map<string, string>; body: strin
     // First occurrence wins, as mail clients display it.
     if (!headers.has(last)) headers.set(last, line.slice(colon + 1).trim());
   }
-  return { headers, body };
+  return headers;
 }
 
 export function decodeQuotedPrintable(input: string): string {
@@ -57,14 +60,24 @@ export function parseEnronMessage(path: string, data: Buffer): EnronMessage {
   const encoding = (headers.get("content-transfer-encoding") ?? "").toLowerCase();
   const xFrom = headers.get("x-from") ?? "";
   const address = headers.get("from") ?? "";
-  const from = xFrom.length > 0 && !xFrom.includes("<") ? `${xFrom} <${address}>` : address;
   return {
     path,
     user,
     subject: headers.get("subject") ?? "",
-    from,
-    body: encoding === "quoted-printable" ? decodeQuotedPrintable(body) : body,
+    from: sender(xFrom, address),
+    body: decoded(body, encoding),
   };
+}
+
+/** The sender as a mail client shows it: X-From's name with the address, unless X-From has its own. */
+function sender(xFrom: string, address: string): string {
+  if (xFrom.length > 0 && !xFrom.includes("<")) return `${xFrom} <${address}>`;
+  return address;
+}
+
+function decoded(body: string, encoding: string): string {
+  if (encoding === "quoted-printable") return decodeQuotedPrintable(body);
+  return body;
 }
 
 /**
@@ -122,18 +135,35 @@ export function selectOrdinarySample(
   for (const message of firstCopy.values()) {
     const held = unitHash(selection.seed, `user:${message.user}`) < selection.heldOutUserShare;
     const rank = unitHash(selection.seed, `msg:${message.contentHash}`);
-    (held ? heldOut : train).push({ rank, message });
+    if (held) heldOut.push({ rank, message });
+    else train.push({ rank, message });
   }
   const take = (items: typeof train, count: number) =>
     items
-      .sort((a, b) => a.rank - b.rank || (a.message.path < b.message.path ? -1 : 1))
+      .sort(byRankThenPath)
       .slice(0, count)
       .map((item) => item.message)
-      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+      .sort((a, b) => comparePaths(a.path, b.path));
   return {
     train: take(train, selection.trainCount),
     heldOut: take(heldOut, selection.heldOutCount),
   };
+}
+
+function byRankThenPath(
+  a: { rank: number; message: IndexedMessage },
+  b: { rank: number; message: IndexedMessage },
+): number {
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  if (a.message.path < b.message.path) return -1;
+  return 1;
+}
+
+/** Orders paths by UTF-16 code unit, as `<` does (`localeCompare` sorts differently). */
+function comparePaths(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
 }
 
 /** Whether an archive path is a message file (maildir/<user>/<folder...>/<n>.). */

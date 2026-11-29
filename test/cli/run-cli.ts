@@ -42,8 +42,8 @@ export async function run(
     })(),
     stdout: { write: (text) => (stdout += text) },
     stderr: { write: (text) => (stderr += text) },
-    ...(exec === undefined ? {} : { exec }),
-    ...(checkKey === undefined ? {} : { checkKey }),
+    ...(exec !== undefined && { exec }),
+    ...(checkKey !== undefined && { checkKey }),
   };
   const code = await main(argv, io);
   return { code, stdout, stderr };

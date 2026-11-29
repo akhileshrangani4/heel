@@ -6,6 +6,12 @@ import { GH_REDIRECT_FLAGS, GH_RESERVED_ENV } from "../../src/definitions/cli/re
 import { meaning } from "../helpers/cli-argv.ts";
 import { gh } from "./gh.ts";
 
+/** `gh workflow run --json` is a bool: it reads the inputs as JSON from stdin. */
+function jsonKind(command: string): "bool" | "value" {
+  if (command === "workflow run") return "bool";
+  return "value";
+}
+
 describe("gh: what heel refuses before rules", () => {
   it("I-70: deploy keys, SSH keys, secrets, variables and raw gh api calls are persistence", () => {
     for (const args of [
@@ -112,8 +118,7 @@ describe("gh: what heel refuses before rules", () => {
   it("types every gh --json that lists fields as taking a value", () => {
     for (const [key, def] of Object.entries(GH_TABLE.commands)) {
       const json = [...(def.local ?? []), ...(def.persistent ?? [])].find(([n]) => n === "json");
-      // `gh workflow run --json` is a bool: read the inputs as JSON from stdin.
-      if (json !== undefined) expect(json[2], key).toBe(key === "workflow run" ? "bool" : "value");
+      if (json !== undefined) expect(json[2], key).toBe(jsonKind(key));
     }
   });
 

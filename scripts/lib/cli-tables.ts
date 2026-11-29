@@ -126,7 +126,8 @@ export function parseGhHelpFlags(text: string, section: "FLAGS" | "INHERITED FLA
 /** `listed` with the flags `help` adds that it doesn't already list. */
 export function withHelpFlags(listed: ListedCommand, help: readonly ListedFlag[]): ListedCommand {
   const missing = help.filter((flag) => !listed.flags.some((own) => own.long === flag.long));
-  return missing.length === 0 ? listed : { ...listed, flags: [...listed.flags, ...missing] };
+  if (missing.length === 0) return listed;
+  return { ...listed, flags: [...listed.flags, ...missing] };
 }
 
 const KUBECTL_FLAG_LINE = /^ {4}(?:-(\S), )?--([A-Za-z0-9][\w.-]*)=(.*):$/;
@@ -211,14 +212,21 @@ export function flagKind(cli: "gh" | "kubectl", listed: ListedFlag, needsValue: 
     if (!quoted && needsValue !== listsValue) {
       throw new Error(
         `gh --${listed.long}: help lists ${listed.placeholder ?? "no value"}, but the probe ` +
-          `says it ${needsValue ? "needs" : "doesn't need"} one`,
+          probeFinding(needsValue),
       );
     }
     if (needsValue) return "value";
-    return optional ? "optional" : "bool";
+    if (optional) return "optional";
+    return "bool";
   }
   if (needsValue) return "value";
-  return listed.placeholder === "true" || listed.placeholder === "false" ? "bool" : "optional";
+  if (listed.placeholder === "true" || listed.placeholder === "false") return "bool";
+  return "optional";
+}
+
+function probeFinding(needsValue: boolean): string {
+  if (needsValue) return "says it needs one";
+  return "says it doesn't need one";
 }
 
 export function toFlagDef(listed: ListedFlag, kind: FlagKind): FlagDef {

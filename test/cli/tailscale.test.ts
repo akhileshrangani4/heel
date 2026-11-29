@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { servedPorts, setUpTailscale } from "../../src/cli/tailscale.ts";
 import { fakeTailscale, NAME, otherService, serveCalls, serving } from "./fake-tailscale.ts";
 
+function problemOf(set: Awaited<ReturnType<typeof setUpTailscale>>): string {
+  if (set.ok) return "";
+  return set.problem;
+}
+
 describe("approving over Tailscale (2.7)", () => {
   it("serves both planes on 443 and 8443 when they're free", async () => {
     const { exec, calls } = fakeTailscale();
@@ -23,7 +28,7 @@ describe("approving over Tailscale (2.7)", () => {
   it("says what to do when Tailscale is missing, signed out, nameless or without HTTPS", async () => {
     const problem = async (status: { code: number; output: string }) => {
       const set = await setUpTailscale(fakeTailscale(status).exec, { agent: 7300, human: 7301 });
-      return set.ok ? "" : set.problem;
+      return problemOf(set);
     };
     expect(await problem({ code: 127, output: "" })).toMatch(/isn't installed.*tailscale up/);
     expect(
@@ -143,7 +148,7 @@ describe("approving over Tailscale (2.7)", () => {
     // It can't see what's served.
     const blind = fakeTailscale(undefined, "permission denied");
     const unread = await setUpTailscale(blind.exec, ports, { configPath: "/h/heel.yaml" });
-    expect(unread.ok ? "" : unread.problem).toContain(
+    expect(problemOf(unread)).toContain(
       [
         "To set it up yourself, run:",
         "  tailscale serve --bg --https=443 http://127.0.0.1:7301",
@@ -153,7 +158,7 @@ describe("approving over Tailscale (2.7)", () => {
         `  agent_public_url: https://${NAME}:8443`,
       ].join("\n"),
     );
-    expect(unread.ok ? "" : unread.problem).toMatch(/couldn't read.*permission denied/);
+    expect(problemOf(unread)).toMatch(/couldn't read.*permission denied/);
     expect(serveCalls(blind.calls)).toEqual([]);
 
     // heel.yaml has the approval page on 443, and something else holds it now.
@@ -162,7 +167,7 @@ describe("approving over Tailscale (2.7)", () => {
       configured: { approvals: `https://${NAME}/`, agents: null },
       configPath: "/h/heel.yaml",
     });
-    expect(stuck.ok ? "" : stuck.problem).toMatch(
+    expect(problemOf(stuck)).toMatch(
       /\/h\/heel\.yaml has public_url on port 443, but Tailscale serves something else there.*tailscale serve --https=443 off.*passkey/,
     );
     expect(serveCalls(pinned.calls)).toEqual([]);
@@ -174,11 +179,11 @@ describe("approving over Tailscale (2.7)", () => {
       "Access denied: serve config denied",
     );
     const denied = await setUpTailscale(refused.exec, ports);
-    expect(denied.ok ? "" : denied.problem).toContain("Access denied");
-    expect(denied.ok ? "" : denied.problem).toContain(
+    expect(problemOf(denied)).toContain("Access denied");
+    expect(problemOf(denied)).toContain(
       "  tailscale serve --bg --https=7443 http://127.0.0.1:7301",
     );
-    expect(denied.ok ? "" : denied.problem).toContain(`  public_url: https://${NAME}:7443`);
+    expect(problemOf(denied)).toContain(`  public_url: https://${NAME}:7443`);
 
     const blocked = fakeTailscale();
     const no = await setUpTailscale(blocked.exec, ports, { precheck: () => "no" });

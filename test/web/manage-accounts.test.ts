@@ -13,7 +13,7 @@ function manage(h: HumanPlaneHarness, as: Browser, body: Record<string, string>,
     as,
     { url: "/connections/manage/challenge", body },
     "/connections/manage/confirm",
-    key === undefined ? {} : { key },
+    { ...(key !== undefined && { key }) },
   );
 }
 
@@ -31,9 +31,8 @@ function setUp() {
     upstreamOAuth: { fetch: async () => new Response("unexpected", { status: 500 }) },
     checkKey: async (_provider, key) => {
       checked.push(key);
-      return key === "bad"
-        ? { status: "rejected", message: "GitHub turned that key down." }
-        : { status: "ok" };
+      if (key === "bad") return { status: "rejected", message: "GitHub turned that key down." };
+      return { status: "ok" };
     },
   });
   return { h, checked };

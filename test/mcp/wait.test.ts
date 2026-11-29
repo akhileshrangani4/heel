@@ -208,9 +208,10 @@ describe("a call that needs approval waits for the decision (2.12)", () => {
     const client = await h.connect("/mcp/notes");
     const call = () => client.callTool({ name: "delete_note", arguments: { id: "n1" } });
     const [a, b] = await Promise.all([call(), call(), decideWhenAsked(h, "approve")]);
-    const statuses = [a, b].map((r) =>
-      r.isError ? (r.structuredContent as { status: string }).status : "ran",
-    );
+    const statuses = [a, b].map((r) => {
+      if (!r.isError) return "ran";
+      return (r.structuredContent as { status: string }).status;
+    });
     expect(statuses).toContain("ran");
     expect(statuses.filter((s) => s !== "ran")).toEqual([expect.stringMatching(/^(used|denied)$/)]);
     expect(h.upstream.calls).toHaveLength(1);

@@ -99,7 +99,10 @@ function formatGenerated(files: readonly string[]): Promise<void> {
     execFile(
       join(root, "node_modules/.bin/biome"),
       ["format", "--write", ...files],
-      (error, _stdout, stderr) => (error === null ? resolve() : reject(new Error(stderr))),
+      (error, _stdout, stderr) => {
+        if (error === null) resolve();
+        else reject(new Error(stderr));
+      },
     );
   });
 }

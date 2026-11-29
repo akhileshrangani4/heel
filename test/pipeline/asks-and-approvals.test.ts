@@ -37,7 +37,10 @@ describe("asks and approvals (D4b's store faked in memory)", () => {
       await h.call({ args: { ...base, recipients: ["bob@vendor.com", "eve@vendor.com"] } }),
       await h.call({ account: "gmail-personal", args: base }),
       await h.call({ tool: "reply", args: base }),
-    ].map((result) => (result.status === "pending" ? result.approvalId : result.status));
+    ].map((result) => {
+      if (result.status === "pending") return result.approvalId;
+      return result.status;
+    });
 
     expect(new Set(ids).size).toBe(5);
     expect(h.notified).toEqual(ids);

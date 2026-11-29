@@ -17,13 +17,12 @@ export function pipeline(onCall: (tool: string) => void = () => {}): Pipeline {
   return {
     async run(request: CallRequest): Promise<PipelineResult> {
       onCall(request.tool);
-      return request.tool === "ask"
-        ? { status: "pending", approvalId: "apr_1", rule: RULE }
-        : {
-            status: "allowed",
-            result: { ok: true },
-            via: { kind: "rule", rule: RULE, standingApprovalId: null },
-          };
+      if (request.tool === "ask") return { status: "pending", approvalId: "apr_1", rule: RULE };
+      return {
+        status: "allowed",
+        result: { ok: true },
+        via: { kind: "rule", rule: RULE, standingApprovalId: null },
+      };
     },
   };
 }

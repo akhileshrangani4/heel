@@ -36,6 +36,14 @@ const FAKE_HOST: SandboxHost = {
   systemDirs: [],
 };
 
+function sandboxHost(
+  sandbox: boolean | undefined,
+  real: { host: SandboxHost } | undefined,
+): SandboxHost | null {
+  if (sandbox === false) return null;
+  return real?.host ?? FAKE_HOST;
+}
+
 /**
  * The real pipeline and `/run` route with a `gh` CLI account, in front of a
  * fake sandbox that records each spec it's asked to start and answers with
@@ -102,6 +110,14 @@ export function cliPipeline(options: {
       kill: () => killed({ kind: "exited", code: 137 }),
     };
   };
+  /** The real runner when the test has one, recording each spec as the fake does. */
+  const startWith = (real: { start: StartSandboxed } | undefined): StartSandboxed => {
+    if (real === undefined) return fakeStart;
+    return (host, spec, o) => {
+      started.push(spec);
+      return real.start(host, spec, o);
+    };
+  };
   const { logger } = captureLogger();
   const pipeline = createPipeline({
     db: t.db,
@@ -111,17 +127,11 @@ export function cliPipeline(options: {
       gmail: null,
       cli: {
         vault,
-        sandbox: options.sandbox === false ? null : (options.real?.host ?? FAKE_HOST),
-        start:
-          options.real === undefined
-            ? fakeStart
-            : (host, spec, o) => {
-                started.push(spec);
-                return (options.real as { start: StartSandboxed }).start(host, spec, o);
-              },
+        sandbox: sandboxHost(options.sandbox, options.real),
+        start: startWith(options.real),
         workRoots: (agentId) => workRootsOf(t.db, agentId),
         fetch: options.fetch ?? (async () => new Response("{}", { status: 500 })),
-        ...(options.paused === undefined ? {} : { paused: options.paused }),
+        ...(options.paused !== undefined && { paused: options.paused }),
       },
     }),
     pauses: new SqlitePauseStore(),
@@ -148,14 +158,12 @@ export function cliPipeline(options: {
   setWorkRoots(t.db, t.orgId, "coder", [root]);
 
   const app = new Hono();
-  app.post("/run", (c) =>
-    handleRun(c, c.req.header("x-test-agent") === "other" ? other : agent, {
-      db: t.db,
-      pipeline,
-      sandbox: options.sandbox !== false,
-      slots: options.slots,
-    }),
-  );
+  const deps = { db: t.db, pipeline, sandbox: options.sandbox !== false, slots: options.slots };
+  // The x-test-agent header says which agent makes the call.
+  app.post("/run", (c) => {
+    if (c.req.header("x-test-agent") === "other") return handleRun(c, other, deps);
+    return handleRun(c, agent, deps);
+  });
   // A second agent of the same owner, with the same work root, for limits per agent.
   const otherId = addAgent(
     t.db,
@@ -173,7 +181,7 @@ export function cliPipeline(options: {
       method: "POST",
       headers: { "content-type": "application/json", "x-test-agent": as },
       body: JSON.stringify(body),
-      ...(signal === undefined ? {} : { signal }),
+      ...(signal !== undefined && { signal }),
     });
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   };
