@@ -10,9 +10,9 @@ import { host, probe, requireHost } from "./sandbox-harness.ts";
 
 const PROBE_ONCE = fileURLToPath(new URL("./probe-once.ts", import.meta.url));
 
-function detailOf(probe: SandboxProbe): string {
+function messageOf(probe: SandboxProbe): string {
   if (probe.ok) return "";
-  return probe.detail;
+  return probe.message;
 }
 
 describe("boot probe", () => {
@@ -22,8 +22,8 @@ describe("boot probe", () => {
 
   it("reports a missing bubblewrap", async () => {
     const missing = await probeSandbox({ bwrap: "/nonexistent/bwrap" });
-    expect(missing).toMatchObject({ ok: false, reason: "bwrap_missing" });
-    expect(detailOf(missing)).toMatch(/install the bubblewrap package/);
+    expect(missing).toMatchObject({ ok: false, code: "bwrap_missing" });
+    expect(messageOf(missing)).toMatch(/install the bubblewrap package/);
   });
 
   it.skipIf(host === undefined)(
@@ -45,8 +45,8 @@ describe("boot probe", () => {
       );
       expect(restricted.status, restricted.stderr).toBe(0);
       const verdict: unknown = JSON.parse(restricted.stdout);
-      expect(verdict).toMatchObject({ ok: false, reason: "userns_unavailable" });
-      expect(verdict).toMatchObject({ detail: expect.stringMatching(/max_user_namespaces is 0/) });
+      expect(verdict).toMatchObject({ ok: false, code: "userns_unavailable" });
+      expect(verdict).toMatchObject({ message: expect.stringMatching(/max_user_namespaces is 0/) });
     },
   );
 });

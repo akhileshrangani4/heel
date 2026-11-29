@@ -133,7 +133,7 @@ export async function handleRun(
     return c.json(
       {
         status: "busy",
-        limit: slot.limit,
+        limit: slot.code,
         message: slot.message,
       },
       429,

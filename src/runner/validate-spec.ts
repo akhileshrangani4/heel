@@ -4,7 +4,7 @@
  */
 import { posix } from "node:path";
 import { PLACEHOLDER_PREFIX } from "./credential-auth.ts";
-import { EgressConfigError, isAllowlisted, parseEgressAllow } from "./egress.ts";
+import { isAllowlisted, parseEgressAllow } from "./egress.ts";
 import { SANDBOX_CA_FILE, TRUST_ENV } from "./layout.ts";
 import {
   type CredentialInjection,
@@ -112,19 +112,14 @@ function validateInjection(
   inject: CredentialInjection,
   spec: SandboxSpec,
 ): void {
-  let allowed: ReturnType<typeof parseEgressAllow>;
-  let hosts: ReturnType<typeof parseEgressAllow>;
-  try {
-    allowed = parseEgressAllow(allow);
-    hosts = parseEgressAllow(inject.hosts);
-  } catch (error) {
-    if (error instanceof EgressConfigError) throw new SandboxSpecError(error.message);
-    throw error;
-  }
-  if (hosts.length === 0) {
+  const allowed = parseEgressAllow(allow);
+  if (!allowed.ok) throw new SandboxSpecError(allowed.message);
+  const hosts = parseEgressAllow(inject.hosts);
+  if (!hosts.ok) throw new SandboxSpecError(hosts.message);
+  if (hosts.targets.length === 0) {
     throw new SandboxSpecError("credential injection needs at least one host");
   }
-  const outside = hosts.find((target) => !isAllowlisted(allowed, target));
+  const outside = hosts.targets.find((target) => !isAllowlisted(allowed.targets, target));
   if (outside !== undefined) {
     throw new SandboxSpecError(
       `credential host ${outside.host}:${outside.port} isn't in the egress list`,

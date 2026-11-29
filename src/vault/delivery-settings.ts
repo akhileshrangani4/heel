@@ -6,18 +6,13 @@ import type {
 } from "../definitions/credential-delivery.ts";
 import { credentialDelivery, isEnvName, upstreamSettings } from "../definitions/mcp/settings.ts";
 import { parseCredentialAuth } from "../runner/credential-auth.ts";
-import { EgressConfigError, isAllowlisted, parseEgressAllow } from "../runner/egress.ts";
+import { isAllowlisted, parseEgressAllow } from "../runner/egress.ts";
 import { isReservedEnv } from "../runner/validate-spec.ts";
 import { ConnectError } from "./connect-error.ts";
 
 export function checkEgress(egress: readonly string[]): void {
-  try {
-    parseEgressAllow(egress);
-  } catch (error) {
-    if (error instanceof EgressConfigError)
-      throw new ConnectError("invalid_settings", error.message);
-    throw error;
-  }
+  const parsed = parseEgressAllow(egress);
+  if (!parsed.ok) throw new ConnectError("invalid_settings", parsed.message);
 }
 
 /** A credential variable heel can set: a valid name, and not one the runner or (for npm) heel sets itself. */
@@ -110,17 +105,11 @@ export function deliverySettings(flags: DeliveryFlags, options: { npm: boolean }
       "--credential-host needs --credential-env <NAME>, the variable the program reads its credential from",
     );
   }
-  let egress: ReturnType<typeof parseEgressAllow>;
-  let parsed: ReturnType<typeof parseEgressAllow>;
-  try {
-    egress = parseEgressAllow(flags.egress);
-    parsed = parseEgressAllow(hosts);
-  } catch (error) {
-    if (error instanceof EgressConfigError)
-      throw new ConnectError("invalid_settings", error.message);
-    throw error;
-  }
-  const outside = parsed.findIndex((host) => !isAllowlisted(egress, host));
+  const egress = parseEgressAllow(flags.egress);
+  if (!egress.ok) throw new ConnectError("invalid_settings", egress.message);
+  const parsed = parseEgressAllow(hosts);
+  if (!parsed.ok) throw new ConnectError("invalid_settings", parsed.message);
+  const outside = parsed.targets.findIndex((host) => !isAllowlisted(egress.targets, host));
   if (outside !== -1) {
     throw new ConnectError(
       "invalid_settings",

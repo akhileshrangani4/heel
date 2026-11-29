@@ -78,7 +78,11 @@ describe("agent tokens", () => {
 
   it("I-03: rejects a missing token", () => {
     const t = testStore();
-    expect(authenticateAgent(t.db, undefined)).toEqual({ ok: false, failure: "missing" });
+    expect(authenticateAgent(t.db, undefined)).toEqual({
+      ok: false,
+      code: "missing",
+      message: "no agent token was sent",
+    });
   });
 
   it("I-03: rejects an unknown token", () => {
@@ -86,7 +90,8 @@ describe("agent tokens", () => {
     agentWithToken(t);
     expect(authenticateAgent(t.db, `Bearer ${generateAgentToken()}`)).toEqual({
       ok: false,
-      failure: "unknown",
+      code: "unknown",
+      message: "heel issued no such agent token",
     });
   });
 
@@ -94,7 +99,11 @@ describe("agent tokens", () => {
     const t = testStore();
     const { token: old } = agentWithToken(t);
     const { token: fresh } = rotateAgentToken(t.db, t.orgId, "inbox-bot", NOW);
-    expect(authenticateAgent(t.db, `Bearer ${old}`)).toEqual({ ok: false, failure: "revoked" });
+    expect(authenticateAgent(t.db, `Bearer ${old}`)).toEqual({
+      ok: false,
+      code: "revoked",
+      message: "the agent token was revoked",
+    });
     expect(authenticateAgent(t.db, `Bearer ${fresh}`).ok).toBe(true);
   });
 
@@ -102,7 +111,11 @@ describe("agent tokens", () => {
     const t = testStore();
     const { token } = agentWithToken(t);
     revokeAgent(t.db, t.orgId, "inbox-bot", NOW);
-    expect(authenticateAgent(t.db, `Bearer ${token}`)).toEqual({ ok: false, failure: "revoked" });
+    expect(authenticateAgent(t.db, `Bearer ${token}`)).toEqual({
+      ok: false,
+      code: "revoked",
+      message: "the agent token was revoked",
+    });
     expect(() => rotateAgentToken(t.db, t.orgId, "inbox-bot", NOW)).toThrow(AgentError);
   });
 
@@ -110,7 +123,11 @@ describe("agent tokens", () => {
     const t = testStore();
     const { token } = agentWithToken(t);
     t.db.update(users).set({ disabledAt: NOW }).where(eq(users.id, t.ownerId)).run();
-    expect(authenticateAgent(t.db, `Bearer ${token}`)).toEqual({ ok: false, failure: "revoked" });
+    expect(authenticateAgent(t.db, `Bearer ${token}`)).toEqual({
+      ok: false,
+      code: "revoked",
+      message: "the agent token was revoked",
+    });
   });
 });
 

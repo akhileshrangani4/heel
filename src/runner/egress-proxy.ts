@@ -84,10 +84,14 @@ function refusalStatus(reason: string): 400 | 403 {
 
 /** Starts the proxy on `socketPath`. Every connection is one CONNECT, then a raw tunnel. */
 export async function startEgressProxy(options: EgressProxyOptions): Promise<EgressProxy> {
-  const allow = parseEgressAllow(options.allow);
+  const allowed = parseEgressAllow(options.allow);
+  if (!allowed.ok) throw new EgressConfigError(allowed.message);
+  const allow = allowed.targets;
   const resolve = options.resolve ?? systemResolve;
   const connectTimeoutMs = options.connectTimeoutMs ?? 10_000;
-  const inject = parseEgressAllow(options.inject?.hosts ?? []);
+  const injected = parseEgressAllow(options.inject?.hosts ?? []);
+  if (!injected.ok) throw new EgressConfigError(injected.message);
+  const inject = injected.targets;
   const outside = inject.find((target) => !isAllowlisted(allow, target));
   if (outside !== undefined) {
     throw new EgressConfigError(

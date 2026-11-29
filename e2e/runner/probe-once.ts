@@ -8,7 +8,7 @@ import { probeSandbox, type SandboxProbe } from "../../src/runner/index.ts";
 /** The probe's verdict, without the host it found. */
 function verdict(probe: SandboxProbe) {
   if (probe.ok) return { ok: true };
-  return { ok: false, reason: probe.reason, detail: probe.detail };
+  return { ok: false, code: probe.code, message: probe.message };
 }
 
 process.stdout.write(`${JSON.stringify(verdict(await probeSandbox()))}\n`);

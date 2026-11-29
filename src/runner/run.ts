@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
 import { createSandboxCa, type SandboxCa, trustBundle } from "./ca.ts";
-import { type EgressDecision, parseEgressAllow } from "./egress.ts";
+import { EgressConfigError, type EgressDecision, parseEgressAllow } from "./egress.ts";
 import { type EgressProxy, startEgressProxy } from "./egress-proxy.ts";
 import { ARGS_FD, planSandbox, type SandboxPlan } from "./plan.ts";
 import { RunState, type SandboxOutcome } from "./run-state.ts";
@@ -163,7 +163,9 @@ type EgressInject = Extract<SandboxNetwork, { kind: "egress" }>["inject"];
 /** A CA of the sandbox's own, for a network with credential hosts. */
 async function caFor(inject: EgressInject): Promise<SandboxCa | undefined> {
   if (inject === undefined) return undefined;
-  return createSandboxCa(parseEgressAllow(inject.hosts).map((target) => target.host));
+  const hosts = parseEgressAllow(inject.hosts);
+  if (!hosts.ok) throw new EgressConfigError(hosts.message);
+  return createSandboxCa(hosts.targets.map((target) => target.host));
 }
 
 /** With credential hosts, the proxy opens their TLS with the sandbox's CA and adds the credential. */

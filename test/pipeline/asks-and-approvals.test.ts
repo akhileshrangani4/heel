@@ -59,9 +59,9 @@ describe("asks and approvals (D4b's store faked in memory)", () => {
     const rows = h.audit();
     expect(rows.map((row) => row.args)).toEqual([{}, {}, null]);
     for (const row of rows) {
-      expect(row.callHash).toBe(
+      expect(
         callHash({ agentId: row.agentId, account: row.account, tool: row.tool, args: row.args }),
-      );
+      ).toEqual({ ok: true, hash: row.callHash });
     }
   });
 

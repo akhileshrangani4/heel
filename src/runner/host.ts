@@ -8,6 +8,7 @@
 import { accessSync, constants, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Failure } from "../util/result.ts";
 import { type SeccompArch, seccompArch } from "./seccomp.ts";
 import type { SandboxHost, SystemDir } from "./spec.ts";
 
@@ -27,7 +28,7 @@ export type HostUnavailableReason = "unsupported_platform" | "bwrap_missing" | "
 
 export type HostDetection =
   | { readonly ok: true; readonly host: SandboxHost }
-  | { readonly ok: false; readonly reason: HostUnavailableReason; readonly detail: string };
+  | Failure<HostUnavailableReason>;
 
 export interface DetectHostOptions {
   /** Absolute path to bwrap, instead of the standard locations. */
@@ -56,28 +57,35 @@ export function decideSandboxHost(
   options: DetectHostOptions = {},
 ): HostDetection {
   if (facts.platform !== "linux") {
-    return unavailable(
-      "unsupported_platform",
-      `the sandbox needs Linux; this host is ${facts.platform}`,
-    );
+    return {
+      ok: false,
+      code: "unsupported_platform",
+      message: `the sandbox needs Linux; this host is ${facts.platform}`,
+    };
   }
   const arch: SeccompArch | undefined = seccompArch(facts.arch);
   if (arch === undefined) {
-    return unavailable("unsupported_platform", `heel has no seccomp filter for ${facts.arch}`);
+    return {
+      ok: false,
+      code: "unsupported_platform",
+      message: `heel has no seccomp filter for ${facts.arch}`,
+    };
   }
   const bwrap = findExecutable(facts, options.bwrap, BWRAP_CANDIDATES);
   if (bwrap === undefined) {
-    return unavailable(
-      "bwrap_missing",
-      `bubblewrap not found at ${searched(options.bwrap, BWRAP_CANDIDATES)}; install the bubblewrap package`,
-    );
+    return {
+      ok: false,
+      code: "bwrap_missing",
+      message: `bubblewrap not found at ${searched(options.bwrap, BWRAP_CANDIDATES)}; install the bubblewrap package`,
+    };
   }
   const prlimit = findExecutable(facts, options.prlimit, PRLIMIT_CANDIDATES);
   if (prlimit === undefined) {
-    return unavailable(
-      "prlimit_missing",
-      `prlimit not found at ${searched(options.prlimit, PRLIMIT_CANDIDATES)}; install util-linux`,
-    );
+    return {
+      ok: false,
+      code: "prlimit_missing",
+      message: `prlimit not found at ${searched(options.prlimit, PRLIMIT_CANDIDATES)}; install util-linux`,
+    };
   }
   const systemDirs = SYSTEM_DIR_PATHS.flatMap((path) => facts.systemDir(path) ?? []);
   return {
@@ -102,10 +110,6 @@ function findExecutable(
 function searched(configured: string | undefined, candidates: readonly string[]): string {
   if (configured === undefined) return candidates.join(" or ");
   return configured;
-}
-
-function unavailable(reason: HostUnavailableReason, detail: string): HostDetection {
-  return { ok: false, reason, detail };
 }
 
 function readHostFacts(): HostFacts {

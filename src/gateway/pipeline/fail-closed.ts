@@ -4,6 +4,7 @@ import { callHash, UNREPRESENTABLE_ARGS, UNREPRESENTABLE_CALL_HASH } from "../..
 import { appendAudit } from "../../store/audit.ts";
 import { sqliteErrorCode } from "../../store/db.ts";
 import { errorShape } from "../../util/error-shape.ts";
+import type { Failure } from "../../util/result.ts";
 import type { PipelineContext } from "./context.ts";
 import type { CallRequest } from "./ports.ts";
 import type { PipelineResult } from "./result.ts";
@@ -23,16 +24,21 @@ export interface Attempt {
 }
 
 /**
- * Records the call the run now holds and returns its hash. The hash is
- * cleared first, so a failure audits the call with its own hash or with
- * none, never with the hash of the call before a rewrite.
+ * Records the call the run now holds and returns its hash, or the failure
+ * when its arguments have none. The hash is cleared first, so a failure
+ * audits the call with its own hash or with none, never with the hash of
+ * the call before a rewrite.
  */
-export function track(attempt: Attempt, call: Call): string {
+export function track(
+  attempt: Attempt,
+  call: Call,
+): { ok: true; hash: string } | Failure<"not_canonical"> {
   attempt.call = call;
   attempt.hash = null;
-  const hash = callHash(call);
-  attempt.hash = hash;
-  return hash;
+  const hashed = callHash(call);
+  if (!hashed.ok) return hashed;
+  attempt.hash = hashed.hash;
+  return hashed;
 }
 
 /** A call whose hash couldn't be taken is recorded with placeholder arguments and hash. */
@@ -43,6 +49,13 @@ function recordedCall(call: Call, hash: string | null): { call: Call; callHash: 
   return { call, callHash: hash };
 }
 
+/** What every failure log line says about the run. */
+type RunContext = { agentId: string; surface: string; account: string };
+
+function runContext(request: CallRequest): RunContext {
+  return { agentId: request.agent.agentId, surface: request.surface, account: request.account };
+}
+
 export function failClosed(
   ctx: PipelineContext,
   request: CallRequest,
@@ -50,18 +63,40 @@ export function failClosed(
   error: unknown,
 ): PipelineResult {
   const { log } = ctx.deps;
-  const context = {
-    agentId: request.agent.agentId,
-    surface: request.surface,
-    account: request.account,
-    error: errorShape(error),
-  };
+  const context = { ...runContext(request), error: errorShape(error) };
   if (attempt.executing) {
     log.error(context, "pipeline failed after the call was sent; outcome unknown");
     return { status: "upstream_outcome_unknown" };
   }
   log.error(context, "pipeline failed; the call is denied");
   const alerted = alertOnStoreFailure(ctx, error);
+  return denyInternal(ctx, attempt, context, alerted);
+}
+
+/**
+ * The call's arguments have no canonical form (a non-finite number, a
+ * bigint, a lone surrogate), so it has no hash an approval could key: denied
+ * as `internal`, and audited with the placeholder arguments and hash. The
+ * log never says which value it was, since that is an argument.
+ */
+export function denyUnrepresentable(
+  ctx: PipelineContext,
+  request: CallRequest,
+  attempt: Attempt,
+): PipelineResult {
+  const context = runContext(request);
+  ctx.deps.log.error(context, "arguments have no canonical form; the call is denied");
+  return denyInternal(ctx, attempt, context, false);
+}
+
+/** Audits an `internal` deny when the run holds a call; `alerted` once a store alert was raised. */
+function denyInternal(
+  ctx: PipelineContext,
+  attempt: Attempt,
+  context: RunContext,
+  alerted: boolean,
+): PipelineResult {
+  const { log } = ctx.deps;
   if (attempt.call === null) {
     log.error(context, "internal deny not audited: the run failed before it held a call");
     return { status: "denied", reason: "internal", rule: null };
