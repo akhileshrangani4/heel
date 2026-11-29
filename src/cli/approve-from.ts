@@ -42,13 +42,18 @@ export function listenPorts(configText: string | null): { agent: number; human: 
   const ports = { agent: 7300, human: 7301 };
   if (configText === null) return ports;
   const doc = parseDocument(configText);
-  const port = (key: "agent" | "human") => {
-    const value = doc.getIn(["listen", key]);
-    const match = typeof value === "string" ? /:(\d+)$/.exec(value) : null;
-    const n = match?.[1] === undefined ? null : Number(match[1]);
-    return n !== null && n >= 1 && n <= 65_535 ? n : null;
-  };
+  const port = (key: "agent" | "human") => portOf(doc.getIn(["listen", key]));
   return { agent: port("agent") ?? ports.agent, human: port("human") ?? ports.human };
+}
+
+/** The port a `listen` address ends in, when it names a real one. */
+function portOf(address: unknown): number | null {
+  if (typeof address !== "string") return null;
+  const digits = /:(\d+)$/.exec(address)?.[1];
+  if (digits === undefined) return null;
+  const n = Number(digits);
+  if (n >= 1 && n <= 65_535) return n;
+  return null;
 }
 
 /** `public_url` and `agent_public_url` as heel.yaml has them, or null where it doesn't. */
@@ -58,9 +63,10 @@ export function configuredAddresses(configText: string | null): {
 } {
   if (configText === null) return { approvals: null, agents: null };
   const doc = parseDocument(configText);
-  const get = (key: string) => {
+  const get = (key: string): string | null => {
     const value = doc.get(key);
-    return value === undefined || value === null ? null : String(value);
+    if (value === undefined || value === null) return null;
+    return String(value);
   };
   return { approvals: get("public_url"), agents: get("agent_public_url") };
 }

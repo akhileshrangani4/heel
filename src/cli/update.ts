@@ -42,7 +42,8 @@ export function detectInstall(
   if (exists("/.dockerenv")) return { kind: "docker" };
   if (packageDir.includes(`${sep}node_modules${sep}${PACKAGE}`)) {
     const beside = join(dirname(nodePath), "npm");
-    return { kind: "npm", npm: exists(beside) ? beside : "npm" };
+    if (exists(beside)) return { kind: "npm", npm: beside };
+    return { kind: "npm", npm: "npm" };
   }
   return { kind: "unknown", dir: packageDir };
 }
@@ -124,9 +125,9 @@ export function updatePlan(install: Install, current: string, latest: string): U
 
 /** Pure: the `--check` answer. */
 export function checkMessage(current: string, latest: string): string {
-  return newer(latest, current)
-    ? `heel ${latest} is out (you have ${current}). Run: heel update\n`
-    : `heel ${current} is the latest version.\n`;
+  if (newer(latest, current))
+    return `heel ${latest} is out (you have ${current}). Run: heel update\n`;
+  return `heel ${current} is the latest version.\n`;
 }
 
 /** The newest version on npm. */

@@ -39,12 +39,19 @@ export interface InitStep {
   done: "created" | "kept";
 }
 
+const DONE_WORD: Record<InitStep["done"], string> = { created: "created", kept: "kept   " };
+
+function stepLine(step: InitStep): string {
+  return `  ${DONE_WORD[step.done]}  ${step.what}`;
+}
+
 /** Pure where it can be: does each step in `home`, returning what it did. */
 export function initHome(home: string): InitStep[] {
   const steps: InitStep[] = [];
   const existed = existsSync(home);
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  steps.push({ what: home, done: existed ? "kept" : "created" });
+  if (existed) steps.push({ what: home, done: "kept" });
+  else steps.push({ what: home, done: "created" });
 
   const key = join(home, "master.key");
   if (existsSync(key)) steps.push({ what: key, done: "kept" });
@@ -76,7 +83,7 @@ export function initHome(home: string): InitStep[] {
 
 /** Pure: just the steps heel init did, for when it stops partway. */
 export function initSteps(steps: readonly InitStep[]): string {
-  return `\n${steps.map((s) => `  ${s.done === "created" ? "created" : "kept   "}  ${s.what}`).join("\n")}\n\n`;
+  return `\n${steps.map(stepLine).join("\n")}\n\n`;
 }
 
 /** Pure: what `heel init` prints after the steps. */
@@ -88,11 +95,7 @@ export function initSummary(
   /** The HTTPS addresses guided setup gave heel; null when it stays on this computer. */
   addresses: { approvals: string; agents: string } | null = null,
 ): string {
-  const lines = [
-    "",
-    ...steps.map((s) => `  ${s.done === "created" ? "created" : "kept   "}  ${s.what}`),
-    "",
-  ];
+  const lines = ["", ...steps.map(stepLine), ""];
   if (steps.some((s) => s.what.endsWith("master.key") && s.done === "created")) {
     lines.push(
       "Back up master.key somewhere safe, off this machine. Without it, the credentials heel stores can't be read.",
@@ -123,12 +126,19 @@ export function initSummary(
   lines.push(
     `  ${n++}. Start heel in the background:      heel start   (heel logs -f to watch it)`,
     `  ${n++}. Enroll your passkey:               heel user enroll owner`,
-    addresses === null
-      ? "       and open the link it prints."
-      : "       and open the link it prints on your phone. Then turn on notifications on the page that follows.",
-    addresses === null
-      ? `  ${n++}. Add an agent and copy its token:   heel agent add my-agent`
-      : `  ${n++}. Add heel to your agents, as above (or heel agent add <name> for a token)`,
+  );
+  if (addresses === null) {
+    lines.push(
+      "       and open the link it prints.",
+      `  ${n++}. Add an agent and copy its token:   heel agent add my-agent`,
+    );
+  } else {
+    lines.push(
+      "       and open the link it prints on your phone. Then turn on notifications on the page that follows.",
+      `  ${n++}. Add heel to your agents, as above (or heel agent add <name> for a token)`,
+    );
+  }
+  lines.push(
     `  ${n++}. Connect an account, for example:   heel connect github --as github --credential-stdin < token.txt`,
     "",
     "Watch it all live with heel tui. Your rules are in rules/owner.yaml: reads run, everything else asks you.",
@@ -146,8 +156,14 @@ export function chooseHome(
   env: Record<string, string | undefined>,
 ): string {
   const raw = flag ?? env["HEEL_HOME"] ?? defaultHeelHome();
-  const expanded = raw.startsWith("~/") ? join(homedir(), raw.slice(2)) : raw;
-  return isAbsolute(expanded) ? expanded : resolve(expanded);
+  const expanded = expandTilde(raw);
+  if (isAbsolute(expanded)) return expanded;
+  return resolve(expanded);
+}
+
+function expandTilde(path: string): string {
+  if (path.startsWith("~/")) return join(homedir(), path.slice(2));
+  return path;
 }
 
 /** Asks once before writing, unless told yes. False means the person said no. */
@@ -182,7 +198,9 @@ export async function chooseApproveFrom(out: {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
     const answer = (await rl.question("Choose 1, 2 or 3 [1] ")).trim();
-    return answer === "2" ? "tailscale" : answer === "3" ? "cloudflare" : "this-computer";
+    if (answer === "2") return "tailscale";
+    if (answer === "3") return "cloudflare";
+    return "this-computer";
   } finally {
     rl.close();
   }

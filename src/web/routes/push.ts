@@ -117,18 +117,23 @@ export function isPushService(url: URL): boolean {
     return false;
   }
   const host = url.hostname.toLowerCase();
-  return PUSH_SERVICE_HOSTS.some((allowed) =>
-    allowed.startsWith(".")
-      ? host.endsWith(allowed) && host.length > allowed.length
-      : host === allowed,
-  );
+  return PUSH_SERVICE_HOSTS.some((allowed) => hostAllowed(host, allowed));
+}
+
+/** `.example.com` allows its subdomains; any other entry only that host. */
+function hostAllowed(host: string, allowed: string): boolean {
+  if (allowed.startsWith(".")) return host.endsWith(allowed) && host.length > allowed.length;
+  return host === allowed;
+}
+
+function objectOrNull(value: unknown): Record<string, unknown> | null {
+  if (typeof value === "object" && value !== null) return value as Record<string, unknown>;
+  return null;
 }
 
 function subscriptionFrom(body: Record<string, unknown> | null) {
   const endpoint = stringField(body, "endpoint");
-  const keys = body?.["keys"];
-  const keyFields =
-    typeof keys === "object" && keys !== null ? (keys as Record<string, unknown>) : null;
+  const keyFields = objectOrNull(body?.["keys"]);
   const p256dh = stringField(keyFields, "p256dh");
   const auth = stringField(keyFields, "auth");
   const base64url = /^[A-Za-z0-9_-]+={0,2}$/;

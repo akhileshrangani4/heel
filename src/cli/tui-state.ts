@@ -101,6 +101,22 @@ export function rowCount(data: TuiData, tab: Tab): number {
   }
 }
 
+function selectedRequest(state: TuiState, data: TuiData): ApprovalItem | undefined {
+  if (state.tab === "requests") return data.approvals[state.selected];
+  return undefined;
+}
+
+/** The agent behind the selected row, on the tabs that have one. */
+function selectedAgent(state: TuiState, data: TuiData): string | undefined {
+  if (state.tab === "requests") return data.approvals[state.selected]?.agent;
+  if (state.tab === "activity") {
+    const names = new Map(data.agents.map((a) => [a.id, a.name]));
+    return names.get(data.activity[state.selected]?.agentId ?? "");
+  }
+  if (state.tab === "agents") return data.agents[state.selected]?.name;
+  return undefined;
+}
+
 /** Pure: what a key does. `key` is the name readline gives (up, down, return, or the character). */
 export function handleKey(
   state: TuiState,
@@ -109,9 +125,10 @@ export function handleKey(
 ): { state: TuiState; effect: TuiEffect | null } {
   if (state.confirmPause !== null) {
     const agent = state.confirmPause;
-    return key === "y"
-      ? { state: { ...state, confirmPause: null }, effect: { kind: "pause", agent } }
-      : { state: { ...state, confirmPause: null, message: "Not paused." }, effect: null };
+    if (key === "y") {
+      return { state: { ...state, confirmPause: null }, effect: { kind: "pause", agent } };
+    }
+    return { state: { ...state, confirmPause: null, message: "Not paused." }, effect: null };
   }
   const cleared = { ...state, message: null };
   const count = rowCount(data, state.tab);
@@ -147,7 +164,7 @@ export function handleKey(
       };
     case "return":
     case "o": {
-      const request = state.tab === "requests" ? data.approvals[state.selected] : undefined;
+      const request = selectedRequest(state, data);
       if (request === undefined) return { state: cleared, effect: null };
       return {
         state: { ...cleared, message: `Opening ${request.url}` },
@@ -155,15 +172,7 @@ export function handleKey(
       };
     }
     case "p": {
-      const names = new Map(data.agents.map((a) => [a.id, a.name]));
-      const agent =
-        state.tab === "requests"
-          ? data.approvals[state.selected]?.agent
-          : state.tab === "activity"
-            ? names.get(data.activity[state.selected]?.agentId ?? "")
-            : state.tab === "agents"
-              ? data.agents[state.selected]?.name
-              : undefined;
+      const agent = selectedAgent(state, data);
       if (agent === undefined) return { state: cleared, effect: null };
       return { state: { ...cleared, confirmPause: agent }, effect: null };
     }

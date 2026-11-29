@@ -55,13 +55,15 @@ async function load(config: HeelConfig, previous: TuiData): Promise<TuiData> {
   }
 }
 
+/** The command that opens a URL in the default browser on this platform. */
+function opener(url: string): [string, string[]] {
+  if (process.platform === "darwin") return ["open", [url]];
+  if (process.platform === "win32") return ["cmd", ["/c", "start", "", url]];
+  return ["xdg-open", [url]];
+}
+
 function openInBrowser(url: string): void {
-  const [command, args] =
-    process.platform === "darwin"
-      ? ["open", [url]]
-      : process.platform === "win32"
-        ? ["cmd", ["/c", "start", "", url]]
-        : ["xdg-open", [url]];
+  const [command, args] = opener(url);
   try {
     spawn(command, args, { detached: true, stdio: "ignore" })
       .on("error", () => {})

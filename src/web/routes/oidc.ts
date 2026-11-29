@@ -26,8 +26,16 @@ import { safeNext } from "./sign-in.ts";
  */
 
 /** `__Host-` on https, so a sibling subdomain can't plant one (login CSRF). */
-const bindingCookie = (publicUrl: URL) =>
-  publicUrl.protocol === "https:" ? "__Host-heel_oidc" : "heel_oidc";
+function bindingCookie(publicUrl: URL): string {
+  if (publicUrl.protocol === "https:") return "__Host-heel_oidc";
+  return "heel_oidc";
+}
+
+/** The sign-in this browser started, once; none without its cookie. */
+function takeBinding(deps: HumanPlaneDeps, binding: string | undefined, now: Date) {
+  if (binding === undefined) return null;
+  return takePending(deps.db, binding, now);
+}
 
 const MESSAGES: Record<string, string> = {
   no_role: "Your account isn't in a group that may use heel. Ask an admin.",
@@ -114,7 +122,7 @@ export function oidcRoutes(deps: HumanPlaneDeps): Hono {
     const now = deps.now();
     const binding = getCookie(c, BINDING_COOKIE);
     deleteCookie(c, BINDING_COOKIE, { path: "/", secure });
-    const taken = binding === undefined ? null : takePending(deps.db, binding, now);
+    const taken = takeBinding(deps, binding, now);
     if (taken === null) return failed(c, "expired");
     // The URL the IdP redirected to, on heel's public origin (the registered redirect URI).
     const incoming = new URL(c.req.url);
@@ -123,12 +131,12 @@ export function oidcRoutes(deps: HumanPlaneDeps): Hono {
     try {
       identity = await (await oidc.client()).completeSignIn(callback, taken.pending);
     } catch (error) {
-      const code = error instanceof OidcError ? error.code : "unavailable";
-      deps.log.info(
-        { code, ...(error instanceof OidcError ? {} : { err: error }) },
-        "OIDC sign-in refused",
-      );
-      return failed(c, code);
+      if (error instanceof OidcError) {
+        deps.log.info({ code: error.code }, "OIDC sign-in refused");
+        return failed(c, error.code);
+      }
+      deps.log.info({ code: "unavailable", err: error }, "OIDC sign-in refused");
+      return failed(c, "unavailable");
     }
     const user = userForIdentity(deps.db, deps.orgId, identity, now);
     if (!user.ok) {

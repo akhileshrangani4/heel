@@ -81,12 +81,8 @@ export function createEnrollment(
   // makes it, so it always waits).
   const hasPasskey = userHasPasskey(db, user.id, countedRpId(input));
   const recovery = hasPasskey && input.afterPasskey !== true;
-  const notBefore = recovery ? new Date(input.now.getTime() + RECOVERY_DELAY_MS) : null;
+  const { notBefore, expiresAt } = enrollmentWindow(input.now, recovery);
   const token = randomBytes(32).toString("base64url");
-  const expiresAt =
-    notBefore === null
-      ? new Date(input.now.getTime() + ENROLLMENT_TTL_MS)
-      : new Date(notBefore.getTime() + RECOVERY_WINDOW_MS);
   saveEnrollment(db, {
     orgId: input.orgId,
     userId: user.id,
@@ -106,6 +102,18 @@ export function createEnrollment(
 function countedRpId(input: { publicUrl: URL; anyPasskeyIsRecovery?: boolean }): string | null {
   if (input.anyPasskeyIsRecovery === true) return null;
   return relyingPartyFor(input.publicUrl).id;
+}
+
+/** A recovery link opens after RECOVERY_DELAY_MS and stays open RECOVERY_WINDOW_MS; any other opens now. */
+function enrollmentWindow(
+  now: Date,
+  recovery: boolean,
+): { notBefore: Date | null; expiresAt: Date } {
+  if (recovery) {
+    const notBefore = new Date(now.getTime() + RECOVERY_DELAY_MS);
+    return { notBefore, expiresAt: new Date(notBefore.getTime() + RECOVERY_WINDOW_MS) };
+  }
+  return { notBefore: null, expiresAt: new Date(now.getTime() + ENROLLMENT_TTL_MS) };
 }
 
 /**

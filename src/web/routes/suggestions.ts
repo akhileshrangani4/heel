@@ -69,7 +69,8 @@ export function suggestionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     );
     if (!dismissed) return c.text("There's no such suggestion for you now.", 404);
     const form = await c.req.parseBody();
-    return c.redirect(form["from"] === "activity" ? "/activity" : "/approvals", 303);
+    if (form["from"] === "activity") return c.redirect("/activity", 303);
+    return c.redirect("/approvals", 303);
   });
 
   return app;

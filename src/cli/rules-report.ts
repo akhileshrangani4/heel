@@ -49,8 +49,7 @@ export function readCases(io: CliIo, path: string): RulesCase[] | null {
 }
 
 export function formatInvalid(what: string, issues: readonly YamlIssue[]): string {
-  const plural = issues.length === 1 ? "problem" : "problems";
-  return `heel: ${what} (${issues.length} ${plural}):\n${issues.map((issue) => `  ${formatYamlIssue(issue)}\n`).join("")}`;
+  return `heel: ${what} (${count(issues.length, "problem")}):\n${issues.map((issue) => `  ${formatYamlIssue(issue)}\n`).join("")}`;
 }
 
 /**
@@ -62,7 +61,7 @@ export function formatInvalid(what: string, issues: readonly YamlIssue[]): strin
  */
 export function unknownNames(set: RuleSet, accounts: ReadonlySet<string> | null): string[] {
   const prefixes = new Set([...BUILT_IN_ACTIONS].map((action) => action.split(".")[0]));
-  const files = [...(set.org === null ? [] : [set.org]), ...set.owners.values()];
+  const files = [set.org, ...set.owners.values()].filter((file) => file !== null);
   const lines: string[] = [];
   for (const file of files) {
     for (const rule of file.rules) {
@@ -81,8 +80,7 @@ export function unknownNames(set: RuleSet, accounts: ReadonlySet<string> | null)
         if (!accounts.has(account)) {
           const known = [...accounts].sort();
           lines.push(
-            `${at}: no account named "${account}", so this rule never matches until one is connected. ` +
-              (known.length === 0 ? "No accounts are connected." : `Accounts: ${known.join(", ")}`),
+            `${at}: no account named "${account}", so this rule never matches until one is connected. ${accountsLine(known)}`,
           );
         }
       }
@@ -100,17 +98,16 @@ export function formatCheckReport(
     lines.push("No rules files: every call is denied.");
   }
   for (const file of loaded.files) {
-    const who = file.layer === "org" ? "org" : `user ${file.user ?? "?"}`;
+    const who = whose(file);
     lines.push(
       `ok    ${file.file} (${who}): ${count(file.rules, "rule")}, ${count(file.hide, "hide entry", "hide entries")}`,
     );
   }
   for (const warning of loaded.warnings) lines.push(`warn  ${formatYamlIssue(warning)}`);
   for (const line of unknownNames(loaded.set, accounts)) lines.push(`warn  ${line}`);
-  const namesAccounts = [
-    ...(loaded.set.org === null ? [] : [loaded.set.org]),
-    ...loaded.set.owners.values(),
-  ].some((file) => file.rules.some((rule) => rule.names.accounts.size > 0));
+  const namesAccounts = [loaded.set.org, ...loaded.set.owners.values()]
+    .filter((file) => file !== null)
+    .some((file) => file.rules.some((rule) => rule.names.accounts.size > 0));
   if (accounts === null && namesAccounts) {
     lines.push("note  heel isn't running, so account names weren't checked");
   }
@@ -140,5 +137,16 @@ function formatCaseLine(result: CaseResult): string {
 }
 
 function count(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
+  if (n === 1) return `${n} ${one}`;
+  return `${n} ${many}`;
+}
+
+function accountsLine(known: readonly string[]): string {
+  if (known.length === 0) return "No accounts are connected.";
+  return `Accounts: ${known.join(", ")}`;
+}
+
+function whose(file: { layer: string; user?: string | null }): string {
+  if (file.layer === "org") return "org";
+  return `user ${file.user ?? "?"}`;
 }

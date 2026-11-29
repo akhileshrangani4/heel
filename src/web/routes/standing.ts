@@ -31,7 +31,7 @@ import { type StandingRow, standingApprovalList } from "../ui/standing-approval-
 /** Content hashes of every rule in force: a standing approval whose rule isn't here has lapsed (I-16). */
 function liveRuleHashes(set: RuleSet | null): Set<string> {
   if (set === null) return new Set();
-  const files = [...(set.org === null ? [] : [set.org]), ...set.owners.values()];
+  const files = [set.org, ...set.owners.values()].filter((file) => file !== null);
   return new Set(files.flatMap((file) => file.rules.map((rule) => rule.hash)));
 }
 
@@ -47,6 +47,18 @@ function visibleTo(db: HeelQuery, session: SessionView, record: StandingRecord):
   return accountApproverIds(db, session.orgId, record.account, record.call.repo).includes(
     session.userId,
   );
+}
+
+/** For `exact_call`: the action or tool it covers. For `run`: the run id. */
+function coversOf(record: StandingRecord): string | null {
+  if (record.row.scope === "exact_call") return record.covers;
+  if (record.row.scope === "run") return record.row.runId;
+  return null;
+}
+
+function revokedOf(record: StandingRecord): StandingRow["revoked"] {
+  if (record.row.revokedAt === null) return null;
+  return { by: record.revokedByName ?? "the admin socket", at: record.row.revokedAt };
 }
 
 export function standingRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -65,20 +77,12 @@ export function standingRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         account: record.account,
         scope: record.row.scope,
         rule: record.row.rule,
-        covers:
-          record.row.scope === "exact_call"
-            ? record.covers
-            : record.row.scope === "run"
-              ? record.row.runId
-              : null,
+        covers: coversOf(record),
         createdBy: record.createdByName,
         createdAt: record.row.createdAt,
         expiresAt: record.row.expiresAt,
         state: standingState(record.row, live, now),
-        revoked:
-          record.row.revokedAt === null
-            ? null
-            : { by: record.revokedByName ?? "the admin socket", at: record.row.revokedAt },
+        revoked: revokedOf(record),
         paused: pauseNoticeFor(deps.db, record.call) !== null,
       }));
     return renderPage(c, {

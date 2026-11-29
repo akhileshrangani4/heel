@@ -36,7 +36,8 @@ export type Ping = Partial<AdminResults["ping"]>;
 export async function pingHeel(config: Pick<HeelConfig, "adminSocketPath">): Promise<Ping | null> {
   try {
     const response = await adminCall(config.adminSocketPath, { method: "ping" }, 2_000);
-    return response.ok ? response.result : null;
+    if (response.ok) return response.result;
+    return null;
   } catch {
     return null;
   }
@@ -118,7 +119,7 @@ export async function stopHeel(config: Pick<HeelConfig, "adminSocketPath">): Pro
   try {
     process.kill(pid, "SIGTERM");
   } catch (error) {
-    return { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
+    return { kind: "failed", reason: errorText(error) };
   }
   for (let waited = 0; waited < 15_000; waited += 250) {
     await sleep(250);
@@ -157,14 +158,37 @@ export function formatLogLine(line: string): string {
     return line;
   }
   const { level, time, msg, service: _service, pid: _pid, hostname: _host, ...rest } = entry;
-  const at = typeof time === "number" ? localTime(new Date(time)) : "";
-  const name = typeof level === "number" ? (LEVELS[level] ?? String(level)) : String(level ?? "");
   const extra = Object.entries(rest)
-    .map(([key, value]) => `${key}=${typeof value === "string" ? value : JSON.stringify(value)}`)
+    .map(([key, value]) => `${key}=${fieldText(value)}`)
     .join(" ");
-  return [at, name.toUpperCase().padEnd(5), typeof msg === "string" ? msg : "", extra]
+  return [timeText(time), levelName(level).toUpperCase().padEnd(5), messageText(msg), extra]
     .filter((part) => part !== "")
     .join("  ");
+}
+
+function timeText(time: unknown): string {
+  if (typeof time === "number") return localTime(new Date(time));
+  return "";
+}
+
+function levelName(level: unknown): string {
+  if (typeof level === "number") return LEVELS[level] ?? String(level);
+  return String(level ?? "");
+}
+
+function messageText(msg: unknown): string {
+  if (typeof msg === "string") return msg;
+  return "";
+}
+
+function fieldText(value: unknown): string {
+  if (typeof value === "string") return value;
+  return JSON.stringify(value);
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }
 
 /** The last `count` lines of a file, read from its end. */

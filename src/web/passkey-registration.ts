@@ -110,7 +110,7 @@ export async function finishRegistration(
     return {
       ok: false,
       reason: "invalid_assertion",
-      detail: error instanceof Error ? error.message : String(error),
+      detail: errorText(error),
     };
   }
   if (!verified.verified || !verified.registrationInfo.userVerified) {
@@ -130,4 +130,9 @@ export async function finishRegistration(
   });
   if (!enrolled.ok) return enrolled;
   return { ok: true, userId: enrollment.userId, passkeyId: credential.id };
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }

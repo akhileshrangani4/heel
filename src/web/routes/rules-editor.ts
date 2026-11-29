@@ -60,6 +60,18 @@ function editFromQuery(query: Record<string, string>): RulesEdit | null {
   return null;
 }
 
+function fileView(file: { display: string; text: string } | null) {
+  if (file === null) return null;
+  return { display: file.display, text: file.text, view: viewRules(file.text, file.display) };
+}
+
+/** After a save: in force, or saved but waiting for every rules file to load. */
+function savedState(query: Record<string, string>): "live" | "pending" | null {
+  if ("saved" in query) return "live";
+  if ("saved-pending" in query) return "pending";
+  return null;
+}
+
 export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
@@ -69,7 +81,8 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const files = deps.ruleFiles;
     if (files === undefined) return null;
     const name = userNameById(deps.db, session.userId);
-    const path = name === null ? null : ownerRulesFile(files.paths, name);
+    if (name === null) return null;
+    const path = ownerRulesFile(files.paths, name);
     if (path === null) return null;
     let text = "";
     try {
@@ -92,14 +105,10 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       viewer: viewerOf(session),
       current: "rules",
       body: rulesEditorPage({
-        file:
-          file === null
-            ? null
-            : { display: file.display, text: file.text, view: viewRules(file.text, file.display) },
+        file: fileView(file),
         preview,
         problem,
-        saved:
-          "saved" in c.req.query() ? "live" : "saved-pending" in c.req.query() ? "pending" : null,
+        saved: savedState(c.req.query()),
         csrfToken: session.csrfToken,
       }),
       script: clientScript(session.csrfToken),
@@ -139,7 +148,8 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (file === null || edit === null) return page(c, null);
     // A link from anywhere else can show a change, but never offer to save it.
     const preview = previewOf(file, edit, c.req.query("csrf") === c.get("session").csrfToken);
-    return typeof preview === "string" ? page(c, null, preview) : page(c, preview);
+    if (typeof preview === "string") return page(c, null, preview);
+    return page(c, preview);
   });
 
   app.post("/rules/check", signedIn, requireCsrfField(), async (c) => {
@@ -147,7 +157,8 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (file === null) return page(c, null);
     const text = ((await formField(c, "text")) ?? "").replace(/\r\n/g, "\n");
     const preview = previewOf(file, { kind: "replace", text }, true);
-    return typeof preview === "string" ? page(c, null, preview) : page(c, preview);
+    if (typeof preview === "string") return page(c, null, preview);
+    return page(c, preview);
   });
 
   app.post("/rules/challenge", signedIn, requireCsrfHeader(), async (c) => {
@@ -234,7 +245,8 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       deps.log.error({ err: error }, "rules saved, but reloading them failed");
     }
     deps.log.warn({ file: file.display, by: session.userId }, "rules changed in the web app");
-    return c.json({ ok: true, next: live ? "/rules?saved" : "/rules?saved-pending" });
+    if (live) return c.json({ ok: true, next: "/rules?saved" });
+    return c.json({ ok: true, next: "/rules?saved-pending" });
   });
 
   return app;

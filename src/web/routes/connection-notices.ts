@@ -22,7 +22,8 @@ export class FailureNotes {
     this.#notes.set(id, { alias, message, at });
     return id;
   }
-  get(id: string): { alias: string; message: string } | null {
+  get(id: string | undefined): { alias: string; message: string } | null {
+    if (id === undefined) return null;
     return this.#notes.get(id) ?? null;
   }
 }
@@ -39,11 +40,8 @@ export function outcomeFrom(
   const alias = query["account"] ?? "";
   if (query["connected"] !== undefined && aliases.has(alias)) return { kind: "connected", alias };
   // The web app's own changes come as a note heel wrote, never from the link itself.
-  if (note !== null) {
-    const agrees = note.kind === "removed" ? !all.has(note.alias) : all.has(note.alias);
-    if (agrees) return note;
-  }
-  const failure = query["failed"] === undefined ? null : failures.get(query["failed"]);
+  if (note !== null && noteAgrees(note, all)) return note;
+  const failure = failures.get(query["failed"]);
   if (failure !== null) return { kind: "failed", alias: failure.alias, message: failure.message };
   return { kind: "none" };
 }
@@ -51,4 +49,10 @@ export function outcomeFrom(
 /** The Connections page, with the notice `outcomeFrom` reads from these parameters. */
 export function back(params: Record<string, string>): string {
   return `/connections?${new URLSearchParams(params)}`;
+}
+
+/** A note still matches the accounts: a removed one is gone, any other is there. */
+function noteAgrees(note: AccountNote, all: ReadonlySet<string>): boolean {
+  if (note.kind === "removed") return !all.has(note.alias);
+  return all.has(note.alias);
 }

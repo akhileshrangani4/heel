@@ -227,16 +227,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["src/web/routes/**", "src/web/*.ts", "src/cli/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noTernary": "off"
-          }
-        }
-      }
     }
   ]
 }

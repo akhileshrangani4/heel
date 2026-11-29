@@ -1,7 +1,6 @@
 import { type Context, Hono } from "hono";
-import { lineDiff } from "../../drafting/draft.ts";
 import { applyProposal, rejectProposal } from "../../proposals/decide.ts";
-import { ownerRulesFile, previewProposal, ruleYaml } from "../../proposals/preview.ts";
+import { ownerRulesFile, previewProposal } from "../../proposals/preview.ts";
 import { rememberRejected, stillSuggested } from "../../store/learning.ts";
 import { userNameById } from "../../store/people.ts";
 import { findProposal, type ProposalRow, pendingProposals } from "../../store/proposals.ts";
@@ -27,7 +26,7 @@ import { clientScript } from "../ui/client.ts";
 import { html } from "../ui/html.ts";
 import { proposalPage } from "../ui/proposals.ts";
 import { ruleHistoryPage } from "../ui/rule-history.ts";
-import { hideInWords, ruleInWords } from "../ui/rule-words.ts";
+import { proposalView } from "./proposal-view.ts";
 
 /**
  * Rules an agent proposed, on the human plane.
@@ -45,9 +44,21 @@ import { hideInWords, ruleInWords } from "../ui/rule-words.ts";
  */
 
 /** The proposal, if it exists and this person owns the file it targets. */
-function ownProposal(deps: HumanPlaneDeps, session: SessionView, id: string): ProposalRow | null {
+function ownProposal(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  id: string | undefined,
+): ProposalRow | null {
+  if (typeof id !== "string") return null;
   const row = findProposal(deps.db, deps.orgId, id);
-  return row !== null && row.ownerId === session.userId ? row : null;
+  if (row !== null && row.ownerId === session.userId) return row;
+  return null;
+}
+
+/** Whose rule changes the history shows: everyone's for an admin, else your own. */
+function historyOwners(session: SessionView): string[] | null {
+  if (session.role === "admin") return null;
+  return [session.userId];
 }
 
 export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -64,19 +75,20 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const fits = row.rules.every((r) =>
       stillSuggested(learning, row.ownerId, row.agentId, r.rule, deps.now()),
     );
-    return fits
-      ? null
-      : "heel wouldn't suggest this now: you decided a request it covers differently since, or your rules changed. Reject it.";
+    if (fits) return null;
+    return "heel wouldn't suggest this now: you decided a request it covers differently since, or your rules changed. Reject it.";
   }
 
   function target(row: ProposalRow) {
     const files = deps.ruleFiles;
     if (files === undefined) return null;
     const owner = userNameById(deps.db, row.ownerId);
-    const file = owner === null ? null : ownerRulesFile(files.paths, owner);
-    if (owner === null || file === null) return null;
+    if (owner === null) return null;
+    const file = ownerRulesFile(files.paths, owner);
+    if (file === null) return null;
     return {
       file,
+      home: files.paths.home,
       display: `rules/${owner}.yaml`,
       agent: nameOf(deps, "agent", row.agentId),
     };
@@ -96,7 +108,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const workdirs = {
       db: deps.db,
       orgId: deps.orgId,
-      protectedPaths: deps.ruleFiles === undefined ? [] : [deps.ruleFiles.paths.home],
+      protectedPaths: [where.home],
     };
     return {
       where,
@@ -113,78 +125,11 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     pendingProposals(deps.db, session.userId, now); // expires old ones first
     const row = ownProposal(deps, session, c.req.param("id"));
     if (row === null) return notFound(c);
-    const { where, effect } = preview(row);
-    const ownRules =
-      effect.ok && deps.rules.set !== null
-        ? (deps.rules.set.owners.get(nameOf(deps, "user", row.ownerId))?.rules ?? [])
-        : [];
-    const existingNames = ownRules
-      .map((rule) => rule.ref.name)
-      .filter((name): name is string => name !== null);
-    // heel's suggestions go right before the rule that asked.
-    const anchor = ownRules.find((rule) => rule.hash === row.rules[0]?.before);
-    const placedBefore =
-      anchor === undefined
-        ? null
-        : {
-            rule: anchor.ref.name ?? `the rule on line ${anchor.ref.line}`,
-            above: anchor.index - 1,
-          };
-    const query = c.req.query();
     return renderPage(c, {
       title: "Proposed rules",
       viewer: viewerOf(session),
       current: "approvals",
-      body: proposalPage({
-        id: row.id,
-        agent: where?.agent ?? nameOf(deps, "agent", row.agentId),
-        status: row.status,
-        reason: row.reason,
-        origin: row.origin,
-        file: where?.display ?? "your rules file",
-        rules: row.rules.map((r) => ({
-          yaml: ruleYaml(r.rule),
-          words: ruleInWords(r.rule),
-          why: r.why,
-        })),
-        hide: row.hide.map((h) => ({
-          yaml: ruleYaml(h.entry),
-          words: hideInWords(h.entry),
-          why: h.why,
-        })),
-        workdirs: row.workdirs.map((w, i) => ({
-          ...w,
-          stored: effect.ok ? (effect.added[i] ?? null) : null,
-        })),
-        createdAt: row.createdAt,
-        expiresAt: row.expiresAt,
-        decision:
-          row.decidedBy === null || row.decidedAt === null
-            ? null
-            : { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt },
-        now,
-        effect: effect.ok
-          ? {
-              ok: true,
-              sha: effect.sha,
-              existing: effect.existing,
-              existingNames,
-              placedBefore,
-              diff: lineDiff(effect.before, effect.after),
-            }
-          : effect,
-        reject: {
-          action: `/proposals/${encodeURIComponent(row.id)}/reject`,
-          csrfToken: session.csrfToken,
-        },
-        // Only the outcome the proposal actually had, whatever the link says.
-        outcome:
-          "applied" in query && row.status === "applied"
-            ? "applied"
-            : "rejected" in query && row.status === "rejected"
-              ? "rejected"
-              : null,
-      }),
+      body: proposalPage(proposalView(deps, session, row, preview(row), c.req.query(), now)),
       script: clientScript(session.csrfToken),
     });
   });
@@ -198,7 +143,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       viewer: viewerOf(session),
       current: "rule-history",
       body: ruleHistoryPage({
-        changes: listRuleChanges(deps.db, deps.orgId, everyone ? null : [session.userId]),
+        changes: listRuleChanges(deps.db, deps.orgId, historyOwners(session)),
         now: deps.now(),
         everyone,
       }),
@@ -246,19 +191,15 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (binding === null) return passkeyFailed(c);
     // What to add comes from the signed challenge, never from this body.
     const { proposal, sha } = binding;
-    const row = typeof proposal === "string" ? ownProposal(deps, session, proposal) : null;
+    const row = ownProposal(deps, session, proposal);
     if (row === null || typeof sha !== "string") {
       return c.json({ ok: false, message: "That proposal isn't waiting for you." }, 409);
     }
     const stale = staleSuggestion(row);
     if (stale !== null) return c.json({ ok: false, message: stale }, 409);
     const { where, effect } = preview(row);
-    if (where === null || !effect.ok) {
-      return c.json(
-        { ok: false, message: effect.ok ? "heel can't write rules here." : effect.problem },
-        409,
-      );
-    }
+    if (!effect.ok) return c.json({ ok: false, message: effect.problem }, 409);
+    if (where === null) return c.json({ ok: false, message: "heel can't write rules here." }, 409);
     const applied = applyProposal(
       deps.db,
       row,

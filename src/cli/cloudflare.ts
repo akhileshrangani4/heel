@@ -116,11 +116,15 @@ export async function setUpCloudflare(
     if (routed.code !== 0 || wrong) {
       // Leave nothing half made: the tunnel goes, and with it any route it got.
       await exec("cloudflared", ["tunnel", "delete", "--force", tunnelId]);
+      if (wrong) {
+        return {
+          ok: false,
+          problem: `Cloudflare routed ${added} rather than ${hostname}: ${hostname} isn't on the domain cloudflared is signed in to. Use hostnames on that domain.`,
+        };
+      }
       return {
         ok: false,
-        problem: wrong
-          ? `Cloudflare routed ${added} rather than ${hostname}: ${hostname} isn't on the domain cloudflared is signed in to. Use hostnames on that domain.`
-          : `\`cloudflared tunnel route dns\` for ${hostname} failed: ${routed.output.trim().slice(0, 300)}. heel removed the tunnel it had just made. If a DNS record with that name already exists for something else, pick another hostname.`,
+        problem: `\`cloudflared tunnel route dns\` for ${hostname} failed: ${routed.output.trim().slice(0, 300)}. heel removed the tunnel it had just made. If a DNS record with that name already exists for something else, pick another hostname.`,
       };
     }
   }

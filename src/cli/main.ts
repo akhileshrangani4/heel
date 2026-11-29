@@ -38,8 +38,31 @@ export function checkKeyOnline(provider: string, key: string): Promise<KeyCheck>
 
 /** `--help` or `-h` among a command's own arguments; for `heel run`, only before `--`. */
 function asksForHelp(rest: readonly string[]): boolean {
-  const own = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
+  const own = beforeDashes(rest);
   return own.includes("--help") || own.includes("-h");
+}
+
+function beforeDashes(args: readonly string[]): readonly string[] {
+  if (args.includes("--")) return args.slice(0, args.indexOf("--"));
+  return args;
+}
+
+function usageOf(command: string | undefined): string | null {
+  if (command === undefined) return null;
+  return usageFor(command);
+}
+
+/** `. Did you mean heel account?` for a near miss of a command; nothing otherwise. */
+function didYouMean(typed: string): string {
+  const near = nearestCommand(typed);
+  if (near === null) return "";
+  return `. Did you mean heel ${near}?`;
+}
+
+/** An unexpected error, with its stack so the fault can be found. */
+function faultText(error: unknown): string {
+  if (error instanceof Error) return error.stack ?? error.message;
+  return String(error);
 }
 
 async function dispatch(argv: string[], io: CliIo): Promise<number> {
@@ -108,8 +131,7 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
     case "status":
       return statusCommand(rest, io);
     case "help": {
-      const usage = rest[0] === undefined ? null : usageFor(rest[0]);
-      io.stdout.write(usage ?? USAGE);
+      io.stdout.write(usageOf(rest[0]) ?? USAGE);
       return EXIT.ok;
     }
     case "--help":
@@ -120,9 +142,8 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
       io.stdout.write(`${HEEL_VERSION}\n`);
       return EXIT.ok;
     default:
-      throw new UsageError(
-        command === undefined ? "missing command" : `unknown command "${command}"`,
-      );
+      if (command === undefined) throw new UsageError("missing command");
+      throw new UsageError(`unknown command "${command}"`);
   }
 }
 
@@ -134,15 +155,11 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
     if (error instanceof UsageError) {
       // Only the command's own usage; the whole list buries the one line that matters.
       const command = argv[0];
-      const usage = command === undefined ? null : usageFor(command);
+      const usage = usageOf(command);
       if (usage !== null || command === undefined || command.startsWith("-")) {
         io.stderr.write(`heel: ${error.message}\n\n${usage ?? USAGE}`);
       } else {
-        const near = nearestCommand(command);
-        io.stderr.write(
-          `heel: ${error.message}${near === null ? "" : `. Did you mean heel ${near}?`}\n` +
-            "Every command: heel help\n",
-        );
+        io.stderr.write(`heel: ${error.message}${didYouMean(command)}\nEvery command: heel help\n`);
       }
       return EXIT.usage;
     }
@@ -170,10 +187,7 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       );
       return EXIT.failed;
     }
-    // Unexpected: show the stack so the fault can be found.
-    io.stderr.write(
-      `heel: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
-    );
+    io.stderr.write(`heel: ${faultText(error)}\n`);
     return EXIT.failed;
   }
 }

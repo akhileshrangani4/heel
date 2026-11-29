@@ -57,6 +57,23 @@ export async function serveCommand(args: string[], io: CliIo): Promise<number> {
 }
 
 /** `heel start`: `heel serve` in the background (src/cli/background.ts). */
+function whereRunning(background: boolean | undefined): string {
+  if (background === true) return " in the background";
+  return " (heel serve, in another terminal)";
+}
+
+/** `--config <file>` to pass on to another command, when one was given. */
+export function configArgs(config: string | undefined): string[] {
+  if (config === undefined) return [];
+  return ["--config", config];
+}
+
+/** `-n`: how many lines of the log to show first; 50 unless it says. */
+function lineCount(text: string | undefined): number {
+  if (text === undefined) return 50;
+  return Number.parseInt(text, 10);
+}
+
 export async function startCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({
@@ -69,16 +86,15 @@ export async function startCommand(args: string[], io: CliIo): Promise<number> {
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
   const config = configFrom(io, values.config);
   const { logFileOf, startInBackground } = await import("../background.ts");
-  const serveArgs = [
-    ...(values.watch === true ? ["--watch"] : []),
-    ...(values.config === undefined ? [] : ["--config", resolve(values.config)]),
-  ];
+  const serveArgs: string[] = [];
+  if (values.watch === true) serveArgs.push("--watch");
+  if (values.config !== undefined) serveArgs.push("--config", resolve(values.config));
   const outcome = await startInBackground(config, io.env, serveArgs);
   const logs = logFileOf(config);
   switch (outcome.kind) {
     case "already":
       io.stdout.write(
-        `heel ${outcome.ping.version ?? ""} is already running${outcome.ping.background === true ? " in the background" : " (heel serve, in another terminal)"}.\n`,
+        `heel ${outcome.ping.version ?? ""} is already running${whereRunning(outcome.ping.background)}.\n`,
       );
       return EXIT.ok;
     case "failed":
@@ -130,10 +146,7 @@ export async function restartCommand(args: string[], io: CliIo): Promise<number>
       strict: true,
     }),
   );
-  const stopped = await stopCommand(
-    values.config === undefined ? [] : ["--config", values.config],
-    io,
-  );
+  const stopped = await stopCommand(configArgs(values.config), io);
   if (stopped !== EXIT.ok) return stopped;
   return startCommand(args, io);
 }
@@ -154,23 +167,28 @@ export async function logsCommand(args: string[], io: CliIo): Promise<number> {
     }),
   );
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
-  const count = values.lines === undefined ? 50 : Number.parseInt(values.lines, 10);
+  const count = lineCount(values.lines);
   if (!Number.isInteger(count) || count < 0) throw new UsageError("-n takes a number of lines");
   const config = configFrom(io, values.config);
   const { followFile, formatLogLine, lastLines, logFileOf, pingHeel } = await import(
     "../background.ts"
   );
   const file = logFileOf(config);
-  const show = (line: string) =>
-    io.stdout.write(`${values.json === true ? line : formatLogLine(line)}\n`);
+  const show = (line: string) => {
+    if (values.json === true) io.stdout.write(`${line}\n`);
+    else io.stdout.write(`${formatLogLine(line)}\n`);
+  };
   if (!existsSync(file)) {
     const ping = await pingHeel(config);
-    io.stderr.write(
-      ping === null
-        ? "heel has no log yet. Start it in the background with: heel start\n"
-        : "This heel runs in a terminal (heel serve), so its log is there. For a log here, run it with: heel start\n",
-    );
-    return values.follow === true && ping === null ? EXIT.unavailable : EXIT.ok;
+    if (ping !== null) {
+      io.stderr.write(
+        "This heel runs in a terminal (heel serve), so its log is there. For a log here, run it with: heel start\n",
+      );
+      return EXIT.ok;
+    }
+    io.stderr.write("heel has no log yet. Start it in the background with: heel start\n");
+    if (values.follow === true) return EXIT.unavailable;
+    return EXIT.ok;
   }
   for (const line of lastLines(file, count)) show(line);
   if (values.follow !== true) return EXIT.ok;

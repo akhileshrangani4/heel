@@ -24,6 +24,7 @@ import {
   viewerOf,
 } from "../http.ts";
 import { LoopbackRedirects } from "../loopback.ts";
+import type { SessionView } from "../sessions.ts";
 import { loopbackSignInPage } from "../ui/loopback-sign-in.ts";
 import { back, type FailureNotes } from "./connection-notices.ts";
 
@@ -65,6 +66,36 @@ function pasteRefusal(
   return "not this sign-in's listener";
 }
 
+function providerOf(
+  providers: ReadonlyMap<string, ProviderSignIn>,
+  account: { provider: string } | undefined,
+): ProviderSignIn | undefined {
+  if (account === undefined) return undefined;
+  return providers.get(account.provider);
+}
+
+/** The account a sign-in was started for, while it's still this person's. */
+function pendingAccount(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  pending: { accountId: string } | null,
+) {
+  if (pending === null) return undefined;
+  const owned = accountsOwnedBy(deps.db, session.orgId, session.userId);
+  return owned.find((a) => a.id === pending.accountId);
+}
+
+/** Some browsers copy the address without its scheme. */
+function withScheme(typed: string): string {
+  if (/^https?:\/\//i.test(typed)) return typed;
+  return `http://${typed}`;
+}
+
+function signInFailure(error: unknown, provider: ProviderSignIn): string {
+  if (error instanceof SignInError) return error.message;
+  return `${provider.label} didn't accept the sign-in.`;
+}
+
 export function connectionSignInRoutes(
   deps: HumanPlaneDeps,
   {
@@ -82,7 +113,14 @@ export function connectionSignInRoutes(
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
   const loopbacks = new LoopbackRedirects(new URL(GOOGLE_LOOPBACK_PATH, deps.publicUrl));
-  const oauthDeps = { db: deps.db, vault: oauth.vault, publicUrl: deps.publicUrl, now: deps.now };
+  const oauthDeps = {
+    db: deps.db,
+    vault: oauth.vault,
+    publicUrl: deps.publicUrl,
+    now: deps.now,
+    ...(oauth.fetch !== undefined && { fetch: oauth.fetch }),
+    ...(deps.resolveHost !== undefined && { resolveHost: deps.resolveHost }),
+  };
 
   app.post("/connections/sign-in", signedIn, requireCsrfField(), async (c) => {
     const session = c.get("session");
@@ -90,7 +128,7 @@ export function connectionSignInRoutes(
     const account = accountsOwnedBy(deps.db, session.orgId, session.userId).find(
       (a) => a.alias === alias,
     );
-    const provider = account === undefined ? undefined : providers.get(account.provider);
+    const provider = providerOf(providers, account);
     if (account !== undefined && provider !== undefined && provider.loopback === true) {
       const redirectUri = await loopbacks.open(account.id);
       const { url, state } = startSignIn(
@@ -127,12 +165,7 @@ export function connectionSignInRoutes(
     }
     try {
       const url = await startUpstreamSignIn(
-        {
-          ...oauthDeps,
-          signIns: oauth.signIns,
-          ...(oauth.fetch === undefined ? {} : { fetch: oauth.fetch }),
-          ...(deps.resolveHost === undefined ? {} : { resolveHost: deps.resolveHost }),
-        },
+        { ...oauthDeps, signIns: oauth.signIns },
         account,
         session.userId,
       );
@@ -169,15 +202,7 @@ export function connectionSignInRoutes(
     );
     const alias = account?.alias ?? "";
     try {
-      await finishUpstreamSignIn(
-        {
-          ...oauthDeps,
-          ...(oauth.fetch === undefined ? {} : { fetch: oauth.fetch }),
-          ...(deps.resolveHost === undefined ? {} : { resolveHost: deps.resolveHost }),
-        },
-        { state, pending },
-        params,
-      );
+      await finishUpstreamSignIn(oauthDeps, { state, pending }, params);
     } catch (error) {
       deps.log.warn({ account: alias, error: errorShape(error) }, "upstream sign-in failed");
       return c.redirect(
@@ -199,9 +224,7 @@ export function connectionSignInRoutes(
   app.post(GOOGLE_PASTE_PATH, signedIn, requireCsrfField(), async (c) => {
     const session = c.get("session");
     const state = (await formField(c, "state")) ?? "";
-    const typed = ((await formField(c, "address")) ?? "").trim();
-    // Some browsers copy the address without its scheme.
-    const address = /^https?:\/\//i.test(typed) ? typed : `http://${typed}`;
+    const address = withScheme(((await formField(c, "address")) ?? "").trim());
     const pending = oauth?.signIns.get(state, deps.now()) ?? null;
     const pasted = URL.parse(address);
     const ownListener =
@@ -241,13 +264,8 @@ export function connectionSignInRoutes(
       const session = c.get("session");
       const params = new URL(c.req.url).searchParams;
       const pending = oauth.signIns.take(params.get("state") ?? "", deps.now());
-      const account =
-        pending === null
-          ? undefined
-          : accountsOwnedBy(deps.db, session.orgId, session.userId).find(
-              (a) => a.id === pending.accountId,
-            );
-      const provider = account === undefined ? undefined : providers.get(account.provider);
+      const account = pendingAccount(deps, session, pending);
+      const provider = providerOf(providers, account);
       // Only the person who started this sign-in can finish it, and only for
       // an account whose provider comes back to this callback.
       if (
@@ -280,14 +298,8 @@ export function connectionSignInRoutes(
           { account: account.alias, error: errorShape(error) },
           `${provider.label} sign-in failed`,
         );
-        const message =
-          error instanceof SignInError
-            ? error.message
-            : `${provider.label} didn't accept the sign-in.`;
-        return c.redirect(
-          back({ account: account.alias, failed: failures.add(account.alias, message) }),
-          303,
-        );
+        const failed = failures.add(account.alias, signInFailure(error, provider));
+        return c.redirect(back({ account: account.alias, failed }), 303);
       }
       return c.redirect(back({ account: account.alias, connected: "1" }), 303);
     });

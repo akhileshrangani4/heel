@@ -5,7 +5,7 @@ import { listApprovalsFor } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import { agentNameOf } from "../store/directory.ts";
 import { pendingRecoveries } from "../store/enrollments.ts";
-import { pendingProposals } from "../store/proposals.ts";
+import { type ProposalRow, pendingProposals } from "../store/proposals.ts";
 import type { SessionView } from "./sessions.ts";
 import type { WaitingItem } from "./ui/home-waiting.ts";
 import { emailPreviewFrom, headline, httpPreviewFrom, mergePreviewFrom } from "./ui/summary.ts";
@@ -82,6 +82,12 @@ function agentName(db: HeelDb, id: string): string {
   return agentNameOf(db, id) ?? "An agent";
 }
 
+/** Who sent a proposal: heel itself, or one of its agents. */
+function proposerName(db: HeelDb, proposal: Pick<ProposalRow, "origin" | "agentId">): string {
+  if (proposal.origin === "heel") return "heel";
+  return agentName(db, proposal.agentId);
+}
+
 /**
  * Everything waiting, as Home lists it: calls first (an agent is blocked on
  * each), then connection requests, rule changes and recovery links, newest
@@ -118,7 +124,7 @@ export function waitingItems(src: Source, session: SessionView, now: Date): Wait
     href: `/proposals/${encodeURIComponent(row.id)}`,
     at: row.createdAt,
     expiresAt: row.expiresAt,
-    agent: row.origin === "heel" ? "heel" : agentName(src.db, row.agentId),
+    agent: proposerName(src.db, row),
     changes: row.rules.length + row.hide.length + row.workdirs.length,
   }));
   const recoveries: WaitingItem[] = recoveriesFor(src, session, now).map((r) => ({

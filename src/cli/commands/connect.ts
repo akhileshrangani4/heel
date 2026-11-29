@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { signInSetupFor } from "../../definitions/sign-in-setup.ts";
+import type { KeyCheck } from "../../vault/key-check.ts";
 import {
   admin,
   type CliIo,
@@ -27,6 +28,22 @@ const ConnectedAccountResult = z.object({
  * `heel connect`. A static credential comes from stdin, never argv, so it
  * stays out of shell history and the process list.
  */
+/** What the service says about the key; null without a key or a way to check it. */
+async function checkedKey(
+  io: CliIo,
+  provider: string,
+  credential: { value: string } | undefined,
+): Promise<KeyCheck | null> {
+  if (credential === undefined || io.checkKey === undefined) return null;
+  return io.checkKey(provider, credential.value);
+}
+
+/** The OpenAPI document `--openapi` names, read whole; empty without one. */
+function openapiText(path: string | undefined): string {
+  if (path === undefined) return "";
+  return readFileSync(path, "utf8");
+}
+
 export async function connectCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({
@@ -81,7 +98,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
   const credentialFlags = {
     credentialHosts: values["credential-host"] ?? [],
     credentialAuth: values["credential-auth"] ?? null,
-    ...(delivery === null ? {} : { credentialDelivery: delivery }),
+    ...(delivery !== null && { credentialDelivery: delivery }),
   };
   let credential: { type: "static"; value: string } | undefined;
   if (values["credential-stdin"]) {
@@ -90,50 +107,41 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
     credential = { type: "static", value };
   }
   // A key the service turns down is never stored; one heel couldn't check is, with a note.
-  const checked =
-    credential === undefined || io.checkKey === undefined
-      ? null
-      : await io.checkKey(provider, credential.value);
+  const checked = await checkedKey(io, provider, credential);
   if (checked?.status === "rejected") throw new RefusedError(checked.message);
   const params = {
     provider,
     alias: values.as,
-    ...(values.owner === undefined ? {} : { owner: values.owner }),
-    ...(values.url === undefined ? {} : { url: values.url }),
-    ...(values.oauth === true ? { oauth: true } : {}),
-    ...(provider === "cli"
-      ? {
-          cli: {
-            command: cliCommand as string,
-            bin: values.bin as string,
-            egress: values.egress ?? [],
-            credentialEnv: values["credential-env"] ?? null,
-            ...credentialFlags,
-          },
-        }
-      : {}),
-    ...(values.command === undefined
-      ? {}
-      : {
-          stdio: {
-            command: values.command,
-            args: values.arg ?? [],
-            egress: values.egress ?? [],
-            credentialEnv: values["credential-env"] ?? null,
-            ...credentialFlags,
-            mounts: values.mount ?? [],
-          },
-        }),
-    ...(provider === "http"
-      ? {
-          http: {
-            baseUrl: values["base-url"] ?? "",
-            auth: values.auth ?? "",
-            openapi: values.openapi === undefined ? "" : readFileSync(values.openapi, "utf8"),
-          },
-        }
-      : {}),
-    ...(credential ? { credential } : {}),
+    ...(values.owner !== undefined && { owner: values.owner }),
+    ...(values.url !== undefined && { url: values.url }),
+    ...(values.oauth === true && { oauth: true }),
+    ...(provider === "cli" && {
+      cli: {
+        command: cliCommand as string,
+        bin: values.bin as string,
+        egress: values.egress ?? [],
+        credentialEnv: values["credential-env"] ?? null,
+        ...credentialFlags,
+      },
+    }),
+    ...(values.command !== undefined && {
+      stdio: {
+        command: values.command,
+        args: values.arg ?? [],
+        egress: values.egress ?? [],
+        credentialEnv: values["credential-env"] ?? null,
+        ...credentialFlags,
+        mounts: values.mount ?? [],
+      },
+    }),
+    ...(provider === "http" && {
+      http: {
+        baseUrl: values["base-url"] ?? "",
+        auth: values.auth ?? "",
+        openapi: openapiText(values.openapi),
+      },
+    }),
+    ...(credential !== undefined && { credential }),
   };
   const account = ConnectedAccountResult.parse(
     await admin(config, { method: "account.connect", params }),

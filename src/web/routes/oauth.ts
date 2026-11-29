@@ -186,7 +186,7 @@ export function oauthRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       request,
       declineHref: redirectWith(request.redirectUri, {
         error: "access_denied",
-        ...(request.state === "" ? {} : { state: request.state }),
+        ...(request.state !== "" && { state: request.state }),
       }),
     });
   });
@@ -247,14 +247,14 @@ export function oauthRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       message: `Connected as ${agentName}. Returning to the app…`,
       next: redirectWith(request.redirectUri, {
         code,
-        ...(request.state === "" ? {} : { state: request.state }),
+        ...(request.state !== "" && { state: request.state }),
       }),
     });
   });
 
   app.post("/oauth/token", async (c) => {
     const form = await c.req.parseBody();
-    const field = (name: string) => (typeof form[name] === "string" ? form[name] : "");
+    const field = (name: string) => stringField(form, name) ?? "";
     const now = deps.now();
     c.header("cache-control", "no-store");
     try {

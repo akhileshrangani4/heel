@@ -92,18 +92,26 @@ export async function connectClient(
       tokenShown: false,
     };
   }
-  const why =
-    added.code === 127
-      ? "the claude command isn't on this PATH"
-      : (maskTokens(added.output).trim().split("\n")[0] ?? `claude exited ${added.code}`);
-  const exists = /already exists/i.test(added.output)
-    ? "\nTo replace that entry instead: claude mcp remove heel --scope user, then\n" +
-      `heel agent rotate ${agentName} --client claude-code`
-    : "";
   return {
-    text: `heel couldn't add itself to Claude Code (${why}).${exists}\n\n${manual}`,
+    text: `heel couldn't add itself to Claude Code (${addFailure(added)}).${replaceHint(added, agentName)}\n\n${manual}`,
     tokenShown: true,
   };
+}
+
+/** Why `claude mcp add` failed, in its own first line with any token masked. */
+function addFailure(added: { code: number; output: string }): string {
+  if (added.code === 127) return "the claude command isn't on this PATH";
+  return maskTokens(added.output).trim().split("\n")[0] ?? `claude exited ${added.code}`;
+}
+
+function replaceHint(added: { output: string }, agentName: string): string {
+  if (/already exists/i.test(added.output)) {
+    return (
+      "\nTo replace that entry instead: claude mcp remove heel --scope user, then\n" +
+      `heel agent rotate ${agentName} --client claude-code`
+    );
+  }
+  return "";
 }
 
 /** Runs a program without a shell, for `CliIo.exec`. 127 when it isn't installed. */
@@ -115,8 +123,10 @@ export const runProgram: ExecFn = (command, args) =>
         resolve({ code: 0, output });
       } else if ((error as NodeJS.ErrnoException).code === "ENOENT") {
         resolve({ code: 127, output });
+      } else if (typeof error.code === "number") {
+        resolve({ code: error.code, output });
       } else {
-        resolve({ code: typeof error.code === "number" ? error.code : 1, output });
+        resolve({ code: 1, output });
       }
     });
   });
