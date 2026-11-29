@@ -11,7 +11,7 @@ import {
 import { join } from "node:path";
 import { adminCall } from "../admin/client.ts";
 import type { AdminResults } from "../admin/protocol.ts";
-import type { HeelConfig } from "../config/schema.ts";
+import type { HeelConfig } from "../config/resolve.ts";
 
 /**
  * heel in one terminal: `heel start` runs `heel serve` in the background,

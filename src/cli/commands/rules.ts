@@ -6,7 +6,7 @@ import { compileRulesText } from "../../config/rules.ts";
 import { formatYamlIssue, YamlValidationError } from "../../config/yaml.ts";
 import { runCase } from "../../core/rules/cases.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
-import { renderRulesJsonSchema } from "../../core/rules/schema.ts";
+import { renderRulesJsonSchema } from "../../core/rules/json-schema.ts";
 import { readCommand } from "../../definitions/cli/index.ts";
 import { actionsFor, DraftingError, lineDiff, requestDraft } from "../../drafting/draft.ts";
 import { Secret } from "../../vault/secret.ts";

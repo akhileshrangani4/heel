@@ -1,6 +1,6 @@
 import type { LooksLikeCategory, LooksLikeMessage, LooksLikeVerdict } from "./lookslike/types.ts";
-import type { CompiledHideEntry, HideField } from "./rules/compile.ts";
 import type { FieldValue } from "./rules/facts.ts";
+import type { CompiledHideEntry, HideField } from "./rules/hide-entry.ts";
 import { allOf, evalCondition, type Outcome } from "./rules/match.ts";
 
 /**

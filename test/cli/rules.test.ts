@@ -5,7 +5,7 @@ import { type CliIo, EXIT } from "../../src/cli/common.ts";
 import { main } from "../../src/cli/main.ts";
 import { unknownNames } from "../../src/cli/rules-report.ts";
 import { loadRuleSet, rulesPaths } from "../../src/config/rules.ts";
-import { renderRulesJsonSchema } from "../../src/core/rules/schema.ts";
+import { renderRulesJsonSchema } from "../../src/core/rules/json-schema.ts";
 import { tempDir } from "../helpers/store.ts";
 
 const FIXTURE = join(import.meta.dirname, "..", "fixtures", "rules", "readme");

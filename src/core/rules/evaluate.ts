@@ -1,7 +1,8 @@
 import type { Mode } from "../modes.ts";
 import { normalizeAddress } from "./address.ts";
-import type { CompiledHideEntry, CompiledRule, CompiledRulesFile, StateCheck } from "./compile.ts";
+import type { CompiledRule, CompiledRulesFile, StateCheck } from "./compile.ts";
 import { type RuleFacts, resolveField } from "./facts.ts";
+import type { CompiledHideEntry } from "./hide-entry.ts";
 import { allOf, evalCondition, type Outcome } from "./match.ts";
 import type { Decision } from "./schema.ts";
 

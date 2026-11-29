@@ -16,10 +16,10 @@ import { purgeExpiredParked } from "./codemode/parking.ts";
 import { SandboxedCodeWorker } from "./codemode/sandboxed.ts";
 import { type CodeModeCheck, checkCodeMode } from "./codemode/self-test.ts";
 import type { CodeWorker } from "./codemode/worker.ts";
+import type { HeelConfig, OidcConfig } from "./config/resolve.ts";
 import { rulesPaths } from "./config/rules.ts";
 import { type ReloadOutcome, RulesHolder, watchRules } from "./config/rules-reload.ts";
-import type { OidcConfig } from "./config/schema.ts";
-import { type HeelConfig, humanPlaneUrlProblem, type ListenAddress } from "./config/schema.ts";
+import { humanPlaneUrlProblem, type ListenAddress } from "./config/schema.ts";
 import { formatYamlIssue } from "./config/yaml.ts";
 import { builtInGoogleClient } from "./definitions/google/builtin.ts";
 import {
