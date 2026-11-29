@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MAX_PENDING } from "../../src/store/oidc-sign-ins.ts";
 import { users } from "../../src/store/schema/org.ts";
 import { oidcSignIns, sessions } from "../../src/store/schema/sign-in.ts";
-import { OidcClient } from "../../src/teams/oidc.ts";
+import { OidcClient, type OidcDiscovery } from "../../src/teams/oidc.ts";
 import { safeNext } from "../../src/web/routes/sign-in.ts";
 import { humanPlaneHarness, PUBLIC_URL } from "../helpers/human-plane.ts";
 import { MockIssuer } from "../helpers/oidc-issuer.ts";
@@ -27,7 +27,7 @@ describe("OIDC sign-in", () => {
   });
 
   function setUp() {
-    let client: Promise<OidcClient> | null = null;
+    let client: Promise<OidcDiscovery> | null = null;
     const h = humanPlaneHarness({
       oidc: {
         name: "Example SSO",

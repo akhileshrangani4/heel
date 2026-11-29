@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { hashAgentToken, issueAgentToken } from "../gateway/agent-tokens.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { addOAuthCode, redeemOAuthCode, rotateRefreshToken } from "../store/oauth.ts";
-import { OAuthError } from "./clients.ts";
+import type { Failure } from "../util/result.ts";
 import { ACCESS_TOKEN_TTL_MS, CODE_TTL_MS, REFRESH_TOKEN_TTL_MS } from "./rules.ts";
 
 /**
@@ -47,6 +47,9 @@ export interface TokenPair {
   expiresInSeconds: number;
 }
 
+/** A pair issued, or `invalid_grant` (RFC 6749), the error the client is sent. */
+export type Issued = { ok: true; pair: TokenPair } | Failure<"invalid_grant">;
+
 function issuePair(tx: HeelTx, agent: { orgId: string; agentId: string }, now: Date): TokenPair {
   return {
     accessToken: issueAgentToken(tx, agent, now, {
@@ -76,7 +79,7 @@ export function redeemCode(
     verifier: string;
     now: Date;
   },
-): TokenPair {
+): Issued {
   const pair = redeemOAuthCode(
     db,
     {
@@ -90,9 +93,13 @@ export function redeemCode(
     (tx, agent) => issuePair(tx, agent, input.now),
   );
   if (pair === null) {
-    throw new OAuthError("invalid_grant", "the code is unknown, used, expired or not yours");
+    return {
+      ok: false,
+      code: "invalid_grant",
+      message: "the code is unknown, used, expired or not yours",
+    };
   }
-  return pair;
+  return { ok: true, pair };
 }
 
 /**
@@ -102,14 +109,18 @@ export function redeemCode(
 export function refreshTokens(
   db: HeelDb,
   input: { orgId: string; refreshToken: string; now: Date },
-): TokenPair {
+): Issued {
   const pair = rotateRefreshToken(
     db,
     { orgId: input.orgId, tokenHash: hashAgentToken(input.refreshToken), now: input.now },
     (tx, agent) => issuePair(tx, agent, input.now),
   );
   if (pair === null) {
-    throw new OAuthError("invalid_grant", "the refresh token is unknown, used, revoked or expired");
+    return {
+      ok: false,
+      code: "invalid_grant",
+      message: "the refresh token is unknown, used, revoked or expired",
+    };
   }
-  return pair;
+  return { ok: true, pair };
 }

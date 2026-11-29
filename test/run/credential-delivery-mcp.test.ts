@@ -11,9 +11,10 @@ import type { Normalized } from "../../src/gateway/pipeline/ports.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { accounts } from "../../src/store/schema/org.ts";
 import { configureAccount } from "../../src/vault/configure.ts";
-import { connectAccount, listAccounts } from "../../src/vault/connect.ts";
+import { listAccounts } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
+import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { testStore } from "../helpers/store.ts";
 import { TOKEN } from "./credential-delivery-helpers.ts";
@@ -53,7 +54,7 @@ describe("a local MCP server whose credential would go into its environment, unc
   function setUp() {
     const t = testStore();
     const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
-    connectAccount(
+    connected(
       t.db,
       vault,
       {
@@ -123,7 +124,10 @@ describe("a local MCP server whose credential would go into its environment, unc
       credentialHosts: ["api.notes.example"],
       credentialAuth: null,
     });
-    expect(configured).toMatchObject({ credentialDelivery: "proxy", rotate: true });
+    expect(configured).toMatchObject({
+      ok: true,
+      configured: { credentialDelivery: "proxy", rotate: true },
+    });
   });
 
   it("or once the operator chooses env delivery, with no rotation asked", () => {
@@ -133,7 +137,10 @@ describe("a local MCP server whose credential would go into its environment, unc
       credentialAuth: null,
       credentialDelivery: "env",
     });
-    expect(configured).toMatchObject({ credentialDelivery: "env", rotate: false });
+    expect(configured).toMatchObject({
+      ok: true,
+      configured: { credentialDelivery: "env", rotate: false },
+    });
     expect(upstreamSettings(findAccount(t.db, t.orgId, "notes")?.settings ?? {})).toMatchObject({
       credentialHosts: [],
       credentialAuth: null,

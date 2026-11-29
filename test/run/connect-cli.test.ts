@@ -51,7 +51,7 @@ describe("heel connect cli", () => {
       egress: [],
       credentialEnv: null,
     });
-    expect(result.provider).toBe("cli:gh");
+    expect(result).toMatchObject({ ok: true, account: { provider: "cli:gh" } });
     expect(account?.settings).toEqual({
       transport: "cli",
       command: "gh",
@@ -81,7 +81,7 @@ describe("heel connect cli", () => {
       { command: "../gh", bin: BIN, egress: [], credentialEnv: null },
     ],
   ])("refuses %s", (_label, cli, credential) => {
-    expect(() => connect(cli, credential)).toThrow();
+    expect(connect(cli, credential).result).toMatchObject({ ok: false, code: "invalid_settings" });
   });
 
   it("reads a kubeconfig's API servers as egress hosts", () => {

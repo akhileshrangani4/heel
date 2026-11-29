@@ -4,10 +4,9 @@ import { hidingFor, UNSURE_JUDGE } from "../../src/core/hide.ts";
 import { mcpPassthrough } from "../../src/definitions/mcp/passthrough.ts";
 import { stdioSandboxSpec } from "../../src/definitions/mcp/settings.ts";
 import { MAX_WALL_TIME_MS } from "../../src/runner/spec.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
-import { ConnectError } from "../../src/vault/connect-error.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
+import { connected } from "../helpers/connect.ts";
 import { testStore } from "../helpers/store.ts";
 import { callFor, FIXTURE, STDIO, setUp, TOKEN } from "./stdio-setup.ts";
 
@@ -35,7 +34,7 @@ describe("local MCP servers", () => {
     const t = testStore();
     const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
     const connect = () =>
-      connectAccount(
+      connected(
         t.db,
         vault,
         {
@@ -48,7 +47,7 @@ describe("local MCP servers", () => {
         },
         new Date(),
       );
-    expect(connect).toThrow(ConnectError);
+    expect(connect).toThrow("connect refused (invalid_settings)");
     expect(connect).toThrow(message);
   });
 

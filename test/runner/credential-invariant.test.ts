@@ -23,10 +23,10 @@ import type { CredentialAuth } from "../../src/runner/credential-auth.ts";
 import { planSandbox } from "../../src/runner/plan.ts";
 import type { SandboxHost, SandboxNetwork, SandboxSpec } from "../../src/runner/spec.ts";
 import { findAccount } from "../../src/store/directory.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { cliPipeline } from "../helpers/cli-pipeline.ts";
+import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { testStore } from "../helpers/store.ts";
 import { leakedForms, tokenForms } from "../helpers/token-forms.ts";
@@ -220,7 +220,7 @@ describe("I-75: the credential never enters the sandbox", () => {
     const token = randomToken();
     const t = testStore();
     const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
-    connectAccount(
+    connected(
       t.db,
       vault,
       {

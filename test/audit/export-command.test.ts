@@ -37,8 +37,8 @@ describe("audit.export admin request", () => {
     const parsed = parseAdminRequest(line);
     expect(parsed.ok).toBe(false);
     if (parsed.ok) return;
-    expect(parsed.response).toMatchObject({ ok: false, error: { code: "bad_request" } });
-    if (!parsed.response.ok) expect(parsed.response.error.message).toContain(field);
+    expect(parsed).toMatchObject({ ok: false, code: "bad_request" });
+    expect(parsed.message).toContain(field);
   });
 
   it("answers with a page of JSON Lines", async () => {

@@ -112,7 +112,7 @@ export class Vault {
    */
   put(accountId: string, payload: CredentialPayload): void {
     const parsed = parsePayload(payload);
-    if (!parsed.ok) throw new TypeError(`invalid credential fields: ${parsed.fields}`);
+    if (!parsed.ok) throw new TypeError(parsed.message);
     const stored = storeSealedCredential(
       this.#db,
       accountId,

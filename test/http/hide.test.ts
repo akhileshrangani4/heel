@@ -9,9 +9,9 @@ import { createAgentApp } from "../../src/gateway/app.ts";
 import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
+import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { compileRules } from "../helpers/pipeline.ts";
 import { testStore } from "../helpers/store.ts";
@@ -65,7 +65,7 @@ hide:
 function setUp(answer: (path: string) => Response) {
   const t = testStore();
   const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
-  connectAccount(
+  connected(
     t.db,
     vault,
     {

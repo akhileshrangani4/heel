@@ -18,6 +18,7 @@ import { agentRequests } from "../../src/store/schema/proposals.ts";
 import { connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
+import { connected } from "./connect.ts";
 import { captureLogger } from "./log.ts";
 import { compileRules } from "./pipeline.ts";
 import { type TestStore, testStore } from "./store.ts";
@@ -125,7 +126,7 @@ export async function mcpHarness(options: {
   const { logger } = captureLogger();
   const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
   const upstream = fakeUpstream();
-  connectAccount(
+  connected(
     t.db,
     vault,
     {
@@ -141,7 +142,7 @@ export async function mcpHarness(options: {
     new Date(),
   );
   for (const alias of options.moreAccounts ?? []) {
-    connectAccount(
+    connected(
       t.db,
       vault,
       { orgId: t.orgId, ownerId: t.ownerId, provider: "mcp", alias, url: UPSTREAM_URL },
@@ -149,7 +150,7 @@ export async function mcpHarness(options: {
     );
   }
   if (options.github !== undefined) {
-    connectAccount(
+    connected(
       t.db,
       vault,
       {
@@ -235,28 +236,25 @@ export function connectRequested(h: McpHarness, alias: string, decidedAt = new D
     .find((r) => r.status === "pending" && r.details.alias === alias);
   if (row === undefined) throw new Error(`no request waits for ${alias}`);
   const { provider, url, oauth } = row.details;
-  const approved = approveRequest(
-    h.t.db,
-    row,
-    h.t.ownerId,
-    decidedAt,
-    () =>
-      connectAccount(
-        h.t.db,
-        h.vault,
-        {
-          orgId: h.t.orgId,
-          ownerId: h.t.ownerId,
-          provider,
-          alias,
-          ...(url !== undefined && { url }),
-          ...(oauth !== undefined && { oauth }),
-          ...(needsKey(provider) && {
-            credential: { type: "static" as const, value: "pasted-key" },
-          }),
-        },
-        decidedAt,
-      ).accountId,
-  );
+  const approved = approveRequest(h.t.db, row, h.t.ownerId, decidedAt, () => {
+    const connected = connectAccount(
+      h.t.db,
+      h.vault,
+      {
+        orgId: h.t.orgId,
+        ownerId: h.t.ownerId,
+        provider,
+        alias,
+        ...(url !== undefined && { url }),
+        ...(oauth !== undefined && { oauth }),
+        ...(needsKey(provider) && {
+          credential: { type: "static" as const, value: "pasted-key" },
+        }),
+      },
+      decidedAt,
+    );
+    if (!connected.ok) return connected;
+    return { ok: true, accountId: connected.account.accountId };
+  });
   if (!approved.ok) throw new Error(approved.message);
 }

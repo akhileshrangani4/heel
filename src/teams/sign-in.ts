@@ -115,12 +115,13 @@ export function userForIdentity(
   orgId: string,
   identity: OidcIdentity,
   now: Date,
-): { ok: true; userId: string } | { ok: false; reason: SignInRefusal } {
+): { ok: true; userId: string } | Failure<SignInRefusal> {
   const key = subjectKey(identity);
   if (identity.role === null) {
     // Out of every mapped group: no admin role, no groups, and no live session left.
     demoteAndSignOut(db, orgId, key, now);
-    return { ok: false, reason: "no_role" };
+    const message = "none of this person's groups may use heel";
+    return { ok: false, code: "no_role", message };
   }
   const signedIn = signInUser(
     db,
@@ -134,6 +135,5 @@ export function userForIdentity(
     },
     now,
   );
-  if (!signedIn.ok) return { ok: false, reason: signedIn.code };
   return signedIn;
 }

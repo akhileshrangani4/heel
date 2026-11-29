@@ -12,7 +12,7 @@ import {
   type MicrosoftClient,
 } from "../definitions/microsoft/oauth.ts";
 import type { ApprovalAdapter } from "../gateway/pipeline/ports.ts";
-import { OidcClient, oidcSettings } from "../teams/oidc.ts";
+import { OidcClient, type OidcDiscovery, oidcSettings } from "../teams/oidc.ts";
 import { loadSecret } from "../vault/secret-file.ts";
 
 export interface ProviderClients {
@@ -91,17 +91,24 @@ export function teamSignIn(
   config: OidcConfig | null,
   env: Readonly<Record<string, string | undefined>>,
   now: () => Date,
-): { client: () => Promise<OidcClient>; name: string } | null {
+): { client: () => Promise<OidcDiscovery>; name: string } | null {
   if (config === null) return null;
   const settings = oidcSettings(config, env);
-  let client: Promise<OidcClient> | null = null;
+  let client: Promise<OidcDiscovery> | null = null;
   return {
     name: config.issuer.hostname,
     client: () => {
-      client ??= OidcClient.discover(settings, { now }).catch((error: unknown) => {
-        client = null;
-        throw error;
-      });
+      client ??= OidcClient.discover(settings, { now }).then(
+        (discovered) => {
+          if (!discovered.ok) client = null;
+          return discovered;
+        },
+        (error: unknown) => {
+          // A rejection is retried on the next sign-in too, not cached.
+          client = null;
+          throw error;
+        },
+      );
       return client;
     },
   };

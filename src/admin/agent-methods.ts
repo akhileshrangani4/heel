@@ -20,11 +20,17 @@ export function agentMethods(deps: AdminDeps, now: Date) {
   const { db, orgId } = deps;
   return {
     "agent.add": (request) => {
-      const ownerId = resolveOwner(db, orgId, request.params.owner);
+      const owner = resolveOwner(db, orgId, request.params.owner);
+      if (!owner.ok) return owner;
       const { name, expiresInDays } = request.params;
       return addAgent(
         db,
-        { orgId, ownerId, name, ...(expiresInDays !== undefined && { expiresInDays }) },
+        {
+          orgId,
+          ownerId: owner.ownerId,
+          name,
+          ...(expiresInDays !== undefined && { expiresInDays }),
+        },
         now,
       );
     },

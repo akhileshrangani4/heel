@@ -6,9 +6,9 @@ import { createAgentApp } from "../../src/gateway/app.ts";
 import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
+import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { compileRules } from "../helpers/pipeline.ts";
 import { testStore } from "../helpers/store.ts";
@@ -77,7 +77,7 @@ export function setUp(owner: string, options: SetUpOptions = {}) {
       { status: 201, headers: { "set-cookie": "s=1" } },
     );
   };
-  connectAccount(
+  connected(
     t.db,
     vault,
     {

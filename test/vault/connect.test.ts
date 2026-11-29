@@ -109,13 +109,12 @@ describe("connectAccount", () => {
     const { t, connect } = setUp();
     const result = connect(input);
     expect(result).toEqual({
-      accountId: expect.any(String),
-      alias: input.alias,
-      provider,
-      status,
+      ok: true,
+      account: { accountId: expect.any(String), alias: input.alias, provider, status },
     });
+    if (!result.ok) return;
     expect(findAccount(t.db, t.orgId, input.alias)).toMatchObject({
-      id: result.accountId,
+      id: result.account.accountId,
       provider,
       status,
     });
@@ -196,9 +195,7 @@ describe("connectAccount", () => {
     ],
   ])("refuses %s", (_, input, code, message) => {
     const { t, connect } = setUp();
-    expect(() => connect(input)).toThrow(
-      expect.objectContaining({ name: "ConnectError", code, message }),
-    );
+    expect(connect(input)).toEqual({ ok: false, code, message });
     expect(findAccount(t.db, t.orgId, input.alias)).toBeNull();
   });
 
@@ -206,34 +203,31 @@ describe("connectAccount", () => {
     "refuses the unknown provider %s",
     (provider) => {
       const { connect } = setUp();
-      expect(() => connect({ provider, alias: "x" })).toThrow(
-        expect.objectContaining({
-          code: "unknown_provider",
-          message: `unknown provider "${provider}"; use mcp, or a built-in provider: gmail, outlook, google-calendar, github, slack, linear, notion, stripe`,
-        }),
-      );
+      expect(connect({ provider, alias: "x" })).toEqual({
+        ok: false,
+        code: "unknown_provider",
+        message: `unknown provider "${provider}"; use mcp, or a built-in provider: gmail, outlook, google-calendar, github, slack, linear, notion, stripe`,
+      });
     },
   );
 
   it("refuses an alias already taken", () => {
     const { connect } = setUp();
-    connect({ provider: "github", alias: "gh" });
-    expect(() => connect({ provider: "slack", alias: "gh" })).toThrow(
-      expect.objectContaining({
-        code: "alias_taken",
-        message: 'an account named "gh" already exists',
-      }),
-    );
+    expect(connect({ provider: "github", alias: "gh" }).ok).toBe(true);
+    expect(connect({ provider: "slack", alias: "gh" })).toEqual({
+      ok: false,
+      code: "alias_taken",
+      message: 'an account named "gh" already exists',
+    });
   });
 
   it("writes nothing for a key while the vault is closed", () => {
     const { t, connect } = setUp({ vault: false });
-    expect(() => connect({ provider: "github", alias: "gh", credential: KEY })).toThrow(
-      expect.objectContaining({
-        code: "vault_unavailable",
-        message: "the vault is not open (no master key), so credentials cannot be stored",
-      }),
-    );
+    expect(connect({ provider: "github", alias: "gh", credential: KEY })).toEqual({
+      ok: false,
+      code: "vault_unavailable",
+      message: "the vault is not open (no master key), so credentials cannot be stored",
+    });
     expect(findAccount(t.db, t.orgId, "gh")).toBeNull();
   });
 
@@ -251,7 +245,10 @@ describe("connectAccount", () => {
     expect((error as Error).message).not.toContain(secret);
     expect(findAccount(t.db, t.orgId, "gh")).toBeNull();
     // The alias is free again.
-    expect(connect({ ...input, credential: KEY })).toMatchObject({ alias: "gh", status: "active" });
+    expect(connect({ ...input, credential: KEY })).toMatchObject({
+      ok: true,
+      account: { alias: "gh", status: "active" },
+    });
   });
 });
 
@@ -272,12 +269,6 @@ describe("an account named by alias", () => {
     ],
   ])("%s refuses one that doesn't exist", (_, run) => {
     const s = setUp();
-    expect(() => run(s)).toThrow(
-      expect.objectContaining({
-        name: "ConnectError",
-        code: "not_found",
-        message: 'no account named "nope"',
-      }),
-    );
+    expect(run(s)).toEqual({ ok: false, code: "not_found", message: 'no account named "nope"' });
   });
 });

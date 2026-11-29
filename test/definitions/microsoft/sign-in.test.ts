@@ -7,9 +7,9 @@ import {
 } from "../../../src/definitions/microsoft/oauth.ts";
 import { mailboxSettings } from "../../../src/definitions/sign-in.ts";
 import { findAccount } from "../../../src/store/directory.ts";
-import { connectAccount } from "../../../src/vault/connect.ts";
 import { RefreshUnavailableError } from "../../../src/vault/refresh.ts";
 import { Secret } from "../../../src/vault/secret.ts";
+import { connected } from "../../helpers/connect.ts";
 import { humanPlaneHarness, PUBLIC_URL } from "../../helpers/human-plane.ts";
 
 /**
@@ -86,7 +86,7 @@ function setUp() {
     upstreamOAuth: { fetch: microsoft.fetch },
     providerClients: { microsoft: CLIENT },
   });
-  connectAccount(
+  connected(
     h.t.db,
     h.vault,
     { orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "outlook", alias: "outlook-work" },

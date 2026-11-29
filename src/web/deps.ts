@@ -10,7 +10,7 @@ import type { Logger } from "../log.ts";
 import type { SqliteApprovalStore } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import type { PauseStore } from "../store/pauses.ts";
-import type { OidcClient } from "../teams/oidc.ts";
+import type { OidcDiscovery } from "../teams/oidc.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
 import type { Vault } from "../vault/vault.ts";
 import type { Passkeys } from "./passkeys.ts";
@@ -92,7 +92,7 @@ export interface HumanPlaneDeps {
    * Team sign-in: the IdP's client, discovered on first use, and the
    * name the sign-in page shows. Null on single-user installs.
    */
-  oidc?: { client: () => Promise<OidcClient>; name: string } | null;
+  oidc?: { client: () => Promise<OidcDiscovery>; name: string } | null;
   /**
    * The owner rules files, for adding the rules an agent proposed, and a
    * reload so they take effect at once. Absent where heel has no rules files

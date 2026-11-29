@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Failure } from "../util/result.ts";
 import type { OAuthTokens } from "./refresh.ts";
 import { Secret } from "./secret.ts";
 
@@ -49,11 +50,16 @@ export type Credential =
  */
 export function parsePayload(
   payload: unknown,
-): { ok: true; payload: CredentialPayload } | { ok: false; fields: string } {
+): { ok: true; payload: CredentialPayload } | (Failure<"invalid_fields"> & { fields: string }) {
   const parsed = CredentialPayloadSchema.safeParse(payload);
   if (parsed.success) return { ok: true, payload: parsed.data };
   const fields = parsed.error.issues.map((issue) => issue.path.join(".") || "(root)").join(", ");
-  return { ok: false, fields };
+  return {
+    ok: false,
+    code: "invalid_fields",
+    message: `invalid credential fields: ${fields}`,
+    fields,
+  };
 }
 
 function optionalSecret(value: string | undefined): Secret | null {

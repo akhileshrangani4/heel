@@ -10,22 +10,13 @@ import {
   pruneUnusedClients,
   unusedClientsSince,
 } from "../store/oauth.ts";
+import type { Failure } from "../util/result.ts";
 import { agentNameFor, redirectUriProblem } from "./rules.ts";
 
 /**
  * OAuth clients: registering one, and the agent a person's connection from it
  * acts as. tokens.ts trades codes and refresh tokens for token pairs.
  */
-
-export class OAuthError extends Error {
-  override readonly name = "OAuthError";
-  /** The RFC 6749 / 7591 error code returned to the client. */
-  readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
 
 /** A registered client nobody connected with is dropped after this. */
 const UNUSED_CLIENT_MS = 24 * 60 * 60 * 1000;
@@ -36,25 +27,31 @@ const UNUSED_CLIENT_MS = 24 * 60 * 60 * 1000;
  */
 export const MAX_UNUSED_CLIENTS = 50;
 
-/** Dynamic client registration (RFC 7591), for public clients only. */
+/**
+ * Dynamic client registration (RFC 7591), for public clients only. A
+ * failure's code is the RFC 7591 error the client is sent.
+ */
 export function registerClient(
   db: HeelDb,
   input: { orgId: string; name: string; redirectUris: readonly string[]; now: Date },
-): ClientRow {
+): { ok: true; client: ClientRow } | Failure<"invalid_redirect_uri" | "temporarily_unavailable"> {
   if (input.redirectUris.length === 0 || input.redirectUris.length > 5) {
-    throw new OAuthError("invalid_redirect_uri", "register 1 to 5 redirect URIs");
+    return { ok: false, code: "invalid_redirect_uri", message: "register 1 to 5 redirect URIs" };
   }
   for (const uri of input.redirectUris) {
     const problem = redirectUriProblem(uri);
-    if (problem !== null) throw new OAuthError("invalid_redirect_uri", `${uri}: ${problem}`);
+    if (problem !== null) {
+      return { ok: false, code: "invalid_redirect_uri", message: `${uri}: ${problem}` };
+    }
   }
   const dayAgo = new Date(input.now.getTime() - UNUSED_CLIENT_MS);
   pruneUnusedClients(db, input.orgId, dayAgo);
   if (unusedClientsSince(db, input.orgId, dayAgo) >= MAX_UNUSED_CLIENTS) {
-    throw new OAuthError(
-      "temporarily_unavailable",
-      "too many clients registered without being used; try again later",
-    );
+    return {
+      ok: false,
+      code: "temporarily_unavailable",
+      message: "too many clients registered without being used; try again later",
+    };
   }
   const row: ClientRow = {
     id: newId("oauthClient"),
@@ -64,7 +61,7 @@ export function registerClient(
     createdAt: input.now,
   };
   addClient(db, row);
-  return row;
+  return { ok: true, client: row };
 }
 
 /** The nth name tried for a client's agent: "claude", then "claude-2", "claude-3". */
@@ -102,7 +99,8 @@ export function plannedAgentForClient(
  * The agent a person's connection from this client acts as. Connecting the
  * same client again reuses its agent, so its history, counts and grants
  * carry over; otherwise a new agent is named after the client ("claude",
- * then "claude-2", …).
+ * then "claude-2", …). It runs in the caller's transaction, so running out
+ * of names throws: the consent page already found a free one.
  */
 export function agentForClient(
   tx: HeelTx,
@@ -128,5 +126,5 @@ export function agentForClient(
     });
     return { agentId, name };
   }
-  throw new OAuthError("server_error", "no free agent name for this client");
+  throw new Error("no free agent name for this client");
 }

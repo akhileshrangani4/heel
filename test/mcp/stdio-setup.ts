@@ -6,9 +6,9 @@ import type { StdioProcess } from "../../src/definitions/mcp/sandbox-transport.t
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import type { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
 import { findAccount } from "../../src/store/directory.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
+import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { testStore } from "../helpers/store.ts";
 
@@ -68,7 +68,7 @@ async function launchChild(
 export function setUp(options: { launch?: boolean; slots?: SandboxSlots } = {}) {
   const t = testStore();
   const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
-  connectAccount(
+  connected(
     t.db,
     vault,
     {

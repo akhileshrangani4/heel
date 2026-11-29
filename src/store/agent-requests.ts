@@ -192,41 +192,54 @@ type ApprovedRequest = { ok: true; accountId: string } | Failure<"not_waiting">;
  * Approves a waiting request and makes its account, all or nothing: one
  * transaction claims the request (only if it still waits and hasn't
  * expired, so one rejected, replaced or expired a moment ago can't be
- * approved), makes the account and records it. If making it fails, nothing
- * changed and the request still waits.
+ * approved), makes the account and records it. If making it fails or is
+ * refused, nothing changed and the request still waits; a refusal is
+ * returned as `connect` gave it.
  */
-export function approveRequest(
+export function approveRequest<Refused extends Failure<string>>(
   db: HeelDb,
   row: RequestRow,
   by: string,
   now: Date,
-  connect: () => string,
-): ApprovedRequest {
-  return db.transaction((tx): ApprovedRequest => {
-    const claimed =
-      tx
-        .update(agentRequests)
-        .set({ status: "approved", decidedBy: by, decidedAt: now })
-        .where(
-          and(
-            eq(agentRequests.orgId, row.orgId),
-            eq(agentRequests.id, row.id),
-            eq(agentRequests.status, "pending"),
-            gt(agentRequests.expiresAt, now),
-          ),
-        )
-        .run().changes === 1;
-    if (!claimed) {
-      return { ok: false, code: "not_waiting", message: "That request isn't waiting for you." };
-    }
-    // `connect` writes through heel's db; better-sqlite3 nests its transaction as a savepoint.
-    const accountId = connect();
-    tx.update(agentRequests)
-      .set({ accountId })
-      .where(and(eq(agentRequests.orgId, row.orgId), eq(agentRequests.id, row.id)))
-      .run();
-    return { ok: true, accountId };
-  });
+  connect: () => { ok: true; accountId: string } | Refused,
+): ApprovedRequest | Refused {
+  let refused: Refused | undefined;
+  try {
+    return db.transaction((tx): ApprovedRequest => {
+      const claimed =
+        tx
+          .update(agentRequests)
+          .set({ status: "approved", decidedBy: by, decidedAt: now })
+          .where(
+            and(
+              eq(agentRequests.orgId, row.orgId),
+              eq(agentRequests.id, row.id),
+              eq(agentRequests.status, "pending"),
+              gt(agentRequests.expiresAt, now),
+            ),
+          )
+          .run().changes === 1;
+      if (!claimed) {
+        return { ok: false, code: "not_waiting", message: "That request isn't waiting for you." };
+      }
+      // `connect` writes through heel's db; better-sqlite3 nests its transaction as a savepoint.
+      const connected = connect();
+      if (!connected.ok) {
+        refused = connected;
+        // better-sqlite3 rolls back only on a throw, and the claim must not outlive a refusal.
+        throw new Error("the connection was refused");
+      }
+      const { accountId } = connected;
+      tx.update(agentRequests)
+        .set({ accountId })
+        .where(and(eq(agentRequests.orgId, row.orgId), eq(agentRequests.id, row.id)))
+        .run();
+      return { ok: true, accountId };
+    });
+  } catch (error) {
+    if (refused === undefined) throw error;
+    return refused;
+  }
 }
 
 /**

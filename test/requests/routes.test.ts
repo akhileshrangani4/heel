@@ -153,7 +153,7 @@ describe("what an agent can't do with a connection request", () => {
       "/requests/confirm",
     );
     expect(accountNamed(h, "inbox-new")).toBeDefined();
-    removeAccount(h.t.db, h.t.orgId, "inbox-new", h.clock.now);
+    expect(removeAccount(h.t.db, h.t.orgId, "inbox-new", h.clock.now).ok).toBe(true);
     expect(accountNamed(h, "inbox-new")).toBeUndefined();
     expect(findRequest(h.t.db, h.t.orgId, id)).toMatchObject({
       status: "approved",

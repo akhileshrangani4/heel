@@ -2,6 +2,7 @@ import * as oidc from "openid-client";
 import type { OidcConfig } from "../config/integrations.ts";
 import { isLoopbackUrl } from "../config/schema.ts";
 import type { UserRole } from "../store/directory.ts";
+import type { Failure } from "../util/result.ts";
 import { Secret } from "../vault/secret.ts";
 import { loadSecret } from "../vault/secret-file.ts";
 import { type GroupsClaim, readGroupsClaim, roleForGroups } from "./roles.ts";
@@ -41,17 +42,18 @@ export type OidcErrorCode =
   /** The callback or the ID token failed validation (state, iss, aud, nonce, exp, signature). */
   | "response_invalid"
   /** The groups claim exists but is not a string or a list of strings. */
-  | "groups_malformed";
+  | "groups_malformed"
+  /** A request to the IdP failed in a way openid-client doesn't classify (a network fault). */
+  | "unavailable";
 
-export class OidcError extends Error {
-  override readonly name = "OidcError";
-  readonly code: OidcErrorCode;
+/**
+ * Messages name the IdP or the claim, never a token or the client secret. A
+ * failed request keeps the error it came from in `cause`, for the log only.
+ */
+export type OidcFailure = Failure<OidcErrorCode> & { cause?: unknown };
 
-  constructor(code: OidcErrorCode, message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.code = code;
-  }
-}
+/** A client ready to sign people in, or why the issuer can't be used. */
+export type OidcDiscovery = { ok: true; client: OidcClient } | OidcFailure;
 
 export interface OidcSettings
   extends Pick<
@@ -160,20 +162,23 @@ export function displayName(claims: Readonly<Record<string, unknown>>, subject: 
   );
 }
 
-/** Errors openid-client raises for a bad or refused response, as opposed to a fault in heel. */
-function classifyGrantError(error: unknown): OidcError | null {
+/** What an openid-client error means: a bad or refused response, or the IdP being unreachable. */
+function grantFailure(error: unknown): OidcFailure {
   if (error instanceof oidc.AuthorizationResponseError) {
-    return new OidcError("idp_error", `the IdP returned ${error.error}`, { cause: error });
+    return { ok: false, code: "idp_error", message: `the IdP returned ${error.error}` };
   }
   if (error instanceof oidc.ResponseBodyError) {
-    return new OidcError("token_exchange_failed", `the IdP refused the code: ${error.error}`, {
-      cause: error,
-    });
+    return {
+      ok: false,
+      code: "token_exchange_failed",
+      message: `the IdP refused the code: ${error.error}`,
+    };
   }
   if (error instanceof oidc.ClientError) {
-    return new OidcError("response_invalid", error.message, { cause: error });
+    return { ok: false, code: "response_invalid", message: error.message };
   }
-  return null;
+  const message = `the IdP request failed: ${messageOf(error)}`;
+  return { ok: false, code: "unavailable", message, cause: error };
 }
 
 export class OidcClient {
@@ -195,7 +200,7 @@ export class OidcClient {
   static async discover(
     settings: OidcSettings,
     options: OidcClientOptions = {},
-  ): Promise<OidcClient> {
+  ): Promise<OidcDiscovery> {
     const execute: Array<(config: oidc.Configuration) => void> = [oidc.enableNonRepudiationChecks];
     // Config validation already limits plain http to loopback issuers.
     if (settings.issuer.protocol === "http:" && isLoopbackUrl(settings.issuer)) {
@@ -209,19 +214,24 @@ export class OidcClient {
         timeout: IDP_TIMEOUT_SECONDS,
       });
     } catch (error) {
-      throw new OidcError(
-        "discovery_failed",
-        `could not discover ${settings.issuer.href}: ${messageOf(error)}`,
-        { cause: error },
-      );
+      return {
+        ok: false,
+        code: "discovery_failed",
+        message: `could not discover ${settings.issuer.href}: ${messageOf(error)}`,
+        cause: error,
+      };
     }
     if (!config.serverMetadata().supportsPKCE("S256")) {
-      throw new OidcError(
-        "pkce_unsupported",
-        `${settings.issuer.href} does not advertise S256 in code_challenge_methods_supported`,
-      );
+      return {
+        ok: false,
+        code: "pkce_unsupported",
+        message: `${settings.issuer.href} does not advertise S256 in code_challenge_methods_supported`,
+      };
     }
-    return new OidcClient(config, settings, options.now ?? (() => new Date()));
+    return {
+      ok: true,
+      client: new OidcClient(config, settings, options.now ?? (() => new Date())),
+    };
   }
 
   /** Starts a sign-in: the URL to redirect the person to, and what to keep until they return. */
@@ -248,9 +258,16 @@ export class OidcClient {
    * token; then maps the groups claim to a role. Groups are read from the ID
    * token, or from userinfo when the ID token doesn't carry the claim.
    */
-  async completeSignIn(callbackUrl: URL, pending: PendingSignIn): Promise<OidcIdentity> {
+  async completeSignIn(
+    callbackUrl: URL,
+    pending: PendingSignIn,
+  ): Promise<{ ok: true; identity: OidcIdentity } | OidcFailure> {
     if (this.#now().getTime() >= pending.expiresAt.getTime()) {
-      throw new OidcError("sign_in_expired", "the sign-in took too long; start again");
+      return {
+        ok: false,
+        code: "sign_in_expired",
+        message: "the sign-in took too long; start again",
+      };
     }
     let tokens: Awaited<ReturnType<typeof oidc.authorizationCodeGrant>>;
     try {
@@ -261,10 +278,12 @@ export class OidcClient {
         idTokenExpected: true,
       });
     } catch (error) {
-      throw classifyGrantError(error) ?? error;
+      return grantFailure(error);
     }
     const claims = tokens.claims();
-    if (!claims) throw new OidcError("response_invalid", "the IdP returned no ID token");
+    if (!claims) {
+      return { ok: false, code: "response_invalid", message: "the IdP returned no ID token" };
+    }
 
     let groupsClaim = readGroupsClaim(claims, this.#settings.groupsClaim);
     if (groupsClaim.state === "absent" && this.#config.serverMetadata().userinfo_endpoint) {
@@ -272,24 +291,28 @@ export class OidcClient {
       try {
         userinfo = await oidc.fetchUserInfo(this.#config, tokens.access_token, claims.sub);
       } catch (error) {
-        throw classifyGrantError(error) ?? error;
+        return grantFailure(error);
       }
       groupsClaim = readGroupsClaim(userinfo, this.#settings.groupsClaim);
     }
     if (groupsClaim.state === "malformed") {
-      throw new OidcError(
-        "groups_malformed",
-        `the "${this.#settings.groupsClaim}" claim is not a list of group names`,
-      );
+      return {
+        ok: false,
+        code: "groups_malformed",
+        message: `the "${this.#settings.groupsClaim}" claim is not a list of group names`,
+      };
     }
     const groups = claimedGroups(groupsClaim);
     return {
-      issuer: claims.iss,
-      subject: claims.sub,
-      name: displayName(claims, claims.sub),
-      email: verifiedEmail(claims),
-      groups,
-      role: roleForGroups(groups, this.#settings.roles),
+      ok: true,
+      identity: {
+        issuer: claims.iss,
+        subject: claims.sub,
+        name: displayName(claims, claims.sub),
+        email: verifiedEmail(claims),
+        groups,
+        role: roleForGroups(groups, this.#settings.roles),
+      },
     };
   }
 }

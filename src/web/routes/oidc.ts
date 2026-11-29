@@ -1,7 +1,7 @@
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { OIDC_CALLBACK_PATH } from "../../config/integrations.ts";
-import { OidcError, type OidcIdentity, type SignInStart } from "../../teams/oidc.ts";
+import type { OidcClient, SignInStart } from "../../teams/oidc.ts";
 import { savePending, takePending, userForIdentity } from "../../teams/sign-in.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { readSessionCookie, renderPage, setSessionCookie } from "../http.ts";
@@ -89,8 +89,18 @@ export function oidcRoutes(deps: HumanPlaneDeps): Hono {
     const now = deps.now();
     let start: SignInStart;
     try {
-      start = await (await oidc.client()).beginSignIn();
+      const discovered = await oidc.client();
+      if (!discovered.ok) {
+        const err = discovered.cause;
+        deps.log.warn(
+          { code: discovered.code, ...(err !== undefined && { err }) },
+          "OIDC sign-in couldn't start",
+        );
+        return failed(c, "unavailable");
+      }
+      start = await discovered.client.beginSignIn();
     } catch (error) {
+      // A boundary around the IdP library: anything it throws is "unavailable", never a 500.
       deps.log.warn({ err: error }, "OIDC sign-in couldn't start");
       return failed(c, "unavailable");
     }
@@ -121,21 +131,32 @@ export function oidcRoutes(deps: HumanPlaneDeps): Hono {
     // The URL the IdP redirected to, on heel's public origin (the registered redirect URI).
     const incoming = new URL(c.req.url);
     const callback = new URL(`${incoming.pathname}${incoming.search}`, deps.publicUrl);
-    let identity: OidcIdentity;
+    let completed: Awaited<ReturnType<OidcClient["completeSignIn"]>>;
     try {
-      identity = await (await oidc.client()).completeSignIn(callback, taken.pending);
-    } catch (error) {
-      if (error instanceof OidcError) {
-        deps.log.info({ code: error.code }, "OIDC sign-in refused");
-        return failed(c, error.code);
+      const discovered = await oidc.client();
+      if (!discovered.ok) {
+        deps.log.info({ code: discovered.code }, "OIDC sign-in refused");
+        return failed(c, discovered.code);
       }
+      completed = await discovered.client.completeSignIn(callback, taken.pending);
+    } catch (error) {
+      // A boundary around the IdP library: anything it throws is "unavailable", never a 500.
       deps.log.info({ code: "unavailable", err: error }, "OIDC sign-in refused");
       return failed(c, "unavailable");
     }
-    const user = userForIdentity(deps.db, deps.orgId, identity, now);
+    if (!completed.ok) {
+      // A network fault's error goes to the log, never the page.
+      const err = completed.cause;
+      deps.log.info(
+        { code: completed.code, ...(err !== undefined && { err }) },
+        "OIDC sign-in refused",
+      );
+      return failed(c, completed.code);
+    }
+    const user = userForIdentity(deps.db, deps.orgId, completed.identity, now);
     if (!user.ok) {
-      deps.log.info({ reason: user.reason }, "OIDC sign-in refused");
-      return failed(c, user.reason);
+      deps.log.info({ code: user.code }, "OIDC sign-in refused");
+      return failed(c, user.code);
     }
     // A session this browser already had ends; the new one replaces it.
     const previous = readSessionCookie(c, deps);

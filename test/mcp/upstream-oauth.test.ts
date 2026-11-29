@@ -5,7 +5,7 @@ import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { UPSTREAM_CALLBACK_PATH } from "../../src/definitions/mcp/upstream-oauth.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { connectAccount } from "../../src/vault/connect.ts";
-import { ConnectError } from "../../src/vault/connect-error.ts";
+import { connected } from "../helpers/connect.ts";
 import { humanPlaneHarness, PUBLIC_URL } from "../helpers/human-plane.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { oauthUpstream, UPSTREAM_MCP_URL } from "../helpers/oauth-upstream.ts";
@@ -28,7 +28,7 @@ function form(fields: Record<string, string>): RequestInit {
 function setUp() {
   const upstream = oauthUpstream();
   const h = humanPlaneHarness({ upstreamOAuth: { fetch: upstream.fetch } });
-  connectAccount(
+  connected(
     h.t.db,
     h.vault,
     {
@@ -137,7 +137,7 @@ describe("remote MCP servers that want OAuth sign-in", () => {
 
   it("refuses --oauth with a token, or on a local server", () => {
     const { h } = setUp();
-    const connect = (input: Partial<Parameters<typeof connectAccount>[2]>) => () =>
+    const connect = (input: Partial<Parameters<typeof connectAccount>[2]>) =>
       connectAccount(
         h.t.db,
         h.vault,
@@ -146,13 +146,13 @@ describe("remote MCP servers that want OAuth sign-in", () => {
       );
     expect(
       connect({ url: UPSTREAM_MCP_URL, oauth: true, credential: { type: "static", value: "t" } }),
-    ).toThrow(ConnectError);
+    ).toMatchObject({ ok: false, code: "invalid_settings" });
     expect(
       connect({
         stdio: { command: "/usr/bin/true", args: [], egress: [], credentialEnv: null, mounts: [] },
         oauth: true,
       }),
-    ).toThrow(/remote/);
+    ).toMatchObject({ ok: false, message: expect.stringMatching(/remote/) });
   });
 });
 
@@ -167,7 +167,7 @@ describe("a server an agent asked for (roadmap 2.5)", () => {
         return ["93.184.216.34"];
       },
     });
-    connectAccount(
+    connected(
       h.t.db,
       h.vault,
       {

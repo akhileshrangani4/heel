@@ -5,8 +5,8 @@ import { upstreamSettings } from "../../src/definitions/mcp/settings.ts";
 import { type StdioLauncher, UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { configureAccount } from "../../src/vault/configure.ts";
-import { connectAccount, listAccounts } from "../../src/vault/connect.ts";
-import { ConnectError } from "../../src/vault/connect-error.ts";
+import { listAccounts } from "../../src/vault/connect.ts";
+import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { FIXTURE, STDIO, setUp } from "./credential-hosts-setup.ts";
 
@@ -62,7 +62,7 @@ describe("heel connect mcp --credential-host", () => {
     ],
   ])("refuses %s", (_label, stdio, message) => {
     const { connect } = setUp();
-    expect(() => connect("bad", stdio)).toThrow(ConnectError);
+    expect(() => connect("bad", stdio)).toThrow("connect refused (invalid_settings)");
     expect(() => connect("bad", stdio)).toThrow(message);
   });
 });
@@ -77,7 +77,10 @@ describe("heel account set", () => {
       credentialAuth: null,
     });
     // The server held the credential before heel refused that, and none was given to replace it: rotate.
-    expect(configured).toMatchObject({ alias: "notes", credentialDelivery: "proxy", rotate: true });
+    expect(configured).toMatchObject({
+      ok: true,
+      configured: { alias: "notes", credentialDelivery: "proxy", rotate: true },
+    });
     const account = findAccount(t.db, t.orgId, "notes");
     expect(upstreamSettings(account?.settings ?? {})).toMatchObject({
       ...STDIO,
@@ -92,10 +95,12 @@ describe("heel account set", () => {
   it("keeps the account's auth when --credential-auth is left out", () => {
     const { t, vault, connect } = setUp();
     connect("keyed", { credentialHosts: ["api.notes.example"], credentialAuth: "header:X-Key" });
-    configureAccount(t.db, vault, t.orgId, "keyed", {
-      credentialHosts: ["api.notes.example", "cdn.notes.example:8443"],
-      credentialAuth: null,
-    });
+    expect(
+      configureAccount(t.db, vault, t.orgId, "keyed", {
+        credentialHosts: ["api.notes.example", "cdn.notes.example:8443"],
+        credentialAuth: null,
+      }).ok,
+    ).toBe(true);
     expect(upstreamSettings(findAccount(t.db, t.orgId, "keyed")?.settings ?? {})).toMatchObject({
       credentialHosts: ["api.notes.example", "cdn.notes.example:8443"],
       credentialAuth: "header:X-Key",
@@ -110,7 +115,7 @@ describe("heel account set", () => {
       credentialAuth: null,
       credential: { type: "static", value: "rotated-token-4567" },
     });
-    expect(configured.rotate).toBe(false);
+    expect(configured).toMatchObject({ ok: true, configured: { rotate: false } });
     const id = findAccount(t.db, t.orgId, "notes")?.id ?? "";
     expect(vault.get(id)).toMatchObject({ type: "static" });
     expect(JSON.stringify(vault.get(id))).not.toContain("notes-token-0123");
@@ -169,23 +174,23 @@ describe("heel account set", () => {
   it("applies the same checks as connect", () => {
     const { t, vault, legacy } = setUp();
     legacy("notes");
-    expect(() =>
+    expect(
       configureAccount(t.db, vault, t.orgId, "notes", {
         credentialHosts: ["evil.example"],
         credentialAuth: null,
       }),
-    ).toThrow(/isn't one of/);
-    expect(() =>
+    ).toMatchObject({ ok: false, message: expect.stringMatching(/isn't one of/) });
+    expect(
       configureAccount(t.db, vault, t.orgId, "notes", {
         credentialHosts: [],
         credentialAuth: null,
       }),
-    ).toThrow(/at least one/);
+    ).toMatchObject({ ok: false, message: expect.stringMatching(/at least one/) });
   });
 
   it("refuses accounts that aren't local MCP servers, and unknown ones", () => {
     const { t, vault } = setUp();
-    connectAccount(
+    connected(
       t.db,
       vault,
       {
@@ -197,13 +202,16 @@ describe("heel account set", () => {
       },
       new Date(),
     );
-    const set = (alias: string) => () =>
+    const set = (alias: string) =>
       configureAccount(t.db, vault, t.orgId, alias, {
         credentialHosts: ["api.notes.example"],
         credentialAuth: null,
       });
-    expect(set("remote")).toThrow(/only local MCP servers/);
-    expect(set("missing")).toThrow(expect.objectContaining({ code: "not_found" }));
+    expect(set("remote")).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/only local MCP servers/),
+    });
+    expect(set("missing")).toMatchObject({ ok: false, code: "not_found" });
   });
 
   it("replaces a running server whose settings changed, so the old environment doesn't outlive the change", async () => {
@@ -237,10 +245,12 @@ describe("heel account set", () => {
     await pool.listTools(before, signal);
     await pool.listTools(before, signal);
     expect(launches).toEqual([null]);
-    configureAccount(t.db, vault, t.orgId, "notes", {
-      credentialHosts: ["api.notes.example"],
-      credentialAuth: null,
-    });
+    expect(
+      configureAccount(t.db, vault, t.orgId, "notes", {
+        credentialHosts: ["api.notes.example"],
+        credentialAuth: null,
+      }).ok,
+    ).toBe(true);
     const after = findAccount(t.db, t.orgId, "notes");
     if (after === null) throw new Error("no account");
     await pool.listTools(after, signal);

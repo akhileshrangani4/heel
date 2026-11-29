@@ -10,9 +10,24 @@ import {
 } from "../store/sharing.ts";
 import { configureAccount } from "../vault/configure.ts";
 import { connectAccount, listAccounts } from "../vault/connect.ts";
+import type { ConnectErrorCode, ConnectFailure } from "../vault/connect-error.ts";
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
-import { type AdminDeps, type AdminMethodHandlers, Refused, resolveOwner } from "./deps.ts";
+import { type AdminDeps, type AdminMethodHandlers, type Refusal, resolveOwner } from "./deps.ts";
 import type { AdminErrorCode } from "./protocol.ts";
+
+const CONNECT_ERROR_CODES: Record<ConnectErrorCode, AdminErrorCode> = {
+  invalid_alias: "invalid",
+  unknown_provider: "invalid",
+  invalid_settings: "invalid",
+  alias_taken: "conflict",
+  not_found: "not_found",
+  vault_unavailable: "vault_unavailable",
+};
+
+/** A connect or account change heel refused, as the admin socket answers it. */
+function refusalOf(failure: ConnectFailure): Refusal {
+  return { ok: false, code: CONNECT_ERROR_CODES[failure.code], message: failure.message };
+}
 
 /**
  * Gmail, Calendar and Outlook sign in from the Connections page, which needs
@@ -33,16 +48,19 @@ const SHARING_REFUSALS: Record<SharingRefusal, AdminErrorCode> = {
   invalid: "invalid",
 };
 
-/** A sharing change the store refused, as the admin error it answers with. */
-function changed(result: SharingChanged): void {
-  if (!result.ok) throw new Refused(SHARING_REFUSALS[result.code], result.message);
-}
-
 /** An account's sharing, by its alias; refused when there is no such account. */
 function sharingNamed(db: HeelDb, orgId: string, alias: string) {
   const found = sharingOf(db, orgId, alias);
-  if (!found.ok) throw new Refused("not_found", found.message);
+  if (!found.ok) return { ok: false as const, code: "not_found" as const, message: found.message };
   return found.sharing;
+}
+
+/** A sharing change, answered with the account's sharing after it, or the store's refusal. */
+function afterChange(db: HeelDb, orgId: string, alias: string, result: SharingChanged) {
+  if (!result.ok) {
+    return { ok: false as const, code: SHARING_REFUSALS[result.code], message: result.message };
+  }
+  return sharingNamed(db, orgId, alias);
 }
 
 /** `heel connect` and `heel account`. */
@@ -51,10 +69,11 @@ export function accountMethods(deps: AdminDeps, now: Date) {
   return {
     "account.connect": (request) => {
       const { provider, alias, owner, credential, url, stdio, oauth, http, cli } = request.params;
-      const ownerId = resolveOwner(db, orgId, owner);
+      const resolved = resolveOwner(db, orgId, owner);
+      if (!resolved.ok) return resolved;
       const input = {
         orgId,
-        ownerId,
+        ownerId: resolved.ownerId,
         provider,
         alias,
         ...(credential !== undefined && { credential }),
@@ -65,7 +84,8 @@ export function accountMethods(deps: AdminDeps, now: Date) {
         ...(cli !== undefined && { cli }),
       };
       const connected = connectAccount(db, deps.vault, input, now);
-      return { ...connected, signIn: signInState(deps, provider) };
+      if (!connected.ok) return refusalOf(connected);
+      return { ...connected.account, signIn: signInState(deps, provider) };
     },
     "account.list": () => listAccounts(db, orgId),
     "account.configure": (request) => {
@@ -77,36 +97,37 @@ export function accountMethods(deps: AdminDeps, now: Date) {
         credentialDelivery,
         credential,
       });
+      if (!configured.ok) return refusalOf(configured);
       // A running server holds whatever it started with; it starts again on its next call.
-      deps.onAccountConfigured?.(configured.accountId);
-      return configured;
+      deps.onAccountConfigured?.(configured.configured.accountId);
+      return configured.configured;
     },
     "account.credential": (request) => {
       const { alias, credential } = request.params;
       const set = setAccountCredential(db, deps.vault, orgId, alias, credential);
+      if (!set.ok) return refusalOf(set);
       // A local server holds the credential it started with; it starts again on its next call.
-      deps.onAccountConfigured?.(set.accountId);
-      return set;
+      deps.onAccountConfigured?.(set.account.accountId);
+      return set.account;
     },
     "account.remove": (request) => {
       const removed = removeAccount(db, orgId, request.params.alias, now);
-      deps.onAccountConfigured?.(removed.accountId);
-      return removed;
+      if (!removed.ok) return refusalOf(removed);
+      deps.onAccountConfigured?.(removed.removed.accountId);
+      return removed.removed;
     },
     "account.share": (request) => {
       const { alias, kind, name } = request.params;
-      changed(shareAccount(db, orgId, alias, { kind, name }, now));
-      return sharingNamed(db, orgId, alias);
+      return afterChange(db, orgId, alias, shareAccount(db, orgId, alias, { kind, name }, now));
     },
     "account.unshare": (request) => {
       const { alias, kind, name } = request.params;
-      changed(unshareAccount(db, orgId, alias, { kind, name }));
-      return sharingNamed(db, orgId, alias);
+      return afterChange(db, orgId, alias, unshareAccount(db, orgId, alias, { kind, name }));
     },
     "account.approvers": (request) => {
       const { alias, repo, approvers } = request.params;
-      changed(setApprovers(db, orgId, alias, repo, approvers, now));
-      return sharingNamed(db, orgId, alias);
+      const set = setApprovers(db, orgId, alias, repo, approvers, now);
+      return afterChange(db, orgId, alias, set);
     },
     "account.sharing": (request) => sharingNamed(db, orgId, request.params.alias),
   } satisfies Partial<AdminMethodHandlers>;

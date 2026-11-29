@@ -4,7 +4,7 @@ import { cappedFetch } from "../../src/definitions/mcp/capped-fetch.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { UpstreamError } from "../../src/gateway/pipeline/ports.ts";
 import { findAccount } from "../../src/store/directory.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
+import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { testStore } from "../helpers/store.ts";
 
@@ -32,7 +32,7 @@ function server(size: number) {
 
 function setUp(size: number) {
   const t = testStore();
-  connectAccount(
+  connected(
     t.db,
     null,
     { orgId: t.orgId, ownerId: t.ownerId, provider: "mcp", alias: "big", url: URL_ },
