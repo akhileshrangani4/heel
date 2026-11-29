@@ -2,13 +2,13 @@
  * One segment of a background script (background.ts): from a start or a
  * resume to the end or the next park, and what heel stores when it gets there.
  */
-import { eq } from "drizzle-orm";
 import { type AuthenticatedAgent, agentStillLive } from "../gateway/agent-tokens.ts";
 import type { Pipeline } from "../gateway/pipeline/pipeline.ts";
+import { type BackgroundScriptStatus, markScriptParked } from "../store/background-scripts.ts";
 import type { HeelDb } from "../store/db.ts";
-import { type BackgroundScriptStatus, backgroundScripts } from "../store/schema/scripts.ts";
+import { releaseParked, stopParked } from "../store/parked-scripts.ts";
 import { finishScript, mergedResult, sealResult, stored } from "./background-store.ts";
-import { modulesHash, openParked, releaseParked, type Sealer, stopParked } from "./parking.ts";
+import { modulesHash, openParked, type Sealer } from "./parking.ts";
 import { runScript, type ScriptResult } from "./run.ts";
 import type { StubModule } from "./stubs.ts";
 import type { CodeWorker } from "./worker.ts";
@@ -132,18 +132,16 @@ export async function runSegment(
     result.approvalId !== undefined
   ) {
     const sofar = mergedResult(deps, id, agent.agentId, stored(result));
-    deps.db
-      .update(backgroundScripts)
-      .set({
-        status: "parked",
-        approvalId: result.approvalId,
-        parkedId: result.resume,
+    markScriptParked(
+      deps.db,
+      id,
+      { approvalId: result.approvalId, parkedId: result.resume },
+      {
         calls: sofar.calls.length,
         result: sealResult(deps, id, agent.agentId, sofar),
-        updatedAt: deps.now(),
-      })
-      .where(eq(backgroundScripts.id, id))
-      .run();
+        now: deps.now(),
+      },
+    );
     // Decided while it was parking? Act on it now.
     runner.approvalDecided(result.approvalId);
     return;

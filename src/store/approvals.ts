@@ -187,6 +187,15 @@ export function getApproval(
   return { ...found, status: statusAt(found.row, now) };
 }
 
+/** A request's stored status and expiry, by id alone; a pending one past its expiry hasn't been marked expired. */
+export function approvalStatusById(db: HeelQuery, approvalId: string) {
+  return db
+    .select({ status: approvals.status, expiresAt: approvals.expiresAt })
+    .from(approvals)
+    .where(eq(approvals.id, approvalId))
+    .get();
+}
+
 /**
  * Read-only check-back for the agent that made the request. Another agent's request reads as unknown, so
  * ids can't be probed across agents. Never executes anything.

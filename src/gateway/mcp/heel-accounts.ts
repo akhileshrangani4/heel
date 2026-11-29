@@ -3,11 +3,10 @@ import {
   ProtocolError,
   ProtocolErrorCode,
 } from "@modelcontextprotocol/server";
-import { and, eq, gt } from "drizzle-orm";
 import { pendingProposals } from "../../proposals/rules.ts";
 import { pendingRequests } from "../../requests/connection.ts";
 import { accountsUsableBy } from "../../store/account-access.ts";
-import { agentRequests, ruleProposals } from "../../store/schema/proposals.ts";
+import { connectedAccountIds, waitingAskIds } from "../../store/agent-requests.ts";
 import { isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";
@@ -31,34 +30,7 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
   /** The ids of what this agent asked for that still waits for its owner, as one string. */
   function waitingKey(agent: AuthenticatedAgent): string {
     // Read-only and narrow, as it runs every poll; marking rows expired is left to heelAccounts.
-    const at = now();
-    const requests = deps.db
-      .select({ id: agentRequests.id })
-      .from(agentRequests)
-      .where(
-        and(
-          eq(agentRequests.agentId, agent.agentId),
-          eq(agentRequests.status, "pending"),
-          gt(agentRequests.expiresAt, at),
-        ),
-      )
-      .all();
-    const proposals = deps.db
-      .select({ id: ruleProposals.id })
-      .from(ruleProposals)
-      .where(
-        and(
-          eq(ruleProposals.agentId, agent.agentId),
-          eq(ruleProposals.origin, "agent"),
-          eq(ruleProposals.status, "pending"),
-          gt(ruleProposals.expiresAt, at),
-        ),
-      )
-      .all();
-    return [...requests, ...proposals]
-      .map((row) => row.id)
-      .sort()
-      .join(",");
+    return waitingAskIds(deps.db, agent.agentId, now()).sort().join(",");
   }
 
   /**
@@ -105,18 +77,9 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
 
   /** The accounts this agent asked for that its owner connected in the last day. */
   function justConnected(agent: AuthenticatedAgent, at: Date): Set<string> {
-    const rows = deps.db
-      .select({ accountId: agentRequests.accountId })
-      .from(agentRequests)
-      .where(
-        and(
-          eq(agentRequests.agentId, agent.agentId),
-          eq(agentRequests.status, "approved"),
-          gt(agentRequests.decidedAt, new Date(at.getTime() - CONNECTED_NOTE_MS)),
-        ),
-      )
-      .all();
-    return new Set(rows.flatMap((row) => (row.accountId === null ? [] : [row.accountId])));
+    return new Set(
+      connectedAccountIds(deps.db, agent.agentId, new Date(at.getTime() - CONNECTED_NOTE_MS)),
+    );
   }
 
   /** The agent's accounts and what it asked for that still waits. Names only. */

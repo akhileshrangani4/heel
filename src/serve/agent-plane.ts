@@ -1,5 +1,4 @@
 import type { BackgroundRunner } from "../codemode/background.ts";
-import { purgeExpiredParked } from "../codemode/parking.ts";
 import type { CodeModeCheck } from "../codemode/self-test.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { RulesHolder } from "../config/rules-reload.ts";
@@ -21,6 +20,7 @@ import { probeSandbox, startSandboxed } from "../runner/index.ts";
 import { workRootsOf } from "../store/agents.ts";
 import { SqliteApprovalStore } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
+import { purgeExpiredParked } from "../store/parked-scripts.ts";
 import { SqlitePauseStore } from "../store/pauses.ts";
 import type { Vault } from "../vault/vault.ts";
 import type { Closer } from "./closers.ts";

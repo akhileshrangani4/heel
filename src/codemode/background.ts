@@ -1,10 +1,23 @@
-import { and, eq, lte } from "drizzle-orm";
 import { type AuthenticatedAgent, agentStillLive } from "../gateway/agent-tokens.ts";
 import { type SandboxSlots, UNLIMITED_SLOT } from "../gateway/sandbox-slots.ts";
 import type { Logger } from "../log.ts";
+import { agentOfToken } from "../store/agent-tokens.ts";
+import { approvalStatusById } from "../store/approvals.ts";
+import {
+  type ActiveScript,
+  activeScriptOf,
+  deleteExpiredScripts,
+  endRunningScripts,
+  insertBackgroundScript,
+  isBackgroundParked,
+  listActiveScripts,
+  markScriptResumed,
+  orgScript,
+  parkedScriptApprovals,
+  scriptParkedOn,
+} from "../store/background-scripts.ts";
 import { newId } from "../store/ids.ts";
-import { approvals } from "../store/schema/approvals.ts";
-import { backgroundScripts } from "../store/schema/scripts.ts";
+import { stopParked } from "../store/parked-scripts.ts";
 import {
   BACKGROUND_WALL_MS,
   type RunningScript,
@@ -13,16 +26,11 @@ import {
   type SegmentRunner,
 } from "./background-segment.ts";
 import {
-  type ActiveScript,
-  activeScriptOf,
-  agentOfToken,
   BACKGROUND_RESULT_MS,
   type BackgroundView,
   finishScript,
-  listActive,
   readView,
 } from "./background-store.ts";
-import { stopParked } from "./parking.ts";
 
 /**
  * Background code-mode scripts:
@@ -80,16 +88,8 @@ export class BackgroundRunner {
    */
   recover(): void {
     const now = this.#deps.now();
-    this.#deps.db
-      .update(backgroundScripts)
-      .set({
-        status: "ended",
-        updatedAt: now,
-        expiresAt: new Date(now.getTime() + BACKGROUND_RESULT_MS),
-      })
-      .where(eq(backgroundScripts.status, "running"))
-      .run();
-    this.#deps.db.delete(backgroundScripts).where(lte(backgroundScripts.expiresAt, now)).run();
+    endRunningScripts(this.#deps.db, now, new Date(now.getTime() + BACKGROUND_RESULT_MS));
+    deleteExpiredScripts(this.#deps.db, now);
     this.#sweep();
   }
 
@@ -99,11 +99,7 @@ export class BackgroundRunner {
    * found no free sandbox. Called whenever scripts are started, read or listed.
    */
   #sweep(): void {
-    const parked = this.#deps.db
-      .select({ approvalId: backgroundScripts.approvalId })
-      .from(backgroundScripts)
-      .where(eq(backgroundScripts.status, "parked"))
-      .all();
+    const parked = parkedScriptApprovals(this.#deps.db);
     for (const { approvalId } of parked) if (approvalId !== null) this.approvalDecided(approvalId);
   }
 
@@ -126,20 +122,18 @@ export class BackgroundRunner {
     const id = newId("script");
     const now = this.#deps.now();
     try {
-      this.#deps.db
-        .insert(backgroundScripts)
-        .values({
+      insertBackgroundScript(
+        this.#deps.db,
+        {
           id,
           orgId: agent.orgId,
           agentId: agent.agentId,
           ownerId: agent.ownerId,
           tokenId: agent.tokenId,
-          status: "running",
-          startedAt: now,
-          updatedAt: now,
-          expiresAt: new Date(now.getTime() + BACKGROUND_WALL_MS + BACKGROUND_RESULT_MS),
-        })
-        .run();
+        },
+        now,
+        new Date(now.getTime() + BACKGROUND_WALL_MS + BACKGROUND_RESULT_MS),
+      );
     } catch {
       // Another start won the unique index between the check and here.
       slot.release();
@@ -162,19 +156,9 @@ export class BackgroundRunner {
    */
   approvalDecided(approvalId: string): void {
     if (this.#closed) return;
-    const row = this.#deps.db
-      .select()
-      .from(backgroundScripts)
-      .where(
-        and(eq(backgroundScripts.approvalId, approvalId), eq(backgroundScripts.status, "parked")),
-      )
-      .get();
+    const row = scriptParkedOn(this.#deps.db, approvalId);
     if (row === undefined || row.parkedId === null) return;
-    const approval = this.#deps.db
-      .select({ status: approvals.status, expiresAt: approvals.expiresAt })
-      .from(approvals)
-      .where(eq(approvals.id, approvalId))
-      .get();
+    const approval = approvalStatusById(this.#deps.db, approvalId);
     if (approval === undefined) return;
     // Approvals expire lazily: a pending one past its time is expired.
     const status =
@@ -222,57 +206,29 @@ export class BackgroundRunner {
       return;
     }
     const parkedId = row.parkedId;
-    this.#deps.db
-      .update(backgroundScripts)
-      .set({ status: "running", approvalId: null, parkedId: null, updatedAt: this.#deps.now() })
-      .where(eq(backgroundScripts.id, row.id))
-      .run();
+    markScriptResumed(this.#deps.db, row.id, this.#deps.now());
     void runSegment(this.#segments, row.id, agent, slot.release, { parkedId });
   }
 
   /** Whether a background script is parked on this approval. */
   waitsOn(approvalId: string): boolean {
-    return (
-      this.#deps.db
-        .select({ id: backgroundScripts.id })
-        .from(backgroundScripts)
-        .where(
-          and(eq(backgroundScripts.approvalId, approvalId), eq(backgroundScripts.status, "parked")),
-        )
-        .get() !== undefined
-    );
+    return scriptParkedOn(this.#deps.db, approvalId) !== undefined;
   }
 
   /** Whether a parked script id belongs to a background script (heel resumes those, not the agent). */
   isParkedBackground(parkedId: string): boolean {
-    return (
-      this.#deps.db
-        .select({ id: backgroundScripts.id })
-        .from(backgroundScripts)
-        .where(eq(backgroundScripts.parkedId, parkedId))
-        .get() !== undefined
-    );
+    return isBackgroundParked(this.#deps.db, parkedId);
   }
 
   /** Ends the background script parked on this approval (the approval page's Stop the script). */
   stopWaitingOn(approvalId: string): void {
-    const row = this.#deps.db
-      .select({ id: backgroundScripts.id, orgId: backgroundScripts.orgId })
-      .from(backgroundScripts)
-      .where(
-        and(eq(backgroundScripts.approvalId, approvalId), eq(backgroundScripts.status, "parked")),
-      )
-      .get();
+    const row = scriptParkedOn(this.#deps.db, approvalId);
     if (row !== undefined) this.stop(row.id, row.orgId);
   }
 
   /** Stops a script, running or parked (the owner's Stop, a revoke). False when it wasn't going. */
   stop(id: string, orgId: string, reason = "stopped by its owner"): boolean {
-    const row = this.#deps.db
-      .select()
-      .from(backgroundScripts)
-      .where(and(eq(backgroundScripts.id, id), eq(backgroundScripts.orgId, orgId)))
-      .get();
+    const row = orgScript(this.#deps.db, orgId, id);
     if (row === undefined) return false;
     const running = this.#running.get(id);
     if (running !== undefined) {
@@ -308,7 +264,7 @@ export class BackgroundRunner {
   /** Running and parked scripts of these agents or owners, for the Agents page and heel status. */
   list(ids: readonly string[] | null, by: "owner" | "agent" = "owner"): ActiveScript[] {
     if (by === "owner") this.#sweep();
-    return listActive(this.#deps.db, ids, by);
+    return listActiveScripts(this.#deps.db, ids, by);
   }
 
   /** Stops every running script; called when heel shuts down. */

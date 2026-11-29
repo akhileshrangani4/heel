@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { stopParked } from "../../codemode/parking.ts";
 import {
   type ApprovalRecord,
   approverIds,
@@ -8,6 +7,7 @@ import {
 } from "../../store/approvals.ts";
 import { type DecideResult, decideApproval } from "../../store/decide-approval.ts";
 import { foldsFor, isFoldName, rememberFold } from "../../store/folds.ts";
+import { stopParked } from "../../store/parked-scripts.ts";
 import { type Decision, decisionBinding, decisionFromBinding } from "../decisions.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { pendingRecoveries } from "../enrollments.ts";
