@@ -1,2 +1,137 @@
-/** The types of rule proposals and connection requests, for code outside the store. */
+import { and, desc, eq, lt } from "drizzle-orm";
+import { saveWorkRootsUnchecked } from "./agents.ts";
+import type { HeelDb } from "./db.ts";
+import { agents, users } from "./schema/org.ts";
+import {
+  type ProposedHide,
+  type ProposedRule,
+  type ProposedWorkdir,
+  ruleProposals,
+} from "./schema/proposals.ts";
+
+/**
+ * Rule proposals as heel stores them. src/proposals/rules.ts checks what an
+ * agent proposes, and src/proposals/decide.ts applies or rejects it. Rows
+ * are never changed once decided, so they are the change history too.
+ */
+
 export type { AgentRequestStatus, RuleProposalStatus } from "./schema/proposals.ts";
+export type { ProposedHide, ProposedRule, ProposedWorkdir };
+export type ProposalRow = typeof ruleProposals.$inferSelect;
+
+/** A checked proposal to store, waiting for its owner until `expiresAt`. */
+export type NewProposal = Pick<
+  ProposalRow,
+  | "id"
+  | "orgId"
+  | "ownerId"
+  | "agentId"
+  | "rules"
+  | "hide"
+  | "workdirs"
+  | "reason"
+  | "origin"
+  | "expiresAt"
+>;
+
+/**
+ * Stores a pending proposal. An agent's new proposal replaces its pending one.
+ * heel's suggestions stand on their own: they neither replace an agent's
+ * proposal nor each other.
+ */
+export function saveProposal(db: HeelDb, proposal: NewProposal, now: Date): void {
+  db.transaction((tx) => {
+    if (proposal.origin === "agent") {
+      tx.update(ruleProposals)
+        .set({ status: "superseded", decidedAt: now })
+        .where(
+          and(
+            eq(ruleProposals.agentId, proposal.agentId),
+            eq(ruleProposals.origin, "agent"),
+            eq(ruleProposals.status, "pending"),
+          ),
+        )
+        .run();
+    }
+    tx.insert(ruleProposals)
+      .values({ ...proposal, status: "pending", createdAt: now })
+      .run();
+  });
+}
+
+/** Marks pending proposals past their time as expired. */
+export function expireProposals(db: HeelDb, now: Date): void {
+  db.update(ruleProposals)
+    .set({ status: "expired", decidedAt: now })
+    .where(and(eq(ruleProposals.status, "pending"), lt(ruleProposals.expiresAt, now)))
+    .run();
+}
+
+/** An owner's pending proposals, newest first. */
+export function pendingProposals(db: HeelDb, ownerId: string, now: Date): ProposalRow[] {
+  expireProposals(db, now);
+  return db
+    .select()
+    .from(ruleProposals)
+    .where(and(eq(ruleProposals.ownerId, ownerId), eq(ruleProposals.status, "pending")))
+    .orderBy(desc(ruleProposals.createdAt))
+    .all();
+}
+
+/** A pending proposal with its agent's and owner's names, for `heel status` and `heel tui`. */
+export interface PendingProposal {
+  row: ProposalRow;
+  agentName: string;
+  ownerName: string;
+}
+
+/** Every pending proposal in the org, newest first. */
+export function orgPendingProposals(db: HeelDb, orgId: string, now: Date): PendingProposal[] {
+  expireProposals(db, now);
+  return db
+    .select({ row: ruleProposals, agentName: agents.name, ownerName: users.name })
+    .from(ruleProposals)
+    .innerJoin(agents, eq(agents.id, ruleProposals.agentId))
+    .innerJoin(users, eq(users.id, ruleProposals.ownerId))
+    .where(and(eq(ruleProposals.orgId, orgId), eq(ruleProposals.status, "pending")))
+    .orderBy(desc(ruleProposals.createdAt))
+    .all();
+}
+
+export function findProposal(db: HeelDb, orgId: string, id: string): ProposalRow | null {
+  return (
+    db
+      .select()
+      .from(ruleProposals)
+      .where(and(eq(ruleProposals.orgId, orgId), eq(ruleProposals.id, id)))
+      .get() ?? null
+  );
+}
+
+/**
+ * Marks a proposal applied, and gives its agent the work roots it proposed,
+ * as one change. `workRoots` null leaves the agent's as they are.
+ */
+export function markProposalApplied(
+  db: HeelDb,
+  proposal: Pick<ProposalRow, "id" | "agentId">,
+  workRoots: string[] | null,
+  by: string,
+  now: Date,
+): void {
+  db.transaction((tx) => {
+    if (workRoots !== null) saveWorkRootsUnchecked(tx, proposal.agentId, workRoots);
+    tx.update(ruleProposals)
+      .set({ status: "applied", decidedBy: by, decidedAt: now })
+      .where(eq(ruleProposals.id, proposal.id))
+      .run();
+  });
+}
+
+/** Marks a proposal rejected, if it is still pending. */
+export function markProposalRejected(db: HeelDb, id: string, by: string, now: Date): void {
+  db.update(ruleProposals)
+    .set({ status: "rejected", decidedBy: by, decidedAt: now })
+    .where(and(eq(ruleProposals.id, id), eq(ruleProposals.status, "pending")))
+    .run();
+}

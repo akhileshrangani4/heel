@@ -11,8 +11,9 @@ import {
   learnRules,
 } from "../core/learning.ts";
 import type { RuleSet } from "../core/rules/evaluate.ts";
-import { expireProposals, type ProposeOutcome, proposeRules } from "../proposals/rules.ts";
+import { type ProposeOutcome, proposeRules } from "../proposals/rules.ts";
 import type { HeelDb } from "./db.ts";
+import { expireProposals } from "./proposals.ts";
 import { approvals, standingApprovals } from "./schema/approvals.ts";
 import { auditLog } from "./schema/audit.ts";
 import { agents, users } from "./schema/org.ts";

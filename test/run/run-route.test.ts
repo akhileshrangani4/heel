@@ -2,7 +2,7 @@ import { mkdirSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PauseTarget } from "../../src/gateway/pipeline/ports.ts";
+import type { PauseTarget } from "../../src/store/pauses.ts";
 import { approvals } from "../../src/store/schema/approvals.ts";
 import { cliPipeline, GH_TEST_TOKEN } from "../helpers/cli-pipeline.ts";
 import { ALLOW_GH } from "./run-route-helpers.ts";

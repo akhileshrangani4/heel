@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rulesPaths } from "../../src/config/rules.ts";
 import { workRootsByName } from "../../src/gateway/agents.ts";
-import { findProposal, proposeRules } from "../../src/proposals/rules.ts";
+import { proposeRules } from "../../src/proposals/rules.ts";
+import { findProposal } from "../../src/store/proposals.ts";
 import { attribute, humanPlaneHarness, issued, PUBLIC_URL } from "../helpers/human-plane.ts";
 import { tempDir } from "../helpers/store.ts";
 

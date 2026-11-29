@@ -1,5 +1,4 @@
 import { isAbsolute, resolve } from "node:path";
-import { and, desc, eq, lt } from "drizzle-orm";
 import { parseDocument } from "yaml";
 import { z } from "zod";
 import { compileRulesText } from "../config/rules.ts";
@@ -7,13 +6,12 @@ import { YamlValidationError } from "../config/yaml.ts";
 import { Rule } from "../core/rules/schema.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { agents, users } from "../store/schema/org.ts";
 import {
   type ProposedHide,
   type ProposedRule,
   type ProposedWorkdir,
-  ruleProposals,
-} from "../store/schema/proposals.ts";
+  saveProposal,
+} from "../store/proposals.ts";
 
 /**
  * Rule proposals. An agent proposes rules to add to
@@ -178,88 +176,21 @@ export function proposeRules(
 
   const id = newId("ruleProposal");
   const expiresAt = new Date(now.getTime() + PROPOSAL_TTL_MS);
-  db.transaction((tx) => {
-    // An agent's new proposal replaces its pending one. heel's suggestions stand on their own:
-    // they neither replace an agent's proposal nor each other.
-    if (origin.by === "agent") {
-      tx.update(ruleProposals)
-        .set({ status: "superseded", decidedAt: now })
-        .where(
-          and(
-            eq(ruleProposals.agentId, who.agentId),
-            eq(ruleProposals.origin, "agent"),
-            eq(ruleProposals.status, "pending"),
-          ),
-        )
-        .run();
-    }
-    tx.insert(ruleProposals)
-      .values({
-        id,
-        orgId: who.orgId,
-        ownerId: who.ownerId,
-        agentId: who.agentId,
-        rules,
-        hide,
-        workdirs,
-        reason: oneLine(input.reason, MAX_REASON_CHARS),
-        origin: origin.by,
-        status: "pending",
-        createdAt: now,
-        expiresAt,
-      })
-      .run();
-  });
-  return { ok: true, proposalId: id, expiresAt };
-}
-
-export type ProposalRow = typeof ruleProposals.$inferSelect;
-
-/** Marks pending proposals past their time as expired. */
-export function expireProposals(db: HeelDb, now: Date): void {
-  db.update(ruleProposals)
-    .set({ status: "expired", decidedAt: now })
-    .where(and(eq(ruleProposals.status, "pending"), lt(ruleProposals.expiresAt, now)))
-    .run();
-}
-
-/** An owner's pending proposals, newest first. */
-export function pendingProposals(db: HeelDb, ownerId: string, now: Date): ProposalRow[] {
-  expireProposals(db, now);
-  return db
-    .select()
-    .from(ruleProposals)
-    .where(and(eq(ruleProposals.ownerId, ownerId), eq(ruleProposals.status, "pending")))
-    .orderBy(desc(ruleProposals.createdAt))
-    .all();
-}
-
-/** A pending proposal with its agent's and owner's names, for `heel status` and `heel tui`. */
-export interface PendingProposal {
-  row: ProposalRow;
-  agentName: string;
-  ownerName: string;
-}
-
-/** Every pending proposal in the org, newest first. */
-export function orgPendingProposals(db: HeelDb, orgId: string, now: Date): PendingProposal[] {
-  expireProposals(db, now);
-  return db
-    .select({ row: ruleProposals, agentName: agents.name, ownerName: users.name })
-    .from(ruleProposals)
-    .innerJoin(agents, eq(agents.id, ruleProposals.agentId))
-    .innerJoin(users, eq(users.id, ruleProposals.ownerId))
-    .where(and(eq(ruleProposals.orgId, orgId), eq(ruleProposals.status, "pending")))
-    .orderBy(desc(ruleProposals.createdAt))
-    .all();
-}
-
-export function findProposal(db: HeelDb, orgId: string, id: string): ProposalRow | null {
-  return (
-    db
-      .select()
-      .from(ruleProposals)
-      .where(and(eq(ruleProposals.orgId, orgId), eq(ruleProposals.id, id)))
-      .get() ?? null
+  saveProposal(
+    db,
+    {
+      id,
+      orgId: who.orgId,
+      ownerId: who.ownerId,
+      agentId: who.agentId,
+      rules,
+      hide,
+      workdirs,
+      reason: oneLine(input.reason, MAX_REASON_CHARS),
+      origin: origin.by,
+      expiresAt,
+    },
+    now,
   );
+  return { ok: true, proposalId: id, expiresAt };
 }

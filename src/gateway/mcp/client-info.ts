@@ -1,6 +1,5 @@
-import { eq } from "drizzle-orm";
+import { setTokenClientName } from "../../store/agent-tokens.ts";
 import type { HeelDb } from "../../store/db.ts";
-import { agentTokens } from "../../store/schema/org.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 
 /**
@@ -46,5 +45,5 @@ export async function noteClient(
     .catch(() => null);
   const name = clientNameFrom(body);
   if (name === null || name === agent.clientName) return;
-  db.update(agentTokens).set({ clientName: name }).where(eq(agentTokens.id, agent.tokenId)).run();
+  setTokenClientName(db, agent.tokenId, name);
 }

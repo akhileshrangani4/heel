@@ -2,7 +2,8 @@ import { mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addAgent, setWorkRoots, workRootsOf } from "../../src/gateway/agents.ts";
+import { addAgent, setWorkRoots } from "../../src/gateway/agents.ts";
+import { workRootsOf } from "../../src/store/agents.ts";
 import { testStore } from "../helpers/store.ts";
 
 /** `heel agent workdir` (D8b): where an agent's `heel run` may start. */

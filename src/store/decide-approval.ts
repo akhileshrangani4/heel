@@ -6,10 +6,10 @@ import {
   statusAt,
 } from "../core/approvals.ts";
 import type { PauseScope } from "../core/call.ts";
-import type { PauseStore } from "../gateway/pipeline/ports.ts";
 import { type Approver, approverIds, type SqliteApprovalStore } from "./approvals.ts";
 import { appendAudit } from "./audit.ts";
 import type { HeelDb } from "./db.ts";
+import type { PauseStore } from "./pauses.ts";
 import { approvals } from "./schema/approvals.ts";
 import { grantStanding, type StandingChoice } from "./standing.ts";
 

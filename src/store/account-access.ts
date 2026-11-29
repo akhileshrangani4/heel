@@ -1,6 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { HeelQuery } from "../gateway/pipeline/ports.ts";
-import type { HeelDb, HeelTx } from "./db.ts";
+import type { HeelDb, HeelQuery, HeelTx } from "./db.ts";
 import { type AccountRecord, accountsOwnedBy, findAccount } from "./directory.ts";
 import { accounts, users } from "./schema/org.ts";
 import { accountApprovers, accountShares, type PrincipalKind } from "./schema/sharing.ts";

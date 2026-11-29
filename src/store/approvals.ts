@@ -14,9 +14,9 @@ import type {
   ApprovalRequest,
   ApprovalStore,
   GoverningApproval,
-  HeelQuery,
 } from "../gateway/pipeline/ports.ts";
 import { accountApproverIds } from "./account-access.ts";
+import type { HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import { approvals, standingApprovals } from "./schema/approvals.ts";
 import { agents, type UserRole, users } from "./schema/org.ts";
@@ -185,6 +185,18 @@ export function getApproval(
     .get();
   if (found === undefined) return null;
   return { ...found, status: statusAt(found.row, now) };
+}
+
+/**
+ * A request's stored status and expiry, by id alone. A pending one past its
+ * expiry is not marked expired here.
+ */
+export function approvalStatusById(db: HeelQuery, approvalId: string) {
+  return db
+    .select({ status: approvals.status, expiresAt: approvals.expiresAt })
+    .from(approvals)
+    .where(eq(approvals.id, approvalId))
+    .get();
 }
 
 /**

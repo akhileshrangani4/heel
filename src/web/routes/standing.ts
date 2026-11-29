@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { standingState } from "../../core/approvals.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
-import type { HeelQuery } from "../../gateway/pipeline/ports.ts";
 import { accountApproverIds } from "../../store/account-access.ts";
+import type { HeelQuery } from "../../store/db.ts";
 import { findAccount } from "../../store/directory.ts";
 import { listStanding, revokeStanding, type StandingRecord } from "../../store/standing.ts";
 import type { HumanPlaneDeps } from "../deps.ts";

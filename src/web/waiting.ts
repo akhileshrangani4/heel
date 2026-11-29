@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { pendingProposals } from "../proposals/rules.ts";
 import { serviceLabel } from "../requests/connection.ts";
 import { pendingRequests } from "../store/agent-requests.ts";
 import { listApprovalsFor } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import { agentNameOf } from "../store/directory.ts";
 import { pendingRecoveries } from "../store/enrollments.ts";
+import { pendingProposals } from "../store/proposals.ts";
 import type { SessionView } from "./sessions.ts";
 import type { WaitingItem } from "./ui/home.ts";
 import { emailPreviewFrom, headline, httpPreviewFrom, mergePreviewFrom } from "./ui/summary.ts";

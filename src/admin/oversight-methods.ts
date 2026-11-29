@@ -1,14 +1,15 @@
 import { exportAuditPage } from "../audit/export.ts";
-import { agentIdByName, listAgents } from "../gateway/agents.ts";
+import { agentIdByName } from "../gateway/agents.ts";
 import { describeProposal } from "../proposals/describe.ts";
-import { orgPendingProposals } from "../proposals/rules.ts";
 import { serviceLabel } from "../requests/connection.ts";
 import { readActivity } from "../store/activity.ts";
 import { orgPendingRequests } from "../store/agent-requests.ts";
+import { listAgents } from "../store/agents.ts";
 import { listOrgApprovals } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import { findAccount, listUserNames } from "../store/directory.ts";
 import { ADMIN_SOCKET_ACTOR, listPauses, type PauseKey, pause } from "../store/pauses.ts";
+import { orgPendingProposals } from "../store/proposals.ts";
 import { listStanding, revokeStanding } from "../store/standing.ts";
 import {
   emailPreviewFrom,

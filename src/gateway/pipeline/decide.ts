@@ -19,11 +19,12 @@ import type { HeelTx } from "../../store/db.ts";
 import { findAccount } from "../../store/directory.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
+import type { PauseTarget } from "../../store/pauses.ts";
 import { withDeadline } from "../../util/deadline.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { AdaptersNeeded, adapterVerdict, consultAdapters } from "./adapters.ts";
 import { logContext, type PipelineContext } from "./context.ts";
-import type { ApprovalScript, Definition, PauseTarget } from "./ports.ts";
+import type { ApprovalScript, Definition } from "./ports.ts";
 import type { AllowedVia, PipelineResult } from "./result.ts";
 import { final, settle } from "./settle.ts";
 

@@ -4,9 +4,8 @@ import type {
   ApprovalStore,
   GoverningApproval,
   GoverningStatus,
-  PauseStore,
-  PauseTarget,
 } from "../../src/gateway/pipeline/ports.ts";
+import type { PauseStore, PauseTarget } from "../../src/store/pauses.ts";
 
 /** The D4b stores, in memory: pause state and approval requests. */
 

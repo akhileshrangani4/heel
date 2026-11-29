@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createAdminHandler } from "../../src/admin/handlers.ts";
 import { type ApprovalItem, type ProposalItem, withProposals } from "../../src/cli/tui-state.ts";
 import { rejectProposal } from "../../src/proposals/decide.ts";
-import { findProposal } from "../../src/proposals/rules.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
+import { findProposal } from "../../src/store/proposals.ts";
 import { fakeSender, NOW, PUBLIC_URL, setUp } from "./agent-requests-setup.ts";
 
 /**

@@ -6,8 +6,8 @@ import {
   type StandingDuration,
 } from "../core/approvals.ts";
 import type { Call } from "../core/call.ts";
-import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import { type ApprovalRow, type Approver, userNameOf } from "./approvals.ts";
+import type { HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import {
   approvals,

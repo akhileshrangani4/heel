@@ -164,23 +164,7 @@
       }
     },
     {
-      "includes": [
-        "src/**",
-        "!src/store/**",
-        "!src/core/**",
-        "!src/codemode/background-segment.ts",
-        "!src/codemode/background-store.ts",
-        "!src/codemode/background.ts",
-        "!src/codemode/parking.ts",
-        "!src/gateway/agent-tokens.ts",
-        "!src/gateway/agents.ts",
-        "!src/gateway/mcp/client-info.ts",
-        "!src/gateway/mcp/heel-accounts.ts",
-        "!src/gateway/pipeline/ports.ts",
-        "!src/proposals/decide.ts",
-        "!src/proposals/preview.ts",
-        "!src/proposals/rules.ts"
-      ],
+      "includes": ["src/**", "!src/store/**", "!src/core/**"],
       "linter": {
         "rules": {
           "style": {

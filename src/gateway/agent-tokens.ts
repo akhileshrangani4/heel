@@ -1,8 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import {
+  type AgentTokenKind,
+  findTokenByHash,
+  insertAgentToken,
+  tokenRevocations,
+} from "../store/agent-tokens.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
-import { newId } from "../store/ids.ts";
-import { type AgentTokenKind, agents, agentTokens, users } from "../store/schema/org.ts";
 
 /**
  * Per-agent bearer tokens.
@@ -79,25 +82,7 @@ export function authenticateAgent(
 ): AgentAuthResult {
   const parsed = parseBearer(header);
   if (parsed.kind !== "token") return { ok: false, failure: parsed.kind };
-  const row = db
-    .select({
-      tokenId: agentTokens.id,
-      tokenRevokedAt: agentTokens.revokedAt,
-      tokenKind: agentTokens.kind,
-      tokenExpiresAt: agentTokens.expiresAt,
-      orgId: agents.orgId,
-      agentId: agents.id,
-      agentName: agents.name,
-      agentRevokedAt: agents.revokedAt,
-      ownerId: agents.ownerId,
-      ownerDisabledAt: users.disabledAt,
-      clientName: agentTokens.clientName,
-    })
-    .from(agentTokens)
-    .innerJoin(agents, eq(agents.id, agentTokens.agentId))
-    .innerJoin(users, eq(users.id, agents.ownerId))
-    .where(eq(agentTokens.tokenHash, hashAgentToken(parsed.token)))
-    .get();
+  const row = findTokenByHash(db, hashAgentToken(parsed.token));
   if (!row || row.tokenKind === "oauth_refresh") return { ok: false, failure: "unknown" };
   if (row.tokenRevokedAt || row.agentRevokedAt || row.ownerDisabledAt) {
     return { ok: false, failure: "revoked" };
@@ -132,26 +117,18 @@ export function issueAgentToken(
   options: { kind?: AgentTokenKind; expiresAt?: Date } = {},
 ): string {
   const token = generateAgentToken();
-  tx.insert(agentTokens)
-    .values({
-      id: newId("agentToken"),
+  insertAgentToken(
+    tx,
+    {
       orgId: agent.orgId,
       agentId: agent.agentId,
       tokenHash: hashAgentToken(token),
       kind: options.kind ?? "static",
       expiresAt: options.expiresAt ?? null,
-      createdAt: now,
-      revokedAt: null,
-    })
-    .run();
+    },
+    now,
+  );
   return token;
-}
-
-export function revokeAgentTokens(tx: HeelTx, agentId: string, now: Date): void {
-  tx.update(agentTokens)
-    .set({ revokedAt: now })
-    .where(and(eq(agentTokens.agentId, agentId), isNull(agentTokens.revokedAt)))
-    .run();
 }
 
 /**
@@ -165,18 +142,7 @@ export function agentStillLive(
   agent: AuthenticatedAgent,
   now: Date = new Date(),
 ): boolean {
-  const row = db
-    .select({
-      tokenRevokedAt: agentTokens.revokedAt,
-      tokenExpiresAt: agentTokens.expiresAt,
-      agentRevokedAt: agents.revokedAt,
-      ownerDisabledAt: users.disabledAt,
-    })
-    .from(agentTokens)
-    .innerJoin(agents, eq(agents.id, agentTokens.agentId))
-    .innerJoin(users, eq(users.id, agents.ownerId))
-    .where(eq(agentTokens.id, agent.tokenId))
-    .get();
+  const row = tokenRevocations(db, agent.tokenId);
   if (row === undefined) return false;
   if (row.tokenRevokedAt || row.agentRevokedAt || row.ownerDisabledAt) return false;
   return row.tokenExpiresAt === null || row.tokenExpiresAt.getTime() > now.getTime();

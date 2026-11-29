@@ -1,4 +1,4 @@
-import { AgentError, type AgentErrorCode } from "../gateway/agents.ts";
+import { AgentError, type AgentErrorCode } from "../store/agents.ts";
 import { countPushDevices } from "../store/notifications.ts";
 import { countPasskeys } from "../store/people.ts";
 import { SharingError } from "../store/sharing.ts";

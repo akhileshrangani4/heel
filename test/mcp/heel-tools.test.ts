@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MontyWorker } from "../../src/codemode/monty.ts";
 import { LEARNING_WINDOW_DAYS } from "../../src/core/learning.ts";
-import { revokeAgent } from "../../src/gateway/agents.ts";
 import {
   HEEL_ACCOUNTS_TOOL,
   HEEL_HISTORY_TOOL,
@@ -9,6 +8,7 @@ import {
   HEEL_REQUEST_CONNECTION_TOOL,
   HEEL_STATUS_TOOL,
 } from "../../src/gateway/mcp/tool-descriptions.ts";
+import { revokeAgent } from "../../src/store/agents.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
 
 /**

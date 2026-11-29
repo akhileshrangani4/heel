@@ -2,9 +2,9 @@ import { type Context, Hono } from "hono";
 import { lineDiff } from "../../drafting/draft.ts";
 import { applyProposal, rejectProposal } from "../../proposals/decide.ts";
 import { ownerRulesFile, previewProposal, ruleYaml } from "../../proposals/preview.ts";
-import { findProposal, type ProposalRow, pendingProposals } from "../../proposals/rules.ts";
 import { rememberRejected, stillSuggested } from "../../store/learning.ts";
 import { userNameById } from "../../store/people.ts";
+import { findProposal, type ProposalRow, pendingProposals } from "../../store/proposals.ts";
 import { listRuleChanges } from "../../store/rule-changes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
