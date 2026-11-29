@@ -1,3 +1,4 @@
+import { strictUtf8 } from "../decode.ts";
 import { draftEnvelope, rawHeaders } from "./mime.ts";
 
 /**
@@ -80,11 +81,7 @@ function decodeText(body: Buffer, encoding: string | undefined, charset: string 
   } else {
     return null;
   }
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return null;
-  }
+  return strictUtf8(bytes);
 }
 
 function encodedWordBytes(encoding: string, data: string): Buffer {
@@ -111,13 +108,9 @@ function subjectText(values: readonly string[] | undefined): string | null {
         failed = true;
         return "";
       }
-      const bytes = encodedWordBytes(enc, data);
-      try {
-        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      } catch {
-        failed = true;
-        return "";
-      }
+      const text = strictUtf8(encodedWordBytes(enc, data));
+      if (text === null) failed = true;
+      return text ?? "";
     },
   );
   // No control characters but tab: nothing that could start a new header once composed.

@@ -1,6 +1,7 @@
 import type { HideCandidate } from "../../core/hide.ts";
 import type { LooksLikeMessage, Unreadable } from "../../core/lookslike/types.ts";
 import { parseAddressList } from "../../core/rules/address.ts";
+import { strictUtf8 } from "../decode.ts";
 import type { GmailLabel, GmailMessage, GmailPart } from "./schemas.ts";
 
 /**
@@ -55,15 +56,9 @@ function walk(part: GmailPart, visit: (part: GmailPart) => void): void {
   for (const child of part.parts ?? []) walk(child, visit);
 }
 
-const UTF8 = new TextDecoder("utf-8", { fatal: true });
-
 /** A base64url body part as text; null when it doesn't decode. */
 function decode(data: string): string | null {
-  try {
-    return UTF8.decode(Buffer.from(data, "base64url"));
-  } catch {
-    return null;
-  }
+  return strictUtf8(Buffer.from(data, "base64url"));
 }
 
 export type MessageBody = Pick<LooksLikeMessage, "body" | "bodyFormat" | "unreadable">;
