@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEnrollment } from "../../src/web/passkeys.ts";
+import { createEnrollment } from "../../src/web/enrollments.ts";
 import { SoftAuthenticator } from "../helpers/authenticator.ts";
 import { humanPlaneHarness, issued, PUBLIC_URL } from "../helpers/human-plane.ts";
 

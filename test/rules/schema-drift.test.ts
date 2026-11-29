@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { renderRulesJsonSchema } from "../../src/core/rules/schema.ts";
+import { renderRulesJsonSchema } from "../../src/core/rules/json-schema.ts";
 
 const SCHEMA_FILE = join(import.meta.dirname, "..", "..", "schema", "heel-rules.schema.json");
 

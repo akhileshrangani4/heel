@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { adminCall } from "../admin/client.ts";
 import type { AdminMethod, AdminRequestOf, AdminResults } from "../admin/protocol.ts";
-import type { HeelConfig } from "../config/schema.ts";
+import type { HeelConfig } from "../config/resolve.ts";
 import { handleKey, INITIAL_STATE, type TuiData, withProposals } from "./tui-state.ts";
 import { renderTui } from "./tui-view.ts";
 

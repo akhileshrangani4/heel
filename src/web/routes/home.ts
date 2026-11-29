@@ -8,13 +8,8 @@ import { accountsOwnedBy } from "../../store/directory.ts";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
 import { auditLog } from "../../store/schema/audit.ts";
 import { passkeys } from "../../store/schema/org.ts";
-import {
-  type HumanPlaneDeps,
-  renderPage,
-  requireSession,
-  type SignedInEnv,
-  viewerOf,
-} from "../http.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
+import { renderPage, requireSession, type SignedInEnv, viewerOf } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
 import { type DayCount, homePage, type RecentRow } from "../ui/home.ts";
 import { waitingCounts, waitingItems } from "../waiting.ts";
