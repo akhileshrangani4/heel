@@ -1,7 +1,9 @@
+import type { Failure } from "../util/result.ts";
 import type { PublicAddresses, SetupOutcome } from "./approve-from.ts";
 import type { ExecFn } from "./common.ts";
 import {
   chooseTailnetPorts,
+  type PortsRefusal,
   PREFERRED,
   refusalProblem,
   type ServedBy,
@@ -14,7 +16,7 @@ import {
  */
 
 /** The JSON a tailscale command printed. Its output is stdout then stderr, so a warning may follow. */
-function tailscaleJson(output: string): { ok: true; value: unknown } | { ok: false } {
+function tailscaleJson(output: string): { ok: true; value: unknown } | Failure<"not_json"> {
   const text = output.trim();
   for (const json of [text, text.slice(0, text.lastIndexOf("}") + 1), text.split("\n")[0]]) {
     if (json === undefined || json === "") continue;
@@ -24,7 +26,7 @@ function tailscaleJson(output: string): { ok: true; value: unknown } | { ok: fal
       // Try the next reading.
     }
   }
-  return { ok: false };
+  return { ok: false, code: "not_json", message: "tailscale didn't print JSON" };
 }
 
 /** The parts of `tailscale serve status --json` heel reads (Tailscale's ipn.ServeConfig). */
@@ -161,6 +163,17 @@ function statusFrom(output: string): TailscaleStatus | null {
  * free one from 7443 instead and says so in `note`; it never replaces what's
  * there. A rerun keeps the ports heel.yaml and Tailscale already have.
  */
+type TailscaleFailure =
+  | "not_installed"
+  | "unexpected_status"
+  | "not_connected"
+  | "no_name"
+  | "no_certificates"
+  | "serve_unreadable"
+  | PortsRefusal["code"]
+  | "blocked"
+  | "serve_failed";
+
 export async function setUpTailscale(
   exec: ExecFn,
   ports: { agent: number; human: number },
@@ -172,13 +185,14 @@ export async function setUpTailscale(
     /** heel.yaml, named in the lines to set by hand. */
     configPath?: string;
   } = {},
-): Promise<SetupOutcome & { note?: string }> {
+): Promise<SetupOutcome<TailscaleFailure> & { note?: string }> {
   const configPath = options.configPath ?? "heel.yaml";
   const status = await exec("tailscale", ["status", "--json"]);
   if (status.code === 127) {
     return {
       ok: false,
-      problem:
+      code: "not_installed",
+      message:
         "Tailscale isn't installed here. Install it from https://tailscale.com/download, sign in with `tailscale up`, then run this again.",
     };
   }
@@ -186,27 +200,31 @@ export async function setUpTailscale(
   if (parsed === null) {
     return {
       ok: false,
-      problem: `\`tailscale status\` didn't answer as expected: ${status.output.trim().slice(0, 300)}`,
+      code: "unexpected_status",
+      message: `\`tailscale status\` didn't answer as expected: ${status.output.trim().slice(0, 300)}`,
     };
   }
   if (parsed.BackendState !== "Running") {
     return {
       ok: false,
-      problem: `Tailscale isn't connected (${parsed.BackendState ?? "unknown"}). Run \`tailscale up\`, then run this again.`,
+      code: "not_connected",
+      message: `Tailscale isn't connected (${parsed.BackendState ?? "unknown"}). Run \`tailscale up\`, then run this again.`,
     };
   }
   const name = parsed.Self?.DNSName?.replace(/\.$/, "");
   if (name === undefined || name === "") {
     return {
       ok: false,
-      problem:
+      code: "no_name",
+      message:
         "Tailscale didn't give this machine a name. Turn on MagicDNS in the Tailscale admin console (DNS page), then run this again.",
     };
   }
   if ((parsed.CertDomains ?? []).length === 0) {
     return {
       ok: false,
-      problem:
+      code: "no_certificates",
+      message:
         "Your tailnet doesn't have HTTPS certificates turned on, and a passkey needs HTTPS. Turn them on at https://login.tailscale.com/admin/dns (HTTPS Certificates), then run this again.",
     };
   }
@@ -217,7 +235,8 @@ export async function setUpTailscale(
     const said = current.output.trim().slice(0, 300) || `exit ${current.code}`;
     return {
       ok: false,
-      problem: `heel couldn't read what Tailscale already serves here (\`tailscale serve status --json\`: ${said}), so it changed nothing. Check \`tailscale serve status\` first: if something else is on port 443 or 8443, use a free port instead, like 7443 or 7444, in both places below.\n${tailscaleByHand(name, ports, PREFERRED, configPath)}`,
+      code: "serve_unreadable",
+      message: `heel couldn't read what Tailscale already serves here (\`tailscale serve status --json\`: ${said}), so it changed nothing. Check \`tailscale serve status\` first: if something else is on port 443 or 8443, use a free port instead, like 7443 or 7444, in both places below.\n${tailscaleByHand(name, ports, PREFERRED, configPath)}`,
     };
   }
   const configured = {
@@ -225,14 +244,16 @@ export async function setUpTailscale(
     agents: tailnetPort(options.configured?.agents ?? null, name),
   };
   const chosen = chooseTailnetPorts(served, configured);
-  if (!chosen.ok) return { ok: false, problem: refusalProblem(chosen, configPath) };
+  if (!chosen.ok) {
+    return { ok: false, code: chosen.code, message: refusalProblem(chosen, configPath) };
+  }
   const tailnet = chosen.ports;
   const addresses = {
     approvals: tailnetAddress(name, tailnet.approvals),
     agents: tailnetAddress(name, tailnet.agents),
   };
   const blocked = options.precheck?.(addresses) ?? null;
-  if (blocked !== null) return { ok: false, problem: blocked };
+  if (blocked !== null) return { ok: false, code: "blocked", message: blocked };
   for (const [plane, port, target] of [
     ["approvals", tailnet.approvals, ports.human],
     ["agents", tailnet.agents, ports.agent],
@@ -248,7 +269,8 @@ export async function setUpTailscale(
     if (set.code !== 0) {
       return {
         ok: false,
-        problem: `\`tailscale serve --https=${port}\` failed: ${set.output.trim().slice(0, 300)}\n${tailscaleByHand(name, ports, tailnet, configPath)}`,
+        code: "serve_failed",
+        message: `\`tailscale serve --https=${port}\` failed: ${set.output.trim().slice(0, 300)}\n${tailscaleByHand(name, ports, tailnet, configPath)}`,
       };
     }
   }

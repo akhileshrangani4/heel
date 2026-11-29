@@ -8,9 +8,9 @@ import { defaultHeelHome } from "../../config/load.ts";
 import type { ApproveFrom, PublicAddresses } from "../approve-from.ts";
 import { type CliIo, EXIT, parseOrUsage, UsageError } from "../common.ts";
 
-function cloudflareFailure(set: { ok: true } | { ok: false; problem: string }): string {
+function cloudflareFailure(set: { ok: true } | { ok: false; message: string }): string {
   if (set.ok) return "cloudflared gave no tunnel";
-  return set.problem;
+  return set.message;
 }
 
 /** `heel init`: a home, a master key, a small heel.yaml and starter rules (src/cli/init.ts). */
@@ -165,7 +165,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     }
     const written = writeAddresses(configPath, set.addresses);
     if (!written.ok) {
-      io.stderr.write(`heel: ${written.problem}\n`);
+      io.stderr.write(`heel: ${written.message}\n`);
       return EXIT.failed;
     }
     writeFileSync(join(home, "cloudflared.yml"), set.config, { mode: 0o600 });
@@ -193,14 +193,14 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
       if (!set.ok) {
         // What was done, and the problem: no next steps, so nobody enrolls on the wrong address.
         io.stdout.write(initSteps(steps));
-        io.stderr.write(`heel: ${set.problem}\n`);
+        io.stderr.write(`heel: ${set.message}\n`);
         return EXIT.failed;
       }
       addresses = set.addresses;
       if (addresses !== null) {
         const written = writeAddresses(configPath, addresses);
         if (!written.ok) {
-          io.stderr.write(`heel: ${written.problem}\n`);
+          io.stderr.write(`heel: ${written.message}\n`);
           return EXIT.failed;
         }
       }

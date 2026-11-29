@@ -101,7 +101,7 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
         suffix: "x",
       });
       if (set.ok) return "";
-      return set.problem;
+      return set.message;
     };
     expect(await problem(127, true)).toMatch(/isn't installed/);
     expect(await problem(0, false)).toMatch(/cloudflared tunnel login/);

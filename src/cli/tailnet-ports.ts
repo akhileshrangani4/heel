@@ -1,3 +1,5 @@
+import type { Failure } from "../util/result.ts";
+
 /**
  * Which tailnet ports heel's two planes go on, from what Tailscale already
  * serves on this machine and what heel.yaml already says.
@@ -13,9 +15,7 @@ const SPARE_PORTS = Array.from({ length: 57 }, (_, i) => 7443 + i);
 export type TailnetPorts = { approvals: number; agents: number };
 
 /** Why heel found no port for a plane: none free, both planes on one, or one taken. */
-export type PortsRefusal = {
-  ok: false;
-  why: "none" | "taken" | "same";
+export type PortsRefusal = Failure<"no_free_port" | "port_taken" | "same_port"> & {
   plane: "approvals" | "agents";
   port: number;
 };
@@ -40,16 +40,43 @@ export function chooseTailnetPorts(
     return [PREFERRED[plane], ...SPARE_PORTS].find((p) => p !== not && !served.has(p)) ?? null;
   };
   const approvals = configured.approvals ?? pick("approvals", configured.agents);
-  if (approvals === null) return { ok: false, why: "none", plane: "approvals", port: 0 };
+  if (approvals === null) {
+    return {
+      ok: false,
+      code: "no_free_port",
+      message: "no free tailnet port for approvals",
+      plane: "approvals",
+      port: 0,
+    };
+  }
   const agents = configured.agents ?? pick("agents", approvals);
-  if (agents === null) return { ok: false, why: "none", plane: "agents", port: 0 };
-  if (approvals === agents) return { ok: false, why: "same", plane: "agents", port: agents };
+  if (agents === null) {
+    return {
+      ok: false,
+      code: "no_free_port",
+      message: "no free tailnet port for agents",
+      plane: "agents",
+      port: 0,
+    };
+  }
+  if (approvals === agents) {
+    return {
+      ok: false,
+      code: "same_port",
+      message: `both planes are on port ${agents}`,
+      plane: "agents",
+      port: agents,
+    };
+  }
   for (const [plane, port] of [
     ["approvals", approvals],
     ["agents", agents],
   ] as const) {
     const by = served.get(port);
-    if (by !== undefined && by !== plane) return { ok: false, why: "taken", plane, port };
+    if (by !== undefined && by !== plane) {
+      const message = `port ${port} serves something other than ${plane}`;
+      return { ok: false, code: "port_taken", message, plane, port };
+    }
   }
   return { ok: true, ports: { approvals, agents } };
 }
@@ -63,11 +90,11 @@ const MOVING = {
 
 /** What to do when heel found no port for a plane. */
 export function refusalProblem(refusal: PortsRefusal, configPath: string): string {
-  if (refusal.why === "none") {
+  if (refusal.code === "no_free_port") {
     return `Tailscale already serves something on ports 443, 8443 and 7443 to 7499 of this machine, so heel found no free port for ${refusal.plane}. See \`tailscale serve status\`, free a port (\`tailscale serve --https=<port> off\`), then run this again.`;
   }
   const moving = MOVING[refusal.plane];
-  if (refusal.why === "same") {
+  if (refusal.code === "same_port") {
     return `${configPath} has public_url and agent_public_url on the same port, ${refusal.port}, and heel's two planes need a port each. Put agent_public_url on another port yourself (${moving}), then run this again.`;
   }
   const key = CONFIG_KEY[refusal.plane];

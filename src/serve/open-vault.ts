@@ -4,13 +4,14 @@ import { googleRefresher } from "../definitions/google/oauth.ts";
 import { microsoftRefresher } from "../definitions/microsoft/oauth.ts";
 import type { Logger } from "../log.ts";
 import type { HeelDb } from "../store/db.ts";
+import type { Failure } from "../util/result.ts";
 import { loadMasterKey, MasterKeyError } from "../vault/key.ts";
 import type { RefresherLookup } from "../vault/refresh.ts";
 import { Vault } from "../vault/vault.ts";
 import { VaultError } from "../vault/vault-error.ts";
 import type { ProviderClients } from "./clients.ts";
 
-export type VaultOpening = { ok: true; vault: Vault } | { ok: false; reason: string };
+export type VaultOpening = { ok: true; vault: Vault } | Failure<"vault_unavailable">;
 
 /** Which OAuth client refreshes an account's tokens, by its provider and issuing client. */
 export function refresherLookup(
@@ -69,7 +70,7 @@ export function openVault(
     return { ok: true, vault };
   } catch (error) {
     if (error instanceof MasterKeyError || error instanceof VaultError) {
-      return { ok: false, reason: error.message };
+      return { ok: false, code: "vault_unavailable", message: error.message };
     }
     throw error;
   }

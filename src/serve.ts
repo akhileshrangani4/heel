@@ -204,7 +204,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
 
     let agent: PlaneState;
     if (!opening.ok) {
-      agent = { state: "refused", reason: `vault unavailable: ${opening.reason}` };
+      agent = { state: "refused", reason: `vault unavailable: ${opening.message}` };
       log.error({ reason: agent.reason }, "agent plane refused");
     } else {
       agent = await startAgentPlane({

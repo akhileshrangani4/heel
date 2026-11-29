@@ -9,6 +9,7 @@ import type { RuleSet } from "../../core/rules/evaluate.ts";
 import { renderRulesJsonSchema } from "../../core/rules/json-schema.ts";
 import { readCommand } from "../../definitions/cli/index.ts";
 import { actionsFor, DraftingError, lineDiff, requestDraft } from "../../drafting/draft.ts";
+import type { Failure } from "../../util/result.ts";
 import { Secret } from "../../vault/secret.ts";
 import { loadSecret } from "../../vault/secret-file.ts";
 import {
@@ -98,7 +99,7 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
   }
 }
 
-type DefaultUser = { ok: true; user: string | null } | { ok: false; message: string };
+type DefaultUser = { ok: true; user: string | null } | Failure<"no_rules_file">;
 
 /**
  * Pure: whose rules a case runs against when it names no user. `--user`
@@ -108,7 +109,11 @@ type DefaultUser = { ok: true; user: string | null } | { ok: false; message: str
 export function pickDefaultUser(set: RuleSet, flag: string | undefined): DefaultUser {
   if (flag !== undefined) {
     if (set.owners.has(flag)) return { ok: true, user: flag };
-    return { ok: false, message: `no rules file for user "${flag}" (rules/${flag}.yaml)` };
+    return {
+      ok: false,
+      code: "no_rules_file",
+      message: `no rules file for user "${flag}" (rules/${flag}.yaml)`,
+    };
   }
   return { ok: true, user: onlyUser(set) };
 }
