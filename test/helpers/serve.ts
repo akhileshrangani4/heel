@@ -6,7 +6,8 @@ import type { AdminRequest } from "../../src/admin/protocol.ts";
 import { type HeelConfig, resolveConfig } from "../../src/config/resolve.ts";
 import { HeelConfigFileSchema } from "../../src/config/schema.ts";
 import { createLogger, type Logger } from "../../src/log.ts";
-import { type PlaneState, type RunningHeel, startHeel } from "../../src/serve.ts";
+import type { PlaneState } from "../../src/serve/listen.ts";
+import { type RunningHeel, startHeel } from "../../src/serve.ts";
 import { encodeMasterKey } from "../../src/vault/key.ts";
 
 /** Helpers for tests that boot a real `heel serve` on ephemeral ports. */

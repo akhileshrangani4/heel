@@ -43,7 +43,7 @@ import type { CodeWorker, ScriptLimits, Step } from "./worker.ts";
  *
  * Two classes with two lifetimes:
  *
- * - `CodemodeHost` is heel's handle on the helper process. `serve.ts` makes
+ * - `CodemodeHost` is heel's handle on the helper process. `serve/code-mode.ts` makes
  *   one and closes it with heel. It starts the helper when the first script
  *   needs it, and again after a crash.
  * - `HostedCodeWorker` is one script on that helper, made for one `run_code`

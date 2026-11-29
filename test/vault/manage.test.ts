@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { newId } from "../../src/store/ids.ts";
 import { approvals, grants } from "../../src/store/schema/approvals.ts";
 import { agents, credentials } from "../../src/store/schema/org.ts";
-import { ConnectError } from "../../src/vault/connect.ts";
+import { ConnectError } from "../../src/vault/connect-error.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { removeAccount, setAccountCredential } from "../../src/vault/manage.ts";
 import { Vault } from "../../src/vault/vault.ts";

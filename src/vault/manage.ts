@@ -5,8 +5,9 @@ import { approvals, grants, standingApprovals } from "../store/schema/approvals.
 import { accounts, credentials } from "../store/schema/org.ts";
 import { agentRequests } from "../store/schema/proposals.ts";
 import { accountApprovers, accountShares } from "../store/schema/sharing.ts";
-import { ConnectError, requireAccount } from "./connect.ts";
-import type { CredentialPayload, Vault } from "./vault.ts";
+import { ConnectError, requireAccount } from "./connect-error.ts";
+import type { CredentialPayload } from "./credential.ts";
+import type { Vault } from "./vault.ts";
 
 /**
  * `heel account remove` and `heel account set <alias> --credential-stdin`:

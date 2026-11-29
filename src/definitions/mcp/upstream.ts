@@ -9,7 +9,8 @@ import { UpstreamError } from "../../gateway/pipeline/ports.ts";
 import type { Logger } from "../../log.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import type { Secret } from "../../vault/secret.ts";
-import { type Vault, VaultError } from "../../vault/vault.ts";
+import type { Vault } from "../../vault/vault.ts";
+import { VaultError } from "../../vault/vault-error.ts";
 import { type CappedFetch, cappedFetch } from "./capped-fetch.ts";
 import { publicOnlyFetch } from "./public-only.ts";
 import {

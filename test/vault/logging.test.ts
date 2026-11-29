@@ -3,7 +3,8 @@ import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Secret } from "../../src/vault/secret.ts";
-import { Vault, VaultError } from "../../src/vault/vault.ts";
+import { Vault } from "../../src/vault/vault.ts";
+import { VaultError } from "../../src/vault/vault-error.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { addAccount, testStore } from "../helpers/store.ts";
 

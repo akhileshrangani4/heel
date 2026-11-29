@@ -1,6 +1,10 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import type { CallRecord, ScriptStatus } from "../../codemode/run.ts";
+import { DEFAULT_LIMITS } from "../../codemode/worker.ts";
 import type { RuleRef } from "../../core/call.ts";
-import type { PipelineResult } from "../pipeline/ports.ts";
+import type { AuthenticatedAgent } from "../agent-tokens.ts";
+import { TOKEN_WARNING_DAYS } from "../agents.ts";
+import type { PipelineResult } from "../pipeline/result.ts";
 
 /**
  * What an agent gets back from a tool call. Pure.
@@ -139,4 +143,86 @@ export function toolResult(result: PipelineResult, call: CallLabel): CallToolRes
     return call.native ? nativeResult(result.result) : (result.result as CallToolResult);
   }
   return decisionResult(decisionFor(result, call));
+}
+
+/** An answer as a tool result: the object as `structuredContent` and as JSON text. */
+export function jsonResult(body: Record<string, unknown>, isError = false): CallToolResult {
+  return {
+    ...(isError && { isError: true }),
+    content: [{ type: "text", text: JSON.stringify(body) }],
+    structuredContent: body,
+  };
+}
+
+/**
+ * What a parked script's answer tells the agent to do. In a dry run an agent
+ * holding only a bare `resume` id rewrote the waiting call instead, which
+ * drops the rest of the script.
+ */
+export function resumeMessage(resume: string): string {
+  return (
+    "The script is parked at the call waiting for approval; nothing after it has run. " +
+    `Once heel_status says it's decided, call run_code with {"resume": "${resume}"} and no code: ` +
+    "the script carries on from that call, with everything it already read. Don't resend the call or the script yourself."
+  );
+}
+
+/**
+ * A finished script's last expression, beside what it printed, like a REPL:
+ * an agent that ends with `rows[:3]` sees the rows.
+ * None (a script ending in an assignment) adds nothing. A value larger than
+ * the stdout cap is left out with a note, so it can't flood the agent's context.
+ */
+export function lastExpression(output: unknown): { output?: unknown; output_omitted?: string } {
+  if (output === undefined || output === null) return {};
+  const text = JSON.stringify(output);
+  if (text === undefined) return {};
+  if (text.length > DEFAULT_LIMITS.maxStdout) {
+    return {
+      output_omitted: `the last expression's value is ${text.length} characters, more than heel returns; print the part you need`,
+    };
+  }
+  return { output };
+}
+
+/** What `run_code` answers, as `structuredContent` and as JSON text. */
+export function runCodeResult(body: {
+  status: ScriptStatus | "busy" | "running";
+  script?: string;
+  approvalId?: string;
+  resume?: string;
+  message?: string;
+  notParked?: string;
+  stdout: string;
+  output?: unknown;
+  output_omitted?: string;
+  calls: CallRecord[];
+  error: string | null;
+}): CallToolResult {
+  return {
+    ...((body.status === "error" || body.status === "busy") && { isError: true }),
+    content: [{ type: "text", text: JSON.stringify(body) }],
+    structuredContent: body,
+  };
+}
+
+/**
+ * A static token close to its expiry adds one line to every tool result, so
+ * the agent can tell its person before calls start failing.
+ * OAuth access tokens renew themselves and are left alone.
+ */
+export function withExpiryNote(
+  result: CallToolResult,
+  agent: Pick<AuthenticatedAgent, "agentName" | "tokenExpiresAt">,
+  now: Date,
+): CallToolResult {
+  const expiresAt = agent.tokenExpiresAt ?? null;
+  if (expiresAt === null) return result;
+  const days = Math.ceil((expiresAt.getTime() - now.getTime()) / 86_400_000);
+  if (days > TOKEN_WARNING_DAYS) return result;
+  const text =
+    `heel: this agent's token expires on ${expiresAt.toISOString().slice(0, 10)} ` +
+    `(in ${days} day${days === 1 ? "" : "s"}). Ask the person who runs heel to issue a new one ` +
+    `with \`heel agent rotate ${agent.agentName}\` and put it in this agent's configuration.`;
+  return { ...result, content: [...(result.content ?? []), { type: "text", text }] };
 }
