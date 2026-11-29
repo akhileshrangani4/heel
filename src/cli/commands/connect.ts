@@ -1,0 +1,154 @@
+import { readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { z } from "zod";
+import { signInSetupFor } from "../../definitions/sign-in-setup.ts";
+import {
+  admin,
+  type CliIo,
+  CONFIG_OPTION,
+  configFrom,
+  deliveryFlag,
+  EXIT,
+  parseOrUsage,
+  RefusedError,
+  readAll,
+  UsageError,
+} from "../common.ts";
+
+const ConnectedAccountResult = z.object({
+  alias: z.string(),
+  provider: z.string(),
+  status: z.string(),
+  /** For accounts that sign in from the Connections page: whether heel has the client for it. */
+  signIn: z.enum(["ready", "needs_setup"]).nullable().default(null),
+});
+
+/**
+ * `heel connect`. A static credential comes from stdin, never argv, so it
+ * stays out of shell history and the process list.
+ */
+export async function connectCommand(args: string[], io: CliIo): Promise<number> {
+  const { values, positionals } = parseOrUsage(() =>
+    parseArgs({
+      args,
+      options: {
+        ...CONFIG_OPTION,
+        as: { type: "string" },
+        owner: { type: "string" },
+        url: { type: "string" },
+        oauth: { type: "boolean" },
+        command: { type: "string" },
+        arg: { type: "string", multiple: true },
+        egress: { type: "string", multiple: true },
+        mount: { type: "string", multiple: true },
+        "credential-env": { type: "string" },
+        "credential-host": { type: "string", multiple: true },
+        "credential-auth": { type: "string" },
+        "credential-delivery": { type: "string" },
+        "credential-stdin": { type: "boolean" },
+        "base-url": { type: "string" },
+        auth: { type: "string" },
+        openapi: { type: "string" },
+        bin: { type: "string" },
+      },
+      allowPositionals: true,
+      strict: true,
+    }),
+  );
+  const [provider, cliCommand, ...extra] = positionals;
+  if (provider === undefined) throw new UsageError("missing provider");
+  if (provider !== "cli" && cliCommand !== undefined) {
+    throw new UsageError(`unexpected argument "${cliCommand}"`);
+  }
+  if (extra.length > 0) throw new UsageError(`unexpected argument "${extra[0]}"`);
+  if (provider === "cli" && (cliCommand === undefined || values.bin === undefined)) {
+    throw new UsageError("heel connect cli <command> --bin <absolute path> --as <alias>");
+  }
+  if (values.as === undefined) throw new UsageError("missing --as <alias>");
+  const config = configFrom(io, values.config);
+  const delivery = deliveryFlag(values["credential-delivery"]);
+  const sandboxed = provider === "cli" || values.command !== undefined;
+  if (
+    !sandboxed &&
+    (delivery !== null ||
+      values["credential-host"] !== undefined ||
+      values["credential-auth"] !== undefined)
+  ) {
+    throw new UsageError(
+      "--credential-host, --credential-auth and --credential-delivery are for heel connect cli and local MCP servers (--command)",
+    );
+  }
+  const credentialFlags = {
+    credentialHosts: values["credential-host"] ?? [],
+    credentialAuth: values["credential-auth"] ?? null,
+    ...(delivery === null ? {} : { credentialDelivery: delivery }),
+  };
+  let credential: { type: "static"; value: string } | undefined;
+  if (values["credential-stdin"]) {
+    const value = (await readAll(io.stdin)).replace(/\r?\n$/, "");
+    if (value === "") throw new UsageError("--credential-stdin read nothing from stdin");
+    credential = { type: "static", value };
+  }
+  // A key the service turns down is never stored; one heel couldn't check is, with a note.
+  const checked =
+    credential === undefined || io.checkKey === undefined
+      ? null
+      : await io.checkKey(provider, credential.value);
+  if (checked?.status === "rejected") throw new RefusedError(checked.message);
+  const params = {
+    provider,
+    alias: values.as,
+    ...(values.owner === undefined ? {} : { owner: values.owner }),
+    ...(values.url === undefined ? {} : { url: values.url }),
+    ...(values.oauth === true ? { oauth: true } : {}),
+    ...(provider === "cli"
+      ? {
+          cli: {
+            command: cliCommand as string,
+            bin: values.bin as string,
+            egress: values.egress ?? [],
+            credentialEnv: values["credential-env"] ?? null,
+            ...credentialFlags,
+          },
+        }
+      : {}),
+    ...(values.command === undefined
+      ? {}
+      : {
+          stdio: {
+            command: values.command,
+            args: values.arg ?? [],
+            egress: values.egress ?? [],
+            credentialEnv: values["credential-env"] ?? null,
+            ...credentialFlags,
+            mounts: values.mount ?? [],
+          },
+        }),
+    ...(provider === "http"
+      ? {
+          http: {
+            baseUrl: values["base-url"] ?? "",
+            auth: values.auth ?? "",
+            openapi: values.openapi === undefined ? "" : readFileSync(values.openapi, "utf8"),
+          },
+        }
+      : {}),
+    ...(credential ? { credential } : {}),
+  };
+  const account = ConnectedAccountResult.parse(
+    await admin(config, { method: "account.connect", params }),
+  );
+  io.stdout.write(`Connected ${account.provider} as "${account.alias}" (${account.status}).\n`);
+  if (checked?.status === "unchecked") io.stderr.write(`heel: ${checked.message}\n`);
+  const setup = signInSetupFor(account.provider);
+  if (account.signIn === "needs_setup" && setup !== null) {
+    io.stdout.write(
+      `It can't sign in yet: ${account.provider} needs your own ${setup.label} OAuth client as ${setup.configKey} in heel.yaml, then a restart. Steps: ${setup.docsUrl}\n`,
+    );
+  } else if (account.signIn === "ready") {
+    io.stdout.write(
+      `Next: sign in to it from the Connections page: ${new URL("/connections", config.publicUrl)}\n`,
+    );
+  }
+  return EXIT.ok;
+}

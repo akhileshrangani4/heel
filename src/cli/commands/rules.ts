@@ -33,16 +33,6 @@ import {
  * directly, so they work with heel stopped and never touch a provider or the
  * database.
  */
-
-export const RULES_USAGE = `  heel rules check                        validate org-rules.yaml and rules/<user>.yaml
-  heel rules draft "<words>" [--user <user>] [--cases <cases.yaml>]
-                                          draft rules with the configured model; prints
-                                          the draft and a diff, never saves it
-  heel rules test <cases.yaml> [--user <user>]
-                                          run offline cases against the rules
-  heel rules schema                       print the rules JSON Schema for editors
-`;
-
 export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({

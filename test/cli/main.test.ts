@@ -5,16 +5,10 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { createAdminHandler } from "../../src/admin/handlers.ts";
 import { startAdminServer } from "../../src/admin/server.ts";
+import { codeModeStatus } from "../../src/cli/commands/status.ts";
 import { formatTable } from "../../src/cli/common.ts";
-import {
-  addToClient,
-  agentMcpUrl,
-  type CliIo,
-  codeModeStatus,
-  EXIT,
-  main,
-  usageFor,
-} from "../../src/cli/main.ts";
+import { addToClient, agentMcpUrl, type CliIo, EXIT, main } from "../../src/cli/main.ts";
+import { usageFor } from "../../src/cli/usage.ts";
 import { loadConfig, resolveConfigSource } from "../../src/config/load.ts";
 import { createLogger } from "../../src/log.ts";
 import { startHeel } from "../../src/serve.ts";
