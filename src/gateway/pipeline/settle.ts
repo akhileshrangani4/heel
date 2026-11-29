@@ -161,7 +161,7 @@ function ask(
       case "denied":
         return deniedByPerson(tx, input, rule, approvalId, at);
       case "expired":
-        // Its audit row was written when the store settled it (see #decide).
+        // Its audit row was written when the store settled it (see `decide`).
         return final({ status: "expired", approvalId });
     }
   }
