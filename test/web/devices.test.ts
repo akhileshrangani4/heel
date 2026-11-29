@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { passkeys } from "../../src/store/schema.ts";
+import { passkeys } from "../../src/store/schema/org.ts";
 import { createEnrollment, pendingRecoveries } from "../../src/web/enrollments.ts";
 import { humanPlaneHarness, PUBLIC_URL } from "../helpers/human-plane.ts";
 

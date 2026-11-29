@@ -1,5 +1,5 @@
 import type { SignInSetup } from "../../definitions/sign-in-setup.ts";
-import type { AccountStatus } from "../../store/schema.ts";
+import type { AccountStatus } from "../../store/schema/org.ts";
 import { connectForm } from "./connect-form.ts";
 import { rowControls } from "./connection-manage.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";

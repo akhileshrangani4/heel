@@ -14,7 +14,7 @@ import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import { verifierMatches } from "../../src/oauth/rules.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { agents, agentTokens } from "../../src/store/schema.ts";
+import { agents, agentTokens } from "../../src/store/schema/org.ts";
 import {
   AGENT_URL,
   type Browser,

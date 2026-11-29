@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { agents, users } from "../store/schema.ts";
+import { agents, users } from "../store/schema/org.ts";
 import type { ChallengeBinding } from "./challenges.ts";
 import type { HumanPlaneDeps } from "./deps.ts";
 import type { AssertionSubject } from "./passkeys.ts";

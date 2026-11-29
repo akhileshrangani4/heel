@@ -13,11 +13,11 @@ import {
   RequestConnectionInput,
   requestConnection,
 } from "../../requests/connection.ts";
+import { accountsUsableBy } from "../../store/account-access.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import { historyFor, proposeSuggestion } from "../../store/learning.ts";
 import { SqlitePauseStore } from "../../store/pauses.ts";
-import { agentRequests, ruleProposals } from "../../store/schema.ts";
-import { accountsUsableBy } from "../../store/sharing.ts";
+import { agentRequests, ruleProposals } from "../../store/schema/proposals.ts";
 import { isMcpProvider } from "../../vault/connect.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";

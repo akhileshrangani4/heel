@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { enrollments, passkeys, users } from "../store/schema.ts";
+import { enrollments, passkeys, users } from "../store/schema/org.ts";
 import { relyingPartyFor } from "./passkeys.ts";
 
 /** How long a `heel user enroll` link stays valid. */

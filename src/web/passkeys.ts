@@ -7,7 +7,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { HeelDb } from "../store/db.ts";
-import { passkeys, users } from "../store/schema.ts";
+import { passkeys, users } from "../store/schema/org.ts";
 import {
   type ChallengeBinding,
   type ChallengeRow,

@@ -1,5 +1,5 @@
 import type { LearnedRule } from "../../core/learning.ts";
-import { ruleYaml } from "../../proposals/rules.ts";
+import { ruleYaml } from "../../proposals/preview.ts";
 import { type Html, html } from "./html.ts";
 import { postForm } from "./layout.ts";
 import { ruleInWords } from "./rule-words.ts";

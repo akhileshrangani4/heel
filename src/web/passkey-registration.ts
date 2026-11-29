@@ -7,7 +7,7 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { HeelDb } from "../store/db.ts";
-import { enrollments, passkeys } from "../store/schema.ts";
+import { enrollments, passkeys } from "../store/schema/org.ts";
 import { claimChallenge, issueChallenge } from "./challenges.ts";
 import { findEnrollment } from "./enrollments.ts";
 import {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { approvals, parkedScripts, standingApprovals } from "../../src/store/schema.ts";
+import { approvals, standingApprovals } from "../../src/store/schema/approvals.ts";
+import { parkedScripts } from "../../src/store/schema/scripts.ts";
 import { pendingId, SEND } from "../helpers/approvals.ts";
 import {
   type Browser,

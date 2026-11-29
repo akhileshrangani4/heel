@@ -1,16 +1,10 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { parse } from "yaml";
 import type { HeelDb } from "../store/db.ts";
-import {
-  accountApprovers,
-  accountShares,
-  accounts,
-  agentRequests,
-  approvals,
-  credentials,
-  grants,
-  standingApprovals,
-} from "../store/schema.ts";
+import { approvals, grants, standingApprovals } from "../store/schema/approvals.ts";
+import { accounts, credentials } from "../store/schema/org.ts";
+import { agentRequests } from "../store/schema/proposals.ts";
+import { accountApprovers, accountShares } from "../store/schema/sharing.ts";
 import { ConnectError, requireAccount } from "./connect.ts";
 import type { CredentialPayload, Vault } from "./vault.ts";
 

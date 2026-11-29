@@ -2,7 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, count, eq, gt, isNull, lt } from "drizzle-orm";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { oidcSignIns, sessions, users } from "../store/schema.ts";
+import { users } from "../store/schema/org.ts";
+import { oidcSignIns, sessions } from "../store/schema/sign-in.ts";
 import type { OidcIdentity, PendingSignIn } from "./oidc.ts";
 
 /**

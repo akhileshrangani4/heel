@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { rulesPaths } from "../../src/config/rules.ts";
 import { proposeRules } from "../../src/proposals/rules.ts";
 import { listRuleChanges, noticeRuleFiles } from "../../src/store/rule-changes.ts";
-import { ruleChanges } from "../../src/store/schema.ts";
+import { ruleChanges } from "../../src/store/schema/rules.ts";
 import { attribute, humanPlaneHarness } from "../helpers/human-plane.ts";
 import { tempDir } from "../helpers/store.ts";
 

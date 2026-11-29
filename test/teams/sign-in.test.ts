@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { oidcSignIns, sessions, users } from "../../src/store/schema.ts";
+import { users } from "../../src/store/schema/org.ts";
+import { oidcSignIns, sessions } from "../../src/store/schema/sign-in.ts";
 import { OidcClient } from "../../src/teams/oidc.ts";
 import { MAX_PENDING } from "../../src/teams/sign-in.ts";
 import { safeNext } from "../../src/web/routes/sign-in.ts";

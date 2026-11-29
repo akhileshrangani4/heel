@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { agentUrlProblem, needsKey, REQUESTABLE_SERVICES } from "../../requests/connection.ts";
-import { accounts, users } from "../../store/schema.ts";
+import { accounts, users } from "../../store/schema/org.ts";
 import { type Principal, setApprovers, shareAccount } from "../../store/sharing.ts";
 import { isValidAlias } from "../../vault/connect.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
