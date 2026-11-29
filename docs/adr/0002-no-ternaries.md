@@ -1,5 +1,7 @@
 # No ternaries
 
+Followed by [0006](0006-no-ternaries-anywhere-and-how-optional-keys-are-written.md).
+
 2026-11-28, Avi: "there are ways to not use ternaries at all."
 
 A ternary packs a branch into an expression, and nested or chained ones make a reader hold several paths at once. heel uses none. Biome's `noTernary` enforces it. When it came in, `src/` had 1,678 ternaries, so the rule starts off for each area and each area's conversion PR turns it on there.
