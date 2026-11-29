@@ -212,8 +212,6 @@ export const STORIES: readonly Story[] = [
   passkey("not-enrolled", "First run: no passkey enrolled", { kind: "none" }, false),
 ];
 
-/** The Approvals list beyond its six states: long values, and the live line's states. */
-
 export const PENDING_EDGE_STORIES: readonly Story[] = [
   {
     ...pending("pending", "", {

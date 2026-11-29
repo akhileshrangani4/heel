@@ -50,7 +50,6 @@ export const approval = (
     }),
 });
 
-/** The approval page for a call, in the six required states and its edge states. */
 export const CALL_STORIES: readonly Story[] = [
   approval("pending", "Waiting for a decision", { ok: true, request: PENDING_REQUEST }),
   approval("approved", "Approved, waiting for the agent to re-send", {

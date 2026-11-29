@@ -168,7 +168,6 @@ const rulesEditor = (
     }),
   );
 
-/** The Activity menu's pages: Activity, Rules and Rule history. */
 export const ACTIVITY_STORIES: readonly Story[] = [
   // Activity
   activity("busy", "Today, yesterday and older, every kind of decision", ACTIVITY_ROWS),

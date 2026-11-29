@@ -17,8 +17,7 @@ import type { ComponentId, Story } from "./story.ts";
  * Edge states for the settings pages (Agents, Pause, Devices, People, Modes,
  * Grants, Standing approvals): the longest names heel accepts, many rows, and
  * the outcomes the main stories skip. Layout bugs hide in these, so the
- * browser tests check each one at phone widths. Rules and Rule history have
- * theirs in rules-edge-stories.ts.
+ * browser tests check each one at phone widths.
  */
 
 const DAY = 86_400_000;

@@ -55,7 +55,6 @@ const MODES: ModeRow[] = [
   { ownerId: "usr_alice", label: "alice", mode: "shadow", effective: "shadow" },
 ];
 
-/** The Settings menu's pages: Devices, People and Modes (Pause is a component). */
 export const SETTINGS_STORIES: readonly Story[] = [
   devices("none", "No device gets notifications", 0, null),
   devices("several", "Three devices get notifications", 3, null),

@@ -8,8 +8,8 @@ import { APPROVAL_STORIES } from "./approval-stories.ts";
 import { PENDING_EDGE_STORIES, STORIES } from "./component-stories.ts";
 import { CONNECTION_STORIES } from "./connection-stories.ts";
 import { SETTINGS_EDGE_STORIES } from "./edge-stories.ts";
-import { ENTRY_STORIES } from "./entry-stories.ts";
 import { HOME_STORIES } from "./home-stories.ts";
+import { OFF_MENU_STORIES } from "./off-menu-stories.ts";
 import { RULES_EDGE_STORIES } from "./rules-edge-stories.ts";
 import { SETTINGS_STORIES } from "./settings-stories.ts";
 import type { Story } from "./story.ts";
@@ -34,7 +34,7 @@ export const ALL_STORIES: readonly Story[] = [
   ...AGENT_STORIES,
   ...CONNECTION_STORIES,
   ...SETTINGS_STORIES,
-  ...ENTRY_STORIES,
+  ...OFF_MENU_STORIES,
   ...SETTINGS_EDGE_STORIES,
   ...RULES_EDGE_STORIES,
   ...APPROVAL_STORIES,

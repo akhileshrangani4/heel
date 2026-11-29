@@ -20,8 +20,7 @@ const CONNECT_REQUEST = {
   resource: "https://heel.example.com/mcp",
 };
 
-/** Pages reached from a link or right after one, not the menu: Welcome, Enroll, the error pages and Connect an app. */
-export const ENTRY_STORIES: readonly Story[] = [
+export const OFF_MENU_STORIES: readonly Story[] = [
   pageStory("welcome", "new", "Right after enrolling a passkey", "Welcome", "home", () =>
     welcomePage({ vapidPublicKey: "BPreviewVapidKey", devices: 0 }),
   ),

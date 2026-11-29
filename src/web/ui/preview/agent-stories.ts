@@ -115,7 +115,6 @@ const grants = (
     }),
   );
 
-/** The Agents menu's pages: Agents and Grants (Standing approvals is a component). */
 export const AGENT_STORIES: readonly Story[] = [
   agents("busy", "Agents incl. a revoked one and an expiring token", AGENTS),
   agents("scripts", "Background scripts running and waiting", AGENTS, {

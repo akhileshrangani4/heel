@@ -61,7 +61,6 @@ function untrustedPreview(): RulesPreview {
 
 const LONG_DIFF = `--- rules/alexandria-catherine-montgomery-worthington.yaml\n+++ rules/alexandria-catherine-montgomery-worthington.yaml\n@@\n+ - name: customer-success-sends-to-every-approved-vendor-domain-ask-first\n+   match: { action: email.send, recipients: { all_domain_in: [vendor.com, supplier.example.co.uk, procurement.partner-network.example.org], max: 25 } }\n+   then: ask\n`;
 
-/** Edge states for Rules and Rule history: a big rules file, broken and untrusted previews, long names. */
 export const RULES_EDGE_STORIES: readonly Story[] = [
   // Rules
   story(
