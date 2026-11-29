@@ -41,6 +41,29 @@ function label(rows: readonly ModeRow[], ownerId: string): string {
   return rows.find((row) => row.ownerId === ownerId)?.label ?? "Unknown";
 }
 
+/** `heel serve --watch`: rows with no stored mode behave as shadow. */
+function fallbackMode(deps: HumanPlaneDeps): Mode {
+  if (deps.watchFallback) return "shadow";
+  return "enforce";
+}
+
+/**
+ * Only when that row's stored mode is what the link says, so a crafted
+ * link can't make the page claim a switch that didn't happen.
+ */
+function outcomeOf(all: readonly ModeRow[], query: Record<string, string>): ModesOutcome {
+  const owner = query["owner"];
+  const mode = query["switched"];
+  if (
+    isMode(mode) &&
+    owner !== undefined &&
+    all.some((row) => row.ownerId === owner && row.mode === mode)
+  ) {
+    return { kind: "switched", ownerId: owner, label: label(all, owner), mode };
+  }
+  return { kind: "none" };
+}
+
 export function modeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
@@ -48,7 +71,7 @@ export function modeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
 
   function rows(): ModeRow[] {
     const people = listUserNames(deps.db, deps.orgId);
-    const fallback: Mode = deps.watchFallback ? "shadow" : "enforce";
+    const fallback = fallbackMode(deps);
     return [
       {
         ownerId: ORG_DEFAULT,
@@ -77,21 +100,7 @@ export function modeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const session = c.get("session");
     if (!isAdmin(session)) return c.text("Only an admin can see and switch modes.", 403);
     const all = rows();
-    const query = c.req.query();
-    // Only when that row's stored mode is what the link says, so a crafted
-    // link can't make the page claim a switch that didn't happen.
-    const owner = query["owner"];
-    const outcome: ModesOutcome =
-      isMode(query["switched"]) &&
-      owner !== undefined &&
-      all.some((row) => row.ownerId === owner && row.mode === query["switched"])
-        ? {
-            kind: "switched",
-            ownerId: owner,
-            label: label(all, owner),
-            mode: query["switched"],
-          }
-        : { kind: "none" };
+    const outcome = outcomeOf(all, c.req.query());
     return renderPage(c, {
       title: "Modes",
       viewer: viewerOf(session),

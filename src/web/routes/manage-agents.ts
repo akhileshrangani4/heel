@@ -48,6 +48,12 @@ import { newTokenPage } from "../ui/manage-agents.ts";
 const TOKEN_VIEW_MS = 5 * 60 * 1000;
 const TOKEN_DAYS = new Set(["30", "90", "365", "never"]);
 
+/** A token's lifetime in days; null for one that never expires. */
+function tokenDays(days: string | undefined): number | null {
+  if (days === "never") return null;
+  return Number(days);
+}
+
 interface PendingToken {
   userId: string;
   name: string;
@@ -61,7 +67,10 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const signedIn = requireSession(deps);
   // In memory only: a token is never stored or put in a URL, and a restart drops it.
   const tokens = new Map<string, PendingToken>();
-  const protectedPaths = () => (deps.ruleFiles === undefined ? [] : [deps.ruleFiles.paths.home]);
+  const protectedPaths = (): string[] => {
+    if (deps.ruleFiles === undefined) return [];
+    return [deps.ruleFiles.paths.home];
+  };
 
   /**
    * The live agent by name that this person may manage, or null. Admins may
@@ -72,7 +81,31 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   function mine(session: SessionView, name: string, own = false) {
     const row = findAgentByName(deps.db, deps.orgId, name);
     if (row === null || row.revokedAt !== null) return null;
-    return row.ownerId === session.userId || (!own && session.role === "admin") ? row : null;
+    if (row.ownerId === session.userId || (!own && session.role === "admin")) return row;
+    return null;
+  }
+
+  /** The agent a signed change names, while it's still this person's own. */
+  function signedAgent(session: SessionView, name: string | undefined) {
+    if (typeof name === "string") return mine(session, name, true);
+    return null;
+  }
+
+  /** The new token: once, to whoever made it, while it's fresh. */
+  function shownToken(session: SessionView, pending: PendingToken | undefined) {
+    if (
+      pending !== undefined &&
+      pending.userId === session.userId &&
+      pending.until >= deps.now().getTime()
+    ) {
+      return {
+        name: pending.name,
+        token: pending.token,
+        expiresAt: pending.expiresAt,
+        mcpUrl: deps.agentMcpUrl ?? null,
+      };
+    }
+    return null;
   }
 
   function stopScriptsOf(agentId: string): void {
@@ -151,7 +184,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     // What to do comes from the signed challenge, never from this body.
     const { op, name, days, path } = binding;
     const now = deps.now();
-    const expires = days === "never" ? null : Number(days);
+    const expires = tokenDays(days);
     try {
       if (op === "add" && typeof name === "string") {
         const issued = addAgent(
@@ -162,7 +195,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         deps.log.info({ agent: name, by: session.userId }, "agent added from the web app");
         return c.json({ ok: true, next: `/agents/token/${keep(session, issued)}` });
       }
-      const agent = typeof name === "string" ? mine(session, name, true) : null;
+      const agent = signedAgent(session, name);
       if (op === "rotate" && typeof name === "string" && agent !== null) {
         const issued = rotateAgentToken(deps.db, deps.orgId, name, now, expires);
         // Scripts started with the old token stop now, as `heel agent rotate` does.
@@ -208,26 +241,12 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     // The token is in this page: no browser or proxy may keep a copy.
     c.header("Cache-Control", "no-store");
     const pending = tokens.get(id);
-    // Once, to whoever made it, while it's fresh.
     tokens.delete(id);
-    const fresh =
-      pending !== undefined &&
-      pending.userId === session.userId &&
-      pending.until >= deps.now().getTime();
     return renderPage(c, {
       title: "New agent token",
       viewer: viewerOf(session),
       current: "agents",
-      body: newTokenPage(
-        fresh && pending !== undefined
-          ? {
-              name: pending.name,
-              token: pending.token,
-              expiresAt: pending.expiresAt,
-              mcpUrl: deps.agentMcpUrl ?? null,
-            }
-          : null,
-      ),
+      body: newTokenPage(shownToken(session, pending)),
     });
   });
 

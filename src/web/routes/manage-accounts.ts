@@ -4,6 +4,7 @@ import { needsKey, publicHostProblem } from "../../requests/connection.ts";
 import { SharingError, unshareAccount } from "../../store/sharing.ts";
 import { connectAccount } from "../../vault/connect.ts";
 import { ConnectError } from "../../vault/connect-error.ts";
+import type { KeyCheck } from "../../vault/key-check.ts";
 import { removeAccount, setAccountCredential } from "../../vault/manage.ts";
 import { accountNotes } from "../account-notes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -18,6 +19,7 @@ import {
   stringField,
   verifiedBinding,
 } from "../http.ts";
+import type { SessionView } from "../sessions.ts";
 import { applySharing, intentOf, owned, SERVICES } from "./account-changes.ts";
 
 /**
@@ -38,6 +40,33 @@ import { applySharing, intentOf, owned, SERVICES } from "./account-changes.ts";
  */
 
 const MAX_KEY_CHARS = 8_192;
+
+/** The service a pasted key is for: the account's own when replacing one, else the new one's. */
+function keyProvider(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  { op, alias, service }: { op: string | undefined; alias: string; service: string | undefined },
+): string {
+  if (op === "rekey") return owned(deps, session, alias)?.provider ?? "";
+  return String(service);
+}
+
+/** What the service says about a pasted key; null when there's no key or no way to check one. */
+async function checkedKey(
+  deps: HumanPlaneDeps,
+  wantsKey: boolean,
+  provider: string,
+  key: string,
+): Promise<KeyCheck | null> {
+  if (wantsKey && deps.checkKey !== undefined) return deps.checkKey(provider, key);
+  return null;
+}
+
+/** Who an unshare names: a group, or a person. */
+function principalKind(kind: unknown): "group" | "user" {
+  if (kind === "group") return "group";
+  return "user";
+}
 
 export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
@@ -83,10 +112,8 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (wantsKey && (pasted === "" || pasted.length > MAX_KEY_CHARS)) {
       return c.json({ ok: false, message: "Paste the key, then try again. Nothing changed." }, 400);
     }
-    const provider =
-      op === "rekey" ? (owned(deps, session, alias)?.provider ?? "") : String(service);
-    const checked =
-      wantsKey && deps.checkKey !== undefined ? await deps.checkKey(provider, pasted) : null;
+    const provider = keyProvider(deps, session, { op, alias, service });
+    const checked = await checkedKey(deps, wantsKey, provider, pasted);
     if (checked?.status === "rejected") return c.json({ ok: false, message: checked.message }, 409);
     const isUnchecked = checked?.status === "unchecked";
     try {
@@ -104,10 +131,8 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
             ownerId: session.userId,
             provider: service,
             alias,
-            ...(typeof url === "string" ? { url, oauth: oauth !== "no", publicOnly: true } : {}),
-            ...(needsKey(service)
-              ? { credential: { type: "static" as const, value: pasted } }
-              : {}),
+            ...(typeof url === "string" && { url, oauth: oauth !== "no", publicOnly: true }),
+            ...(needsKey(service) && { credential: { type: "static" as const, value: pasted } }),
           },
           deps.now(),
         );
@@ -120,32 +145,29 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
           next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "added", alias, unchecked: isUnchecked })}`,
         });
       }
-      const current = op === "rekey" ? owned(deps, session, alias) : null;
-      if (
-        op === "rekey" &&
-        current !== null &&
-        current.id === account &&
-        needsKey(current.provider)
-      ) {
-        const set = setAccountCredential(
-          deps.db,
-          deps.upstreamOAuth?.vault ?? null,
-          deps.orgId,
-          alias,
-          {
-            type: "static",
-            value: pasted,
-          },
-        );
-        deps.onAccountConfigured?.(set.accountId);
-        deps.log.warn(
-          { account: alias, by: session.userId },
-          "account key replaced from the web app",
-        );
-        return c.json({
-          ok: true,
-          next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "rekeyed", alias, unchecked: isUnchecked })}`,
-        });
+      if (op === "rekey") {
+        const current = owned(deps, session, alias);
+        if (current !== null && current.id === account && needsKey(current.provider)) {
+          const set = setAccountCredential(
+            deps.db,
+            deps.upstreamOAuth?.vault ?? null,
+            deps.orgId,
+            alias,
+            {
+              type: "static",
+              value: pasted,
+            },
+          );
+          deps.onAccountConfigured?.(set.accountId);
+          deps.log.warn(
+            { account: alias, by: session.userId },
+            "account key replaced from the web app",
+          );
+          return c.json({
+            ok: true,
+            next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "rekeyed", alias, unchecked: isUnchecked })}`,
+          });
+        }
       }
     } catch (error) {
       if (error instanceof ConnectError) return c.json({ ok: false, message: error.message }, 409);
@@ -178,10 +200,9 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (owned(deps, session, alias) === null)
       return c.text("There's no account of yours by that name.", 404);
     const form = await c.req.parseBody();
-    const kind = form["kind"] === "group" ? "group" : "user";
-    const name = typeof form["name"] === "string" ? form["name"] : "";
+    const name = stringField(form, "name") ?? "";
     try {
-      unshareAccount(deps.db, deps.orgId, alias, { kind, name });
+      unshareAccount(deps.db, deps.orgId, alias, { kind: principalKind(form["kind"]), name });
     } catch (error) {
       if (error instanceof SharingError) return c.text(error.message, 400);
       throw error;
