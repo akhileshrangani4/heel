@@ -33,7 +33,7 @@ Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:bro
 - **Fail closed.** No matching rule, an error, a timeout or heel being down all mean denied.
 - **Credentials never leave heel.** They are not logged, not returned to an agent and not put in errors or the audit log.
 - **Deciding needs a passkey** bound to the exact call (I-56). The approval page shows the full arguments and never truncates them (I-57). The pending list has no approve or deny controls.
-- **Invariants:** `test/invariants.ts` lists them (I-xx). A change that touches one needs a test tagged with its id in the title, such as `it("I-10: denies a call no rule matches", …)`. Never remove an invariant.
+- **Invariants:** `test/invariants.ts` lists them (I-xx). A change that touches one needs a test tagged with its id in the title, such as `it("I-10: denies a call no rule matches", …)`. A new id goes in that list with the guarantee its tests prove; `pnpm test:invariants` fails on a tagged id the list doesn't have. Never remove an invariant.
 
 ## Generated files: regenerate, don't edit
 

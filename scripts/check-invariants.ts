@@ -1,7 +1,8 @@
 /**
  * `pnpm test:invariants`: fails when an invariant listed in
- * test/invariants.ts has no tagged test. It checks that the claim exists;
- * `pnpm test` checks that the claim holds.
+ * test/invariants.ts has no tagged test, or when a test names an id the
+ * list doesn't have. It checks that the claim exists; `pnpm test` checks
+ * that the claim holds.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import {
   compareIds,
   countTaggedIds,
   INVARIANT_ID,
+  namedIds,
   type TestTitle,
   testTitles,
 } from "./lib/invariants.ts";
@@ -40,7 +42,7 @@ if (malformed.length > 0) {
 
 const titles: TestTitle[] = testFiles().flatMap((file) => testTitles(readFileSync(file, "utf8")));
 const tagged = countTaggedIds(titles);
-const { missing, unlisted } = checkInvariants(required, tagged);
+const { missing, unlisted } = checkInvariants(required, tagged, namedIds(titles));
 
 function status(count: number): string {
   if (count > 0) return "ok  ";
@@ -52,7 +54,11 @@ for (const id of required) {
   process.stdout.write(`${status(count)} ${id} (${count} tests)  ${REQUIRED_INVARIANTS[id]}\n`);
 }
 if (unlisted.length > 0) {
-  process.stdout.write(`\nTagged but not listed in test/invariants.ts: ${unlisted.join(", ")}\n`);
+  console.error(
+    `\nTagged but not listed in test/invariants.ts: ${unlisted.join(", ")}.\n` +
+      "List each one with the guarantee its tests prove, or fix the typo in the test title.",
+  );
+  process.exitCode = 1;
 }
 if (missing.length > 0) {
   console.error(

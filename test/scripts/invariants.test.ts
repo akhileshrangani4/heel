@@ -3,6 +3,7 @@ import {
   checkInvariants,
   compareIds,
   countTaggedIds,
+  namedIds,
   type TestTitle,
   testTitles,
 } from "../../scripts/lib/invariants.ts";
@@ -77,9 +78,11 @@ describe("testTitles", () => {
   });
 });
 
-describe("countTaggedIds", () => {
-  const title = (text: string, proves = true): TestTitle => ({ title: text, proves });
+function title(text: string, proves = true): TestTitle {
+  return { title: text, proves };
+}
 
+describe("countTaggedIds", () => {
   it("counts each proving test once per id it names", () => {
     const tagged = countTaggedIds([
       title("I-02: one"),
@@ -103,7 +106,10 @@ describe("countTaggedIds", () => {
 describe("checkInvariants", () => {
   it("reports listed ids with no tagged test", () => {
     const tagged = new Map([["I-02", 3]]);
-    expect(checkInvariants(["I-02", "I-03"], tagged)).toEqual({ missing: ["I-03"], unlisted: [] });
+    expect(checkInvariants(["I-02", "I-03"], tagged, new Set(["I-02"]))).toEqual({
+      missing: ["I-03"],
+      unlisted: [],
+    });
   });
 
   it("passes when every listed id has a tagged test", () => {
@@ -111,17 +117,22 @@ describe("checkInvariants", () => {
       ["I-02", 1],
       ["I-73", 2],
     ]);
-    expect(checkInvariants(["I-02", "I-73"], tagged).missing).toEqual([]);
+    expect(checkInvariants(["I-02", "I-73"], tagged, new Set(tagged.keys())).missing).toEqual([]);
   });
 
-  it("reports tagged ids missing from the list in numeric order", () => {
-    const tagged = new Map([
-      ["I-25", 1],
-      ["I-02", 1],
-      ["I-100", 1],
-      ["I-9", 1],
+  it("reports named ids missing from the list in numeric order", () => {
+    const named = new Set(["I-25", "I-02", "I-100", "I-9"]);
+    expect(checkInvariants(["I-02"], new Map([["I-02", 1]]), named).unlisted).toEqual([
+      "I-9",
+      "I-25",
+      "I-100",
     ]);
-    expect(checkInvariants(["I-02"], tagged).unlisted).toEqual(["I-9", "I-25", "I-100"]);
+  });
+
+  it("reports an unlisted id even when only a skipped test names it", () => {
+    const titles = [title("I-02: runs"), title("I-77: skipped", false)];
+    const report = checkInvariants(["I-02"], countTaggedIds(titles), namedIds(titles));
+    expect(report).toEqual({ missing: [], unlisted: ["I-77"] });
   });
 
   it("orders ids numerically, not lexically", () => {

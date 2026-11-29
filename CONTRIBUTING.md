@@ -22,7 +22,7 @@ pnpm lint            # Biome, including the file-size limit and no import cycles
 pnpm typecheck       # tsc
 pnpm test            # unit and integration tests
 pnpm test:e2e        # end-to-end, including the incident replays
-pnpm test:invariants
+pnpm test:invariants # every invariant in test/invariants.ts has a tagged test, and every tagged id is listed
 pnpm db:drift        # migrations match the schema (after a schema change: pnpm db:generate)
 pnpm schema:drift    # the rules JSON Schema matches the Zod schema
 pnpm ui-css:drift    # the committed web UI stylesheet matches scripts/ui/tailwind.css
