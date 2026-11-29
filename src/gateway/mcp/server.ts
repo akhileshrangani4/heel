@@ -40,18 +40,10 @@ import type { Definition, DefinitionRegistry, PauseStore } from "../pipeline/por
 import { type SandboxSlots, UNLIMITED_SLOT } from "../sandbox-slots.ts";
 import { clientNameFrom } from "./client-info.ts";
 import { heelTools } from "./heel-tools.ts";
-import {
-  directName,
-  HEEL_STUBS,
-  HEEL_STUBS_TOOL,
-  listedTool,
-  RUN_CODE,
-  RUN_CODE_TOOL,
-  splitDirectName,
-  takeReason,
-} from "./names.ts";
+import { directName, listedTool, splitDirectName, takeReason } from "./names.ts";
 import { decisionResult, toolResult, usedDecision } from "./results.ts";
 import { SETUP_PROMPT_NAME, setupPrompt } from "./setup-prompt.ts";
+import { HEEL_STUBS, HEEL_STUBS_TOOL, RUN_CODE, RUN_CODE_TOOL } from "./tool-descriptions.ts";
 import { type ApprovalWait, type Held, NO_APPROVAL_WAIT, waitFor } from "./wait.ts";
 
 /**

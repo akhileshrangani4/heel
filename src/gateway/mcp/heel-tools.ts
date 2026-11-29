@@ -22,14 +22,14 @@ import { isMcpProvider } from "../../vault/connect.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";
 import { CONNECTED_NOTE_MS, connectedKeyNote } from "./connected.ts";
+import type { McpSurfaceDeps } from "./server.ts";
 import {
   HEEL_ACCOUNTS_TOOL,
   HEEL_HISTORY_TOOL,
   HEEL_PROPOSE_RULES_TOOL,
   HEEL_REQUEST_CONNECTION_TOOL,
   HEEL_STATUS_TOOL,
-} from "./names.ts";
-import type { McpSurfaceDeps } from "./server.ts";
+} from "./tool-descriptions.ts";
 import {
   ACCOUNTS_CHANGED,
   type AccountsWait,
