@@ -11,7 +11,7 @@ import {
   rotateAgentToken,
   tokenExpiry,
 } from "../../src/gateway/agents.ts";
-import { withExpiryNote } from "../../src/gateway/mcp/server.ts";
+import { withExpiryNote } from "../../src/gateway/mcp/results.ts";
 import { refusalBody } from "../../src/gateway/require-agent.ts";
 import { agentTokens } from "../../src/store/schema/org.ts";
 import { testStore } from "../helpers/store.ts";

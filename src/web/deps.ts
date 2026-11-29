@@ -5,7 +5,7 @@ import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
 import type { GoogleClient } from "../definitions/google/oauth.ts";
 import type { UpstreamSignIns } from "../definitions/mcp/upstream-oauth.ts";
 import type { MicrosoftClient } from "../definitions/microsoft/oauth.ts";
-import type { RulesSource } from "../gateway/pipeline/pipeline.ts";
+import type { RulesSource } from "../gateway/pipeline/context.ts";
 import type { PauseStore } from "../gateway/pipeline/ports.ts";
 import type { Logger } from "../log.ts";
 import type { SqliteApprovalStore } from "../store/approvals.ts";

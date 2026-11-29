@@ -5,6 +5,13 @@ import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
 import { agents, agentTokens, users } from "../store/schema/org.ts";
 import { issueAgentToken, revokeAgentTokens } from "./agent-tokens.ts";
+import {
+  EXACT_SYSTEM_DIRS,
+  overlaps,
+  realOrSelf,
+  SYSTEM_TREES,
+  within,
+} from "./work-root-paths.ts";
 
 /**
  * Agent lifecycle behind `heel agent add|rotate|revoke|list`. Every change
@@ -273,53 +280,6 @@ export function checkedWorkRoots(
     }
   }
   return { agentId: agent.id, workRoots: normalized };
-}
-
-/** Directories that can never be a work root themselves: the agent would see too much. */
-const EXACT_SYSTEM_DIRS = new Set([
-  "/",
-  "/var",
-  "/home",
-  "/tmp",
-  "/private",
-  "/private/var",
-  "/private/tmp",
-]);
-/** Directories nothing inside of can be a work root. */
-const SYSTEM_TREES = [
-  "/usr",
-  "/etc",
-  "/private/etc",
-  "/bin",
-  "/sbin",
-  "/lib",
-  "/lib32",
-  "/lib64",
-  "/libx32",
-  // The sandbox's own mount points: a work root there would never run.
-  "/heel",
-  "/proc",
-  "/sys",
-  "/dev",
-  "/boot",
-  "/root",
-  "/run",
-];
-
-function within(path: string, dir: string): boolean {
-  return path === dir || path.startsWith(`${dir}/`);
-}
-
-function overlaps(a: string, b: string): boolean {
-  return within(a, b) || within(b, a);
-}
-
-function realOrSelf(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return resolve(path);
-  }
 }
 
 /** `heel agent workdir <name>`: the agent's work roots, as stored (resolved). */

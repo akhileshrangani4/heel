@@ -22,7 +22,8 @@ import { SandboxedCodeWorker } from "../../src/codemode/sandboxed.ts";
 import { accountModule } from "../../src/codemode/stubs.ts";
 import type { CodeWorker } from "../../src/codemode/worker.ts";
 import type { Pipeline } from "../../src/gateway/pipeline/pipeline.ts";
-import type { CallRequest, PipelineResult } from "../../src/gateway/pipeline/ports.ts";
+import type { CallRequest } from "../../src/gateway/pipeline/ports.ts";
+import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
 import { probeSandbox } from "../../src/runner/index.ts";
 
 const probe = await probeSandbox();

@@ -8,7 +8,7 @@ import {
   HEEL_PROPOSE_RULES_TOOL,
   HEEL_REQUEST_CONNECTION_TOOL,
   HEEL_STATUS_TOOL,
-} from "../../src/gateway/mcp/names.ts";
+} from "../../src/gateway/mcp/tool-descriptions.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
 
 /**

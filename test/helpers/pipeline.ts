@@ -10,12 +10,8 @@ import {
   type StandingApprovals,
 } from "../../src/core/rules/evaluate.ts";
 import type { AuthenticatedAgent } from "../../src/gateway/agent-tokens.ts";
-import {
-  createPipeline,
-  type Pipeline,
-  type PipelineTimeouts,
-  type RulesSource,
-} from "../../src/gateway/pipeline/pipeline.ts";
+import type { PipelineTimeouts, RulesSource } from "../../src/gateway/pipeline/context.ts";
+import { createPipeline, type Pipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import {
   type ApprovalRequest,
   type ApprovalStore,
@@ -28,11 +24,11 @@ import {
   type Normalized,
   type PauseStore,
   type PauseTarget,
-  type PipelineResult,
   type PipelineStage,
   type ResponseAdapter,
   UpstreamError,
 } from "../../src/gateway/pipeline/ports.ts";
+import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
 import type { AdminAlert } from "../../src/notify/admin-alerts.ts";
 import { newId } from "../../src/store/ids.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";

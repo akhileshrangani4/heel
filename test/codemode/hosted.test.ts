@@ -9,7 +9,8 @@ import { CodemodeHost, HostedCodeWorker } from "../../src/codemode/hosted.ts";
 import { runScript } from "../../src/codemode/run.ts";
 import { accountModule } from "../../src/codemode/stubs.ts";
 import type { Pipeline } from "../../src/gateway/pipeline/pipeline.ts";
-import type { CallRequest, PipelineResult } from "../../src/gateway/pipeline/ports.ts";
+import type { CallRequest } from "../../src/gateway/pipeline/ports.ts";
+import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
 
 /**
  * Code mode on the locked-down helper (`heel codemode-host`), where

@@ -1,3 +1,8 @@
+import { eq } from "drizzle-orm";
+import type { HeelDb } from "../../store/db.ts";
+import { agentTokens } from "../../store/schema/org.ts";
+import type { AuthenticatedAgent } from "../agent-tokens.ts";
+
 /**
  * Which MCP client an agent is using, as the client names itself in
  * `initialize` (`clientInfo.name`, e.g. "claude-code"). Self-reported, so the
@@ -22,4 +27,24 @@ export function clientNameFrom(body: unknown): string | null {
     if (typeof name === "string" && CLIENT_NAME.test(name.trim())) return name.trim();
   }
   return null;
+}
+
+/**
+ * Records the client an `initialize` names on the token it came with, so a
+ * later request can say "via Claude Code". Best effort: a body that isn't
+ * JSON is left for the SDK to refuse.
+ */
+export async function noteClient(
+  db: HeelDb,
+  request: Request,
+  agent: AuthenticatedAgent,
+): Promise<void> {
+  if (request.method !== "POST") return;
+  const body: unknown = await request
+    .clone()
+    .json()
+    .catch(() => null);
+  const name = clientNameFrom(body);
+  if (name === null || name === agent.clientName) return;
+  db.update(agentTokens).set({ clientName: name }).where(eq(agentTokens.id, agent.tokenId)).run();
 }
