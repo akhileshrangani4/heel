@@ -8,8 +8,9 @@ import { parseRunId } from "../../core/run-id.ts";
 import { compileGrant } from "../../grants/compile.ts";
 import { mayUseAccount } from "../../store/account-access.ts";
 import { appendAudit } from "../../store/audit.ts";
-import { findAccount, userName } from "../../store/directory.ts";
+import { findAccount } from "../../store/directory.ts";
 import type { GrantRow } from "../../store/grants.ts";
+import { findPerson } from "../../store/people.ts";
 import { withDeadline } from "../../util/deadline.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { checkAdapterNames, respond } from "./adapters.ts";
@@ -151,7 +152,7 @@ class DecisionPipeline implements Pipeline {
     }
     call = { ...call, provider: account.provider };
     attempt.call = call;
-    const owner = userName(db, agent.orgId, agent.ownerId);
+    const owner = findPerson(db, agent.orgId, agent.ownerId)?.name ?? null;
     if (owner === null) throw new Error("the agent's owner is not a user in its org");
 
     this.#trace("pause");

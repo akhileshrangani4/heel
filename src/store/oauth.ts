@@ -14,12 +14,6 @@ import { oauthClients, oauthCodes } from "./schema/sign-in.ts";
 export type ClientRow = typeof oauthClients.$inferSelect;
 export type OAuthCodeInsert = typeof oauthCodes.$inferInsert;
 
-/** The agent a new token pair is for. */
-export interface TokenAgent {
-  orgId: string;
-  agentId: string;
-}
-
 function clientUsed(db: HeelDb, clientId: string): boolean {
   return (
     db.select({ id: agents.id }).from(agents).where(eq(agents.oauthClientId, clientId)).get() !==
@@ -90,16 +84,6 @@ export function clientAgent(
   );
 }
 
-export function agentNameTaken(db: HeelDb | HeelTx, orgId: string, name: string): boolean {
-  return (
-    db
-      .select({ id: agents.id })
-      .from(agents)
-      .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
-      .get() !== undefined
-  );
-}
-
 /** Adds the agent a person's connection from a client acts as; returns its id. */
 export function addClientAgent(
   tx: HeelTx,
@@ -139,7 +123,7 @@ export function redeemOAuthCode<T>(
     verifier: string;
     now: Date;
   },
-  issue: (tx: HeelTx, agent: TokenAgent) => T,
+  issue: (tx: HeelTx, agent: { orgId: string; agentId: string }) => T,
 ): T | null {
   return db.transaction(
     (tx) => {
@@ -171,7 +155,7 @@ export function redeemOAuthCode<T>(
 export function rotateRefreshToken<T>(
   db: HeelDb,
   input: { orgId: string; tokenHash: string; now: Date },
-  issue: (tx: HeelTx, agent: TokenAgent) => T,
+  issue: (tx: HeelTx, agent: { orgId: string; agentId: string }) => T,
 ): T | null {
   return db.transaction(
     (tx) => {

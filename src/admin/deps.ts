@@ -1,8 +1,8 @@
 import type { CodeModeHealth } from "../codemode/self-test.ts";
 import type { ConfiguredSignIns } from "../definitions/sign-in-setup.ts";
 import type { HeelDb } from "../store/db.ts";
-import { findUserId } from "../store/directory.ts";
 import { LOCAL_OWNER_NAME } from "../store/install.ts";
+import { findPersonNamed } from "../store/people.ts";
 import type { Vault } from "../vault/vault.ts";
 import type { AdminErrorCode, AdminMethod, AdminRequestOf } from "./protocol.ts";
 
@@ -60,7 +60,7 @@ export class Refused extends Error {
 
 export function resolveOwner(db: HeelDb, orgId: string, name: string | undefined): string {
   const ownerName = name ?? LOCAL_OWNER_NAME;
-  const id = findUserId(db, orgId, ownerName);
-  if (id === null) throw new Refused("not_found", `no user named "${ownerName}"`);
-  return id;
+  const owner = findPersonNamed(db, orgId, ownerName);
+  if (owner === null) throw new Refused("not_found", `no user named "${ownerName}"`);
+  return owner.id;
 }

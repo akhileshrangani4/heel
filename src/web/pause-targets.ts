@@ -1,13 +1,7 @@
 import type { Call, PauseScope } from "../core/call.ts";
-import { orgAgents } from "../store/agents.ts";
+import { findAgentByName, orgAgents } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
-import {
-  accountsWithOwners,
-  agentNameOf,
-  agentOwnerId,
-  findAccount,
-  findAgentId,
-} from "../store/directory.ts";
+import { accountsWithOwners, agentNameOf, agentOwnerId, findAccount } from "../store/directory.ts";
 import {
   ADMIN_SOCKET_ACTOR,
   broadestScope,
@@ -50,9 +44,9 @@ export function pauseKeyByName(
       return { scope, target: account.alias };
     }
     case "agent": {
-      const id = findAgentId(db, orgId, name);
-      if (id === null) return null;
-      return { scope, target: id };
+      const agent = findAgentByName(db, orgId, name);
+      if (agent === null) return null;
+      return { scope, target: agent.id };
     }
     case "owner": {
       const user = findPersonNamed(db, orgId, name);

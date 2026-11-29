@@ -1,12 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { hashAgentToken, issueAgentToken } from "../gateway/agent-tokens.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
-import {
-  addOAuthCode,
-  redeemOAuthCode,
-  rotateRefreshToken,
-  type TokenAgent,
-} from "../store/oauth.ts";
+import { addOAuthCode, redeemOAuthCode, rotateRefreshToken } from "../store/oauth.ts";
 import { OAuthError } from "./clients.ts";
 import { ACCESS_TOKEN_TTL_MS, CODE_TTL_MS, REFRESH_TOKEN_TTL_MS } from "./rules.ts";
 
@@ -52,7 +47,7 @@ export interface TokenPair {
   expiresInSeconds: number;
 }
 
-function issuePair(tx: HeelTx, agent: TokenAgent, now: Date): TokenPair {
+function issuePair(tx: HeelTx, agent: { orgId: string; agentId: string }, now: Date): TokenPair {
   return {
     accessToken: issueAgentToken(tx, agent, now, {
       kind: "oauth_access",

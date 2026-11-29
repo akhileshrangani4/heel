@@ -55,31 +55,12 @@ export function findAccount(
   alias: string,
 ): AccountRecord | null {
   const row = db
-    .select({
-      id: accounts.id,
-      orgId: accounts.orgId,
-      ownerId: accounts.ownerId,
-      ownerName: users.name,
-      alias: accounts.alias,
-      provider: accounts.provider,
-      status: accounts.status,
-      settings: accounts.settings,
-    })
+    .select(ACCOUNT_RECORD)
     .from(accounts)
     .innerJoin(users, eq(users.id, accounts.ownerId))
     .where(and(eq(accounts.orgId, orgId), eq(accounts.alias, alias)))
     .get();
   return row ?? null;
-}
-
-/** A user's name (their rules file is `rules/<name>.yaml`); null when the id is unknown. */
-export function userName(db: HeelDb | HeelTx, orgId: string, userId: string): string | null {
-  const row = db
-    .select({ name: users.name })
-    .from(users)
-    .where(and(eq(users.orgId, orgId), eq(users.id, userId)))
-    .get();
-  return row?.name ?? null;
 }
 
 /** Whether an org already has an account named `alias`. */
@@ -127,16 +108,6 @@ export function ownedAccountById(
   );
 }
 
-/** The id of the user named `name`; null when there is none. */
-export function findUserId(db: HeelDb, orgId: string, name: string): string | null {
-  const row = db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(eq(users.orgId, orgId), eq(users.name, name)))
-    .get();
-  return row?.id ?? null;
-}
-
 /** The IdP identity of the user named `name`; null when there is no such user or they have none. */
 export function oidcSubjectOf(db: HeelDb, orgId: string, name: string): string | null {
   return (
@@ -155,16 +126,6 @@ export function listUserNames(db: HeelDb, orgId: string): { id: string; name: st
     .from(users)
     .where(eq(users.orgId, orgId))
     .all();
-}
-
-/** The id of the agent named `name`, revoked or not; null when there is none. */
-export function findAgentId(db: HeelDb, orgId: string, name: string): string | null {
-  const agent = db
-    .select({ id: agents.id })
-    .from(agents)
-    .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
-    .get();
-  return agent?.id ?? null;
 }
 
 /** An agent's name; null when the id is unknown. */
