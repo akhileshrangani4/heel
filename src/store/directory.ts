@@ -127,14 +127,6 @@ export function ownedAccountById(
   );
 }
 
-/** An account's status by id alone; null when there is no such account. */
-export function accountStatusById(db: HeelDb, accountId: string): AccountStatus | null {
-  return (
-    db.select({ status: accounts.status }).from(accounts).where(eq(accounts.id, accountId)).get()
-      ?.status ?? null
-  );
-}
-
 /** The id of the user named `name`; null when there is none. */
 export function findUserId(db: HeelDb, orgId: string, name: string): string | null {
   const row = db

@@ -1,14 +1,13 @@
 import { Hono } from "hono";
 import {
   agentForClient,
-  type ClientRow,
-  findClient,
   OAuthError,
   plannedAgentForClient,
   registerClient,
 } from "../../oauth/clients.ts";
 import { isCodeChallenge, redirectWith } from "../../oauth/rules.ts";
 import { issueCode, redeemCode, refreshTokens, type TokenPair } from "../../oauth/tokens.ts";
+import { type ClientRow, findClient } from "../../store/oauth.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   jsonBody,
