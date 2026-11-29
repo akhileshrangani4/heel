@@ -1,7 +1,3 @@
-/**
- * pflag's `FlagSet.Parse`, over the flags of the command cobra resolved
- * (see `cobra.ts`); each quirk below is pflag's.
- */
 import type { CliFlagValue } from "../../core/call.ts";
 import type { CommandTable, FlagDef, ParseFailureReason, ParseResult } from "./cobra.ts";
 import type { FlagSet, IndexedCommand } from "./cobra-index.ts";
@@ -16,7 +12,10 @@ interface FlagParseState {
   helpRequested: boolean;
 }
 
-/** pflag's `FlagSet.Parse` over the resolved command's flags. */
+/**
+ * pflag's `FlagSet.Parse` over the flags of the command cobra resolved
+ * (see `cobra.ts`); each quirk below is pflag's.
+ */
 export function parseFlags(
   table: CommandTable,
   command: IndexedCommand,
