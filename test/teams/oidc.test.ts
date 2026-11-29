@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { RoleGroups } from "../../src/config/schema.ts";
+import type { RoleGroups } from "../../src/config/resolve.ts";
 import {
   displayName,
   OIDC_CLIENT_SECRET_ENV,

@@ -1,11 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
-import {
-  GOOGLE_CALLBACK_PATH,
-  isLoopbackUrl,
-  MICROSOFT_CALLBACK_PATH,
-} from "../../config/schema.ts";
+import { GOOGLE_CALLBACK_PATH, MICROSOFT_CALLBACK_PATH } from "../../config/resolve.ts";
+import { isLoopbackUrl } from "../../config/schema.ts";
 import { CALENDAR_PROFILE, GMAIL_PROFILE, googleSignIn } from "../../definitions/google/oauth.ts";
 import { upstreamSettings } from "../../definitions/mcp/settings.ts";
 import {

@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { hasErrnoCode } from "../util/errno.ts";
-import { type HeelConfig, HeelConfigFileSchema, resolveConfig, SERVER_HOME } from "./schema.ts";
+import { type HeelConfig, resolveConfig, SERVER_HOME } from "./resolve.ts";
+import { HeelConfigFileSchema } from "./schema.ts";
 import { parseYamlStrict } from "./yaml.ts";
 
 /**
