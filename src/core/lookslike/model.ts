@@ -104,10 +104,12 @@ export function parseLooksLikeModel(input: unknown): LooksLikeModel {
 export function quantizeWeights(weights: Float32Array): { scale: number; weights: string } {
   let max = 0;
   for (const w of weights) max = Math.max(max, Math.abs(w));
-  const scale = max === 0 ? 0 : max / INT16_MAX;
+  const scale = max / INT16_MAX;
   const bytes = Buffer.alloc(weights.length * 2);
+  // A zero scale means every weight is zero, and Buffer.alloc has written those.
+  if (scale === 0) return { scale, weights: bytes.toString("base64") };
   for (let i = 0; i < weights.length; i += 1) {
-    const q = scale === 0 ? 0 : Math.round((weights[i] as number) / scale);
+    const q = Math.round((weights[i] as number) / scale);
     bytes.writeInt16LE(Math.max(-INT16_MAX, Math.min(INT16_MAX, q)), i * 2);
   }
   return { scale, weights: bytes.toString("base64") };

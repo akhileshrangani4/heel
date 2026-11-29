@@ -1,16 +1,17 @@
 import { createHash } from "node:crypto";
 import type { Call } from "./call.ts";
+import { recipientsKey, recipientsOf } from "./learned-match.ts";
 import {
-  combined,
-  type Recipients,
-  recipientsCondition,
-  recipientsKey,
-  recipientsOf,
-} from "./learned-match.ts";
-import { type CompiledRule, compileRulesFile, ruleContentHash } from "./rules/compile.ts";
-import { evaluate, NO_STANDING_APPROVALS, plainMatch, type RuleSet } from "./rules/evaluate.ts";
+  compiled,
+  draft,
+  evidence,
+  type Group,
+  ownFields,
+  stillAskedBy,
+} from "./learning-draft.ts";
+import { type CompiledRule, ruleContentHash } from "./rules/compile.ts";
+import { plainMatch, type RuleSet } from "./rules/evaluate.ts";
 import { factsOf } from "./rules/facts.ts";
-import { RulesFile } from "./rules/schema.ts";
 
 /**
  * Learning from what you approve. heel groups the requests a
@@ -110,108 +111,42 @@ export function kindKeyOf(
 ): string {
   const text = (key: string) => {
     const value = rule.match[key];
-    return typeof value === "string" ? value : "";
+    if (typeof value === "string") return value;
+    return "";
   };
   return hash([
     agentId,
     rule.then,
     text("account"),
-    text("action") === "" ? `tool:${text("tool")}` : text("action"),
+    subjectKey(text("action"), text("tool")),
     text("repo"),
     text("calendar"),
   ]);
 }
 
-interface Group {
-  agentId: string;
-  agentName: string;
-  decision: "approved" | "denied";
-  account: string;
-  /** The action, or the tool when the call had none. */
-  subject: string;
-  byAction: boolean;
-  tool: string;
-  persistent: boolean;
-  repo: string | undefined;
-  calendar: string | undefined;
-  recipients: Recipients;
-  asker: CompiledRule | null;
-  calls: DecidedCall[];
+/** The action a rule names, or its tool when it names no action. */
+function subjectKey(action: string, tool: string): string {
+  if (action === "") return `tool:${tool}`;
+  return action;
+}
+
+const OPPOSITE: Record<DecidedCall["decision"], DecidedCall["decision"]> = {
+  approved: "denied",
+  denied: "approved",
+};
+
+function later(a: DecidedCall, b: DecidedCall): DecidedCall {
+  if (b.at > a.at) return b;
+  return a;
+}
+
+function earlier(a: DecidedCall, b: DecidedCall): DecidedCall {
+  if (b.at < a.at) return b;
+  return a;
 }
 
 export function dayOf(at: Date): string {
   return at.toISOString().slice(0, 10);
-}
-
-function shortDate(at: Date): string {
-  return at.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
-
-function ownFields(group: Group): Record<string, unknown> {
-  const ours: Record<string, unknown> = { agent: group.agentName, account: group.account };
-  if (group.byAction) ours["action"] = group.subject;
-  ours["tool"] = group.tool;
-  ours["persistence"] = false;
-  if (group.repo !== undefined) ours["repo"] = group.repo;
-  if (group.calendar !== undefined) ours["calendar"] = group.calendar;
-  const recipients = recipientsCondition(group.recipients);
-  if (recipients !== undefined) ours["recipients"] = recipients;
-  return ours;
-}
-
-function draft(group: Group, asker: CompiledRule): LearnedRule["rule"] | null {
-  const then = group.decision === "approved" ? "allow" : "deny";
-  const match = combined(asker.match, ownFields(group));
-  return match === null ? null : { match, then };
-}
-
-function compiled(rule: LearnedRule["rule"]): CompiledRule | null {
-  const parsed = RulesFile.safeParse({ rules: [rule] });
-  if (!parsed.success) return null;
-  const result = compileRulesFile(parsed.data, {
-    file: "suggestion",
-    layer: "owner",
-    lineOf: () => 0,
-  });
-  return result.ok ? (result.file.rules[0] ?? null) : null;
-}
-
-/** Whether the person's rules still ask about this call, by this rule (no lookups or counts). */
-function stillAskedBy(
-  rules: RuleSet | null,
-  owner: string,
-  decided: DecidedCall,
-  asker: CompiledRule,
-): boolean {
-  const { verdict } = evaluate(rules, {
-    owner,
-    facts: factsOf(decided.call, decided.agentName),
-    mode: "enforce",
-    state: () => "unavailable",
-    counted: () => 0,
-    standing: NO_STANDING_APPROVALS,
-  });
-  return (
-    verdict.decision === "ask" &&
-    verdict.rule.hash === asker.hash &&
-    verdict.rule.layer === "owner" &&
-    !verdict.rule.watch
-  );
-}
-
-/** What the decisions had in common, for the evidence line. */
-function shapeOf(group: Group): string {
-  const parts: string[] = [];
-  if (group.repo !== undefined) parts.push(`in ${group.repo}`);
-  if (group.calendar !== undefined) parts.push(`on calendar ${group.calendar}`);
-  const r = group.recipients;
-  if (r.kind === "none") parts.push("with no one invited or addressed");
-  if (r.kind === "addresses") parts.push(`to ${r.values.join(", ")}`);
-  return parts.length === 0 ? "" : `, all ${parts.join(", ")}`;
-}
-
-function evidence(group: Group, count: number, days: number, since: Date): string {
-  return `${group.decision} ${count} times on ${days} ${days === 1 ? "day" : "days"} since ${shortDate(since)}${shapeOf(group)}`;
 }
 
 /**
@@ -245,10 +180,10 @@ export function learnRules(
       d.call.agentId,
       d.decision,
       d.call.account,
-      byAction ? "a" : "t",
+      String(byAction),
       subject,
       d.call.tool,
-      d.call.persistence === true ? "p" : "",
+      String(d.call.persistence === true),
       d.call.repo ?? "",
       d.call.calendar ?? "",
       recipientsKey(recipients),
@@ -302,7 +237,7 @@ export function learnRules(
     if (group.calls.some((d) => plainMatch(candidate, factsOf(d.call, d.agentName)) !== true)) {
       continue;
     }
-    const opposite = group.decision === "approved" ? "denied" : "approved";
+    const opposite = OPPOSITE[group.decision];
     const contradicted = recent.some(
       (d) =>
         d.decision === opposite && plainMatch(candidate, factsOf(d.call, d.agentName)) !== false,
@@ -310,10 +245,10 @@ export function learnRules(
     if (contradicted) continue;
 
     // Only what that rule still asks about: a rule added or changed since decides it.
-    const latest = group.calls.reduce((a, b) => (b.at > a.at ? b : a));
+    const latest = group.calls.reduce(later);
     if (!stillAskedBy(input.rules, input.owner, latest, asker)) continue;
 
-    const since = group.calls.reduce((a, b) => (b.at < a.at ? b : a)).at;
+    const since = group.calls.reduce(earlier).at;
     learned.push({
       key: learnedKey(group.agentId, rule),
       kindKey,
