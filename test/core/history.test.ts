@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Call } from "../../src/core/call.ts";
-import { type DecidedCall, summarizeDecisions } from "../../src/core/learning.ts";
+import { summarizeDecisions } from "../../src/core/history.ts";
+import type { DecidedCall } from "../../src/core/learning.ts";
 
 const NOW = new Date("2026-11-22T12:00:00Z");
 

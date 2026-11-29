@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { JevAdapter } from "../adapters/jev.ts";
-import type { HeelConfig, OidcConfig } from "../config/schema.ts";
+import type { HeelConfig, OidcConfig } from "../config/resolve.ts";
 import { GOOGLE_CLIENT_SECRET_ENV, type GoogleClient } from "../definitions/google/oauth.ts";
 import {
   MICROSOFT_CLIENT_SECRET_ENV,

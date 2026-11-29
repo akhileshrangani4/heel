@@ -1,4 +1,4 @@
-import type { HeelConfig } from "../config/schema.ts";
+import type { HeelConfig } from "../config/resolve.ts";
 import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
 import { googleRefresher } from "../definitions/google/oauth.ts";
 import { microsoftRefresher } from "../definitions/microsoft/oauth.ts";

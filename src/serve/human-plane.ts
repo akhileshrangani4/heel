@@ -1,5 +1,6 @@
+import type { HeelConfig } from "../config/resolve.ts";
 import type { RulesHolder } from "../config/rules-reload.ts";
-import { type HeelConfig, humanPlaneUrlProblem } from "../config/schema.ts";
+import { humanPlaneUrlProblem } from "../config/schema.ts";
 import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
 import type { UpstreamSignIns } from "../definitions/mcp/upstream-oauth.ts";
 import { agentMcpUrl } from "../gateway/mcp-url.ts";

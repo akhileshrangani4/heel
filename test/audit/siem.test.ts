@@ -11,7 +11,7 @@ import {
   siemBackoffMs,
 } from "../../src/audit/siem.ts";
 import { loadConfig, resolveConfigSource } from "../../src/config/load.ts";
-import type { SiemConfig } from "../../src/config/schema.ts";
+import type { SiemConfig } from "../../src/config/resolve.ts";
 import type { AuditEvent } from "../../src/core/audit.ts";
 import { createLogger } from "../../src/log.ts";
 import type { AdminAlert, AdminAlerts } from "../../src/notify/admin-alerts.ts";

@@ -1,4 +1,4 @@
-import type { HeelConfig } from "../config/schema.ts";
+import type { HeelConfig } from "../config/resolve.ts";
 import { expiringTokens, listAgents } from "../gateway/agents.ts";
 import type { Logger } from "../log.ts";
 import {

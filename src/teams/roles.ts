@@ -1,4 +1,4 @@
-import type { RoleGroups } from "../config/schema.ts";
+import type { RoleGroups } from "../config/resolve.ts";
 import type { UserRole } from "../store/schema/org.ts";
 
 /**

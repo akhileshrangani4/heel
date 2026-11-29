@@ -1,6 +1,6 @@
+import type { HeelConfig } from "../config/resolve.ts";
 import { rulesPaths } from "../config/rules.ts";
 import { type ReloadOutcome, RulesHolder, watchRules } from "../config/rules-reload.ts";
-import type { HeelConfig } from "../config/schema.ts";
 import { formatYamlIssue } from "../config/yaml.ts";
 import type { Logger } from "../log.ts";
 import type { Closer } from "./closers.ts";

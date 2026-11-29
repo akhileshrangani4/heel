@@ -1,8 +1,8 @@
 import type { BackgroundRunner } from "../codemode/background.ts";
 import { purgeExpiredParked } from "../codemode/parking.ts";
 import type { CodeModeCheck } from "../codemode/self-test.ts";
+import type { HeelConfig } from "../config/resolve.ts";
 import type { RulesHolder } from "../config/rules-reload.ts";
-import type { HeelConfig } from "../config/schema.ts";
 import { sandboxLauncher } from "../definitions/mcp/launch.ts";
 import { UpstreamPool } from "../definitions/mcp/upstream.ts";
 import { definitionRegistry } from "../definitions/registry.ts";
