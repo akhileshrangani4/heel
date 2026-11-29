@@ -8,7 +8,7 @@
             "noExcessiveLinesPerFile": {
               "level": "error",
               "options": {
-                "maxLines": 492
+                "maxLines": 488
               }
             }
           }
@@ -316,21 +316,6 @@
       }
     },
     {
-      "includes": ["src/serve.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 756
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/store/approvals.ts"],
       "linter": {
         "rules": {
@@ -369,36 +354,6 @@
               "level": "error",
               "options": {
                 "maxLines": 317
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/vault/connect.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 745
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/vault/vault.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": {
-                "maxLines": 397
               }
             }
           }
