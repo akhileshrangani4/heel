@@ -19,7 +19,7 @@ describe("passkey assertions", () => {
       binding: { scope: "agent", target: "inbox-bot" },
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     const result = await pk.verifyAssertion({
       orgId: t.orgId,
       challengeId: options.challengeId,
@@ -28,7 +28,7 @@ describe("passkey assertions", () => {
       response: authenticator.assert(options.options, ORIGIN, { userVerified: false }),
       now: T0,
     });
-    expect(result).toMatchObject({ ok: false, reason: "invalid_assertion" });
+    expect(result).toMatchObject({ ok: false, code: "invalid_assertion" });
   });
 
   it("I-56: refuses an assertion made for another origin", async () => {
@@ -42,7 +42,7 @@ describe("passkey assertions", () => {
       binding: DECISION,
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     const result = await pk.verifyAssertion({
       orgId: t.orgId,
       challengeId: options.challengeId,
@@ -51,7 +51,7 @@ describe("passkey assertions", () => {
       response: authenticator.assert(options.options, "https://heel.example.com.evil.test"),
       now: T0,
     });
-    expect(result).toMatchObject({ ok: false, reason: "invalid_assertion" });
+    expect(result).toMatchObject({ ok: false, code: "invalid_assertion" });
   });
 
   it("I-56: another person's passkey can't answer a challenge issued to the approver", async () => {
@@ -67,7 +67,7 @@ describe("passkey assertions", () => {
       binding: DECISION,
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
 
     // Mallory's session can't claim the owner's challenge at all…
     expect(
@@ -79,7 +79,11 @@ describe("passkey assertions", () => {
         response: mallory.assert(options.options, ORIGIN),
         now: T0,
       }),
-    ).toEqual({ ok: false, reason: "unknown_challenge" });
+    ).toEqual({
+      ok: false,
+      code: "unknown_challenge",
+      message: "heel issued no such challenge for this",
+    });
     // …and the owner's session can't answer it with Mallory's passkey.
     const again = await pk.assertionOptions({
       orgId: t.orgId,
@@ -88,7 +92,7 @@ describe("passkey assertions", () => {
       binding: DECISION,
       now: T0,
     });
-    if (!again.ok) throw new Error(again.reason);
+    if (!again.ok) throw new Error(again.code);
     expect(
       await pk.verifyAssertion({
         orgId: t.orgId,
@@ -98,7 +102,7 @@ describe("passkey assertions", () => {
         response: mallory.assert(again.options, ORIGIN),
         now: T0,
       }),
-    ).toEqual({ ok: false, reason: "unknown_passkey" });
+    ).toEqual({ ok: false, code: "unknown_passkey", message: "the passkey is someone else's" });
   });
 
   it("refuses decision options for a person with no passkey", async () => {
@@ -112,7 +116,7 @@ describe("passkey assertions", () => {
         binding: DECISION,
         now: T0,
       }),
-    ).toEqual({ ok: false, reason: "no_passkey" });
+    ).toEqual({ ok: false, code: "no_passkey", message: "this person has no passkey" });
     expect(t.db.select().from(webauthnChallenges).all()).toEqual([]);
   });
 
@@ -127,7 +131,7 @@ describe("passkey assertions", () => {
       binding: {},
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     expect(options.options.allowCredentials).toBeUndefined();
     expect(
       await pk.verifyAssertion({
@@ -153,7 +157,7 @@ describe("passkey assertions", () => {
       binding: {},
       now: T0,
     });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     expect(
       await pk.verifyAssertion({
         orgId: t.orgId,
@@ -163,7 +167,7 @@ describe("passkey assertions", () => {
         response: authenticator.assert(options.options, ORIGIN),
         now: T0,
       }),
-    ).toEqual({ ok: false, reason: "user_disabled" });
+    ).toEqual({ ok: false, code: "user_disabled", message: "the passkey's person is disabled" });
   });
 });
 

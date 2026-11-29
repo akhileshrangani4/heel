@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { isStandingDuration, STANDING_DURATIONS } from "../../core/approvals.ts";
 import { compileGrant } from "../../grants/compile.ts";
 import { agentNames, agentOwner, orgAgents } from "../../store/agents.ts";
+import { listUserNames } from "../../store/directory.ts";
 import { createGrant, type GrantRow, listGrants, revokeGrant } from "../../store/grants.ts";
-import { allUserNames } from "../../store/people.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
@@ -59,7 +59,7 @@ export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const now = deps.now();
     const agentRows = orgAgents(deps.db, deps.orgId);
     const agentById = new Map(agentRows.map((a) => [a.id, a]));
-    const names = new Map(allUserNames(deps.db).map((u) => [u.id, u.name]));
+    const names = new Map(listUserNames(deps.db, deps.orgId).map((u) => [u.id, u.name]));
     return listGrants(deps.db, deps.orgId)
       .filter(
         (g) => session.role === "admin" || agentById.get(g.agentId)?.ownerId === session.userId,

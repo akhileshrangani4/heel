@@ -258,7 +258,7 @@ export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       now,
     });
     if (!verified.ok) {
-      deps.log.info({ reason: verified.reason }, "decision passkey check refused");
+      deps.log.info({ reason: verified.code }, "decision passkey check refused");
       return c.json({ ok: false, message: "The passkey check didn't pass." }, 401);
     }
     // The decision comes from the signed challenge, never from this request's body.

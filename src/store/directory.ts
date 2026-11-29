@@ -98,10 +98,15 @@ export function ownedAccountById(
   orgId: string,
   ownerId: string,
   id: string,
-): { id: string; alias: string; provider: string } | null {
+): { id: string; alias: string; provider: string; status: AccountStatus } | null {
   return (
     db
-      .select({ id: accounts.id, alias: accounts.alias, provider: accounts.provider })
+      .select({
+        id: accounts.id,
+        alias: accounts.alias,
+        provider: accounts.provider,
+        status: accounts.status,
+      })
       .from(accounts)
       .where(and(eq(accounts.orgId, orgId), eq(accounts.id, id), eq(accounts.ownerId, ownerId)))
       .get() ?? null
@@ -128,18 +133,14 @@ export function listUserNames(db: HeelDb, orgId: string): { id: string; name: st
     .all();
 }
 
-/** An agent's name; null when the id is unknown. */
-export function agentNameOf(db: HeelDb, agentId: string): string | null {
-  const agent = db.select({ name: agents.name }).from(agents).where(eq(agents.id, agentId)).get();
+/** An agent's name in an org; null when the org has no agent with that id. */
+export function agentNameOf(db: HeelDb, orgId: string, agentId: string): string | null {
+  const agent = db
+    .select({ name: agents.name })
+    .from(agents)
+    .where(and(eq(agents.orgId, orgId), eq(agents.id, agentId)))
+    .get();
   return agent?.name ?? null;
-}
-
-/** Who owns an agent, by the agent's id alone; null when the id is unknown. */
-export function agentOwnerId(db: HeelDb, agentId: string): string | null {
-  return (
-    db.select({ ownerId: agents.ownerId }).from(agents).where(eq(agents.id, agentId)).get()
-      ?.ownerId ?? null
-  );
 }
 
 /** Every account in the org, by alias, with its owner. */

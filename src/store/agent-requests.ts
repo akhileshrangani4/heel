@@ -52,7 +52,13 @@ export function addConnectionRequest(
     const waiting = tx
       .select({ id: agentRequests.id, details: agentRequests.details })
       .from(agentRequests)
-      .where(and(eq(agentRequests.agentId, request.agentId), eq(agentRequests.status, "pending")))
+      .where(
+        and(
+          eq(agentRequests.orgId, request.orgId),
+          eq(agentRequests.agentId, request.agentId),
+          eq(agentRequests.status, "pending"),
+        ),
+      )
       .all();
     const lastHour =
       tx
@@ -60,6 +66,7 @@ export function addConnectionRequest(
         .from(agentRequests)
         .where(
           and(
+            eq(agentRequests.orgId, request.orgId),
             eq(agentRequests.agentId, request.agentId),
             gt(agentRequests.createdAt, new Date(now.getTime() - 60 * 60 * 1000)),
           ),
@@ -83,7 +90,7 @@ export function addConnectionRequest(
     for (const old of replaced) {
       tx.update(agentRequests)
         .set({ status: "superseded", decidedAt: now })
-        .where(eq(agentRequests.id, old))
+        .where(and(eq(agentRequests.orgId, request.orgId), eq(agentRequests.id, old)))
         .run();
     }
     tx.insert(agentRequests)
@@ -104,7 +111,7 @@ export function addConnectionRequest(
   });
 }
 
-/** Marks waiting requests past their time as expired. */
+/** Marks waiting requests past their time as expired, in every org. */
 export function expireRequests(db: HeelDb, now: Date): void {
   db.update(agentRequests)
     .set({ status: "expired", decidedAt: now })
@@ -113,12 +120,23 @@ export function expireRequests(db: HeelDb, now: Date): void {
 }
 
 /** An owner's waiting requests, newest first. */
-export function pendingRequests(db: HeelDb, ownerId: string, now: Date): RequestRow[] {
+export function pendingRequests(
+  db: HeelDb,
+  orgId: string,
+  ownerId: string,
+  now: Date,
+): RequestRow[] {
   expireRequests(db, now);
   return db
     .select()
     .from(agentRequests)
-    .where(and(eq(agentRequests.ownerId, ownerId), eq(agentRequests.status, "pending")))
+    .where(
+      and(
+        eq(agentRequests.orgId, orgId),
+        eq(agentRequests.ownerId, ownerId),
+        eq(agentRequests.status, "pending"),
+      ),
+    )
     .orderBy(desc(agentRequests.createdAt))
     .all();
 }
@@ -157,7 +175,13 @@ export function rejectRequest(db: HeelDb, row: RequestRow, by: string, now: Date
     db
       .update(agentRequests)
       .set({ status: "rejected", decidedBy: by, decidedAt: now })
-      .where(and(eq(agentRequests.id, row.id), eq(agentRequests.status, "pending")))
+      .where(
+        and(
+          eq(agentRequests.orgId, row.orgId),
+          eq(agentRequests.id, row.id),
+          eq(agentRequests.status, "pending"),
+        ),
+      )
       .run().changes === 1
   );
 }
@@ -185,6 +209,7 @@ export function approveRequest(
         .set({ status: "approved", decidedBy: by, decidedAt: now })
         .where(
           and(
+            eq(agentRequests.orgId, row.orgId),
             eq(agentRequests.id, row.id),
             eq(agentRequests.status, "pending"),
             gt(agentRequests.expiresAt, now),
@@ -196,7 +221,10 @@ export function approveRequest(
     }
     // `connect` writes through heel's db; better-sqlite3 nests its transaction as a savepoint.
     const accountId = connect();
-    tx.update(agentRequests).set({ accountId }).where(eq(agentRequests.id, row.id)).run();
+    tx.update(agentRequests)
+      .set({ accountId })
+      .where(and(eq(agentRequests.orgId, row.orgId), eq(agentRequests.id, row.id)))
+      .run();
     return { ok: true, accountId };
   });
 }
@@ -206,12 +234,13 @@ export function approveRequest(
  * still wait for its owner. Read-only: rows past their time count as gone
  * without being marked expired.
  */
-export function waitingAskIds(db: HeelDb, agentId: string, now: Date): string[] {
+export function waitingAskIds(db: HeelDb, orgId: string, agentId: string, now: Date): string[] {
   const requests = db
     .select({ id: agentRequests.id })
     .from(agentRequests)
     .where(
       and(
+        eq(agentRequests.orgId, orgId),
         eq(agentRequests.agentId, agentId),
         eq(agentRequests.status, "pending"),
         gt(agentRequests.expiresAt, now),
@@ -223,6 +252,7 @@ export function waitingAskIds(db: HeelDb, agentId: string, now: Date): string[] 
     .from(ruleProposals)
     .where(
       and(
+        eq(ruleProposals.orgId, orgId),
         eq(ruleProposals.agentId, agentId),
         eq(ruleProposals.origin, "agent"),
         eq(ruleProposals.status, "pending"),
@@ -234,12 +264,18 @@ export function waitingAskIds(db: HeelDb, agentId: string, now: Date): string[] 
 }
 
 /** The accounts this agent asked for that its owner connected after `since`. */
-export function connectedAccountIds(db: HeelDb, agentId: string, since: Date): string[] {
+export function connectedAccountIds(
+  db: HeelDb,
+  orgId: string,
+  agentId: string,
+  since: Date,
+): string[] {
   const rows = db
     .select({ accountId: agentRequests.accountId })
     .from(agentRequests)
     .where(
       and(
+        eq(agentRequests.orgId, orgId),
         eq(agentRequests.agentId, agentId),
         eq(agentRequests.status, "approved"),
         gt(agentRequests.decidedAt, since),

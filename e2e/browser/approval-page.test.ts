@@ -132,6 +132,7 @@ describe("the approval page in a browser", () => {
       publicUrl: new URL(origin),
       now: h.clock.now,
     });
+    if (!link.ok) throw new Error(link.message);
     await page.goto(link.url);
     await shot("enroll");
     await page.getByRole("button", { name: "Create a passkey" }).click();

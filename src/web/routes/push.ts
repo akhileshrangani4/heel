@@ -184,7 +184,7 @@ export function pushRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   });
 
   app.post("/push/unsubscribe-all", signedIn, requireCsrfField(), (c) => {
-    const removed = removeAllPushSubscriptions(deps.db, c.get("session").userId);
+    const removed = removeAllPushSubscriptions(deps.db, deps.orgId, c.get("session").userId);
     return c.redirect(`/devices?notifications-off=${removed}`, 303);
   });
 

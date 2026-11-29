@@ -53,11 +53,11 @@ function enqueueFor(
     const person = db
       .select({ email: users.email, disabledAt: users.disabledAt })
       .from(users)
-      .where(eq(users.id, userId))
+      .where(and(eq(users.orgId, input.orgId), eq(users.id, userId)))
       .get();
     if (person === undefined || person.disabledAt !== null) continue;
     if (input.channels.has("web_push")) {
-      for (const device of pushSubscriptionsOf(db, userId))
+      for (const device of pushSubscriptionsOf(db, input.orgId, userId))
         queue(userId, "web_push", device.endpoint);
     }
     if (person.email !== null) {
@@ -133,7 +133,7 @@ export function enqueueRequestNotifications(
   return enqueueFor(db, { ...input, subject: { requestId: input.requestId } }, [request.ownerId]);
 }
 
-/** Pending deliveries whose time has come, oldest first. */
+/** Due deliveries, oldest first, in every org: one worker sends them all. */
 export function dueDeliveries(db: HeelQuery, now: Date, limit: number): DeliveryRow[] {
   return db
     .select()
@@ -156,6 +156,7 @@ export type DeliveryUpdate =
   | { status: "failed"; attempts: number; reason: string }
   | { status: "dropped"; reason: string };
 
+/** Any org's: one worker sends every org's deliveries, and the id is heel's own. */
 export function updateDelivery(db: HeelQuery, id: string, update: DeliveryUpdate): void {
   const set: Partial<typeof notificationDeliveries.$inferInsert> = { status: update.status };
   switch (update.status) {
@@ -179,6 +180,7 @@ export function updateDelivery(db: HeelQuery, id: string, update: DeliveryUpdate
   db.update(notificationDeliveries).set(set).where(eq(notificationDeliveries.id, id)).run();
 }
 
+/** Any org's: only tests read a request's deliveries, by its id. */
 export function deliveriesFor(db: HeelQuery, approvalId: string): DeliveryRow[] {
   return db
     .select()
@@ -188,10 +190,19 @@ export function deliveriesFor(db: HeelQuery, approvalId: string): DeliveryRow[] 
     .all();
 }
 
-export function pushSubscriptionsOf(db: HeelQuery, userId: string): PushSubscriptionRow[] {
-  return db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).all();
+export function pushSubscriptionsOf(
+  db: HeelQuery,
+  orgId: string,
+  userId: string,
+): PushSubscriptionRow[] {
+  return db
+    .select()
+    .from(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.orgId, orgId), eq(pushSubscriptions.userId, userId)))
+    .all();
 }
 
+/** Any org's: an endpoint is unique across heel, whoever saved it. */
 export function findPushSubscription(db: HeelQuery, endpoint: string): PushSubscriptionRow | null {
   return (
     db.select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint)).get() ??
@@ -246,7 +257,7 @@ export function savePushSubscription(
       set: { p256dh: input.p256dh, auth: input.auth, createdAt: input.now },
     })
     .run();
-  const mine = pushSubscriptionsOf(db, input.userId).sort(
+  const mine = pushSubscriptionsOf(db, input.orgId, input.userId).sort(
     (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
   );
   for (const old of mine.slice(MAX_PUSH_SUBSCRIPTIONS)) {
@@ -256,11 +267,17 @@ export function savePushSubscription(
 }
 
 /** Turns notifications off on every device of a person; how many there were. */
-export function removeAllPushSubscriptions(db: HeelQuery, userId: string): number {
-  return db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).run().changes;
+export function removeAllPushSubscriptions(db: HeelQuery, orgId: string, userId: string): number {
+  return db
+    .delete(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.orgId, orgId), eq(pushSubscriptions.userId, userId)))
+    .run().changes;
 }
 
-/** Removes a subscription; `userId` limits it to that person's own devices when given. */
+/**
+ * Removes a subscription; `userId` limits it to that person's own devices when given.
+ * Any org's without `userId`: a push service names only the endpoint it dropped.
+ */
 export function removePushSubscription(db: HeelQuery, endpoint: string, userId?: string): boolean {
   const where = subscriptionMatch(endpoint, userId);
   return db.delete(pushSubscriptions).where(where).run().changes === 1;

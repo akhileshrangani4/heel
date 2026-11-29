@@ -5,7 +5,6 @@ import { passkeys, users } from "../../src/store/schema/org.ts";
 import {
   createEnrollment,
   ENROLLMENT_TTL_MS,
-  EnrollmentError,
   findEnrollment,
   RECOVERY_DELAY_MS,
 } from "../../src/web/enrollments.ts";
@@ -25,12 +24,13 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!link.ok) throw new Error(link.message);
     expect(link.url).toMatch(/^https:\/\/heel\.example\.com\/enroll\/[A-Za-z0-9_-]{43}$/);
     expect(link.expiresAt).toEqual(at(ENROLLMENT_TTL_MS));
 
     const token = tokenOf(link.url);
     const options = await registrationOptions(t.db, pk.relyingParty, { token, now: T0 });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     expect(options.options.rp).toEqual({ id: "heel.example.com", name: "heel" });
     expect(options.options.authenticatorSelection).toMatchObject({
       residentKey: "required",
@@ -50,7 +50,8 @@ describe("passkey enrollment (Q-N2)", () => {
     // Only the token's hash is stored; the link is spent.
     expect(await registrationOptions(t.db, pk.relyingParty, { token, now: T0 })).toEqual({
       ok: false,
-      reason: "enrollment_invalid",
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
     });
   });
 
@@ -63,12 +64,17 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!link.ok) throw new Error(link.message);
     expect(
       await registrationOptions(t.db, pk.relyingParty, {
         token: tokenOf(link.url),
         now: at(ENROLLMENT_TTL_MS),
       }),
-    ).toEqual({ ok: false, reason: "enrollment_invalid" });
+    ).toEqual({
+      ok: false,
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
+    });
   });
 
   it("a new link replaces the user's older one (recovery and new devices)", async () => {
@@ -80,12 +86,14 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!first.ok) throw new Error(first.message);
     await enroll(t, pk);
     expect(
       await registrationOptions(t.db, pk.relyingParty, { token: tokenOf(first.url), now: T0 }),
     ).toEqual({
       ok: false,
-      reason: "enrollment_invalid",
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
     });
     // A second device, from a link made after confirming with the first passkey.
     await enroll(t, pk, "owner", T0, true);
@@ -102,13 +110,15 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!recovery.ok) throw new Error(recovery.message);
     expect(recovery.activeFrom).toEqual(at(RECOVERY_DELAY_MS));
     expect(pendingRecoveries(t.db, t.orgId, T0)).toMatchObject([{ userName: "owner" }]);
     expect(
       await registrationOptions(t.db, pk.relyingParty, { token: tokenOf(recovery.url), now: T0 }),
     ).toEqual({
       ok: false,
-      reason: "enrollment_waiting",
+      code: "enrollment_waiting",
+      message: "the recovery link doesn't work yet",
     });
     expect(findEnrollment(t.db, tokenOf(recovery.url), T0)?.waitingUntil).toEqual(
       at(RECOVERY_DELAY_MS),
@@ -135,6 +145,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: new URL("https://heel.tailnet.example"),
       now: T0,
     });
+    if (!moved.ok) throw new Error(moved.message);
     expect(moved.activeFrom).toBeNull();
   });
 
@@ -148,6 +159,7 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!recovery.ok) throw new Error(recovery.message);
     const [pending] = pendingRecoveries(t.db, t.orgId, T0);
     expect(cancelEnrollment(t.db, t.orgId, pending?.id ?? "")).toBe(true);
     expect(
@@ -155,17 +167,29 @@ describe("passkey enrollment (Q-N2)", () => {
         token: tokenOf(recovery.url),
         now: at(RECOVERY_DELAY_MS + 1),
       }),
-    ).toEqual({ ok: false, reason: "enrollment_invalid" });
+    ).toEqual({
+      ok: false,
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
+    });
     expect(pendingRecoveries(t.db, t.orgId, T0)).toEqual([]);
   });
 
   it("names unknown and disabled users", () => {
     const t = testStore();
     const input = { orgId: t.orgId, publicUrl: PUBLIC_URL, now: T0 };
-    expect(() => createEnrollment(t.db, { ...input, userName: "nobody" })).toThrow(EnrollmentError);
+    expect(createEnrollment(t.db, { ...input, userName: "nobody" })).toEqual({
+      ok: false,
+      code: "unknown_user",
+      message: 'no user named "nobody"',
+    });
     const id = addUser(t, "gone");
     t.db.update(users).set({ disabledAt: T0 }).where(eq(users.id, id)).run();
-    expect(() => createEnrollment(t.db, { ...input, userName: "gone" })).toThrow(/disabled/);
+    expect(createEnrollment(t.db, { ...input, userName: "gone" })).toEqual({
+      ok: false,
+      code: "user_disabled",
+      message: 'user "gone" is disabled',
+    });
   });
 
   it("refuses a registration made for another origin", async () => {
@@ -177,16 +201,17 @@ describe("passkey enrollment (Q-N2)", () => {
       publicUrl: PUBLIC_URL,
       now: T0,
     });
+    if (!link.ok) throw new Error(link.message);
     const token = tokenOf(link.url);
     const options = await registrationOptions(t.db, pk.relyingParty, { token, now: T0 });
-    if (!options.ok) throw new Error(options.reason);
+    if (!options.ok) throw new Error(options.code);
     const result = await finishRegistration(t.db, pk.relyingParty, {
       token,
       challengeId: options.challengeId,
       response: new SoftAuthenticator().register(options.options, "https://evil.example.com"),
       now: T0,
     });
-    expect(result).toMatchObject({ ok: false, reason: "invalid_assertion" });
+    expect(result).toMatchObject({ ok: false, code: "invalid_assertion" });
     expect(t.db.select().from(passkeys).all()).toEqual([]);
   });
 });

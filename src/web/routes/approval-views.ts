@@ -112,31 +112,35 @@ export function pendingRow(deps: HumanPlaneDeps, record: ApprovalRecord): Pendin
 
 /** Waiting requests for the Approvals page. */
 export function requestCardsFor(deps: HumanPlaneDeps, session: SessionView, now: Date) {
-  const cards: RequestCard[] = pendingRequests(deps.db, session.userId, now).map((row) => ({
-    id: row.id,
-    agent: nameOf(deps, "agent", row.agentId),
-    service: serviceLabel(row.details),
-    provider: row.details.provider,
-    alias: row.details.alias,
-    why: row.why,
-    createdAt: row.createdAt,
-    expiresAt: row.expiresAt,
-  }));
+  const cards: RequestCard[] = pendingRequests(deps.db, deps.orgId, session.userId, now).map(
+    (row) => ({
+      id: row.id,
+      agent: nameOf(deps, "agent", row.agentId),
+      service: serviceLabel(row.details),
+      provider: row.details.provider,
+      alias: row.details.alias,
+      why: row.why,
+      createdAt: row.createdAt,
+      expiresAt: row.expiresAt,
+    }),
+  );
   return { count: cards.length, cards: requestCards(cards, now) };
 }
 
 /** Pending proposals for the Approvals page. */
 export function proposalCardsFor(deps: HumanPlaneDeps, session: SessionView, now: Date) {
-  const cards: ProposalCard[] = pendingProposals(deps.db, session.userId, now).map((row) => ({
-    id: row.id,
-    agent: nameOf(deps, "agent", row.agentId),
-    rules: row.rules.length,
-    hide: row.hide.length,
-    workdirs: row.workdirs.length,
-    reason: row.reason,
-    origin: row.origin,
-    createdAt: row.createdAt,
-    expiresAt: row.expiresAt,
-  }));
+  const cards: ProposalCard[] = pendingProposals(deps.db, deps.orgId, session.userId, now).map(
+    (row) => ({
+      id: row.id,
+      agent: nameOf(deps, "agent", row.agentId),
+      rules: row.rules.length,
+      hide: row.hide.length,
+      workdirs: row.workdirs.length,
+      reason: row.reason,
+      origin: row.origin,
+      createdAt: row.createdAt,
+      expiresAt: row.expiresAt,
+    }),
+  );
   return { count: cards.length, cards: proposalCards(cards, now) };
 }

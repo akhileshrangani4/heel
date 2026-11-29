@@ -10,7 +10,7 @@ import {
   personNameProblem,
 } from "../../store/people.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
-import { createEnrollment, EnrollmentError } from "../enrollments.ts";
+import { createEnrollment, type EnrollmentFailure } from "../enrollments.ts";
 import {
   jsonBody,
   passkeyChallenge,
@@ -92,7 +92,10 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   }
 
   /** A link for this person, kept for the admin to see once. */
-  function makeLink(session: SessionView, name: string): string {
+  function makeLink(
+    session: SessionView,
+    name: string,
+  ): { ok: true; id: string } | EnrollmentFailure {
     const enrollment = createEnrollment(deps.db, {
       orgId: deps.orgId,
       userName: name,
@@ -101,6 +104,7 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       // Matches what the page says: anyone with any passkey gets a recovery link.
       anyPasskeyIsRecovery: true,
     });
+    if (!enrollment.ok) return enrollment;
     const now = deps.now().getTime();
     for (const [id, pending] of links) if (pending.until < now) links.delete(id);
     const id = randomBytes(18).toString("base64url");
@@ -112,7 +116,7 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       expiresAt: enrollment.expiresAt.toISOString(),
       activeFrom: enrollment.activeFrom?.toISOString() ?? null,
     });
-    return id;
+    return { ok: true, id };
   }
 
   /** What a request asks for, checked before the passkey; the binding it signs. */
@@ -188,36 +192,34 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     // Checked again now: a role can change between the prompt and the tap.
     const admin = session.role === "admin";
     const refused = c.json({ ok: false, message: "That change isn't yours to make." }, 409);
-    try {
-      if (op === "add" && admin && !teamSignIn && typeof name === "string") {
-        const added = addPerson(deps.db, deps.orgId, name, deps.now());
-        if (!added.ok) return c.json({ ok: false, message: added.message }, 409);
-        deps.log.warn({ person: name, by: session.userId }, "person added from the web app");
-        return c.json({ ok: true, next: `/people/link/${makeLink(session, name)}` });
+    if (op === "add" && admin && !teamSignIn && typeof name === "string") {
+      const added = addPerson(deps.db, deps.orgId, name, deps.now());
+      if (!added.ok) return c.json({ ok: false, message: added.message }, 409);
+      deps.log.warn({ person: name, by: session.userId }, "person added from the web app");
+      const link = makeLink(session, name);
+      if (!link.ok) return c.json({ ok: false, message: link.message }, 409);
+      return c.json({ ok: true, next: `/people/link/${link.id}` });
+    }
+    if (op === "link" && admin) {
+      const person = personById(user);
+      if (person === null || person.disabledAt !== null || person.id === session.userId) {
+        return refused;
       }
-      if (op === "link" && admin) {
-        const person = personById(user);
-        if (person === null || person.disabledAt !== null || person.id === session.userId) {
-          return refused;
-        }
-        deps.log.warn(
-          { person: person.name, by: session.userId },
-          "passkey link made from the web app",
-        );
-        return c.json({ ok: true, next: `/people/link/${makeLink(session, person.name)}` });
+      deps.log.warn(
+        { person: person.name, by: session.userId },
+        "passkey link made from the web app",
+      );
+      const link = makeLink(session, person.name);
+      if (!link.ok) return c.json({ ok: false, message: link.message }, 409);
+      return c.json({ ok: true, next: `/people/link/${link.id}` });
+    }
+    if (op === "email" && typeof email === "string") {
+      const person = personById(user);
+      if (person === null || (!admin && person.id !== session.userId)) return refused;
+      if (!setUserEmail(deps.db, deps.orgId, person.name, emailOrNone(email))) {
+        return refused;
       }
-      if (op === "email" && typeof email === "string") {
-        const person = personById(user);
-        if (person === null || (!admin && person.id !== session.userId)) return refused;
-        if (!setUserEmail(deps.db, deps.orgId, person.name, emailOrNone(email))) {
-          return refused;
-        }
-        return c.json({ ok: true, next: "/people?saved" });
-      }
-    } catch (error) {
-      if (error instanceof EnrollmentError)
-        return c.json({ ok: false, message: error.message }, 409);
-      throw error;
+      return c.json({ ok: true, next: "/people?saved" });
     }
     return refused;
   });

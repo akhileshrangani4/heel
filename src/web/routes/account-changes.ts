@@ -2,6 +2,7 @@ import { agentUrlProblem, needsKey, REQUESTABLE_SERVICES } from "../../requests/
 import { aliasTaken, ownedAccount, ownedAccountById } from "../../store/directory.ts";
 import { findPerson, findPersonNamed } from "../../store/people.ts";
 import { type Principal, setApprovers, shareAccount } from "../../store/sharing.ts";
+import type { Failure } from "../../util/result.ts";
 import { isValidAlias } from "../../vault/connect.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { stringField } from "../http.ts";
@@ -166,9 +167,11 @@ export function applySharing(
   deps: HumanPlaneDeps,
   session: SessionView,
   binding: Readonly<Record<string, string>>,
-): { ok: true; alias: string } | { ok: false; message: string } {
+): { ok: true; alias: string } | Failure<"not_yours" | "principal_gone"> {
   const account = ownedById(deps, session, binding["account"]);
-  if (account === null) return { ok: false, message: "That change isn't yours to make." };
+  if (account === null) {
+    return { ok: false, code: "not_yours", message: "That change isn't yours to make." };
+  }
   // A person by the id that was signed, still on this heel: never by a name read now.
   const principalOf = (kind: unknown, principal: unknown): Principal | null => {
     if (typeof principal !== "string") return null;
@@ -183,8 +186,13 @@ export function applySharing(
   };
   if (binding["op"] === "share") {
     const principal = principalOf(binding["kind"], binding["principal"]);
-    if (principal === null)
-      return { ok: false, message: "That person isn't on this heel any more." };
+    if (principal === null) {
+      return {
+        ok: false,
+        code: "principal_gone",
+        message: "That person isn't on this heel any more.",
+      };
+    }
     shareAccount(deps.db, deps.orgId, account.alias, principal, deps.now());
     return { ok: true, alias: account.alias };
   }
@@ -194,17 +202,25 @@ export function applySharing(
   } catch {
     listed = null;
   }
-  if (!Array.isArray(listed)) return { ok: false, message: "That change isn't yours to make." };
+  if (!Array.isArray(listed)) {
+    return { ok: false, code: "not_yours", message: "That change isn't yours to make." };
+  }
   const approvers: Principal[] = [];
   for (const entry of listed as { kind?: unknown; principal?: unknown }[]) {
     const principal = principalOf(entry?.kind, entry?.principal);
     if (principal === null) {
-      return { ok: false, message: "Someone you picked isn't on this heel any more." };
+      return {
+        ok: false,
+        code: "principal_gone",
+        message: "Someone you picked isn't on this heel any more.",
+      };
     }
     approvers.push(principal);
   }
   // Checked again now: a role can change between the prompt and the tap.
-  if (session.role !== "admin") return { ok: false, message: "That change isn't yours to make." };
+  if (session.role !== "admin") {
+    return { ok: false, code: "not_yours", message: "That change isn't yours to make." };
+  }
   setApprovers(
     deps.db,
     deps.orgId,

@@ -1,5 +1,6 @@
 import type { RuleRef } from "../../core/call.ts";
 import type { StandingScope } from "../../store/standing.ts";
+import type { Failure } from "../../util/result.ts";
 import { formatRelative, formatRule } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import {
@@ -39,7 +40,7 @@ export interface StandingRow {
 
 export interface StandingApprovalListProps {
   now: Date;
-  load: { ok: true; rows: readonly StandingRow[] } | { ok: false; message: string };
+  load: { ok: true; rows: readonly StandingRow[] } | Failure<"load_failed">;
   /** Revoking only tightens, so it is a plain form post with no passkey. */
   revokeForm: FormTarget;
 }

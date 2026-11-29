@@ -23,15 +23,15 @@ describe("agent work roots", () => {
 
   it("stores existing directories, resolved, and reads them back", () => {
     const { t, agentId } = setUp();
-    expect(workRootsOf(t.db, agentId)).toEqual([]);
+    expect(workRootsOf(t.db, t.orgId, agentId)).toEqual([]);
     const a = dir();
     const b = dir();
     const link = join(dir(), "link");
     symlinkSync(b, link);
     setWorkRoots(t.db, t.orgId, "coder", [a, `${link}/`]);
-    expect(workRootsOf(t.db, agentId)).toEqual([a, b]);
+    expect(workRootsOf(t.db, t.orgId, agentId)).toEqual([a, b]);
     setWorkRoots(t.db, t.orgId, "coder", []);
-    expect(workRootsOf(t.db, agentId)).toEqual([]);
+    expect(workRootsOf(t.db, t.orgId, agentId)).toEqual([]);
   });
 
   it.each([

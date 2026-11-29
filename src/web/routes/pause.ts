@@ -91,8 +91,8 @@ function activePauses(deps: HumanPlaneDeps, session: SessionView): ActivePause[]
     )
     .map((row) => ({
       scope: row.scope,
-      target: pauseTargetName(deps.db, row),
-      pausedBy: pausedByName(deps.db, row.pausedBy),
+      target: pauseTargetName(deps.db, deps.orgId, row),
+      pausedBy: pausedByName(deps.db, deps.orgId, row.pausedBy),
       pausedAt: row.pausedAt,
       canResume: mayResume(deps.db, session, row),
     }));

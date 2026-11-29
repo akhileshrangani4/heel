@@ -8,6 +8,7 @@ import { z } from "zod";
 import { claimChallenge } from "../store/challenges.ts";
 import type { HeelDb } from "../store/db.ts";
 import { enrollPasskey, userPasskeys } from "../store/passkeys.ts";
+import type { Failure } from "../util/result.ts";
 import { issueChallenge } from "./challenges.ts";
 import { findEnrollment } from "./enrollments.ts";
 import {
@@ -39,8 +40,16 @@ export async function registrationOptions(
   input: { token: string; now: Date },
 ): Promise<OptionsResult<PublicKeyCredentialCreationOptionsJSON>> {
   const enrollment = findEnrollment(db, input.token, input.now);
-  if (enrollment === null) return { ok: false, reason: "enrollment_invalid" };
-  if (enrollment.waitingUntil !== null) return { ok: false, reason: "enrollment_waiting" };
+  if (enrollment === null) {
+    return {
+      ok: false,
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
+    };
+  }
+  if (enrollment.waitingUntil !== null) {
+    return { ok: false, code: "enrollment_waiting", message: "the recovery link doesn't work yet" };
+  }
   const issued = issueChallenge(db, {
     orgId: enrollment.orgId,
     userId: enrollment.userId,
@@ -75,13 +84,18 @@ export async function finishRegistration(
     response: unknown;
     now: Date;
   },
-): Promise<
-  | { ok: true; userId: string; passkeyId: string }
-  | { ok: false; reason: PasskeyRefusal; detail?: string }
-> {
+): Promise<{ ok: true; userId: string; passkeyId: string } | Failure<PasskeyRefusal>> {
   const enrollment = findEnrollment(db, input.token, input.now);
-  if (enrollment === null) return { ok: false, reason: "enrollment_invalid" };
-  if (enrollment.waitingUntil !== null) return { ok: false, reason: "enrollment_waiting" };
+  if (enrollment === null) {
+    return {
+      ok: false,
+      code: "enrollment_invalid",
+      message: "the enrollment link is unknown, used or expired",
+    };
+  }
+  if (enrollment.waitingUntil !== null) {
+    return { ok: false, code: "enrollment_waiting", message: "the recovery link doesn't work yet" };
+  }
   const claimed = claimChallenge(db, {
     orgId: enrollment.orgId,
     id: input.challengeId,
@@ -89,12 +103,14 @@ export async function finishRegistration(
     userId: enrollment.userId,
     now: input.now,
   });
-  if (!claimed.ok) return { ok: false, reason: claimed.code };
+  if (!claimed.ok) return claimed;
   if (claimed.row.binding["enrollmentId"] !== enrollment.id) {
-    return { ok: false, reason: "unknown_challenge" };
+    return { ok: false, code: "unknown_challenge", message: "the challenge is for another link" };
   }
   const parsed = RegistrationResponseSchema.safeParse(input.response);
-  if (!parsed.success) return { ok: false, reason: "malformed_response" };
+  if (!parsed.success) {
+    return { ok: false, code: "malformed_response", message: "the answer isn't a registration" };
+  }
   const response: RegistrationResponseJSON = parsed.data;
 
   let verified: Awaited<ReturnType<typeof verifyRegistrationResponse>>;
@@ -109,12 +125,16 @@ export async function finishRegistration(
   } catch (error) {
     return {
       ok: false,
-      reason: "invalid_assertion",
-      detail: errorText(error),
+      code: "invalid_assertion",
+      message: `the registration didn't verify: ${errorText(error)}`,
     };
   }
   if (!verified.verified || !verified.registrationInfo.userVerified) {
-    return { ok: false, reason: "invalid_assertion" };
+    return {
+      ok: false,
+      code: "invalid_assertion",
+      message: "the registration didn't verify with user verification",
+    };
   }
   const credential = verified.registrationInfo.credential;
   const enrolled = enrollPasskey(db, {
@@ -128,7 +148,7 @@ export async function finishRegistration(
     rpId: rp.id,
     now: input.now,
   });
-  if (!enrolled.ok) return { ok: false, reason: enrolled.code };
+  if (!enrolled.ok) return enrolled;
   return { ok: true, userId: enrollment.userId, passkeyId: credential.id };
 }
 

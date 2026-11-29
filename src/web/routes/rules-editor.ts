@@ -11,7 +11,7 @@ import {
   viewRules,
 } from "../../proposals/edit.ts";
 import { ownerRulesFile } from "../../proposals/preview.ts";
-import { userNameById } from "../../store/people.ts";
+import { findPerson } from "../../store/people.ts";
 import { noticeRuleFiles, recordWebChange } from "../../store/rule-changes.ts";
 import { hasErrnoCode } from "../../util/errno.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -80,8 +80,8 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   function fileOf(session: SessionView) {
     const files = deps.ruleFiles;
     if (files === undefined) return null;
-    const name = userNameById(deps.db, session.userId);
-    if (name === null) return null;
+    const name = findPerson(deps.db, deps.orgId, session.userId)?.name;
+    if (name === undefined) return null;
     const path = ownerRulesFile(files.paths, name);
     if (path === null) return null;
     let text = "";

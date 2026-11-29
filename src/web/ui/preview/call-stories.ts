@@ -75,7 +75,11 @@ export const CALL_STORIES: readonly Story[] = [
   }),
   approval("generic", "A tool with no dedicated view", { ok: true, request: GENERIC_REQUEST }),
   approval("http", "An HTTP proxy write, body decoded", { ok: true, request: HTTP_REQUEST }),
-  approval("error", "The request couldn't be loaded", { ok: false, message: LOAD_ERROR }),
+  approval("error", "The request couldn't be loaded", {
+    ok: false,
+    code: "load_failed",
+    message: LOAD_ERROR,
+  }),
   approval("executed", "Ran once", { ok: true, request: EXECUTED_REQUEST }),
   approval("draft", "An email draft, as in the owner's report", {
     ok: true,

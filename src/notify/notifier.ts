@@ -221,7 +221,7 @@ export class Notifier {
       if (request === null || request.status !== "pending" || request.expiresAt < now) return null;
       return {
         kind: "connection",
-        agent: agentNameOf(db, request.agentId) ?? "An agent",
+        agent: agentNameOf(db, delivery.orgId, request.agentId) ?? "An agent",
         service: serviceLabel(request.details),
         reason: request.why,
         url: requestUrl(publicUrl, request.id),
@@ -235,7 +235,7 @@ export class Notifier {
         return null;
       return {
         kind: "proposal",
-        agent: agentNameOf(db, proposal.agentId) ?? "An agent",
+        agent: agentNameOf(db, delivery.orgId, proposal.agentId) ?? "An agent",
         rules: proposal.rules.length,
         hide: proposal.hide.length,
         workdirs: proposal.workdirs.length,
