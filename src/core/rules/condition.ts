@@ -36,12 +36,14 @@ const NAMED_KEY = new RegExp(NAMED_KEY_PATTERN);
 export function dottedField(key: string): FieldRef | null {
   if (PATH_KEY.test(key)) {
     const [root, ...path] = key.split(".");
-    return { kind: "path", root: root === "body" ? "body" : "args", path };
+    if (root === "body") return { kind: "path", root: "body", path };
+    return { kind: "path", root: "args", path };
   }
   if (NAMED_KEY.test(key)) {
     const dot = key.indexOf(".");
-    const root = key.slice(0, dot) === "flags" ? "flags" : "query";
-    return { kind: "named", root, key: key.slice(dot + 1) };
+    const name = key.slice(dot + 1);
+    if (key.slice(0, dot) === "flags") return { kind: "named", root: "flags", key: name };
+    return { kind: "named", root: "query", key: name };
   }
   return null;
 }
@@ -77,7 +79,7 @@ export function compileCondition<F>(
   at: IssuePath,
   report: Report,
 ): { condition: Condition<F>; allInThread: boolean } {
-  const ops: OperatorInput = isOperatorInput(raw) ? raw : { equals: raw };
+  const ops = operators(raw);
   const checks: Check[] = [];
   const cased = CASED_FIELDS[key];
   // A query parameter or a CLI flag's value is always text on the call, so a
@@ -90,22 +92,21 @@ export function compileCondition<F>(
     // `repo: Acme/Web` or `method: get` means the same and must match it.
     if (cased !== undefined && typeof value === "string") return cased(value);
     if (!addresses) return value;
-    const address = typeof value === "string" ? normalizeAddress(value) : null;
-    if (address === null) {
-      report(path, `not an email address: ${JSON.stringify(value)}`);
-      return String(value);
+    if (typeof value === "string") {
+      const address = normalizeAddress(value);
+      if (address !== null) return address;
     }
-    return address;
+    report(path, `not an email address: ${JSON.stringify(value)}`);
+    return String(value);
   };
 
   if (ops.equals !== undefined) {
     const value = ops.equals;
-    checks.push({
-      op: "equals",
-      value: isScalarList(value)
-        ? value.map((v, j) => operand(v, [...at, "equals", j]))
-        : operand(value, [...at, "equals"]),
-    });
+    if (isScalarList(value)) {
+      checks.push({ op: "equals", value: value.map((v, j) => operand(v, [...at, "equals", j])) });
+    } else {
+      checks.push({ op: "equals", value: operand(value, [...at, "equals"]) });
+    }
   }
   for (const op of ["one_of", "any_of"] as const) {
     const values = ops[op];
@@ -126,8 +127,11 @@ export function compileCondition<F>(
     if (values === undefined) continue;
     const domains = values.flatMap((text, j) => {
       const pattern = parseDomainPattern(text);
-      if (pattern === null) report([...at, op, j], `not a domain: ${JSON.stringify(text)}`);
-      return pattern === null ? [] : [pattern];
+      if (pattern === null) {
+        report([...at, op, j], `not a domain: ${JSON.stringify(text)}`);
+        return [];
+      }
+      return [pattern];
     });
     checks.push({ op, domains });
   }
@@ -138,6 +142,12 @@ export function compileCondition<F>(
   const written = Object.values(ops).some((value) => value !== undefined);
   if (!written) report(at, `${key} needs at least one operator`);
   return { condition: { key, field, addresses, checks }, allInThread };
+}
+
+/** A bare value is shorthand for `equals`. */
+function operators(raw: ConditionInput): OperatorInput {
+  if (isOperatorInput(raw)) return raw;
+  return { equals: raw };
 }
 
 function isOperatorInput(raw: ConditionInput): raw is OperatorInput {
@@ -159,7 +169,8 @@ function compileRegex(
   caseInsensitive = false,
 ): RE2JS | null {
   try {
-    return RE2JS.compile(source, caseInsensitive ? RE2JS.CASE_INSENSITIVE : 0);
+    if (caseInsensitive) return RE2JS.compile(source, RE2JS.CASE_INSENSITIVE);
+    return RE2JS.compile(source, 0);
   } catch (error) {
     if (!(error instanceof RE2JSException)) throw error;
     report(at, `invalid RE2 pattern: ${error.message}`);
@@ -173,10 +184,9 @@ type TextInput = MatchInput["action"];
 export function literalStrings(condition: TextInput): ReadonlySet<string> {
   if (condition === undefined) return new Set();
   if (typeof condition === "string") return new Set([condition]);
-  const values = [
-    ...(condition.equals === undefined ? [] : [condition.equals]),
-    ...(condition.one_of ?? []),
-    ...(condition.any_of ?? []),
-  ];
-  return new Set(values);
+  const values = new Set<string>();
+  if (condition.equals !== undefined) values.add(condition.equals);
+  for (const value of condition.one_of ?? []) values.add(value);
+  for (const value of condition.any_of ?? []) values.add(value);
+  return values;
 }

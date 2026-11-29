@@ -33,8 +33,10 @@ export const LONG_WAIT_MS = 240_000;
 export const DEFAULT_WAIT_MS = 50_000;
 
 export const DEFAULT_APPROVAL_WAIT: ApprovalWait = {
-  windowMs: (clientName) =>
-    clientName !== null && /^claude-code\b/i.test(clientName) ? LONG_WAIT_MS : DEFAULT_WAIT_MS,
+  windowMs: (clientName) => {
+    if (clientName !== null && /^claude-code\b/i.test(clientName)) return LONG_WAIT_MS;
+    return DEFAULT_WAIT_MS;
+  },
   pollMs: 1_000,
   beatMs: 20_000,
 };
@@ -165,6 +167,11 @@ export function nothingChanged(waitedMs: number | null): AccountsWait {
   return {
     outcome: "nothing_changed",
     waitedSeconds: seconds,
-    message: `Nothing changed in the ${seconds} second${seconds === 1 ? "" : "s"} heel waited: your owner hasn't decided yet, so this isn't their answer. To keep waiting, ${CALL_AGAIN}.`,
+    message: `Nothing changed in the ${secondsText(seconds)} heel waited: your owner hasn't decided yet, so this isn't their answer. To keep waiting, ${CALL_AGAIN}.`,
   };
+}
+
+function secondsText(seconds: number): string {
+  if (seconds === 1) return "1 second";
+  return `${seconds} seconds`;
 }

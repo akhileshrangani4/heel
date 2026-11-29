@@ -26,7 +26,8 @@ export function recipientsOf(call: Call): Recipients {
 }
 
 export function recipientsKey(r: Recipients): string {
-  return "values" in r ? `${r.kind}:${r.values.join(",")}` : r.kind;
+  if ("values" in r) return `${r.kind}:${r.values.join(",")}`;
+  return r.kind;
 }
 
 export function recipientsCondition(r: Recipients): unknown {

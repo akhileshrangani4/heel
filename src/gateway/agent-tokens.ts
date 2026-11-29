@@ -99,11 +99,18 @@ export function authenticateAgent(
       ownerId: row.ownerId,
       tokenId: row.tokenId,
       clientName: row.clientName,
-      // OAuth access tokens are short-lived and renew themselves; only a
-      // static token's expiry is something a person has to act on.
-      tokenExpiresAt: row.tokenKind === "static" ? row.tokenExpiresAt : null,
+      tokenExpiresAt: expiryToActOn(row.tokenKind, row.tokenExpiresAt),
     },
   };
+}
+
+/**
+ * OAuth access tokens are short-lived and renew themselves; only a static
+ * token's expiry is something a person has to act on.
+ */
+function expiryToActOn(tokenKind: string, expiresAt: Date | null): Date | null {
+  if (tokenKind === "static") return expiresAt;
+  return null;
 }
 
 /**

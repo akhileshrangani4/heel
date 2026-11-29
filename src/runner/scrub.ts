@@ -19,6 +19,14 @@ export interface Scrubber {
   end(): Buffer;
 }
 
+const NEWLINE = 0x0a;
+
+/** Just past `rest`'s last newline, when a newline is a safe place to cut; 0 when it isn't. */
+function afterNewline(rest: Buffer, cutAtNewline: boolean): number {
+  if (!cutAtNewline) return 0;
+  return rest.lastIndexOf(NEWLINE) + 1;
+}
+
 export function createScrubber(secrets: readonly string[]): Scrubber {
   const needles = [...new Set(secrets)]
     .filter((secret) => secret !== "")
@@ -26,7 +34,6 @@ export function createScrubber(secrets: readonly string[]): Scrubber {
     // Longest first, so a secret that contains another is replaced whole.
     .sort((a, b) => b.length - a.length);
   const holdBack = Math.max(0, ...needles.map((needle) => needle.length - 1));
-  const NEWLINE = 0x0a;
   // Only when no secret contains a newline is a line break a safe place to cut.
   const cutAtNewline = needles.every((needle) => !needle.includes(NEWLINE));
   let pending = Buffer.alloc(0);
@@ -37,8 +44,7 @@ export function createScrubber(secrets: readonly string[]): Scrubber {
       const { out, rest } = replaceAll(data, needles);
       // `rest` holds no whole secret, but its tail may be the start of one,
       // unless that tail comes after a newline no secret can span.
-      const afterNewline = cutAtNewline ? rest.lastIndexOf(NEWLINE) + 1 : 0;
-      const safe = Math.max(0, rest.length - holdBack, afterNewline);
+      const safe = Math.max(0, rest.length - holdBack, afterNewline(rest, cutAtNewline));
       pending = Buffer.from(rest.subarray(safe));
       out.push(rest.subarray(0, safe));
       return Buffer.concat(out);
@@ -112,10 +118,18 @@ export function base64Middles(secret: string): string[] {
   for (let offset = 0; offset < 3; offset++) {
     const encoded = Buffer.concat([Buffer.alloc(offset), bytes]).toString("base64");
     // The first group mixes in the bytes before; anything past the last whole group, the bytes after.
-    const middle = encoded.slice(offset === 0 ? 0 : 4, Math.floor((offset + bytes.length) / 3) * 4);
+    const middle = encoded.slice(
+      firstCleanGroup(offset),
+      Math.floor((offset + bytes.length) / 3) * 4,
+    );
     if (middle.length < 8) continue;
     middles.add(middle);
     middles.add(middle.replaceAll("+", "-").replaceAll("/", "_"));
   }
   return [...middles];
+}
+
+function firstCleanGroup(offset: number): number {
+  if (offset === 0) return 0;
+  return 4;
 }

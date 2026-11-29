@@ -65,13 +65,16 @@ export function allOf(outcomes: Iterable<Outcome>): Outcome {
     if (outcome === "unparseable") unparseable = true;
     if (outcome === "unreadable") unreadable = true;
   }
-  return unparseable ? "unparseable" : unreadable ? "unreadable" : true;
+  if (unparseable) return "unparseable";
+  if (unreadable) return "unreadable";
+  return true;
 }
 
 export function evalCondition<F>(condition: Condition<F>, raw: FieldValue): Outcome {
   if (raw.kind === "absent") return false;
   if (raw.kind === "unreadable") return "unreadable";
-  const value = condition.addresses ? normalizeAddresses(raw) : raw;
+  if (!condition.addresses) return allOf(condition.checks.map((check) => evalCheck(check, raw)));
+  const value = normalizeAddresses(raw);
   if (value === null) return "unparseable";
   return allOf(condition.checks.map((check) => evalCheck(check, value)));
 }
@@ -79,16 +82,23 @@ export function evalCondition<F>(condition: Condition<F>, raw: FieldValue): Outc
 function normalizeAddresses(value: FieldValue): FieldValue | null {
   if (value.kind === "absent" || value.kind === "unreadable") return value;
   if (value.kind === "single") {
-    const address = typeof value.value === "string" ? normalizeAddress(value.value) : null;
-    return address === null ? null : { kind: "single", value: address };
+    const address = addressOf(value.value);
+    if (address === null) return null;
+    return { kind: "single", value: address };
   }
   const addresses: string[] = [];
   for (const element of value.values) {
-    const address = typeof element === "string" ? normalizeAddress(element) : null;
+    const address = addressOf(element);
     if (address === null) return null;
     addresses.push(address);
   }
   return { kind: "list", values: addresses };
+}
+
+/** The normalized address, or null when the value is not an address. */
+function addressOf(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  return normalizeAddress(value);
 }
 
 export function evalCheck(check: Check, value: FieldValue): Outcome {
@@ -99,27 +109,25 @@ export function evalCheck(check: Check, value: FieldValue): Outcome {
       return equals(check.value, value);
     case "one_of": {
       const has = (v: unknown) => isScalar(v) && check.values.has(v);
-      return value.kind === "single"
-        ? has(value.value)
-        : value.values.length > 0 && value.values.every(has);
+      if (value.kind === "single") return has(value.value);
+      return value.values.length > 0 && value.values.every(has);
     }
     case "any_of": {
       const has = (v: unknown) => isScalar(v) && check.values.has(v);
-      return value.kind === "single" ? has(value.value) : value.values.some(has);
+      if (value.kind === "single") return has(value.value);
+      return value.values.some(has);
     }
     case "matches": {
       const test = (v: unknown) => typeof v === "string" && check.regex.matches(v);
-      return value.kind === "single"
-        ? test(value.value)
-        : value.values.length > 0 && value.values.every(test);
+      if (value.kind === "single") return test(value.value);
+      return value.values.length > 0 && value.values.every(test);
     }
     case "any_domain_in":
     case "all_domain_in":
       return domainCheck(check.op, check.domains, value);
     case "max":
-      return value.kind === "single"
-        ? typeof value.value === "number" && value.value <= check.n
-        : value.values.length <= check.n;
+      if (value.kind === "single") return typeof value.value === "number" && value.value <= check.n;
+      return value.values.length <= check.n;
   }
 }
 
@@ -128,7 +136,8 @@ function equals(operand: Scalar | readonly Scalar[], value: FieldValue): boolean
   if (isList(operand)) {
     return value.kind === "list" && sameSet(value.values, operand);
   }
-  return value.kind === "single" ? value.value === operand : sameSet(value.values, [operand]);
+  if (value.kind === "single") return value.value === operand;
+  return sameSet(value.values, [operand]);
 }
 
 function isScalar(value: unknown): value is Scalar {
@@ -147,6 +156,8 @@ function sameSet(values: readonly unknown[], operand: readonly Scalar[]): boolea
   return true;
 }
 
+type PresentValue = Exclude<FieldValue, { kind: "absent" } | { kind: "unreadable" }>;
+
 /**
  * A single value may hold a header-style list (`a@x.com, b@y.com`); each
  * list element is read the same way. A value that isn't an address list is
@@ -155,9 +166,9 @@ function sameSet(values: readonly unknown[], operand: readonly Scalar[]): boolea
 function domainCheck(
   op: "any_domain_in" | "all_domain_in",
   patterns: readonly DomainPattern[],
-  value: Exclude<FieldValue, { kind: "absent" } | { kind: "unreadable" }>,
+  value: PresentValue,
 ): Outcome {
-  const elements = value.kind === "single" ? [value.value] : value.values;
+  const elements = elementsOf(value);
   const inSet = (address: string) => patterns.some((p) => domainMatches(domainOf(address), p));
   let sawAny = false;
   let all = true;
@@ -166,7 +177,8 @@ function domainCheck(
       all = false;
       continue;
     }
-    const addresses = typeof element === "string" ? parseAddressList(element) : null;
+    if (typeof element !== "string") return "unparseable";
+    const addresses = parseAddressList(element);
     if (addresses === null) return "unparseable";
     for (const address of addresses) {
       if (inSet(address)) sawAny = true;
@@ -175,4 +187,9 @@ function domainCheck(
   }
   if (op === "any_domain_in") return sawAny;
   return elements.length > 0 && all;
+}
+
+function elementsOf(value: PresentValue): readonly unknown[] {
+  if (value.kind === "single") return [value.value];
+  return value.values;
 }

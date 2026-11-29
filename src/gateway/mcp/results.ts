@@ -48,7 +48,14 @@ function hiddenCount(data: unknown): number {
   const { hidden } = data as { hidden: unknown };
   if (typeof hidden !== "object" || hidden === null || !("count" in hidden)) return 0;
   const { count } = hidden as { count: unknown };
-  return typeof count === "number" ? count : 0;
+  if (typeof count === "number") return count;
+  return 0;
+}
+
+/** `1 item`, `2 items`. */
+function counted(n: number, noun: string): string {
+  if (n === 1) return `${n} ${noun}`;
+  return `${n} ${noun}s`;
 }
 
 /**
@@ -62,15 +69,25 @@ export function nativeResult(data: unknown): CallToolResult {
   if (hidden > 0) {
     content.push({
       type: "text",
-      text: `heel hid ${hidden} ${hidden === 1 ? "item" : "items"} from this result.`,
+      text: `heel hid ${counted(hidden, "item")} from this result.`,
     });
   }
   return {
     content,
-    ...(typeof data === "object" && data !== null && !Array.isArray(data)
-      ? { structuredContent: data as Record<string, unknown> }
-      : {}),
+    ...structuredOf(data),
   };
+}
+
+/** An object result is also the structured content; anything else is text only. */
+function structuredOf(data: unknown): { structuredContent?: Record<string, unknown> } {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return {};
+  return { structuredContent: data as Record<string, unknown> };
+}
+
+function deniedMessage(what: string, reason: string, detail: string | undefined): string {
+  const message = `heel denied ${what} (${reason.replaceAll("_", " ")}).`;
+  if (detail === undefined) return message;
+  return `${message} ${detail}`;
 }
 
 export function decisionFor(
@@ -91,10 +108,8 @@ export function decisionFor(
         status: "denied",
         reason: result.reason,
         rule: result.rule,
-        message:
-          `heel denied ${what} (${result.reason.replaceAll("_", " ")}).` +
-          (result.detail === undefined ? "" : ` ${result.detail}`),
-        ...(result.approvalId === undefined ? {} : { approvalId: result.approvalId }),
+        message: deniedMessage(what, result.reason, result.detail),
+        ...(result.approvalId !== undefined && { approvalId: result.approvalId }),
       };
     case "paused":
       return { status: "paused", scope: result.scope, message: `${what} is paused. Nothing ran.` };
@@ -140,7 +155,8 @@ export function decisionResult(decision: Decision): CallToolResult {
 /** The tool result for any pipeline outcome. */
 export function toolResult(result: PipelineResult, call: CallLabel): CallToolResult {
   if (result.status === "allowed") {
-    return call.native ? nativeResult(result.result) : (result.result as CallToolResult);
+    if (call.native) return nativeResult(result.result);
+    return result.result as CallToolResult;
   }
   return decisionResult(decisionFor(result, call));
 }
@@ -222,7 +238,7 @@ export function withExpiryNote(
   if (days > TOKEN_WARNING_DAYS) return result;
   const text =
     `heel: this agent's token expires on ${expiresAt.toISOString().slice(0, 10)} ` +
-    `(in ${days} day${days === 1 ? "" : "s"}). Ask the person who runs heel to issue a new one ` +
+    `(in ${counted(days, "day")}). Ask the person who runs heel to issue a new one ` +
     `with \`heel agent rotate ${agent.agentName}\` and put it in this agent's configuration.`;
   return { ...result, content: [...(result.content ?? []), { type: "text", text }] };
 }

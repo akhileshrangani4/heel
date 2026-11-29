@@ -21,7 +21,8 @@ export function accountsWithTools(
 ): ListingAccount[] {
   return accountsUsableBy(deps.db, agent.orgId, agent.ownerId).flatMap((account) => {
     const tools = deps.definitions.forAccount(account)?.tools;
-    return tools === undefined ? [] : [{ account, tools }];
+    if (tools === undefined) return [];
+    return [{ account, tools }];
   });
 }
 
@@ -46,8 +47,8 @@ export function toolLister(deps: McpSurfaceDeps, heel: ReadonlyMap<string, HeelT
     const accounts = accountsWithTools(deps, agent);
     if (scope.kind === "account") {
       const listing = accounts.find(({ account }) => account.alias === scope.alias);
-      const tools = listing === undefined ? [] : await accountTools(listing, (name) => name);
-      return [...tools, ...heelListed];
+      if (listing === undefined) return [...heelListed];
+      return [...(await accountTools(listing, (name) => name)), ...heelListed];
     }
     const perAccount = await Promise.all(
       accounts.map(async (listing) => {

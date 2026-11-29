@@ -43,8 +43,10 @@ export function parseRelayArgs(argv: readonly string[]): RelayArgs | undefined {
 /** The exit status a shell would report for a child that ended this way. */
 export function exitStatus(code: number | null, signal: NodeJS.Signals | null): number {
   if (code !== null) return code;
-  const number = signal === null ? undefined : constants.signals[signal];
-  return number === undefined ? RELAY_FAILURE_EXIT : 128 + number;
+  if (signal === null) return RELAY_FAILURE_EXIT;
+  const number = constants.signals[signal];
+  if (number === undefined) return RELAY_FAILURE_EXIT;
+  return 128 + number;
 }
 
 function fail(message: string): never {

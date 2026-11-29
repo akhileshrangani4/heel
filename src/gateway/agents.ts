@@ -61,8 +61,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * operator has to ask for (`--expires never`); undefined means the default.
  */
 export function tokenExpiry(now: Date, days: number | null | undefined): Date | null {
-  const length = days === undefined ? DEFAULT_TOKEN_DAYS : days;
-  return length === null ? null : new Date(now.getTime() + length * DAY_MS);
+  if (days === null) return null;
+  const length = days ?? DEFAULT_TOKEN_DAYS;
+  return new Date(now.getTime() + length * DAY_MS);
 }
 
 export function addAgent(

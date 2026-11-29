@@ -115,15 +115,7 @@ export class SandboxedCodeWorker implements CodeWorker {
       }),
     );
     void process.done.then((outcome) => {
-      this.#ended = {
-        kind: "failed",
-        error:
-          outcome.kind === "limit"
-            ? `the script passed its ${outcome.limit} limit`
-            : outcome.kind === "sandbox_error"
-              ? `the sandbox didn't start: ${outcome.detail}`
-              : "the worker ended",
-      };
+      this.#ended = { kind: "failed", error: endedBecause(outcome) };
       this.#deliver(this.#ended);
     });
     return this.#next({
@@ -131,7 +123,7 @@ export class SandboxedCodeWorker implements CodeWorker {
       code,
       modules: toWireModules(modules),
       limits,
-      ...(snapshot === undefined ? {} : { snapshot }),
+      ...(snapshot !== undefined && { snapshot }),
     });
   }
 
@@ -160,4 +152,10 @@ export class SandboxedCodeWorker implements CodeWorker {
     if (this.#workRoot !== null) rmSync(this.#workRoot, { recursive: true, force: true });
     this.#workRoot = null;
   }
+}
+
+function endedBecause(outcome: Awaited<SandboxProcess["done"]>): string {
+  if (outcome.kind === "limit") return `the script passed its ${outcome.limit} limit`;
+  if (outcome.kind === "sandbox_error") return `the sandbox didn't start: ${outcome.detail}`;
+  return "the worker ended";
 }

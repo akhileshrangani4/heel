@@ -81,11 +81,18 @@ export class SandboxSlots {
   }
 
   #refuse(limit: SlotRefusal): SlotAcquisition {
-    const message =
-      limit === "agent"
-        ? `this agent already has ${this.limits.perAgent} scripts or commands running, the most heel allows at once; send this again when one has finished`
-        : `heel is already running ${this.limits.total} scripts or commands for its agents, the most it allows at once; send this again shortly`;
-    return { ok: false, limit, message };
+    if (limit === "agent") {
+      return {
+        ok: false,
+        limit,
+        message: `this agent already has ${this.limits.perAgent} scripts or commands running, the most heel allows at once; send this again when one has finished`,
+      };
+    }
+    return {
+      ok: false,
+      limit,
+      message: `heel is already running ${this.limits.total} scripts or commands for its agents, the most it allows at once; send this again shortly`,
+    };
   }
 
   /**
@@ -106,6 +113,7 @@ export class SandboxSlots {
 
   /** Slots in use: `agentId`'s, or everyone's. */
   inUse(agentId?: string): number {
-    return agentId === undefined ? this.#total : (this.#byAgent.get(agentId) ?? 0);
+    if (agentId === undefined) return this.#total;
+    return this.#byAgent.get(agentId) ?? 0;
   }
 }

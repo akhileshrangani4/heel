@@ -1,6 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+
 import { join, resolve } from "node:path";
 import {
   endHelper,
@@ -26,7 +26,7 @@ import {
   toWireModules,
   type WireStep,
 } from "./protocol.ts";
-import { SANDBOX_EXEC, seatbeltAvailable, seatbeltProfile } from "./seatbelt.ts";
+import { realPath, SANDBOX_EXEC, seatbeltAvailable, seatbeltProfile } from "./seatbelt.ts";
 import type { StubModule } from "./stubs.ts";
 import type { CodeWorker, ScriptLimits, Step } from "./worker.ts";
 
@@ -89,8 +89,7 @@ export class CodemodeHost {
 
   constructor(options: CodemodeHostOptions) {
     // The real path: Node checks reads against where a file really is, not the link to it.
-    const install = resolve(options.installDir);
-    this.#installDir = existsSync(install) ? realpathSync(install) : install;
+    this.#installDir = realPath(resolve(options.installDir));
     this.#node = options.node ?? process.execPath;
     this.#onExit = options.onExit;
     this.#seatbelt = options.seatbelt ?? seatbeltAvailable();
@@ -315,7 +314,7 @@ export class HostedCodeWorker implements CodeWorker {
       code,
       modules: toWireModules(modules),
       limits,
-      ...(snapshot === undefined ? {} : { snapshot }),
+      ...(snapshot !== undefined && { snapshot }),
     };
     return this.#step(id, await this.#host.next(id, start));
   }

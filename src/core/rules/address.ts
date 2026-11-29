@@ -21,7 +21,8 @@ export function normalizeDomain(text: string): string | null {
   const trimmed = text.trim().toLowerCase();
   if (trimmed === "" || trimmed.endsWith(".")) return null;
   const ascii = domainToASCII(trimmed);
-  return ascii !== "" && ASCII_DOMAIN.test(ascii) ? ascii : null;
+  if (ascii !== "" && ASCII_DOMAIN.test(ascii)) return ascii;
+  return null;
 }
 
 /** One mailbox (`Name <a@x.com>` or `a@x.com`) as a lower-cased addr-spec, or null. */
@@ -40,7 +41,8 @@ export function normalizeAddress(text: string): string | null {
   if (QUOTED_LOCAL.test(local) && DOT_ATOM.test(local.slice(1, -1))) local = local.slice(1, -1);
   if (!DOT_ATOM.test(local) && !QUOTED_LOCAL.test(local)) return null;
   const domain = normalizeDomain(spec.slice(at + 1));
-  return domain === null ? null : `${local.toLowerCase()}@${domain}`;
+  if (domain === null) return null;
+  return `${local.toLowerCase()}@${domain}`;
 }
 
 /**
@@ -113,10 +115,12 @@ export interface DomainPattern {
 
 export function parseDomainPattern(text: string): DomainPattern | null {
   const subdomains = text.startsWith("*.");
-  const domain = normalizeDomain(subdomains ? text.slice(2) : text);
-  return domain === null ? null : { domain, subdomains };
+  const domain = normalizeDomain(text.replace(/^\*\./, ""));
+  if (domain === null) return null;
+  return { domain, subdomains };
 }
 
 export function domainMatches(domain: string, pattern: DomainPattern): boolean {
-  return pattern.subdomains ? domain.endsWith(`.${pattern.domain}`) : domain === pattern.domain;
+  if (pattern.subdomains) return domain.endsWith(`.${pattern.domain}`);
+  return domain === pattern.domain;
 }

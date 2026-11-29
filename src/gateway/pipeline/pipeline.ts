@@ -242,8 +242,7 @@ class DecisionPipeline implements Pipeline {
       visible = await withDeadline(this.#timeouts.upstreamMs, () => filter(call, result, hide));
     } catch (error) {
       // The call ran, but an unfiltered result never reaches the agent.
-      const reason: PipelineDenyReason =
-        error instanceof ResponseUnparseableError ? "response_unparseable" : "internal";
+      const reason = hideFailure(error);
       log.error(
         { ...logContext(call), reason, error: errorShape(error) },
         "result withheld: hiding failed after the call ran",
@@ -262,7 +261,8 @@ class DecisionPipeline implements Pipeline {
         "run id ignored",
       );
     }
-    return parsed.kind === "valid" ? parsed.runId : undefined;
+    if (parsed.kind === "valid") return parsed.runId;
+    return undefined;
   }
 
   #deny(call: Call, hash: string, reason: PipelineDenyReason, detail?: string): PipelineResult {
@@ -271,7 +271,7 @@ class DecisionPipeline implements Pipeline {
       { kind: "deny", call, callHash: hash, rule: null, reason },
       this.#now(),
     );
-    return { status: "denied", reason, rule: null, ...(detail === undefined ? {} : { detail }) };
+    return { status: "denied", reason, rule: null, ...(detail !== undefined && { detail }) };
   }
 
   #notify(approvalId: string): void {
@@ -298,5 +298,11 @@ class DecisionPipeline implements Pipeline {
  * same token records none, and the approval page names its surface instead.
  */
 export function clientFor(surface: Surface, mcpClient: string | null): string | null {
-  return surface === "mcp" || surface === "code" ? mcpClient : null;
+  if (surface === "mcp" || surface === "code") return mcpClient;
+  return null;
+}
+
+function hideFailure(error: unknown): PipelineDenyReason {
+  if (error instanceof ResponseUnparseableError) return "response_unparseable";
+  return "internal";
 }
