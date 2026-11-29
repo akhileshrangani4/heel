@@ -106,11 +106,9 @@ export function normalizeGhRepo(value: string): string | undefined {
     // WHATWG URL resolves `..`, `%2e` and `\` where Go's url.Parse doesn't, so heel and gh
     // could read different paths from one value: refuse those.
     if (/[\\%]|\/\.{1,2}(?:[/?#]|$)/.test(value)) return undefined;
-    try {
-      path = new URL(value).pathname.replace(/^\/+|\/+$/g, "");
-    } catch {
-      return undefined;
-    }
+    const url = URL.parse(value);
+    if (url === null) return undefined;
+    path = url.pathname.replace(/^\/+|\/+$/g, "");
     // gh's FromURL takes exactly two path segments.
     if (path.split("/").length !== 2) return undefined;
   } else if (host !== undefined) {
