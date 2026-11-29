@@ -1,7 +1,7 @@
 import type { Call, PauseScope } from "../core/call.ts";
-import { findAgentByName, orgAgents } from "../store/agents.ts";
+import { agentOwner, findAgentByName, orgAgents } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
-import { accountsWithOwners, agentNameOf, agentOwnerId, findAccount } from "../store/directory.ts";
+import { accountsWithOwners, agentNameOf, findAccount } from "../store/directory.ts";
 import {
   ADMIN_SOCKET_ACTOR,
   broadestScope,
@@ -9,7 +9,7 @@ import {
   type PauseKey,
   type PauseRow,
 } from "../store/pauses.ts";
-import { findPersonNamed, userNameById } from "../store/people.ts";
+import { findPerson, findPersonNamed } from "../store/people.ts";
 import type { SessionView } from "./sessions.ts";
 import type { PauseNotice } from "./ui/layout.ts";
 
@@ -56,8 +56,8 @@ export function pauseKeyByName(
   }
 }
 
-/** The name the page shows for a pause's target; null for a global pause. */
-export function pauseTargetName(db: HeelDb, key: PauseKey): string | null {
+/** The name the page shows for an org's pause's target; null for a global pause. */
+export function pauseTargetName(db: HeelDb, orgId: string, key: PauseKey): string | null {
   switch (key.scope) {
     case "global":
       return null;
@@ -65,16 +65,16 @@ export function pauseTargetName(db: HeelDb, key: PauseKey): string | null {
     case "provider":
       return key.target;
     case "agent":
-      return agentNameOf(db, key.target) ?? key.target;
+      return agentNameOf(db, orgId, key.target) ?? key.target;
     case "owner":
-      return userNameById(db, key.target) ?? key.target;
+      return findPerson(db, orgId, key.target)?.name ?? key.target;
   }
 }
 
-/** Who paused, as the page shows it: a person's name, or the admin socket. */
-export function pausedByName(db: HeelDb, pausedBy: string): string {
+/** Who paused, as the page shows it: a person's name in the org, or the admin socket. */
+export function pausedByName(db: HeelDb, orgId: string, pausedBy: string): string {
   if (pausedBy === ADMIN_SOCKET_ACTOR) return "the admin socket";
-  return userNameById(db, pausedBy) ?? pausedBy;
+  return findPerson(db, orgId, pausedBy)?.name ?? pausedBy;
 }
 
 /** The broadest pause covering a call, as the banner and approval page show it. */
@@ -89,7 +89,7 @@ export function pauseNoticeFor(db: HeelDb, call: Call): PauseNotice | null {
   const scope = broadestScope(rows.map((row) => row.scope));
   const row = rows.find((r) => r.scope === scope);
   if (row === undefined) return null;
-  return { scope: row.scope, target: pauseTargetName(db, row), since: row.pausedAt };
+  return { scope: row.scope, target: pauseTargetName(db, call.orgId, row), since: row.pausedAt };
 }
 
 export function mayPause(db: HeelDb, session: SessionView, key: PauseKey): boolean {
@@ -101,7 +101,7 @@ export function mayPause(db: HeelDb, session: SessionView, key: PauseKey): boole
     case "owner":
       return key.target === session.userId;
     case "agent":
-      return agentOwnerId(db, key.target) === session.userId;
+      return agentOwner(db, session.orgId, key.target) === session.userId;
     case "account":
       return findAccount(db, session.orgId, key.target)?.ownerId === session.userId;
   }

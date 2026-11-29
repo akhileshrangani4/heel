@@ -8,6 +8,7 @@ import {
 import { isCodeChallenge, redirectWith } from "../../oauth/rules.ts";
 import { issueCode, redeemCode, refreshTokens, type TokenPair } from "../../oauth/tokens.ts";
 import { type ClientRow, findClient } from "../../store/oauth.ts";
+import type { Failure } from "../../util/result.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   jsonBody,
@@ -64,27 +65,42 @@ function tokenResponse(pair: TokenPair) {
   };
 }
 
+type ConnectRequestFailure = Failure<
+  "unknown_client" | "unregistered_redirect" | "not_code_flow" | "no_pkce" | "other_resource"
+>;
+
 /** The authorization request's parameters, checked against the registered client. */
 function readRequest(
   deps: HumanPlaneDeps,
   agentPublicUrl: URL,
   params: Record<string, string | undefined>,
-): { ok: true; client: ClientRow; request: ConnectRequest } | { ok: false; message: string } {
+): { ok: true; client: ClientRow; request: ConnectRequest } | ConnectRequestFailure {
   const client = findClient(deps.db, deps.orgId, params["client_id"] ?? "");
-  if (client === null) return { ok: false, message: "The app isn't registered with heel." };
+  if (client === null) {
+    return { ok: false, code: "unknown_client", message: "The app isn't registered with heel." };
+  }
   const redirectUri = params["redirect_uri"] ?? "";
   if (!client.redirectUris.includes(redirectUri)) {
-    return { ok: false, message: "The app asked to return somewhere it didn't register." };
+    return {
+      ok: false,
+      code: "unregistered_redirect",
+      message: "The app asked to return somewhere it didn't register.",
+    };
   }
-  if ((params["response_type"] ?? "code") !== "code")
-    return { ok: false, message: "Only the code flow is supported." };
+  if ((params["response_type"] ?? "code") !== "code") {
+    return { ok: false, code: "not_code_flow", message: "Only the code flow is supported." };
+  }
   const codeChallenge = params["code_challenge"] ?? "";
   if (params["code_challenge_method"] !== "S256" || !isCodeChallenge(codeChallenge)) {
-    return { ok: false, message: "The app didn't send a PKCE S256 challenge." };
+    return { ok: false, code: "no_pkce", message: "The app didn't send a PKCE S256 challenge." };
   }
   const resource = params["resource"] ?? agentPublicUrl.toString();
   if (!URL.canParse(resource) || new URL(resource).origin !== agentPublicUrl.origin) {
-    return { ok: false, message: "The app asked for access to something other than this heel." };
+    return {
+      ok: false,
+      code: "other_resource",
+      message: "The app asked for access to something other than this heel.",
+    };
   }
   return {
     ok: true,

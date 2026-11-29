@@ -110,7 +110,7 @@ describe("ApprovalRequest", () => {
     const doc = dom(
       approvalRequest({
         now: NOW,
-        load: { ok: false, message: "db down" },
+        load: { ok: false, code: "load_failed", message: "db down" },
         pause: null,
         onDecide: DECIDE,
       }),

@@ -20,12 +20,18 @@ export interface SealedCredential {
   updatedAt: Date;
 }
 
-/** An account's sealed credential, or null when it has none. */
+/**
+ * An account's sealed credential, or null when it has none.
+ * Any org's: its callers hold an account id already resolved in its org.
+ */
 export function sealedCredential(db: HeelDb, accountId: string): CredentialRow | null {
   return db.select().from(credentials).where(eq(credentials.accountId, accountId)).get() ?? null;
 }
 
-/** Whether an account has a stored credential. */
+/**
+ * Whether an account has a stored credential.
+ * Any org's: its callers hold an account id already resolved in its org.
+ */
 export function hasCredential(db: HeelDb, accountId: string): boolean {
   return (
     db
@@ -41,6 +47,7 @@ export function hasCredential(db: HeelDb, accountId: string): boolean {
  * the row's id, the stored one or a new one, since the seals bind it, and
  * returns the sealed columns. With `activate` the account is marked active too.
  * False, with nothing written, when the account doesn't exist.
+ * Any org's: its callers hold an account id already resolved in its org.
  */
 export function storeSealedCredential(
   db: HeelDb,
@@ -87,6 +94,7 @@ export type VaultKeyCheck =
 /**
  * The vault's key check for `version`, in one transaction: the stored one, or,
  * on a database with no credentials yet, `newCheck()` recorded as it.
+ * Counts every org's credentials: one key seals them all.
  */
 export function vaultKeyCheck(
   db: HeelDb,

@@ -3,7 +3,6 @@ import { countPushDevices } from "../store/notifications.ts";
 import { countPasskeys } from "../store/people.ts";
 import { SharingError } from "../store/sharing.ts";
 import { ConnectError, type ConnectErrorCode } from "../vault/connect-error.ts";
-import { EnrollmentError } from "../web/enrollments.ts";
 import { accountMethods } from "./account-methods.ts";
 import { agentMethods } from "./agent-methods.ts";
 import { type AdminDeps, type AdminMethodHandlers, Refused } from "./deps.ts";
@@ -32,11 +31,6 @@ const SHARING_ERROR_CODES: Record<SharingError["code"], AdminErrorCode> = {
   unknown_account: "not_found",
   unknown_user: "not_found",
   invalid: "invalid",
-};
-
-const ENROLLMENT_ERROR_CODES: Record<EnrollmentError["code"], AdminErrorCode> = {
-  unknown_user: "not_found",
-  user_disabled: "conflict",
 };
 
 function vaultState(deps: AdminDeps): "open" | "unavailable" {
@@ -92,9 +86,6 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
       }
       if (error instanceof SharingError) {
         return adminError(SHARING_ERROR_CODES[error.code], error.message);
-      }
-      if (error instanceof EnrollmentError) {
-        return adminError(ENROLLMENT_ERROR_CODES[error.code], error.message);
       }
       throw error;
     }

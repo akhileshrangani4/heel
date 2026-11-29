@@ -99,8 +99,8 @@ export interface CliDeps {
   /** The host's sandbox facts; null where bubblewrap isn't usable, so every command is refused. */
   sandbox: SandboxHost | null;
   start: StartSandboxed;
-  /** The agent's work roots, as stored. */
-  workRoots(agentId: string): readonly string[];
+  /** The agent's work roots in an org, as stored. */
+  workRoots(orgId: string, agentId: string): readonly string[];
   /** For the GitHub reads `gh pr merge` needs. */
   fetch: FetchFn;
   /**
@@ -166,7 +166,7 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
    * its writable root at heel's own state.
    */
   async function liveRoots(agentId: string): Promise<string[]> {
-    const roots = deps.workRoots(agentId);
+    const roots = deps.workRoots(account.orgId, agentId);
     const now = await Promise.all(roots.map((root) => resolved(root)));
     return roots.filter((root, i) => now[i] === root);
   }

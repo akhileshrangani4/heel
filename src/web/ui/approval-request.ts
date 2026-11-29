@@ -2,6 +2,7 @@ import type { RuleRef, Surface } from "../../core/call.ts";
 import type { ApprovalHints } from "../../core/hints.ts";
 import type { ApprovalScript } from "../../gateway/pipeline/ports.ts";
 import type { ApprovalOrigin, ApprovalStatus } from "../../store/approvals.ts";
+import type { Failure } from "../../util/result.ts";
 import {
   argumentsView,
   type EmailLayout,
@@ -79,7 +80,7 @@ export interface ApprovalRequestView {
 export interface ApprovalRequestProps {
   now: Date;
   /** The request, or why it couldn't be loaded. */
-  load: { ok: true; request: ApprovalRequestView } | { ok: false; message: string };
+  load: { ok: true; request: ApprovalRequestView } | Failure<"load_failed">;
   /** A pause covering this request's agent, account or provider. */
   pause: PauseNotice | null;
   /** Starts the passkey ceremony for approve, approve-as-standing and deny (I-56). */

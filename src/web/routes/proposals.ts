@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { applyProposal, rejectProposal } from "../../proposals/decide.ts";
 import { ownerRulesFile, previewProposal } from "../../proposals/preview.ts";
 import { rememberRejected, stillSuggested } from "../../store/learning.ts";
-import { userNameById } from "../../store/people.ts";
+import { findPerson } from "../../store/people.ts";
 import { findProposal, type ProposalRow, pendingProposals } from "../../store/proposals.ts";
 import { listRuleChanges } from "../../store/rule-changes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -73,7 +73,13 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (row.origin !== "heel") return null;
     const learning = { db: deps.db, rules: deps.rules.set, threshold: deps.learning ?? null };
     const fits = row.rules.every((r) =>
-      stillSuggested(learning, row.ownerId, row.agentId, r.rule, deps.now()),
+      stillSuggested(
+        learning,
+        { orgId: row.orgId, userId: row.ownerId },
+        row.agentId,
+        r.rule,
+        deps.now(),
+      ),
     );
     if (fits) return null;
     return "heel wouldn't suggest this now: you decided a request it covers differently since, or your rules changed. Reject it.";
@@ -82,8 +88,8 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   function target(row: ProposalRow) {
     const files = deps.ruleFiles;
     if (files === undefined) return null;
-    const owner = userNameById(deps.db, row.ownerId);
-    if (owner === null) return null;
+    const owner = findPerson(deps.db, deps.orgId, row.ownerId)?.name;
+    if (owner === undefined) return null;
     const file = ownerRulesFile(files.paths, owner);
     if (file === null) return null;
     return {
@@ -122,7 +128,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   app.get("/proposals/:id", signedIn, (c) => {
     const session = c.get("session");
     const now = deps.now();
-    pendingProposals(deps.db, session.userId, now); // expires old ones first
+    pendingProposals(deps.db, deps.orgId, session.userId, now); // expires old ones first
     const row = ownProposal(deps, session, c.req.param("id"));
     if (row === null) return notFound(c);
     return renderPage(c, {
