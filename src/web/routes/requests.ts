@@ -10,6 +10,7 @@ import {
 } from "../../store/agent-requests.ts";
 import { connectAccount } from "../../vault/connect.ts";
 import { ConnectError } from "../../vault/connect-error.ts";
+import type { KeyCheck } from "../../vault/key-check.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   jsonBody,
@@ -49,9 +50,32 @@ import { problemOf, requestHash, requestView } from "./request-view.ts";
  * from the Connections sign-in route after approval.
  */
 
-function ownRequest(deps: HumanPlaneDeps, session: SessionView, id: string): RequestRow | null {
+function ownRequest(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  id: string | undefined,
+): RequestRow | null {
+  if (id === undefined) return null;
   const row = findRequest(deps.db, deps.orgId, id);
-  return row !== null && row.ownerId === session.userId ? row : null;
+  if (row !== null && row.ownerId === session.userId) return row;
+  return null;
+}
+
+/** What the service says about a pasted key; null when the service takes none or can't be asked. */
+async function checkedKey(
+  deps: HumanPlaneDeps,
+  provider: string,
+  key: string,
+): Promise<KeyCheck | null> {
+  if (needsKey(provider) && deps.checkKey !== undefined) return deps.checkKey(provider, key);
+  return null;
+}
+
+/** The page after connecting; `&unchecked` cautions that the service couldn't check the key. */
+function approvedHref(id: string, checked: KeyCheck | null): string {
+  if (checked?.status === "unchecked")
+    return `/requests/${encodeURIComponent(id)}?approved&unchecked`;
+  return `/requests/${encodeURIComponent(id)}?approved`;
 }
 
 /** Longer than any real API key; a paste past it is a mistake. */
@@ -113,7 +137,7 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     // What to connect comes from the signed challenge and the stored request, never this body.
     const { request, hash } = binding;
     const now = deps.now();
-    const row = typeof request === "string" ? ownRequest(deps, session, request) : null;
+    const row = ownRequest(deps, session, request);
     if (
       row === null ||
       row.status !== "pending" ||
@@ -135,10 +159,7 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       );
     }
     // A key the service turns down is never stored, and the request keeps waiting.
-    const checked =
-      needsKey(details.provider) && deps.checkKey !== undefined
-        ? await deps.checkKey(details.provider, pasted)
-        : null;
+    const checked = await checkedKey(deps, details.provider, pasted);
     if (checked?.status === "rejected") return c.json({ ok: false, message: checked.message }, 409);
     // A name the agent gave may resolve inside the network; check before heel ever contacts it.
     if (details.url !== undefined) {
@@ -161,13 +182,13 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
               ownerId: row.ownerId,
               provider: details.provider,
               alias: details.alias,
-              ...(details.url === undefined ? {} : { url: details.url }),
-              ...(details.oauth === undefined ? {} : { oauth: details.oauth }),
+              ...(details.url !== undefined && { url: details.url }),
+              ...(details.oauth !== undefined && { oauth: details.oauth }),
               // heel contacts this server, its redirects and its sign-in only on public hosts.
-              ...(details.url === undefined ? {} : { publicOnly: true }),
-              ...(needsKey(details.provider)
-                ? { credential: { type: "static" as const, value: pasted } }
-                : {}),
+              ...(details.url !== undefined && { publicOnly: true }),
+              ...(needsKey(details.provider) && {
+                credential: { type: "static" as const, value: pasted },
+              }),
             },
             now,
           ).accountId,
@@ -187,11 +208,7 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       },
       "requested connection added",
     );
-    const unchecked = checked?.status === "unchecked" ? "&unchecked" : "";
-    return c.json({
-      ok: true,
-      next: `/requests/${encodeURIComponent(row.id)}?approved${unchecked}`,
-    });
+    return c.json({ ok: true, next: approvedHref(row.id, checked) });
   });
 
   return app;

@@ -1,4 +1,5 @@
 import { canonicalHash } from "../../core/canonical.ts";
+import type { Mode } from "../../core/modes.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { compileGrant } from "../../grants/compile.ts";
 import { serviceActions } from "../../requests/actions.ts";
@@ -65,10 +66,7 @@ export function requestView(
     why: row.why,
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
-    decision:
-      row.decidedBy === null || row.decidedAt === null
-        ? null
-        : { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt },
+    decision: decisionOf(deps, row),
     now,
     coverage: coverage(deps.rules.set, nameOf(deps, "user", row.ownerId), agent, details, {
       actions: serviceActions(details.provider),
@@ -79,7 +77,7 @@ export function requestView(
           return [];
         }
       }),
-      mode: modeFor(deps.db, deps.orgId, row.ownerId, deps.watchFallback ? "shadow" : "enforce"),
+      mode: modeFor(deps.db, deps.orgId, row.ownerId, fallbackMode(deps)),
     }),
     problem: problemOf(deps, row),
     setup: missingSignInSetup(details.provider, signIns),
@@ -88,21 +86,45 @@ export function requestView(
       action: `/requests/${encodeURIComponent(row.id)}/reject`,
       csrfToken: session.csrfToken,
     },
-    signIn:
-      accountStatus !== null && accountStatus !== "active" && deps.upstreamOAuth !== null
-        ? { action: "/connections/sign-in", csrfToken: session.csrfToken }
-        : null,
-    // Only the outcome the request actually had, whatever the link says.
-    outcome:
-      "approved" in query && row.status === "approved"
-        ? "approved"
-        : "rejected" in query && row.status === "rejected"
-          ? "rejected"
-          : null,
+    signIn: signInForm(deps, session, accountStatus),
+    outcome: outcomeOf(query, row),
     // Only a caution, so a crafted link can show it and do no harm.
     unchecked: "unchecked" in query,
-    key: needsKey(details.provider)
-      ? { hint: KEY_HINTS[details.provider as keyof typeof KEY_HINTS] }
-      : null,
+    key: keyPrompt(details.provider),
   };
+}
+
+function decisionOf(deps: HumanPlaneDeps, row: RequestRow): RequestPageProps["decision"] {
+  if (row.decidedBy === null || row.decidedAt === null) return null;
+  return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
+}
+
+/** `heel serve --watch`: rows with no stored mode behave as shadow. */
+function fallbackMode(deps: HumanPlaneDeps): Mode {
+  if (deps.watchFallback) return "shadow";
+  return "enforce";
+}
+
+/** Signing in again, for an account the request connected that needs it. */
+function signInForm(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  accountStatus: AccountStatus | null,
+): RequestPageProps["signIn"] {
+  if (accountStatus !== null && accountStatus !== "active" && deps.upstreamOAuth !== null) {
+    return { action: "/connections/sign-in", csrfToken: session.csrfToken };
+  }
+  return null;
+}
+
+/** Only the outcome the request actually had, whatever the link says. */
+function outcomeOf(query: Record<string, string>, row: RequestRow): RequestPageProps["outcome"] {
+  if ("approved" in query && row.status === "approved") return "approved";
+  if ("rejected" in query && row.status === "rejected") return "rejected";
+  return null;
+}
+
+function keyPrompt(provider: string): RequestPageProps["key"] {
+  if (needsKey(provider)) return { hint: KEY_HINTS[provider as keyof typeof KEY_HINTS] };
+  return null;
 }
