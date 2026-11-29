@@ -1,5 +1,6 @@
 import type { RuleRef } from "../../core/call.ts";
 import type { ApprovalOrigin, ApprovalStatus } from "../../store/approvals.ts";
+import type { Failure } from "../../util/result.ts";
 import { approvalStatusBadge } from "./approval-request.ts";
 import { formatRelative, formatShort, middle, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
@@ -35,7 +36,7 @@ export interface PendingListProps {
   now: Date;
   /** Rule changes waiting below the list, so an empty list doesn't say nothing is waiting. */
   ruleChangesWaiting?: number;
-  load: { ok: true; rows: readonly PendingRow[] } | { ok: false; message: string };
+  load: { ok: true; rows: readonly PendingRow[] } | Failure<"load_failed">;
 }
 
 /** A waiting request's expiry shows only inside this window, when it is worth acting on. */

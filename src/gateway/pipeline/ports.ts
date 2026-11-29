@@ -265,7 +265,7 @@ export interface ApprovalStore {
    * Moves an approved request to executed (I-54). Throws when it is no
    * longer approved; the decision then fails closed.
    */
-  consume(db: HeelQuery, approvalId: string, now: Date): void;
+  consume(db: HeelQuery, orgId: string, approvalId: string, now: Date): void;
   /** This agent's live standing approvals for the call, whose hash the pipeline already holds. */
   standing(db: HeelQuery, call: Call, callHash: string, now: Date): StandingApprovals;
 }

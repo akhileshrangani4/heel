@@ -86,7 +86,7 @@ function kindOf(value: string | undefined): AuditKind | undefined {
 /** The folders an agent may work in; none once it's revoked. */
 function liveWorkRoots(deps: HumanPlaneDeps, agent: AgentActivity): string[] {
   if (agent.revoked) return [];
-  return workRootsOf(deps.db, agent.agentId);
+  return workRootsOf(deps.db, deps.orgId, agent.agentId);
 }
 
 /** When an agent's token expires, `never`, or null without one. */

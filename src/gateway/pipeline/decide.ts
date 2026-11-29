@@ -236,11 +236,11 @@ function countReader(tx: HeelTx, call: Call, at: Date, onRead: () => void): Eval
     onRead();
     let events: CountEvent[];
     if (per === "hour") {
-      events = readCountWindow(tx, call.agentId, { per: "hour" }, at);
+      events = readCountWindow(tx, call, { per: "hour" }, at);
     } else {
       // The evaluator never asks for a run count without a run id (I-26).
       if (call.runId === undefined) throw new Error("a per-run count needs a run id");
-      events = readCountWindow(tx, call.agentId, { per: "run", runId: call.runId }, at);
+      events = readCountWindow(tx, call, { per: "run", runId: call.runId }, at);
     }
     windows.set(per, events);
     return events;

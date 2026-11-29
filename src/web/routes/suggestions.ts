@@ -32,7 +32,7 @@ export function suggestionsOf(
   session: SessionView,
   now: Date,
 ): LearnedRule[] {
-  return suggestionsFor(learningOf(deps), session.userId, now);
+  return suggestionsFor(learningOf(deps), session, now);
 }
 
 export function suggestionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -61,12 +61,7 @@ export function suggestionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
 
   app.post("/suggestions/:key/dismiss", signedIn, requireCsrfField(), async (c) => {
     const session = c.get("session");
-    const dismissed = dismissSuggestion(
-      learningOf(deps),
-      session.userId,
-      c.req.param("key"),
-      deps.now(),
-    );
+    const dismissed = dismissSuggestion(learningOf(deps), session, c.req.param("key"), deps.now());
     if (!dismissed) return c.text("There's no such suggestion for you now.", 404);
     const form = await c.req.parseBody();
     if (form["from"] === "activity") return c.redirect("/activity", 303);

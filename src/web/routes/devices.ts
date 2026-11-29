@@ -52,7 +52,7 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         ${pushControl({
           vapidPublicKey: deps.vapidPublicKey,
           devices: {
-            count: pushSubscriptionsOf(deps.db, session.userId).length,
+            count: pushSubscriptionsOf(deps.db, deps.orgId, session.userId).length,
             turnOff: { action: "/push/unsubscribe-all", csrfToken: session.csrfToken },
             turnedOff: turnedOffCount(off),
           },
@@ -79,6 +79,9 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       now,
       afterPasskey: true,
     });
+    // The session named a live person moments ago; one removed or disabled
+    // since is answered by the error handler.
+    if (!link.ok) throw new Error(link.message);
     deps.log.info({ userId: session.userId }, "device enrollment link made with a passkey");
     return c.json({
       ok: true,

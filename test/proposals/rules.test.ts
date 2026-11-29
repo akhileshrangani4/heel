@@ -25,7 +25,9 @@ describe("proposing rules", () => {
     const second = proposeRules(t.db, who, { rules: [readRepos], reason: "Reviewing PRs" }, NOW);
     if (!first.ok || !second.ok) throw new Error("expected both to be stored");
     expect(findProposal(t.db, t.orgId, first.proposalId)?.status).toBe("superseded");
-    expect(pendingProposals(t.db, t.ownerId, NOW).map((p) => p.id)).toEqual([second.proposalId]);
+    expect(pendingProposals(t.db, t.orgId, t.ownerId, NOW).map((p) => p.id)).toEqual([
+      second.proposalId,
+    ]);
   });
 
   it("refuses an invalid rule, naming only the proposal", () => {

@@ -14,14 +14,17 @@ import { oauthClients, oauthCodes } from "./schema/sign-in.ts";
 export type ClientRow = typeof oauthClients.$inferSelect;
 export type OAuthCodeInsert = typeof oauthCodes.$inferInsert;
 
-function clientUsed(db: HeelDb, clientId: string): boolean {
+function clientUsed(db: HeelDb, orgId: string, clientId: string): boolean {
   return (
-    db.select({ id: agents.id }).from(agents).where(eq(agents.oauthClientId, clientId)).get() !==
-      undefined ||
+    db
+      .select({ id: agents.id })
+      .from(agents)
+      .where(and(eq(agents.orgId, orgId), eq(agents.oauthClientId, clientId)))
+      .get() !== undefined ||
     db
       .select({ hash: oauthCodes.codeHash })
       .from(oauthCodes)
-      .where(eq(oauthCodes.clientId, clientId))
+      .where(and(eq(oauthCodes.orgId, orgId), eq(oauthCodes.clientId, clientId)))
       .get() !== undefined
   );
 }
@@ -34,7 +37,7 @@ export function pruneUnusedClients(db: HeelDb, orgId: string, before: Date): voi
     .where(and(eq(oauthClients.orgId, orgId), lt(oauthClients.createdAt, before)))
     .all();
   for (const client of old) {
-    if (!clientUsed(db, client.id))
+    if (!clientUsed(db, orgId, client.id))
       db.delete(oauthClients).where(eq(oauthClients.id, client.id)).run();
   }
 }
@@ -46,7 +49,7 @@ export function unusedClientsSince(db: HeelDb, orgId: string, since: Date): numb
     .from(oauthClients)
     .where(and(eq(oauthClients.orgId, orgId), gt(oauthClients.createdAt, since)))
     .all()
-    .filter((client) => !clientUsed(db, client.id)).length;
+    .filter((client) => !clientUsed(db, orgId, client.id)).length;
 }
 
 export function addClient(db: HeelDb, row: ClientRow): void {
