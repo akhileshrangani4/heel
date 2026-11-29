@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadConfig, resolveConfigSource } from "../../src/config/load.ts";
-import { home, useConfigHome, validationIssues, writeConfig } from "./config-home.ts";
+import { home, loaded, useConfigHome, validationIssues, writeConfig } from "./config-home.ts";
 
 useConfigHome();
 
@@ -9,7 +9,7 @@ describe("oidc and audit sections", () => {
   const load = () => loadConfig(resolveConfigSource({ HEEL_HOME: home }));
 
   it("is single-user with no SIEM sink by default", () => {
-    const config = load();
+    const config = loaded(load());
     expect(config.oidc).toBeNull();
     expect(config.audit.siem).toBeNull();
   });
@@ -26,7 +26,7 @@ describe("oidc and audit sections", () => {
         "    admin: [heel-admins]",
       ].join("\n"),
     );
-    const oidc = load().oidc;
+    const oidc = loaded(load()).oidc;
     expect(oidc?.issuer.href).toBe("https://idp.example.com/realms/acme");
     expect(oidc?.redirectUri.href).toBe("https://heel.example.com/auth/oidc/callback");
     expect(oidc?.clientSecretFile).toBe(join(home, "oidc-secret"));
@@ -71,7 +71,7 @@ describe("oidc and audit sections", () => {
         "      minutes: 2",
       ].join("\n"),
     );
-    expect(load().audit.siem).toEqual({
+    expect(loaded(load()).audit.siem).toEqual({
       url: new URL("https://siem.example.com/ingest"),
       auth: { header: "Authorization", scheme: "Bearer", tokenFile: join(home, "siem-token") },
       batchSize: 500,
@@ -87,7 +87,7 @@ describe("oidc and audit sections", () => {
   });
 
   it("turns on web push alone by default, keyed in HEEL_HOME, with the public URL as contact", () => {
-    const config = load();
+    const config = loaded(load());
     expect(config.notify).toEqual({
       webPush: { keyFile: join(home, "vapid.json"), subject: config.publicUrl.origin },
       email: null,
@@ -110,7 +110,7 @@ describe("oidc and audit sections", () => {
         "    token_file: slack-token",
       ].join("\n"),
     );
-    expect(load().notify).toEqual({
+    expect(loaded(load()).notify).toEqual({
       webPush: { keyFile: join(home, "vapid.json"), subject: "mailto:ops@example.com" },
       email: {
         host: "smtp.example.com",
@@ -125,9 +125,9 @@ describe("oidc and audit sections", () => {
   });
 
   it("turns OAuth for connectors on only with an https agent_public_url", () => {
-    expect(load().agentPublicUrl).toBeNull();
+    expect(loaded(load()).agentPublicUrl).toBeNull();
     writeConfig("agent_public_url: https://agents.example.com/\n");
-    expect(load().agentPublicUrl).toEqual(new URL("https://agents.example.com/"));
+    expect(loaded(load()).agentPublicUrl).toEqual(new URL("https://agents.example.com/"));
     writeConfig("agent_public_url: http://agents.example.com/\n");
     expect(validationIssues(load)[0]?.message).toMatch(/https/);
   });

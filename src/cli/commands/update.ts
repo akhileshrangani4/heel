@@ -24,13 +24,12 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   const { checkMessage, latestVersion, runCommand, thisInstall, updatePlan } = await import(
     "../update.ts"
   );
-  let latest: string;
-  try {
-    latest = await latestVersion();
-  } catch (error) {
-    io.stderr.write(`heel: couldn't ask npm for the newest version: ${errorText(error)}\n`);
+  const asked = await latestVersion();
+  if (!asked.ok) {
+    io.stderr.write(`heel: couldn't ask npm for the newest version: ${asked.message}\n`);
     return EXIT.unavailable;
   }
+  const latest = asked.version;
   if (values.check === true) {
     io.stdout.write(checkMessage(HEEL_VERSION, latest));
     return EXIT.ok;
@@ -64,9 +63,4 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   }
   io.stdout.write("Restarting heel in the background on the new version…\n");
   return restartCommand(configArgs(values.config), io);
-}
-
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
 }

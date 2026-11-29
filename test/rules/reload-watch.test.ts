@@ -92,7 +92,7 @@ describe("watchRules", () => {
     const outcome = await reloaded;
     expect(outcome).toMatchObject({ ok: false, keptLastGood: true });
     if (outcome.ok) throw new Error("expected an invalid reload");
-    expect(outcome.error.issues[0]).toMatchObject({
+    expect(outcome.issues[0]).toMatchObject({
       file: join(paths.ownersDir, "alice.yaml"),
       line: 3,
     });

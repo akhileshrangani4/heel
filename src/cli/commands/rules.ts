@@ -3,12 +3,13 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { adminCall } from "../../admin/client.ts";
 import { compileRulesText } from "../../config/rules.ts";
-import { formatYamlIssue, YamlValidationError } from "../../config/yaml.ts";
+import { formatYamlIssue } from "../../config/yaml.ts";
 import { runCase } from "../../core/rules/cases.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import { renderRulesJsonSchema } from "../../core/rules/json-schema.ts";
 import { readCommand } from "../../definitions/cli/index.ts";
 import { actionsFor, lineDiff, requestDraft } from "../../drafting/draft.ts";
+import type { Failure } from "../../util/result.ts";
 import { Secret } from "../../vault/secret.ts";
 import { loadSecret } from "../../vault/secret-file.ts";
 import {
@@ -98,7 +99,7 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
   }
 }
 
-type DefaultUser = { ok: true; user: string | null } | { ok: false; message: string };
+type DefaultUser = { ok: true; user: string | null } | Failure<"no_rules_file">;
 
 /**
  * Pure: whose rules a case runs against when it names no user. `--user`
@@ -108,7 +109,11 @@ type DefaultUser = { ok: true; user: string | null } | { ok: false; message: str
 export function pickDefaultUser(set: RuleSet, flag: string | undefined): DefaultUser {
   if (flag !== undefined) {
     if (set.owners.has(flag)) return { ok: true, user: flag };
-    return { ok: false, message: `no rules file for user "${flag}" (rules/${flag}.yaml)` };
+    return {
+      ok: false,
+      code: "no_rules_file",
+      message: `no rules file for user "${flag}" (rules/${flag}.yaml)`,
+    };
   }
   return { ok: true, user: onlyUser(set) };
 }
@@ -201,12 +206,9 @@ async function draftCommand(
 
   const display = `rules/${user}.yaml`;
   io.stdout.write(`Draft for ${display}:\n\n${draft}\n`);
-  let compiled: ReturnType<typeof compileRulesText>;
-  try {
-    compiled = compileRulesText(draft, `${display} (draft)`, display, "owner");
-  } catch (error) {
-    if (!(error instanceof YamlValidationError)) throw error;
-    io.stderr.write(formatInvalid("the draft isn't a valid rules file", error.issues));
+  const compiled = compileRulesText(draft, `${display} (draft)`, display, "owner");
+  if (!compiled.ok) {
+    io.stderr.write(formatInvalid("the draft isn't a valid rules file", compiled.issues));
     return EXIT.dataErr;
   }
   for (const warning of compiled.warnings) io.stdout.write(`warn  ${formatYamlIssue(warning)}\n`);

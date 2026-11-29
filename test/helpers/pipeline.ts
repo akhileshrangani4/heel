@@ -45,7 +45,9 @@ export function compileRules(files: { org?: string; owner?: string }): RuleSet {
 }
 
 function compile(yaml: string, display: string, layer: Layer): CompiledRulesFile {
-  return compileRulesText(yaml, `/heel/${display}`, display, layer).file;
+  const compiled = compileRulesText(yaml, `/heel/${display}`, display, layer);
+  if (!compiled.ok) throw new Error(compiled.message);
+  return compiled.file;
 }
 
 function orgFile(yaml: string | undefined): CompiledRulesFile | null {

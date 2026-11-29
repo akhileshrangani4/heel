@@ -9,7 +9,7 @@ import {
   type RulesLoad,
   type RulesPaths,
 } from "./rules.ts";
-import { YamlValidationError } from "./yaml.ts";
+import { type InvalidYaml, invalidYaml } from "./yaml.ts";
 
 /**
  * Hot reload. heel watches the
@@ -21,9 +21,7 @@ import { YamlValidationError } from "./yaml.ts";
 
 export type ReloadOutcome =
   | { ok: true; loaded: LoadedRules }
-  | {
-      ok: false;
-      error: YamlValidationError;
+  | (InvalidYaml & {
       /** A previously loaded set is still in force; false means calls are denied. */
       keptLastGood: boolean;
       /**
@@ -31,14 +29,14 @@ export type ReloadOutcome =
        * edits applied. Empty when nothing new applied.
        */
       heldOwners: readonly string[];
-    };
+    });
 
 /** Holds the rule set in force. The pipeline reads `set` once per call. */
 export class RulesHolder {
   readonly paths: RulesPaths;
   readonly #load: (paths: RulesPaths) => RulesLoad;
   #loaded: LoadedRules | null = null;
-  #lastError: YamlValidationError | null = null;
+  #lastError: InvalidYaml | null = null;
 
   constructor(paths: RulesPaths, load: (paths: RulesPaths) => RulesLoad = loadRuleFiles) {
     this.paths = paths;
@@ -55,7 +53,7 @@ export class RulesHolder {
   }
 
   /** Why the latest load failed; null once a load succeeds. */
-  get lastError(): YamlValidationError | null {
+  get lastError(): InvalidYaml | null {
     return this.#lastError;
   }
 
@@ -71,13 +69,13 @@ export class RulesHolder {
       this.#lastError = null;
       return { ok: true, loaded };
     }
-    const error = new YamlValidationError(errors);
+    const error = invalidYaml(errors);
     this.#lastError = error;
     const last = this.#loaded;
     // Before any good set, or with the org file or rules/ unreadable, nothing
     // in this load can be trusted on its own: keep everything as it was.
     if (last === null || failed.org || failed.ownersDir) {
-      return { ok: false, error, keptLastGood: last !== null, heldOwners: [] };
+      return { ...error, keptLastGood: last !== null, heldOwners: [] };
     }
     const held = [...failed.owners].sort();
     const owners = new Map(loaded.set.owners);
@@ -90,7 +88,7 @@ export class RulesHolder {
       if (summary !== undefined) files.push(summary);
     }
     this.#loaded = { set: { org: loaded.set.org, owners }, files, warnings: loaded.warnings };
-    return { ok: false, error, keptLastGood: true, heldOwners: held };
+    return { ...error, keptLastGood: true, heldOwners: held };
   }
 }
 

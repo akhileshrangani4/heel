@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import type { AdminRequest } from "../../admin/protocol.ts";
+import { loadConfig, resolveConfigSource } from "../../config/load.ts";
 import {
   admin,
   type CliIo,
@@ -104,9 +105,12 @@ export async function pauseCommand(args: string[], io: CliIo): Promise<number> {
 export function resumeHint(io: CliIo): number {
   let where = "the Pause page";
   try {
-    where = new URL("pause", configFrom(io, undefined).publicUrl.href.replace(/\/?$/, "/")).href;
+    const loaded = loadConfig(resolveConfigSource(io.env));
+    if (loaded.ok) {
+      where = new URL("pause", loaded.config.publicUrl.href.replace(/\/?$/, "/")).href;
+    }
   } catch {
-    // No readable heel.yaml here: name the page without its address.
+    // heel.yaml is there but this user can't read it: name the page without its address.
   }
   io.stderr.write(
     `heel: resuming needs your passkey, so it happens on the approval page: ${where}\n` +

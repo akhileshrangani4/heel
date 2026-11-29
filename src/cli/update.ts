@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Failure } from "../util/result.ts";
 
 /**
  * `heel update`: finds the newest heel on npm and moves this install to it,
@@ -130,16 +131,32 @@ export function checkMessage(current: string, latest: string): string {
   return `heel ${current} is the latest version.\n`;
 }
 
-/** The newest version on npm. */
-export async function latestVersion(fetchImpl: typeof fetch = fetch): Promise<string> {
-  const response = await fetchImpl(REGISTRY_LATEST, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) throw new Error(`npm answered ${response.status}`);
-  const body = (await response.json()) as { version?: unknown };
-  if (typeof body.version !== "string") throw new Error("npm's answer had no version");
-  return body.version;
+/** The newest version on npm, or why npm couldn't say. */
+export async function latestVersion(
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true; version: string } | Failure<"npm_unavailable">> {
+  let version: unknown;
+  try {
+    const response = await fetchImpl(REGISTRY_LATEST, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) {
+      return { ok: false, code: "npm_unavailable", message: `npm answered ${response.status}` };
+    }
+    version = ((await response.json()) as { version?: unknown }).version;
+  } catch (error) {
+    return { ok: false, code: "npm_unavailable", message: errorText(error) };
+  }
+  if (typeof version !== "string") {
+    return { ok: false, code: "npm_unavailable", message: "npm's answer had no version" };
+  }
+  return { ok: true, version };
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }
 
 /** This install, from where this file is: `src/cli` in a checkout, `dist/cli` in the package. */

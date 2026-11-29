@@ -125,9 +125,13 @@ export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     }
     const compiled = compileGrant(match, { id: "draft" });
     if (!compiled.ok) return c.json({ ok: false, message: compiled.message }, 400);
-    const { canonical } = compiled;
     // The canonical form is what is signed and stored, so what runs is what was signed.
-    return passkeyChallenge(c, deps, "grant", { agent, task, match: canonical, duration });
+    return passkeyChallenge(c, deps, "grant", {
+      agent,
+      task,
+      match: compiled.canonical,
+      duration,
+    });
   });
 
   app.post("/grants/confirm", signedIn, csrf, async (c) => {

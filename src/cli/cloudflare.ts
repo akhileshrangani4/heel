@@ -70,19 +70,25 @@ export async function setUpCloudflare(
     /** A short random suffix for the tunnel's name. */
     suffix: string;
   },
-): Promise<SetupOutcome & { config?: string; credentialsFile?: string }> {
+): Promise<
+  SetupOutcome<
+    "not_installed" | "not_signed_in" | "create_failed" | "wrong_zone" | "route_failed"
+  > & { config?: string; credentialsFile?: string }
+> {
   const version = await exec("cloudflared", ["--version"]);
   if (version.code === 127) {
     return {
       ok: false,
-      problem:
+      code: "not_installed",
+      message:
         "cloudflared isn't installed here. Install it (https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), run `cloudflared tunnel login` once to pick your domain, then run this again.",
     };
   }
   if (!input.loggedIn) {
     return {
       ok: false,
-      problem:
+      code: "not_signed_in",
+      message:
         "cloudflared isn't signed in to Cloudflare yet. Run `cloudflared tunnel login`, choose the domain heel's address is on, then run this again.",
     };
   }
@@ -105,7 +111,8 @@ export async function setUpCloudflare(
   if (created.code !== 0 || tunnelId === undefined) {
     return {
       ok: false,
-      problem: `\`cloudflared tunnel create\` failed: ${created.output.trim().slice(0, 300)}`,
+      code: "create_failed",
+      message: `\`cloudflared tunnel create\` failed: ${created.output.trim().slice(0, 300)}`,
     };
   }
   for (const hostname of [input.hostname, input.agentHostname]) {
@@ -119,12 +126,14 @@ export async function setUpCloudflare(
       if (wrong) {
         return {
           ok: false,
-          problem: `Cloudflare routed ${added} rather than ${hostname}: ${hostname} isn't on the domain cloudflared is signed in to. Use hostnames on that domain.`,
+          code: "wrong_zone",
+          message: `Cloudflare routed ${added} rather than ${hostname}: ${hostname} isn't on the domain cloudflared is signed in to. Use hostnames on that domain.`,
         };
       }
       return {
         ok: false,
-        problem: `\`cloudflared tunnel route dns\` for ${hostname} failed: ${routed.output.trim().slice(0, 300)}. heel removed the tunnel it had just made. If a DNS record with that name already exists for something else, pick another hostname.`,
+        code: "route_failed",
+        message: `\`cloudflared tunnel route dns\` for ${hostname} failed: ${routed.output.trim().slice(0, 300)}. heel removed the tunnel it had just made. If a DNS record with that name already exists for something else, pick another hostname.`,
       };
     }
   }

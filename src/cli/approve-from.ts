@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { passkeyRpIdsIn } from "../store/db.ts";
+import type { Failure } from "../util/result.ts";
 
 /**
  * Where the owner approves from, set up by `heel init
@@ -33,9 +34,9 @@ export interface PublicAddresses {
   agents: string;
 }
 
-export type SetupOutcome =
+export type SetupOutcome<Code extends string> =
   | { ok: true; addresses: PublicAddresses | null }
-  | { ok: false; problem: string };
+  | Failure<Code>;
 
 /** The ports heel.yaml listens on, defaults when it doesn't say. */
 export function listenPorts(configText: string | null): { agent: number; human: number } {
@@ -104,11 +105,13 @@ export function addressProblem(configPath: string, addresses: PublicAddresses): 
 export function writeAddresses(
   configPath: string,
   addresses: PublicAddresses,
-): { ok: true; changed: boolean } | { ok: false; problem: string } {
+): { ok: true; changed: boolean } | Failure<"address_set" | "not_a_mapping"> {
   const problem = addressProblem(configPath, addresses);
-  if (problem !== null) return { ok: false, problem };
+  if (problem !== null) return { ok: false, code: "address_set", message: problem };
   const doc = parseDocument(readFileSync(configPath, "utf8"));
-  if (!isMap(doc.contents)) return { ok: false, problem: `${configPath} isn't a mapping` };
+  if (!isMap(doc.contents)) {
+    return { ok: false, code: "not_a_mapping", message: `${configPath} isn't a mapping` };
+  }
   let changed = false;
   const addingPublicUrl = doc.get("public_url") == null;
   for (const [key, value] of [

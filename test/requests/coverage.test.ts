@@ -7,8 +7,9 @@ import { coverage } from "../../src/requests/coverage.ts";
 /** Which rules and grants would cover a requested account, before the owner connects it. */
 
 function ruleSet(text: string) {
-  const owner = compileRulesText(text, "owner.yaml", "rules/owner.yaml", "owner").file;
-  return { org: null, owners: new Map([["owner", owner]]) };
+  const owner = compileRulesText(text, "owner.yaml", "rules/owner.yaml", "owner");
+  if (!owner.ok) throw new Error(owner.message);
+  return { org: null, owners: new Map([["owner", owner.file]]) };
 }
 
 const NO_EXTRA = { grants: [], mode: "enforce" };
