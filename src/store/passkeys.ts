@@ -29,12 +29,17 @@ export function userPasskeys(db: HeelDb, orgId: string, userId: string): Passkey
  * True when the user has a passkey. With `rpId`, only one made for that
  * relying party (or made before heel recorded one) counts; with null, any.
  */
-export function userHasPasskey(db: HeelDb, userId: string, rpId: string | null): boolean {
+export function userHasPasskey(
+  db: HeelDb,
+  orgId: string,
+  userId: string,
+  rpId: string | null,
+): boolean {
   return (
     db
       .select({ id: passkeys.id })
       .from(passkeys)
-      .where(and(eq(passkeys.userId, userId), madeFor(rpId)))
+      .where(and(eq(passkeys.orgId, orgId), eq(passkeys.userId, userId), madeFor(rpId)))
       .get() !== undefined
   );
 }

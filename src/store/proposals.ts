@@ -114,16 +114,16 @@ export function findProposal(db: HeelDb, orgId: string, id: string): ProposalRow
  */
 export function markProposalApplied(
   db: HeelDb,
-  proposal: Pick<ProposalRow, "id" | "agentId">,
+  proposal: Pick<ProposalRow, "id" | "orgId" | "agentId">,
   workRoots: string[] | null,
   by: string,
   now: Date,
 ): void {
   db.transaction((tx) => {
-    if (workRoots !== null) saveWorkRootsUnchecked(tx, proposal.agentId, workRoots);
+    if (workRoots !== null) saveWorkRootsUnchecked(tx, proposal.orgId, proposal.agentId, workRoots);
     tx.update(ruleProposals)
       .set({ status: "applied", decidedBy: by, decidedAt: now })
-      .where(eq(ruleProposals.id, proposal.id))
+      .where(and(eq(ruleProposals.orgId, proposal.orgId), eq(ruleProposals.id, proposal.id)))
       .run();
   });
 }

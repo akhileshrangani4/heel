@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { applyProposal, rejectProposal } from "../../proposals/decide.ts";
 import { ownerRulesFile, previewProposal } from "../../proposals/preview.ts";
 import { rememberRejected, stillSuggested } from "../../store/learning.ts";
-import { userNameById } from "../../store/people.ts";
+import { findPerson } from "../../store/people.ts";
 import { findProposal, type ProposalRow, pendingProposals } from "../../store/proposals.ts";
 import { listRuleChanges } from "../../store/rule-changes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -82,8 +82,8 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   function target(row: ProposalRow) {
     const files = deps.ruleFiles;
     if (files === undefined) return null;
-    const owner = userNameById(deps.db, row.ownerId);
-    if (owner === null) return null;
+    const owner = findPerson(deps.db, deps.orgId, row.ownerId)?.name;
+    if (owner === undefined) return null;
     const file = ownerRulesFile(files.paths, owner);
     if (file === null) return null;
     return {

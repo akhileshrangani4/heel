@@ -133,7 +133,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
       vault,
       sandbox: sandboxHost(sandbox),
       start: startSandboxed,
-      workRoots: (agentId) => workRootsOf(db, agentId),
+      workRoots: (orgId, agentId) => workRootsOf(db, orgId, agentId),
       fetch,
       paused: (target) => pauseStore.find(db, target) !== null,
     },

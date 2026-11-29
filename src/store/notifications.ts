@@ -192,6 +192,7 @@ export function pushSubscriptionsOf(db: HeelQuery, userId: string): PushSubscrip
   return db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).all();
 }
 
+/** Any org's: an endpoint is unique across heel, whoever saved it. */
 export function findPushSubscription(db: HeelQuery, endpoint: string): PushSubscriptionRow | null {
   return (
     db.select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint)).get() ??
@@ -260,7 +261,10 @@ export function removeAllPushSubscriptions(db: HeelQuery, userId: string): numbe
   return db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).run().changes;
 }
 
-/** Removes a subscription; `userId` limits it to that person's own devices when given. */
+/**
+ * Removes a subscription; `userId` limits it to that person's own devices when given.
+ * Any org's without `userId`: a push service names only the endpoint it dropped.
+ */
 export function removePushSubscription(db: HeelQuery, endpoint: string, userId?: string): boolean {
   const where = subscriptionMatch(endpoint, userId);
   return db.delete(pushSubscriptions).where(where).run().changes === 1;

@@ -275,7 +275,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     );
     // Removing only takes power away, so the rest aren't checked again: a folder that's
     // since been deleted mustn't stop the owner removing another.
-    if (agent !== null) saveWorkRootsUnchecked(deps.db, agent.id, left);
+    if (agent !== null) saveWorkRootsUnchecked(deps.db, deps.orgId, agent.id, left);
     return c.redirect("/agents?workdir-removed", 303);
   });
 

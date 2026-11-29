@@ -12,7 +12,7 @@ import { listAgents } from "../../store/agents.ts";
 
 import { accountsOwnedBy } from "../../store/directory.ts";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
-import { hasPasskey } from "../../store/people.ts";
+import { userHasPasskey } from "../../store/passkeys.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { renderPage, requireSession, type SignedInEnv, viewerOf } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
@@ -136,7 +136,7 @@ export function homeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         connections: { total: accounts.length, needsSignIn },
         rules: rulesSummary(set, session.userId, stopped),
         setup: {
-          passkey: hasPasskey(deps.db, session.userId),
+          passkey: userHasPasskey(deps.db, deps.orgId, session.userId, null),
           notifications: pushSubscriptionsOf(deps.db, session.userId).length > 0,
           account: accounts.length > 0,
           agent: agents.length > 0,

@@ -1,8 +1,9 @@
+import type { ApprovalStatusView } from "../core/approvals.ts";
 import { type AuthenticatedAgent, agentStillLive } from "../gateway/agent-tokens.ts";
 import { type SandboxSlots, UNLIMITED_SLOT } from "../gateway/sandbox-slots.ts";
 import type { Logger } from "../log.ts";
 import { agentOfToken } from "../store/agent-tokens.ts";
-import { approvalStatusById } from "../store/approvals.ts";
+import { approvalStatusForAgent } from "../store/approvals.ts";
 import {
   type ActiveScript,
   activeScriptOf,
@@ -159,10 +160,8 @@ export class BackgroundRunner {
     if (this.#closed) return;
     const row = scriptParkedOn(this.#deps.db, approvalId);
     if (row === undefined || row.parkedId === null) return;
-    const approval = approvalStatusById(this.#deps.db, approvalId);
-    if (approval === undefined) return;
-    const status = statusNow(approval, () => this.#deps.now());
-    if (status === "pending") return;
+    const status = approvalStatusForAgent(this.#deps.db, row, approvalId, this.#deps.now());
+    if (status === null || status === "pending") return;
     if (status !== "approved") {
       stopParked(this.#deps.db, row.orgId, approvalId);
       finishScript(this.#deps, row.id, row.agentId, "stopped", {
@@ -244,7 +243,7 @@ export class BackgroundRunner {
 
   /** Stops every script of an agent (it was revoked or its token rotated). */
   stopAgent(orgId: string, agentId: string): void {
-    for (const s of this.list([agentId], "agent")) {
+    for (const s of this.list(orgId, [agentId], "agent")) {
       this.stop(s.id, orgId, "its agent was revoked, or its token replaced");
     }
   }
@@ -255,10 +254,14 @@ export class BackgroundRunner {
     return readView(this.#deps, agent, id);
   }
 
-  /** Running and parked scripts of these agents or owners, for the Agents page and heel status. */
-  list(ids: readonly string[] | null, by: "owner" | "agent" = "owner"): ActiveScript[] {
+  /** An org's running and parked scripts of these agents or owners, for the Agents page and heel status. */
+  list(
+    orgId: string,
+    ids: readonly string[] | null,
+    by: "owner" | "agent" = "owner",
+  ): ActiveScript[] {
     if (by === "owner") this.#sweep();
-    return listActiveScripts(this.#deps.db, ids, by);
+    return listActiveScripts(this.#deps.db, orgId, ids, by);
   }
 
   /** Stops every running script; called when heel shuts down. */
@@ -275,17 +278,7 @@ function activityOf(status: BackgroundScriptStatus): string {
   return "running";
 }
 
-type ApprovalState = NonNullable<ReturnType<typeof approvalStatusById>>;
-
-/** Approvals expire lazily: a pending one past its time is expired. */
-function statusNow(approval: ApprovalState, now: () => Date): ApprovalState["status"] | "expired" {
-  if (approval.status === "pending" && approval.expiresAt.getTime() <= now().getTime()) {
-    return "expired";
-  }
-  return approval.status;
-}
-
-function endedBecause(status: ApprovalState["status"] | "expired"): string {
+function endedBecause(status: ApprovalStatusView): string {
   if (status === "denied") return "the owner denied the call the script was waiting on";
   return "the approval the script was waiting on expired";
 }

@@ -78,14 +78,14 @@ export function waitingVersion(
   return { waiting: ids.length, version };
 }
 
-function agentName(db: HeelDb, id: string): string {
-  return agentNameOf(db, id) ?? "An agent";
+function agentName(src: Source, id: string): string {
+  return agentNameOf(src.db, src.orgId, id) ?? "An agent";
 }
 
 /** Who sent a proposal: heel itself, or one of its agents. */
-function proposerName(db: HeelDb, proposal: Pick<ProposalRow, "origin" | "agentId">): string {
+function proposerName(src: Source, proposal: Pick<ProposalRow, "origin" | "agentId">): string {
   if (proposal.origin === "heel") return "heel";
-  return agentName(db, proposal.agentId);
+  return agentName(src, proposal.agentId);
 }
 
 /**
@@ -115,7 +115,7 @@ export function waitingItems(src: Source, session: SessionView, now: Date): Wait
     href: `/requests/${encodeURIComponent(row.id)}`,
     at: row.createdAt,
     expiresAt: row.expiresAt,
-    agent: agentName(src.db, row.agentId),
+    agent: agentName(src, row.agentId),
     service: serviceLabel(row.details),
     provider: row.details.provider,
   }));
@@ -124,7 +124,7 @@ export function waitingItems(src: Source, session: SessionView, now: Date): Wait
     href: `/proposals/${encodeURIComponent(row.id)}`,
     at: row.createdAt,
     expiresAt: row.expiresAt,
-    agent: proposerName(src.db, row),
+    agent: proposerName(src, row),
     changes: row.rules.length + row.hide.length + row.workdirs.length,
   }));
   const recoveries: WaitingItem[] = recoveriesFor(src, session, now).map((r) => ({

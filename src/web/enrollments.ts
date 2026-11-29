@@ -79,7 +79,7 @@ export function createEnrollment(
   // public_url changes, the old ones can't sign in here, so enrolling isn't
   // recovery. A link made in the web app counts any passkey (another person
   // makes it, so it always waits).
-  const hasPasskey = userHasPasskey(db, user.id, countedRpId(input));
+  const hasPasskey = userHasPasskey(db, input.orgId, user.id, countedRpId(input));
   const recovery = hasPasskey && input.afterPasskey !== true;
   const { notBefore, expiresAt } = enrollmentWindow(input.now, recovery);
   const token = randomBytes(32).toString("base64url");

@@ -85,7 +85,7 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     checkKey: (provider, key) => checkKey(provider, key, fetch),
     background: {
       approvalDecided: (approvalId) => agentPlane.backgroundRunner?.approvalDecided(approvalId),
-      list: (ownerIds) => agentPlane.backgroundRunner?.list(ownerIds) ?? [],
+      list: (ownerIds) => agentPlane.backgroundRunner?.list(orgId, ownerIds) ?? [],
       stop: (id) => agentPlane.backgroundRunner?.stop(id, orgId) ?? false,
       waitsOn: (approvalId) => agentPlane.backgroundRunner?.waitsOn(approvalId) ?? false,
       stopWaitingOn: (approvalId) => agentPlane.backgroundRunner?.stopWaitingOn(approvalId),
