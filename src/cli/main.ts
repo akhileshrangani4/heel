@@ -25,6 +25,7 @@ import { checkKey, type KeyCheck } from "../vault/key-check.ts";
 import { SecretFileError } from "../vault/secret-file.ts";
 import { HEEL_VERSION } from "../version.ts";
 import { AGENT_CLIENTS, type ClientResult, connectClient, isAgentClient } from "./clients.ts";
+import { RULES_USAGE, rulesCommand } from "./commands/rules.ts";
 import {
   type CliIo,
   CONFIG_OPTION,
@@ -39,7 +40,6 @@ import {
   shortTime,
   UsageError,
 } from "./common.ts";
-import { RULES_USAGE, rulesCommand } from "./rules.ts";
 
 export { type CliIo, EXIT } from "./common.ts";
 
