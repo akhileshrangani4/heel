@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import type { RulesPaths } from "../config/rules.ts";
 import { lineDiff } from "../drafting/draft.ts";
 import type { HeelDb } from "./db.ts";
@@ -21,9 +21,8 @@ import { ruleChanges, ruleFileSnapshots } from "./schema/rules.ts";
 const MAX_DIFF_CHARS = 64 * 1024;
 
 function capped(diff: string): string {
-  return diff.length <= MAX_DIFF_CHARS
-    ? diff
-    : `${diff.slice(0, MAX_DIFF_CHARS)}\n... (cut: the change is longer than heel keeps)`;
+  if (diff.length <= MAX_DIFF_CHARS) return diff;
+  return `${diff.slice(0, MAX_DIFF_CHARS)}\n... (cut: the change is longer than heel keeps)`;
 }
 
 function readText(path: string): string | null {
@@ -47,7 +46,9 @@ function rulesFiles(paths: RulesPaths): { path: string; file: string; owner: str
   return files.map((f) => ({ ...f, file: relative(paths.home, f.path) }));
 }
 
-function userIdOf(db: HeelDb, name: string): string | null {
+/** Whose rules file it is: null for the org file, which has no owner name. */
+function userIdOf(db: HeelDb, name: string | null | undefined): string | null {
+  if (name === null || name === undefined) return null;
   return db.select({ id: users.id }).from(users).where(eq(users.name, name)).get()?.id ?? null;
 }
 
@@ -75,7 +76,7 @@ export function noticeRuleFiles(db: HeelDb, orgId: string, paths: RulesPaths, no
         .values({
           id: newId("ruleChange"),
           orgId,
-          userId: owner === null ? null : userIdOf(db, owner),
+          userId: userIdOf(db, owner),
           file,
           at: now,
           source: "outside",
@@ -93,7 +94,7 @@ export function noticeRuleFiles(db: HeelDb, orgId: string, paths: RulesPaths, no
       .values({
         id: newId("ruleChange"),
         orgId,
-        userId: name === undefined ? null : userIdOf(db, name),
+        userId: userIdOf(db, name),
         file: snapshot.file,
         at: now,
         source: "outside",
@@ -171,6 +172,12 @@ export interface RuleChangeView {
   diff: string;
 }
 
+function changesBy(userIds: readonly string[] | null): SQL | undefined {
+  if (userIds === null) return undefined;
+  if (userIds.length === 0) return isNull(ruleChanges.id);
+  return inArray(ruleChanges.userId, [...userIds]);
+}
+
 /**
  * Changes to these people's files, newest first; `null` for everyone's and
  * the org file (admins).
@@ -181,12 +188,7 @@ export function listRuleChanges(
   userIds: readonly string[] | null,
   limit = 100,
 ): RuleChangeView[] {
-  const whose =
-    userIds === null
-      ? undefined
-      : userIds.length === 0
-        ? isNull(ruleChanges.id)
-        : inArray(ruleChanges.userId, [...userIds]);
+  const whose = changesBy(userIds);
   const rows = db
     .select({
       id: ruleChanges.id,

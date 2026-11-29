@@ -6,9 +6,14 @@ import {
   statusAt,
 } from "../core/approvals.ts";
 import type { PauseScope } from "../core/call.ts";
-import { type Approver, approverIds, type SqliteApprovalStore } from "./approvals.ts";
+import {
+  type ApprovalRow,
+  type Approver,
+  approverIds,
+  type SqliteApprovalStore,
+} from "./approvals.ts";
 import { appendAudit } from "./audit.ts";
-import type { HeelDb } from "./db.ts";
+import type { HeelDb, HeelQuery } from "./db.ts";
 import type { PauseStore } from "./pauses.ts";
 import { approvals } from "./schema/approvals.ts";
 import { grantStanding, type StandingChoice } from "./standing.ts";
@@ -27,6 +32,18 @@ export interface DecideInput {
 export type DecideResult =
   | { ok: true; status: "approved" | "denied"; standingApprovalId: string | null }
   | { ok: false; reason: DecisionRefusal | "not_found" | "hash_mismatch"; pauseScope?: PauseScope };
+
+/** The standing approval the person chose with this approval, if they chose one. */
+function grantChosen(
+  tx: HeelQuery,
+  row: ApprovalRow,
+  choice: StandingChoice | null,
+  approver: Approver,
+  now: Date,
+): string | null {
+  if (choice === null) return null;
+  return grantStanding(tx, row, choice, approver, now);
+}
 
 /**
  * Records a person's decision. Approving runs nothing
@@ -105,8 +122,7 @@ export function decideApproval(
         })
         .where(eq(approvals.id, row.id))
         .run();
-      const standingApprovalId =
-        input.standing === null ? null : grantStanding(tx, row, input.standing, approver, now);
+      const standingApprovalId = grantChosen(tx, row, input.standing, approver, now);
       appendAudit(
         tx,
         {
