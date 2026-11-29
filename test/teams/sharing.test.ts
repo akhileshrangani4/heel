@@ -13,12 +13,7 @@ import {
 import { approverIds, SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
 import { users } from "../../src/store/schema/org.ts";
-import {
-  SharingError,
-  setApprovers,
-  shareAccount,
-  unshareAccount,
-} from "../../src/store/sharing.ts";
+import { setApprovers, shareAccount, unshareAccount } from "../../src/store/sharing.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { captureLogger } from "../helpers/log.ts";
@@ -51,9 +46,9 @@ describe("who may use an account", () => {
 
   it("refuses a user that doesn't exist", () => {
     const { t, now } = setUp();
-    expect(() =>
+    expect(
       shareAccount(t.db, t.orgId, "github", { kind: "user", name: "nobody" }, now),
-    ).toThrow(SharingError);
+    ).toMatchObject({ ok: false, code: "unknown_user" });
   });
 });
 
@@ -95,9 +90,13 @@ describe("who decides an account's asks", () => {
   it("names per-repo approvers only on GitHub accounts", () => {
     const { t, now } = setUp();
     addAccount(t, "mail", "gmail");
-    expect(() =>
+    expect(
       setApprovers(t.db, t.orgId, "mail", "acme/web", [{ kind: "user", name: "bea" }], now),
-    ).toThrow(/only for GitHub/);
+    ).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message: expect.stringMatching(/only for GitHub/),
+    });
   });
 });
 

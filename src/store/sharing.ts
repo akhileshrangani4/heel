@@ -13,15 +13,34 @@ export interface Principal {
   name: string;
 }
 
-/** A refused sharing change, thrown inside its transaction so nothing is written. */
-export class SharingError extends Error {
-  override readonly name = "SharingError";
-  readonly code: "unknown_account" | "unknown_user" | "invalid";
+export type SharingRefusal = "unknown_account" | "unknown_user" | "invalid";
 
-  constructor(code: SharingError["code"], message: string) {
+/** What a sharing change returns: done, or refused with nothing written. */
+export type SharingChanged = { ok: true } | Failure<SharingRefusal>;
+
+/**
+ * A refused sharing change, thrown inside its transaction so nothing is
+ * written, and caught by `refusedOrDone` outside it.
+ */
+class SharingError extends Error {
+  override readonly name = "SharingError";
+  readonly code: SharingRefusal;
+
+  constructor(code: SharingRefusal, message: string) {
     super(message);
     this.code = code;
   }
+}
+
+/** Runs a sharing change's transaction; a SharingError it threw is a refusal. */
+function refusedOrDone(change: () => void): SharingChanged {
+  try {
+    change();
+  } catch (error) {
+    if (!(error instanceof SharingError)) throw error;
+    return { ok: false, code: error.code, message: error.message };
+  }
+  return { ok: true };
 }
 
 function accountId(
@@ -79,21 +98,23 @@ export function shareAccount(
   alias: string,
   principal: Principal,
   now: Date,
-): void {
-  db.transaction((tx) => {
-    const id = changedAccountId(tx, orgId, alias);
-    tx.insert(accountShares)
-      .values({
-        id: newId("share"),
-        orgId,
-        accountId: id,
-        kind: principal.kind,
-        principal: stored(tx, orgId, principal),
-        createdAt: now,
-      })
-      .onConflictDoNothing()
-      .run();
-  });
+): SharingChanged {
+  return refusedOrDone(() =>
+    db.transaction((tx) => {
+      const id = changedAccountId(tx, orgId, alias);
+      tx.insert(accountShares)
+        .values({
+          id: newId("share"),
+          orgId,
+          accountId: id,
+          kind: principal.kind,
+          principal: stored(tx, orgId, principal),
+          createdAt: now,
+        })
+        .onConflictDoNothing()
+        .run();
+    }),
+  );
 }
 
 export function unshareAccount(
@@ -101,19 +122,21 @@ export function unshareAccount(
   orgId: string,
   alias: string,
   principal: Principal,
-): void {
-  db.transaction((tx) => {
-    const id = changedAccountId(tx, orgId, alias);
-    tx.delete(accountShares)
-      .where(
-        and(
-          eq(accountShares.accountId, id),
-          eq(accountShares.kind, principal.kind),
-          eq(accountShares.principal, stored(tx, orgId, principal)),
-        ),
-      )
-      .run();
-  });
+): SharingChanged {
+  return refusedOrDone(() =>
+    db.transaction((tx) => {
+      const id = changedAccountId(tx, orgId, alias);
+      tx.delete(accountShares)
+        .where(
+          and(
+            eq(accountShares.accountId, id),
+            eq(accountShares.kind, principal.kind),
+            eq(accountShares.principal, stored(tx, orgId, principal)),
+          ),
+        )
+        .run();
+    }),
+  );
 }
 
 /** Approvers for every call (null), or for one repo. */
@@ -134,45 +157,47 @@ export function setApprovers(
   repo: string | null,
   approvers: readonly Principal[],
   now: Date,
-): void {
-  db.transaction((tx) => {
-    const id = changedAccountId(tx, orgId, alias);
-    if (repo !== null) {
-      const provider = tx
-        .select({ provider: accounts.provider })
-        .from(accounts)
-        .where(eq(accounts.id, id))
-        .get()?.provider;
-      if (provider !== "github" && provider !== "cli:gh") {
-        throw new SharingError("invalid", "per-repo approvers are only for GitHub accounts");
+): SharingChanged {
+  return refusedOrDone(() =>
+    db.transaction((tx) => {
+      const id = changedAccountId(tx, orgId, alias);
+      if (repo !== null) {
+        const provider = tx
+          .select({ provider: accounts.provider })
+          .from(accounts)
+          .where(eq(accounts.id, id))
+          .get()?.provider;
+        if (provider !== "github" && provider !== "cli:gh") {
+          throw new SharingError("invalid", "per-repo approvers are only for GitHub accounts");
+        }
+        if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(repo)) {
+          throw new SharingError("invalid", `not a repo: ${repo}`);
+        }
       }
-      if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(repo)) {
-        throw new SharingError("invalid", `not a repo: ${repo}`);
-      }
-    }
-    const scope = repo?.toLowerCase() ?? null;
-    tx.delete(accountApprovers)
-      .where(and(eq(accountApprovers.accountId, id), approverScope(scope)))
-      .run();
-    const seen = new Set<string>();
-    for (const approver of approvers) {
-      const principal = stored(tx, orgId, approver);
-      // SQLite's unique index treats a null repo as distinct, so repeats are dropped here.
-      if (seen.has(`${approver.kind} ${principal}`)) continue;
-      seen.add(`${approver.kind} ${principal}`);
-      tx.insert(accountApprovers)
-        .values({
-          id: newId("approver"),
-          orgId,
-          accountId: id,
-          kind: approver.kind,
-          principal,
-          repo: scope,
-          createdAt: now,
-        })
+      const scope = repo?.toLowerCase() ?? null;
+      tx.delete(accountApprovers)
+        .where(and(eq(accountApprovers.accountId, id), approverScope(scope)))
         .run();
-    }
-  });
+      const seen = new Set<string>();
+      for (const approver of approvers) {
+        const principal = stored(tx, orgId, approver);
+        // SQLite's unique index treats a null repo as distinct, so repeats are dropped here.
+        if (seen.has(`${approver.kind} ${principal}`)) continue;
+        seen.add(`${approver.kind} ${principal}`);
+        tx.insert(accountApprovers)
+          .values({
+            id: newId("approver"),
+            orgId,
+            accountId: id,
+            kind: approver.kind,
+            principal,
+            repo: scope,
+            createdAt: now,
+          })
+          .run();
+      }
+    }),
+  );
 }
 
 /** Who an account is shared with and who decides its calls, by name. */
