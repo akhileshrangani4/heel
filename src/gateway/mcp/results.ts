@@ -140,3 +140,12 @@ export function toolResult(result: PipelineResult, call: CallLabel): CallToolRes
   }
   return decisionResult(decisionFor(result, call));
 }
+
+/** An answer as a tool result: the object as `structuredContent` and as JSON text. */
+export function jsonResult(body: Record<string, unknown>, isError = false): CallToolResult {
+  return {
+    ...(isError && { isError: true }),
+    content: [{ type: "text", text: JSON.stringify(body) }],
+    structuredContent: body,
+  };
+}
