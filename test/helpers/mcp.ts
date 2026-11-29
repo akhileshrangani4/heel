@@ -10,7 +10,8 @@ import { createMcpSurface, type McpSurface } from "../../src/gateway/mcp/server.
 import type { ApprovalWait } from "../../src/gateway/mcp/wait.ts";
 import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import type { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
-import { approveRequest, needsKey } from "../../src/requests/connection.ts";
+import { needsKey } from "../../src/requests/connection.ts";
+import { approveRequest } from "../../src/store/agent-requests.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
 import { agentRequests } from "../../src/store/schema/proposals.ts";

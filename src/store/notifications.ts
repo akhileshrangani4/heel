@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, count, eq, isNull, lte } from "drizzle-orm";
 import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import { approverIds } from "./approvals.ts";
 import type { HeelDb } from "./db.ts";
@@ -18,6 +18,7 @@ import { agentRequests, ruleProposals } from "./schema/proposals.ts";
  * nothing here sends anything.
  */
 
+export type { NotifyChannel };
 export type DeliveryRow = typeof notificationDeliveries.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 
@@ -196,6 +197,17 @@ export function findPushSubscription(db: HeelQuery, endpoint: string): PushSubsc
   return (
     db.select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint)).get() ??
     null
+  );
+}
+
+/** How many devices anyone on this heel has turned notifications on for. */
+export function countPushDevices(db: HeelQuery, orgId: string): number {
+  return (
+    db
+      .select({ n: count() })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.orgId, orgId))
+      .get()?.n ?? 0
   );
 }
 

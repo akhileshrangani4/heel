@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { HeelDb, HeelTx } from "./db.ts";
-import { type AccountStatus, accounts, users } from "./schema/org.ts";
+import { type AccountStatus, accounts, agents, users } from "./schema/org.ts";
+
+export type { UserRole } from "./schema/org.ts";
 
 export type { AccountStatus };
 
@@ -131,4 +133,50 @@ export function accountStatusById(db: HeelDb, accountId: string): AccountStatus 
     db.select({ status: accounts.status }).from(accounts).where(eq(accounts.id, accountId)).get()
       ?.status ?? null
   );
+}
+
+/** The id of the user named `name`; null when there is none. */
+export function findUserId(db: HeelDb, orgId: string, name: string): string | null {
+  const row = db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.orgId, orgId), eq(users.name, name)))
+    .get();
+  return row?.id ?? null;
+}
+
+/** The IdP identity of the user named `name`; null when there is no such user or they have none. */
+export function oidcSubjectOf(db: HeelDb, orgId: string, name: string): string | null {
+  return (
+    db
+      .select({ subject: users.oidcSubject })
+      .from(users)
+      .where(and(eq(users.orgId, orgId), eq(users.name, name)))
+      .get()?.subject ?? null
+  );
+}
+
+/** Every user's id and name. */
+export function listUserNames(db: HeelDb, orgId: string): { id: string; name: string }[] {
+  return db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(eq(users.orgId, orgId))
+    .all();
+}
+
+/** The id of the agent named `name`, revoked or not; null when there is none. */
+export function findAgentId(db: HeelDb, orgId: string, name: string): string | null {
+  const agent = db
+    .select({ id: agents.id })
+    .from(agents)
+    .where(and(eq(agents.orgId, orgId), eq(agents.name, name)))
+    .get();
+  return agent?.id ?? null;
+}
+
+/** An agent's name; null when the id is unknown. */
+export function agentNameOf(db: HeelDb, agentId: string): string | null {
+  const agent = db.select({ name: agents.name }).from(agents).where(eq(agents.id, agentId)).get();
+  return agent?.name ?? null;
 }

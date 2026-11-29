@@ -4,18 +4,15 @@ import { resolveAll } from "../../definitions/mcp/public-only.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { compileGrant } from "../../grants/compile.ts";
 import { serviceActions } from "../../requests/actions.ts";
+import { KEY_HINTS, needsKey, publicHostProblem, serviceLabel } from "../../requests/connection.ts";
+import { coverage } from "../../requests/coverage.ts";
 import {
   approveRequest,
   findRequest,
-  KEY_HINTS,
-  needsKey,
   pendingRequests,
-  publicHostProblem,
   type RequestRow,
   rejectRequest,
-  serviceLabel,
-} from "../../requests/connection.ts";
-import { coverage } from "../../requests/coverage.ts";
+} from "../../store/agent-requests.ts";
 import { agentIsLive } from "../../store/agents.ts";
 import { type AccountStatus, accountStatusById, aliasTaken } from "../../store/directory.ts";
 import { liveGrants } from "../../store/grants.ts";

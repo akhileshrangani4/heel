@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { isMode, type Mode } from "../../core/modes.ts";
+import { listUserNames } from "../../store/directory.ts";
 import { modeFor, ORG_DEFAULT, setMode, storedMode } from "../../store/modes.ts";
-import { personNames } from "../../store/people.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
@@ -47,7 +47,7 @@ export function modeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const csrf = requireCsrfHeader();
 
   function rows(): ModeRow[] {
-    const people = personNames(deps.db, deps.orgId);
+    const people = listUserNames(deps.db, deps.orgId);
     const fallback: Mode = deps.watchFallback ? "shadow" : "enforce";
     return [
       {

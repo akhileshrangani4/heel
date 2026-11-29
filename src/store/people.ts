@@ -116,15 +116,6 @@ export function findPersonNamed(db: HeelDb, orgId: string, name: string): Person
   );
 }
 
-/** Everyone in an org, by id and name. */
-export function personNames(db: HeelDb, orgId: string): { id: string; name: string }[] {
-  return db
-    .select({ id: users.id, name: users.name })
-    .from(users)
-    .where(eq(users.orgId, orgId))
-    .all();
-}
-
 /** Everyone in an org who isn't disabled, by id and name. */
 export function activePeople(db: HeelDb, orgId: string): { id: string; name: string }[] {
   return db
@@ -152,4 +143,9 @@ export function hasPasskey(db: HeelDb, userId: string): boolean {
     db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, userId)).get() !==
     undefined
   );
+}
+
+/** How many passkeys people on this heel have: none means nobody can approve yet. */
+export function countPasskeys(db: HeelDb, orgId: string): number {
+  return db.select({ n: count() }).from(passkeys).where(eq(passkeys.orgId, orgId)).get()?.n ?? 0;
 }
