@@ -21,7 +21,7 @@ import { sandboxLauncher } from "../../src/definitions/mcp/launch.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import type { CredentialAuth } from "../../src/runner/credential-auth.ts";
 import { planSandbox } from "../../src/runner/plan.ts";
-import type { SandboxHost, SandboxSpec } from "../../src/runner/spec.ts";
+import type { SandboxHost, SandboxNetwork, SandboxSpec } from "../../src/runner/spec.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
@@ -46,16 +46,39 @@ function randomToken(): string {
   return randomBytes(30).toString("base64url");
 }
 
+type Egress = Extract<SandboxNetwork, { kind: "egress" }>;
+
+function egressOf(network: SandboxNetwork | undefined): Egress | undefined {
+  if (network?.kind === "egress") return network;
+  return undefined;
+}
+
+function egressSocket(network: Egress | undefined): string | undefined {
+  if (network === undefined) return undefined;
+  return "/tmp/heel-egress/egress.sock";
+}
+
+/** The CA the sandbox trusts, when heel injects a credential on the way out. */
+function trustFor(network: Egress | undefined): string | undefined {
+  if (network?.inject === undefined) return undefined;
+  return TRUST;
+}
+
+/** The spec's network as the sandbox gets it: the credential's getter stays on the host. */
+function networkSent(spec: SandboxSpec, network: Egress | undefined) {
+  if (network === undefined) return spec.network;
+  return { ...network, inject: { ...network.inject, credential: undefined } };
+}
+
+function fdData(fd: ReturnType<typeof planSandbox>["fds"][number]): string {
+  if (fd.kind === "write") return Buffer.from(fd.data).toString("latin1");
+  return "";
+}
+
 /** Everything bwrap and the program would get for `spec`; the host-side scrub list left out. */
 function sandboxReceives(spec: SandboxSpec): string {
-  const network = spec.network?.kind === "egress" ? spec.network : undefined;
-  const plan = planSandbox(
-    HOST,
-    spec,
-    new Uint8Array(8),
-    network === undefined ? undefined : "/tmp/heel-egress/egress.sock",
-    network?.inject === undefined ? undefined : TRUST,
-  );
+  const network = egressOf(spec.network);
+  const plan = planSandbox(HOST, spec, new Uint8Array(8), egressSocket(network), trustFor(network));
   return [
     JSON.stringify({
       binary: spec.binary,
@@ -66,14 +89,11 @@ function sandboxReceives(spec: SandboxSpec): string {
         name: file.name,
         content: Buffer.from(file.content).toString("latin1"),
       })),
-      network:
-        network === undefined
-          ? spec.network
-          : { ...network, inject: { ...network.inject, credential: undefined } },
+      network: networkSent(spec, network),
     }),
     ...plan.argv,
     ...plan.options,
-    ...plan.fds.map((fd) => (fd.kind === "write" ? Buffer.from(fd.data).toString("latin1") : "")),
+    ...plan.fds.map(fdData),
   ].join("\n");
 }
 
@@ -124,7 +144,7 @@ describe("I-75: the credential never enters the sandbox", () => {
 
     expect(leakedForms(sandboxReceives(spec), token)).toEqual([]);
     // The host side still has it: the proxy's getter, and the output scrub.
-    const inject = spec.network?.kind === "egress" ? spec.network.inject : undefined;
+    const inject = egressOf(spec.network)?.inject;
     expect(await inject?.credential()).toBe(token);
     expect(spec.secrets).toContain(token);
   }
@@ -149,7 +169,7 @@ describe("I-75: the credential never enters the sandbox", () => {
     const [spec] = h.started;
     if (spec === undefined) throw new Error("nothing started");
     expect(leakedForms(sandboxReceives(spec), token)).toEqual([]);
-    const inject = spec.network?.kind === "egress" ? spec.network.inject : undefined;
+    const inject = egressOf(spec.network)?.inject;
     expect(inject?.hosts).toEqual(settings["credentialHosts"]);
     expect(await inject?.credential()).toBe(token);
     expect(spec.secrets).toContain(token);
@@ -255,7 +275,7 @@ describe("I-75: the credential never enters the sandbox", () => {
     if (spec === undefined) throw new Error("nothing started");
     expect(spec.env?.["NOTES_TOKEN"]).toMatch(/^heel-placeholder-/);
     expect(leakedForms(sandboxReceives(spec), token)).toEqual([]);
-    const inject = spec.network?.kind === "egress" ? spec.network.inject : undefined;
+    const inject = egressOf(spec.network)?.inject;
     expect(inject?.hosts).toEqual(["api.notes.example"]);
     expect(inject?.auth).toEqual(auth);
     expect(await inject?.credential()).toBe(token);

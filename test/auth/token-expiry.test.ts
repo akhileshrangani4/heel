@@ -21,6 +21,11 @@ import { testStore } from "../helpers/store.ts";
 const DAY = 86_400_000;
 const NOW = new Date("2026-11-19T12:00:00Z");
 
+function expiryIn(days: number | null): Date | null {
+  if (days === null) return null;
+  return new Date(NOW.getTime() + days * DAY);
+}
+
 describe("agent token expiry", () => {
   it("issues tokens that expire in 90 days by default, or when asked, or never", () => {
     expect(tokenExpiry(NOW, undefined)?.getTime()).toBe(NOW.getTime() + DEFAULT_TOKEN_DAYS * DAY);
@@ -75,7 +80,7 @@ describe("agent token expiry", () => {
     const result = { content: [{ type: "text" as const, text: "ok" }] };
     const agent = (days: number | null) => ({
       agentName: "bot",
-      tokenExpiresAt: days === null ? null : new Date(NOW.getTime() + days * DAY),
+      tokenExpiresAt: expiryIn(days),
     });
     expect(withExpiryNote(result, agent(30), NOW)).toBe(result);
     expect(withExpiryNote(result, agent(null), NOW)).toBe(result);

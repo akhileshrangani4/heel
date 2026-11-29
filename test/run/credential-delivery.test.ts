@@ -4,9 +4,14 @@ import { npmRegistryKey, npmUserConfig } from "../../src/definitions/cli/npm.ts"
 import { cliSettings } from "../../src/definitions/cli/settings.ts";
 import { CredentialDeliveryRefused } from "../../src/definitions/credential-delivery.ts";
 import { planSandbox } from "../../src/runner/plan.ts";
-import type { SandboxHost } from "../../src/runner/spec.ts";
+import type { SandboxHost, SandboxNetwork } from "../../src/runner/spec.ts";
 import { cliPipeline } from "../helpers/cli-pipeline.ts";
 import { allowAll, LEGACY_CLI, TOKEN } from "./credential-delivery-helpers.ts";
+
+function egressOf(network: SandboxNetwork | undefined) {
+  if (network?.kind === "egress") return network;
+  return undefined;
+}
 
 /**
  * Credential delivery for local MCP servers and CLIs other than gh (spec:
@@ -101,7 +106,7 @@ describe("a CLI with credential hosts", () => {
     expect(spec.secretEnv).toBeUndefined();
     const placeholder = spec.env?.["TF_TOKEN"];
     expect(placeholder).toMatch(/^heel-placeholder-[0-9a-f]+$/);
-    const network = spec.network?.kind === "egress" ? spec.network : undefined;
+    const network = egressOf(spec.network);
     expect(network?.allow).toEqual(["app.terraform.io", "registry.terraform.io"]);
     expect(network?.inject).toMatchObject({
       hosts: ["app.terraform.io"],
@@ -132,7 +137,7 @@ describe("npm with credential hosts", () => {
     expect(answer.body["status"]).toBe("ran");
     const [spec] = h.started;
     if (spec === undefined) throw new Error("nothing started");
-    const network = spec.network?.kind === "egress" ? spec.network : undefined;
+    const network = egressOf(spec.network);
     const placeholder = network?.inject?.placeholder ?? "";
     expect(placeholder).toMatch(/^heel-placeholder-/);
     expect(spec.env).toEqual({ NPM_CONFIG_USERCONFIG: "/heel/run/npmrc" });
@@ -163,7 +168,7 @@ describe("npm with credential hosts", () => {
     });
     await h.run({ argv: ["npm", "ci"], cwd: h.repo });
     const [spec] = h.started;
-    const network = spec?.network?.kind === "egress" ? spec.network : undefined;
+    const network = egressOf(spec?.network);
     expect(spec?.env).toEqual({
       NPM_TOKEN: network?.inject?.placeholder,
       NPM_CONFIG_USERCONFIG: "/heel/run/npmrc",

@@ -47,7 +47,7 @@ describe("heel_propose_rules", () => {
           rules: [
             {
               rule: ruleOf({ match: { tool: "search_notes" } }, "allow"),
-              ...(why === undefined ? {} : { why }),
+              ...(why !== undefined && { why }),
             },
           ],
         },

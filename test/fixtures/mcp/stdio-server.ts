@@ -44,7 +44,8 @@ async function request(url: string): Promise<string> {
     });
     return `${response.status} ${await response.text()}`;
   } catch (error) {
-    return `error: ${error instanceof Error ? `${error.message} ${String(error.cause)}` : String(error)}`;
+    if (error instanceof Error) return `error: ${error.message} ${String(error.cause)}`;
+    return `error: ${String(error)}`;
   }
 }
 

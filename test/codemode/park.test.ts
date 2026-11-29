@@ -193,15 +193,15 @@ describe("a script that asks is parked, and resumes after the decision (C2)", ()
   it("still answers pending with the approval id when the script can't be parked", async () => {
     const unparkable = (): CodeWorker => {
       const inner = new MontyWorker();
-      const wrap = (step: Step): Step =>
-        step.kind !== "call"
-          ? step
-          : {
-              ...step,
-              resume: async (value) => wrap(await step.resume(value)),
-              raise: async (type, message) => wrap(await step.raise(type, message)),
-              park: () => Promise.reject(new Error("disk full")),
-            };
+      const wrap = (step: Step): Step => {
+        if (step.kind !== "call") return step;
+        return {
+          ...step,
+          resume: async (value) => wrap(await step.resume(value)),
+          raise: async (type, message) => wrap(await step.raise(type, message)),
+          park: () => Promise.reject(new Error("disk full")),
+        };
+      };
       return {
         start: async (...args) => wrap(await inner.start(...args)),
         stop: () => inner.stop(),

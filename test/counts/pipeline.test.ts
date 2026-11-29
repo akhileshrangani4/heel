@@ -31,16 +31,15 @@ function ids(n: number, prefix = "m"): string[] {
   return Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 }
 
+function removal(h: PipelineHarness, n: number) {
+  if (n === 1) {
+    return { tool: "trash", args: { action: "email.remove", id: `m-${h.counts().length}` } };
+  }
+  return { tool: "batch_delete", args: { action: "email.remove", ids: ids(n) } };
+}
+
 function remove(h: PipelineHarness, n: number, runId?: string, account = "gmail-work") {
-  return h.call({
-    account,
-    tool: n === 1 ? "trash" : "batch_delete",
-    args:
-      n === 1
-        ? { action: "email.remove", id: `m-${h.counts().length}` }
-        : { action: "email.remove", ids: ids(n) },
-    ...(runId !== undefined && { runId }),
-  });
+  return h.call({ account, ...removal(h, n), ...(runId !== undefined && { runId }) });
 }
 
 async function removeEach(

@@ -32,19 +32,29 @@ export interface UiDocument {
 
 /** Parses rendered markup into a DOM the tests can query like a browser would. */
 export function dom(markup: Html | string): UiDocument {
-  const source = typeof markup === "string" ? markup : toHtmlString(markup);
-  // A fragment still gets a full document, with the fragment in <body>.
-  const wrapped = /^\s*<!doctype/i.test(source)
-    ? source
-    : `<!doctype html><html><body>${source}</body></html>`;
-  return parseHTML(wrapped).document as unknown as UiDocument;
+  return parseHTML(wholeDocument(markupText(markup))).document as unknown as UiDocument;
+}
+
+function markupText(markup: Html | string): string {
+  if (typeof markup === "string") return markup;
+  return toHtmlString(markup);
+}
+
+/** A fragment still gets a full document, with the fragment in <body>. */
+function wholeDocument(source: string): string {
+  if (/^\s*<!doctype/i.test(source)) return source;
+  return `<!doctype html><html><body>${source}</body></html>`;
 }
 
 /** Text with whitespace runs collapsed, as a reader would see it. */
 export function text(node: UiElement | UiDocument | null): string {
   if (node === null) return "";
-  const root = "body" in node ? node.body : node;
-  return (root.textContent ?? "").replace(/\s+/g, " ").trim();
+  return (rootOf(node).textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
+function rootOf(node: UiElement | UiDocument): UiElement {
+  if ("body" in node) return node.body;
+  return node;
 }
 
 /**

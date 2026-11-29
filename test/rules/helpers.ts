@@ -16,7 +16,8 @@ import type { Decision } from "../../src/core/rules/schema.ts";
 export const OWNER = "alice";
 
 export function displayFor(layer: Layer): string {
-  return layer === "org" ? "org-rules.yaml" : `rules/${OWNER}.yaml`;
+  if (layer === "org") return "org-rules.yaml";
+  return `rules/${OWNER}.yaml`;
 }
 
 /** Compiles one rules file from YAML text; throws YamlValidationError when it's invalid. */
@@ -26,12 +27,17 @@ export function compileFile(yaml: string, layer: Layer): CompiledRulesFile {
 }
 
 export function ruleSet(files: { org?: string; owner?: string }): RuleSet {
-  return {
-    org: files.org === undefined ? null : compileFile(files.org, "org"),
-    owners: new Map(
-      files.owner === undefined ? [] : [[OWNER, compileFile(files.owner, "owner")] as const],
-    ),
-  };
+  return { org: orgFile(files.org), owners: ownerFiles(files.owner) };
+}
+
+function orgFile(yaml: string | undefined): CompiledRulesFile | null {
+  if (yaml === undefined) return null;
+  return compileFile(yaml, "org");
+}
+
+function ownerFiles(yaml: string | undefined): ReadonlyMap<string, CompiledRulesFile> {
+  if (yaml === undefined) return new Map();
+  return new Map([[OWNER, compileFile(yaml, "owner")]]);
 }
 
 /** A rules file holding one rule. `match` is YAML flow text, e.g. `{ action: email.send }`. */

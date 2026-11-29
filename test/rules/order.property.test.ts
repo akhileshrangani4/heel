@@ -75,9 +75,32 @@ function standingOn(names: ReadonlySet<string>): StandingApprovals {
   return {
     find: (r) => {
       const name = r.ref.name;
-      return name !== null && names.has(name) ? { id: name } : null;
+      if (name !== null && names.has(name)) return { id: name };
+      return null;
     },
   };
+}
+
+function standingFor(approveAll: boolean, names: ReadonlySet<string>): StandingApprovals {
+  if (approveAll) return standingOn(names);
+  return standingOn(new Set());
+}
+
+/** Global watch runs the rules in shadow mode. */
+function modeFor(watch: boolean) {
+  if (watch) return "shadow";
+  return "enforce";
+}
+
+function denyReason(verdict: Evaluation["verdict"]) {
+  if (verdict.decision === "deny") return verdict.reason;
+  return null;
+}
+
+/** What global watch makes of a decision: a relaxable one runs, any other stands. */
+function underWatch(relaxable: boolean, decision: Evaluation["verdict"]["decision"]) {
+  if (relaxable) return "allow";
+  return decision;
 }
 
 /** What decided, independent of where the rule sits in its file. */
@@ -86,7 +109,7 @@ function outcome(evaluation: Evaluation) {
   return {
     decision: verdict.decision,
     rule: verdict.rule?.ref.name ?? null,
-    reason: verdict.decision === "deny" ? verdict.reason : null,
+    reason: denyReason(verdict),
     relaxed: evaluation.relaxed,
   };
 }
@@ -110,8 +133,8 @@ describe("evaluation order (property)", () => {
           const set = ruleSet({ org: file([...org, deny], "g"), owner: file(owner, "o") });
           const everything = new Set(owner.map((_, i) => `o${i}`));
           const evaluation = run(set, call, {
-            mode: watch ? "shadow" : "enforce",
-            standing: approveAll ? standingOn(everything) : standingOn(new Set()),
+            mode: modeFor(watch),
+            standing: standingFor(approveAll, everything),
           });
           expect(evaluation.verdict.rule?.layer).toBe("org");
           expect(evaluation.relaxed).toBe(false);
@@ -157,16 +180,19 @@ describe("evaluation order (property)", () => {
           if (target === undefined) throw new Error("unreachable: index is in range");
           // Name rules once so both variants keep the same names for the survivors.
           const named = owner.map((r, n) => ({ ...r, name: `o${n}` }));
-          const watched = named.map((r, n) => (n === i ? { ...r, watch: true } : r));
+          const watched = named.map((r, n) => {
+            if (n === i) return { ...r, watch: true };
+            return r;
+          });
           const removed = named.filter((_, n) => n !== i);
           const standing = standingOn(new Set(named.map((r) => r.name)));
           const orgFile = file(org, "g");
           const withWatch = run(ruleSet({ org: orgFile, owner: rulesFile(watched) }), call, {
-            mode: watch ? "shadow" : "enforce",
+            mode: modeFor(watch),
             standing,
           });
           const without = run(ruleSet({ org: orgFile, owner: rulesFile(removed) }), call, {
-            mode: watch ? "shadow" : "enforce",
+            mode: modeFor(watch),
             standing,
           });
           expect(outcome(withWatch)).toEqual(outcome(without));
@@ -208,7 +234,7 @@ describe("evaluation order (property)", () => {
             verdict.reason === "rule" ||
             verdict.reason === "no_rule_matched");
         expect(watching.relaxed).toBe(relaxable);
-        expect(effectiveDecision(watching)).toBe(relaxable ? "allow" : verdict.decision);
+        expect(effectiveDecision(watching)).toBe(underWatch(relaxable, verdict.decision));
       }),
     );
   });

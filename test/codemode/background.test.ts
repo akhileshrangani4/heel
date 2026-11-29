@@ -40,9 +40,13 @@ async function setUp() {
   const status = (id: string) => call("heel_status", { script_id: id });
   /** Waits until the script leaves `running` (or reaches `want`). */
   const settled = async (id: string, want?: string): Promise<Answer> => {
+    const reached = (s: Answer) => {
+      if (want === undefined) return s.status !== "running";
+      return s.status === want;
+    };
     for (let i = 0; i < 200; i++) {
       const s = await status(id);
-      if (want === undefined ? s.status !== "running" : s.status === want) return s;
+      if (reached(s)) return s;
       await new Promise((r) => setTimeout(r, 25));
     }
     throw new Error(`script ${id} never settled`);

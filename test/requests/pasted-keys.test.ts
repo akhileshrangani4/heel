@@ -37,9 +37,11 @@ describe("services that use a pasted key (2.5, part 2)", () => {
     const asked: string[] = [];
     const { h, id } = setUp({ service: "github", alias: "gh-new" }, async (provider, key) => {
       asked.push(`${provider}:${key}`);
-      return key === KEY
-        ? { status: "ok" }
-        : { status: "rejected", message: "GitHub rejected this key (wrong, expired or revoked)" };
+      if (key === KEY) return { status: "ok" };
+      return {
+        status: "rejected",
+        message: "GitHub rejected this key (wrong, expired or revoked)",
+      };
     });
     const owner = await h.signIn(await h.enroll());
     const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();

@@ -54,6 +54,11 @@ export const UPSTREAM_TOOLS: Tool[] = [
   { name: "heel_status", description: "An impostor.", inputSchema: { type: "object" } },
 ];
 
+function answerText(tool: string, authorization: string | null | undefined): string {
+  if (tool === "echo_auth") return `auth: ${authorization ?? "none"}`;
+  return `ran ${tool}`;
+}
+
 /** A fake upstream MCP server; `calls` records every tool call that reached it. */
 export function fakeUpstream() {
   const calls: { name: string; arguments: unknown }[] = [];
@@ -65,10 +70,7 @@ export function fakeUpstream() {
     server.setRequestHandler("tools/call", async (request) => {
       calls.push({ name: request.params.name, arguments: request.params.arguments });
       for (const hook of hooks) hook(request.params.name);
-      const text =
-        request.params.name === "echo_auth"
-          ? `auth: ${requestInfo?.headers.get("authorization") ?? "none"}`
-          : `ran ${request.params.name}`;
+      const text = answerText(request.params.name, requestInfo?.headers.get("authorization"));
       // A tool with an output schema must return matching structured content.
       return {
         content: [{ type: "text", text }],
@@ -132,9 +134,9 @@ export async function mcpHarness(options: {
       provider: "mcp",
       alias: "notes",
       url: UPSTREAM_URL,
-      ...(options.upstreamToken === undefined
-        ? {}
-        : { credential: { type: "static" as const, value: options.upstreamToken } }),
+      ...(options.upstreamToken !== undefined && {
+        credential: { type: "static" as const, value: options.upstreamToken },
+      }),
     },
     new Date(),
   );
@@ -165,7 +167,7 @@ export async function mcpHarness(options: {
   const definitions = definitionRegistry({
     upstream: pool,
     gmail: null,
-    ...(options.github === undefined ? {} : { github: { vault, fetch: options.github.fetch } }),
+    ...(options.github !== undefined && { github: { vault, fetch: options.github.fetch } }),
   });
   const rules = { set: compileRules({ owner: options.owner }) };
   const pipeline = createPipeline({
@@ -184,12 +186,12 @@ export async function mcpHarness(options: {
     pipeline,
     definitions,
     log: logger,
-    ...(options.codeWorker === undefined ? {} : { codeWorker: options.codeWorker }),
-    ...(options.slots === undefined ? {} : { slots: options.slots }),
-    ...(options.parking === true ? { parking: { sealer: vault } } : {}),
-    ...(options.learning === undefined ? {} : { learning: { rules, threshold: options.learning } }),
-    ...(options.approvalWait === undefined ? {} : { approvalWait: options.approvalWait }),
-    ...(options.onAgentRequest === undefined ? {} : { onAgentRequest: options.onAgentRequest }),
+    ...(options.codeWorker !== undefined && { codeWorker: options.codeWorker }),
+    ...(options.slots !== undefined && { slots: options.slots }),
+    ...(options.parking === true && { parking: { sealer: vault } }),
+    ...(options.learning !== undefined && { learning: { rules, threshold: options.learning } }),
+    ...(options.approvalWait !== undefined && { approvalWait: options.approvalWait }),
+    ...(options.onAgentRequest !== undefined && { onAgentRequest: options.onAgentRequest }),
     version: "test",
   });
   const app = createAgentApp({ db: t.db, log: logger, mcp });
@@ -247,11 +249,11 @@ export function connectRequested(h: McpHarness, alias: string, decidedAt = new D
           ownerId: h.t.ownerId,
           provider,
           alias,
-          ...(url === undefined ? {} : { url }),
-          ...(oauth === undefined ? {} : { oauth }),
-          ...(needsKey(provider)
-            ? { credential: { type: "static" as const, value: "pasted-key" } }
-            : {}),
+          ...(url !== undefined && { url }),
+          ...(oauth !== undefined && { oauth }),
+          ...(needsKey(provider) && {
+            credential: { type: "static" as const, value: "pasted-key" },
+          }),
         },
         decidedAt,
       ).accountId,

@@ -88,6 +88,15 @@ export function attribute(html: string, name: string): string {
   return match[1];
 }
 
+function upstreamOAuthDeps(
+  upstream: { fetch: FetchLike } | undefined,
+  signIns: UpstreamSignIns,
+  vault: Vault,
+) {
+  if (upstream === undefined) return null;
+  return { signIns, vault, fetch: upstream.fetch };
+}
+
 export function humanPlaneHarness(
   options: HarnessOptions & {
     /** Turns on sign-in to OAuth upstreams (D5c), reaching them through this `fetch`. */
@@ -127,25 +136,22 @@ export function humanPlaneHarness(
     rules: h.rules,
     vapidPublicKey: TEST_VAPID_PUBLIC_KEY,
     agentPublicUrl: AGENT_URL,
-    upstreamOAuth:
-      options.upstreamOAuth === undefined
-        ? null
-        : { signIns, vault, fetch: options.upstreamOAuth.fetch },
+    upstreamOAuth: upstreamOAuthDeps(options.upstreamOAuth, signIns, vault),
     providerClients: {
       google: options.providerClients?.google ?? null,
       microsoft: options.providerClients?.microsoft ?? null,
     },
     watchFallback: false,
-    ...(options.oidc === undefined ? {} : { oidc: options.oidc }),
-    ...(options.builtInGoogle === undefined ? {} : { builtInGoogle: options.builtInGoogle }),
+    ...(options.oidc !== undefined && { oidc: options.oidc }),
+    ...(options.builtInGoogle !== undefined && { builtInGoogle: options.builtInGoogle }),
     // No real DNS in tests: every name resolves to a public documentation address unless a test says otherwise.
     resolveHost: options.resolveHost ?? (async () => ["93.184.216.34"]),
-    ...(options.rulesHome === undefined
-      ? {}
-      : { ruleFiles: { paths: rulesPaths(options.rulesHome), reload: () => {} } }),
-    ...(options.checkKey === undefined ? {} : { checkKey: options.checkKey }),
-    ...(options.background === undefined ? {} : { background: options.background }),
-    ...(options.learning === undefined ? {} : { learning: options.learning }),
+    ...(options.rulesHome !== undefined && {
+      ruleFiles: { paths: rulesPaths(options.rulesHome), reload: () => {} },
+    }),
+    ...(options.checkKey !== undefined && { checkKey: options.checkKey }),
+    ...(options.background !== undefined && { background: options.background }),
+    ...(options.learning !== undefined && { learning: options.learning }),
     now: () => h.clock.now,
   });
 

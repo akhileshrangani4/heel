@@ -105,11 +105,16 @@ describe("email", () => {
   });
 });
 
+function slackUser(found: string | null) {
+  if (!found) return undefined;
+  return { id: found };
+}
+
 describe("Slack", () => {
   function fakeSlack(found: string | null) {
     const posted: Record<string, unknown>[] = [];
     const client = {
-      users: { lookupByEmail: async () => ({ ok: true, user: found ? { id: found } : undefined }) },
+      users: { lookupByEmail: async () => ({ ok: true, user: slackUser(found) }) },
       chat: {
         postMessage: async (message: Record<string, unknown>) => {
           posted.push(message);

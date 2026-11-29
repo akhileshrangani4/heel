@@ -22,15 +22,18 @@ export function handlerFor(t: TestStore, vault: Vault | null = null): AdminHandl
   });
 }
 
+function vaultFor(t: TestStore, wanted: boolean | undefined): Vault | null {
+  if (!wanted) return null;
+  return Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
+}
+
 export async function serve(
   options: { dir?: string; log?: Logger; vault?: boolean } = {},
 ): Promise<{ t: TestStore; path: string; close: () => Promise<void> }> {
   const t = testStore();
   const dir = options.dir ?? tempDir("heel-sock-");
   const path = join(dir, "admin.sock");
-  const vault = options.vault
-    ? Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" })
-    : null;
+  const vault = vaultFor(t, options.vault);
   const server = await startAdminServer({
     path,
     handle: handlerFor(t, vault),

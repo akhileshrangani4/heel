@@ -44,6 +44,11 @@ interface SetUpOptions {
   credential?: string;
 }
 
+function bodyText(init: RequestInit | undefined): string {
+  if (init?.body === undefined) return "";
+  return Buffer.from(init.body as Uint8Array).toString();
+}
+
 export function setUp(owner: string, options: SetUpOptions = {}) {
   const t = testStore();
   const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
@@ -57,7 +62,7 @@ export function setUp(owner: string, options: SetUpOptions = {}) {
       url: input.toString(),
       method: init?.method ?? "GET",
       headers,
-      body: init?.body === undefined ? "" : Buffer.from(init.body as Uint8Array).toString(),
+      body: bodyText(init),
     });
     const url = new URL(input.toString());
     if (options.respond !== undefined) return options.respond(url, init);

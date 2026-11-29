@@ -11,6 +11,11 @@ import { isUnder } from "../../src/runner/validate-spec.ts";
 
 import { HOST, plan, SPEC, TOKEN, valuesAfter } from "./plan-helpers.ts";
 
+function writtenText(fd: ReturnType<typeof plan>["fds"][number] | undefined): string {
+  if (fd?.kind === "write") return Buffer.from(fd.data).toString("utf8");
+  return "";
+}
+
 describe("planSandbox", () => {
   it("I-34: the credential travels over fd 3, never on bwrap's command line", () => {
     const { argv, options, fds } = plan({});
@@ -19,9 +24,7 @@ describe("planSandbox", () => {
     expect(valuesAfter(options, "--setenv", 2)).toContainEqual(["GH_TOKEN", TOKEN]);
     const args = fds[0];
     expect(args?.fd).toBe(ARGS_FD);
-    expect(args?.kind === "write" ? Buffer.from(args.data).toString("utf8") : "").toBe(
-      options.map((option) => `${option}\0`).join(""),
-    );
+    expect(writtenText(args)).toBe(options.map((option) => `${option}\0`).join(""));
   });
 
   it("I-30: runs the binary with its argv as given, never through a shell", () => {

@@ -62,10 +62,12 @@ function interleave(
   const positionalQueue = [...positionals];
   const out: string[] = [];
   for (const pickFlag of picks) {
-    const flag = pickFlag || positionalQueue.length === 0 ? flagQueue.shift() : undefined;
-    if (flag !== undefined) {
-      out.push(...flag);
-      continue;
+    if (pickFlag || positionalQueue.length === 0) {
+      const flag = flagQueue.shift();
+      if (flag !== undefined) {
+        out.push(...flag);
+        continue;
+      }
     }
     const positional = positionalQueue.shift();
     if (positional !== undefined) out.push(positional);

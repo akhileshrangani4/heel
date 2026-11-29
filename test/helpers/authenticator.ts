@@ -24,9 +24,16 @@ function cborHead(major: number, length: number): Buffer {
   return head;
 }
 
+/** The UV (user verified) flag, set unless a test asks for an unverified user. */
+function verifiedFlag(settings: SoftAuthenticatorOptions): number {
+  if (settings.userVerified === false) return 0;
+  return 0x04;
+}
+
 export function cbor(value: Cbor): Buffer {
   if (typeof value === "number") {
-    return value >= 0 ? cborHead(0, value) : cborHead(1, -1 - value);
+    if (value >= 0) return cborHead(0, value);
+    return cborHead(1, -1 - value);
   }
   if (typeof value === "string") {
     const text = Buffer.from(value, "utf8");
@@ -106,7 +113,7 @@ export class SoftAuthenticator {
       JSON.stringify({ type: "webauthn.create", challenge: options.challenge, origin }),
     );
     // UP, AT, and UV unless told otherwise.
-    const flags = 0x01 | 0x40 | (settings.userVerified === false ? 0 : 0x04);
+    const flags = 0x01 | 0x40 | verifiedFlag(settings);
     const authData = this.#authData(options.rp.id ?? new URL(origin).hostname, flags, true);
     const attestationObject = cbor(
       new Map<Cbor, Cbor>([
@@ -139,7 +146,7 @@ export class SoftAuthenticator {
     const clientDataJSON = Buffer.from(
       JSON.stringify({ type: "webauthn.get", challenge: options.challenge, origin }),
     );
-    const flags = 0x01 | (settings.userVerified === false ? 0 : 0x04);
+    const flags = 0x01 | verifiedFlag(settings);
     const authData = this.#authData(options.rpId ?? new URL(origin).hostname, flags, false);
     const signature = sign(
       "sha256",
@@ -154,7 +161,7 @@ export class SoftAuthenticator {
         clientDataJSON: b64u(clientDataJSON),
         authenticatorData: b64u(authData),
         signature: b64u(signature),
-        ...(this.#userHandle === null ? {} : { userHandle: this.#userHandle }),
+        ...(this.#userHandle !== null && { userHandle: this.#userHandle }),
       },
       authenticatorAttachment: "platform",
       clientExtensionResults: {},

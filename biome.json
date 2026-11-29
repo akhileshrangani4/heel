@@ -257,7 +257,6 @@
         "src/adapters/**",
         "src/lookslike/**",
         "src/util/**",
-        "test/**",
         "docs/site/**"
       ],
       "linter": {
