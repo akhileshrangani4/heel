@@ -5,9 +5,9 @@ import type { Check, Condition, Scalar } from "./match.ts";
 import { type MatchInput, NAMED_KEY_PATTERN, PATH_KEY_PATTERN } from "./schema.ts";
 
 /**
- * Compiles one match key: the field a dotted key reads, its values
- * normalized the way heel normalizes a call's, and its operators turned into
- * the checks the evaluator runs. Pure.
+ * Compiles one condition of a rule or a hide entry: its values normalized the
+ * way heel normalizes a call's, and its operators turned into the checks the
+ * evaluator runs. Also which field a dotted match key reads. Pure.
  */
 
 export type IssuePath = readonly (string | number)[];

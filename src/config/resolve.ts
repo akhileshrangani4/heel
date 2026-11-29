@@ -1,10 +1,7 @@
 import { isAbsolute, resolve } from "node:path";
 import type { HeelConfigFile, ListenAddress, LogLevel } from "./schema.ts";
 
-/**
- * The resolved configuration every other module receives, built from
- * heel.yaml as written: paths resolved against $HEEL_HOME, keys in camelCase.
- */
+/** heel.yaml resolved into the HeelConfig other modules receive. */
 
 /** Where the IdP sends people back after sign-in. */
 export const OIDC_CALLBACK_PATH = "/auth/oidc/callback";
