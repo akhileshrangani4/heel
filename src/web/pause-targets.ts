@@ -42,7 +42,8 @@ export function pauseKeyByName(
     case "global":
       return { scope, target: "" };
     case "provider":
-      return name === "" ? null : { scope, target: name };
+      if (name === "") return null;
+      return { scope, target: name };
     case "account": {
       const account = findAccount(db, orgId, name);
       if (account === null) return null;
@@ -93,9 +94,8 @@ export function pauseNoticeFor(db: HeelDb, call: Call): PauseNotice | null {
   });
   const scope = broadestScope(rows.map((row) => row.scope));
   const row = rows.find((r) => r.scope === scope);
-  return row === undefined
-    ? null
-    : { scope: row.scope, target: pauseTargetName(db, row), since: row.pausedAt };
+  if (row === undefined) return null;
+  return { scope: row.scope, target: pauseTargetName(db, row), since: row.pausedAt };
 }
 
 export function mayPause(db: HeelDb, session: SessionView, key: PauseKey): boolean {
@@ -123,11 +123,12 @@ export function pausableTargets(
   db: HeelDb,
   session: SessionView,
 ): { agents: string[]; accounts: string[] } {
-  const own = session.role === "admin" ? undefined : session.userId;
+  const mayPause = (ownerId: string): boolean =>
+    session.role === "admin" || ownerId === session.userId;
   const agentRows = orgAgents(db, session.orgId);
   const accountRows = accountsWithOwners(db, session.orgId);
   return {
-    agents: agentRows.filter((a) => own === undefined || a.ownerId === own).map((a) => a.name),
-    accounts: accountRows.filter((a) => own === undefined || a.ownerId === own).map((a) => a.alias),
+    agents: agentRows.filter((a) => mayPause(a.ownerId)).map((a) => a.name),
+    accounts: accountRows.filter((a) => mayPause(a.ownerId)).map((a) => a.alias),
   };
 }
