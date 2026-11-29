@@ -40,7 +40,11 @@ describe("admin socket requests", () => {
       await call(path, { method: "agent.add", params: { name: "ci-bot" } }),
     ) as { token: string };
     resultOf(await call(path, { method: "agent.revoke", params: { name: "ci-bot" } }));
-    expect(authenticateAgent(t.db, `Bearer ${token}`)).toEqual({ ok: false, failure: "revoked" });
+    expect(authenticateAgent(t.db, `Bearer ${token}`)).toEqual({
+      ok: false,
+      code: "revoked",
+      message: "the agent token was revoked",
+    });
 
     const missing = await call(path, { method: "agent.revoke", params: { name: "nobody" } });
     expect(missing).toMatchObject({ ok: false, error: { code: "not_found" } });

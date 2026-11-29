@@ -94,7 +94,7 @@ describe("local MCP servers", () => {
     // One place left for scripts and commands, not two.
     const first = slots.tryAcquire("agt_1");
     expect(first.ok).toBe(true);
-    expect(slots.tryAcquire("agt_1")).toMatchObject({ ok: false, limit: "total" });
+    expect(slots.tryAcquire("agt_1")).toMatchObject({ ok: false, code: "total" });
     if (first.ok) first.release();
     await pool.close();
     expect(slots.inUse()).toBe(0);

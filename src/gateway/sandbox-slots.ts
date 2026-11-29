@@ -1,4 +1,5 @@
 import { totalmem } from "node:os";
+import type { Failure } from "../util/result.ts";
 
 /**
  * How many sandboxes agents may have running at once: code mode's workers
@@ -41,8 +42,8 @@ export type SlotRefusal = "agent" | "total";
 
 export type SlotAcquisition =
   | { readonly ok: true; readonly release: () => void }
-  /** `message` is what the agent reads. */
-  | { readonly ok: false; readonly limit: SlotRefusal; readonly message: string };
+  /** `code` names the full limit; `message` is what the agent reads. */
+  | Failure<SlotRefusal>;
 
 /** What an absent limiter hands out: a slot that holds nothing back. */
 export const UNLIMITED_SLOT: SlotAcquisition = { ok: true, release: () => {} };
@@ -84,13 +85,13 @@ export class SandboxSlots {
     if (limit === "agent") {
       return {
         ok: false,
-        limit,
+        code: limit,
         message: `this agent already has ${this.limits.perAgent} scripts or commands running, the most heel allows at once; send this again when one has finished`,
       };
     }
     return {
       ok: false,
-      limit,
+      code: limit,
       message: `heel is already running ${this.limits.total} scripts or commands for its agents, the most it allows at once; send this again shortly`,
     };
   }
