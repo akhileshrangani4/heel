@@ -91,15 +91,15 @@ export async function gmailMailbox(
     headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
     signal,
   });
-  const unreadable: SignInFailure = {
+  if (response.ok) {
+    const body = ProfileSchema.safeParse(await response.json());
+    if (body.success) return { ok: true, mailbox: body.data.emailAddress.toLowerCase() };
+  }
+  return {
     ok: false,
     code: "address_unreadable",
     message: "heel couldn't read the mailbox's address.",
   };
-  if (!response.ok) return unreadable;
-  const body = ProfileSchema.safeParse(await response.json());
-  if (!body.success) return unreadable;
-  return { ok: true, mailbox: body.data.emailAddress.toLowerCase() };
 }
 
 /**

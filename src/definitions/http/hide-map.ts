@@ -60,13 +60,11 @@ function checkedSteps(path: string): Step[] {
   return parsed.steps;
 }
 
-type MappingFailure = Failure<"invalid_hide_mapping">;
-
 /** Checks an `x-heel-hide` value from the file and returns it typed. */
 export function parseHideMapping(
   raw: unknown,
   where: string,
-): { ok: true; mapping: HideMapping } | MappingFailure {
+): { ok: true; mapping: HideMapping } | Failure<"invalid_hide_mapping"> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return {
       ok: false,

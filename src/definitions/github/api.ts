@@ -213,27 +213,35 @@ export class GitHubApi {
         contexts.push(check.context);
       }
     }
-    // Classic branch protection, where the token may read it; a 404 or 403 means none heel can see.
-    const classic = await this.#get(
+    const classic = await this.#classicContexts(repo, base, signal);
+    if (!classic.ok) return classic;
+    return { ok: true, contexts: [...new Set([...contexts, ...classic.contexts])] };
+  }
+
+  /** Classic branch protection's required checks, where the token may read it; a 404 or 403 means none heel can see. */
+  async #classicContexts(
+    repo: string,
+    base: string,
+    signal: AbortSignal,
+  ): Promise<{ ok: true; contexts: string[] } | LookupFailure> {
+    const got = await this.#get(
       `/repos/${repo}/branches/${encodeURIComponent(base)}/protection/required_status_checks`,
       signal,
     );
-    if (!classic.ok && classic.code === "unavailable") return classic;
-    if (classic.ok) {
-      if (classic.body === null) {
-        return {
-          ok: false,
-          code: "unavailable",
-          message: "the classic required checks aren't readable",
-        };
-      }
-      const listed = (classic.body as { contexts?: unknown }).contexts;
-      if (Array.isArray(listed)) {
-        contexts.push(...listed.filter((c): c is string => typeof c === "string"));
-      }
+    if (!got.ok && got.code !== "unavailable") return { ok: true, contexts: [] };
+    if (!got.ok) return got;
+    if (got.body === null) {
+      return {
+        ok: false,
+        code: "unavailable",
+        message: "the classic required checks aren't readable",
+      };
     }
-    return { ok: true, contexts: [...new Set(contexts)] };
+    const listed = (got.body as { contexts?: unknown }).contexts;
+    if (!Array.isArray(listed)) return { ok: true, contexts: [] };
+    return { ok: true, contexts: listed.filter((c): c is string => typeof c === "string") };
   }
+
   /** Whether the checks on `sha` pass, as `checksVerdict` reads them. */
   async checksPass(
     repo: string,
