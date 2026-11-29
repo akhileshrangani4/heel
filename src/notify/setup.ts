@@ -37,7 +37,8 @@ function secretFrom(
 ): string | null {
   const fromEnv = env[variable];
   if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
-  return file === null ? null : readFileSync(file, "utf8").trim();
+  if (file === null) return null;
+  return readFileSync(file, "utf8").trim();
 }
 
 export interface NotifySetup {

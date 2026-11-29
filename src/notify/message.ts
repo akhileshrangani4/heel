@@ -95,28 +95,31 @@ function titleOf(notice: Notice): string {
       return `Connect ${notice.service}?`;
     case "proposal": {
       const what = describeProposal(notice.rules, notice.hide, notice.workdirs);
-      return `Add ${what === "" ? "new rules" : what}?`;
+      if (what === "") return "Add new rules?";
+      return `Add ${what}?`;
     }
     case "approval": {
-      const worded = notice.action !== null && ACTION_PHRASES[notice.action] !== undefined;
-      // An API call heel has no words for: its tool is the path, an argument, so only the method.
-      const what =
-        !worded && notice.method !== null
-          ? `make a ${notice.method} request`
-          : actionPhrase(notice.action, notice.tool);
-      const where = notice.action === "email.send" ? "from" : "on";
-      return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${where} ${notice.account}?`;
+      const what = askedAction(notice);
+      const asked = `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
+      if (notice.action === "email.send") return `${asked} from ${notice.account}?`;
+      return `${asked} on ${notice.account}?`;
     }
   }
+}
+
+function askedAction(notice: ApprovalNotice): string {
+  const worded = notice.action !== null && ACTION_PHRASES[notice.action] !== undefined;
+  // An API call heel has no words for: its tool is the path, an argument, so only the method.
+  if (!worded && notice.method !== null) return `make a ${notice.method} request`;
+  return actionPhrase(notice.action, notice.tool);
 }
 
 /** Who asked, and why: in its own words for web push, or that it said why. */
 function bodyOf(notice: Notice, show: "words" | "hint"): string {
   const reason = oneLine(notice.reason);
   if (reason === null) return `${notice.agent} is asking.`;
-  return show === "words"
-    ? `${notice.agent}: ${reason}`
-    : `${notice.agent} gave a reason. Open heel to read it.`;
+  if (show === "words") return `${notice.agent}: ${reason}`;
+  return `${notice.agent} gave a reason. Open heel to read it.`;
 }
 
 /** The agent's text on one line, without control or bidi characters, cut to fit. */
@@ -128,7 +131,8 @@ function oneLine(text: string | null): string | null {
     .replace(/\s+/g, " ")
     .trim();
   if (flat === "") return null;
-  return flat.length <= REASON_CHARS ? flat : `${flat.slice(0, REASON_CHARS - 1).trimEnd()}…`;
+  if (flat.length <= REASON_CHARS) return flat;
+  return `${flat.slice(0, REASON_CHARS - 1).trimEnd()}…`;
 }
 
 /** The approval page link for a request, under the human plane's public URL. */
@@ -162,5 +166,6 @@ export const RETRY_DELAYS_MS: readonly number[] = [
 /** When to try again after `attempts` failed tries, or null to give up. */
 export function nextAttemptAfter(attempts: number, now: Date): Date | null {
   const delay = RETRY_DELAYS_MS[attempts - 1];
-  return delay === undefined ? null : new Date(now.getTime() + delay);
+  if (delay === undefined) return null;
+  return new Date(now.getTime() + delay);
 }
