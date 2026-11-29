@@ -29,14 +29,14 @@ paths:
 
 export const TOKEN = "api-test-secret";
 
-export interface Seen {
+interface Seen {
   url: string;
   method: string;
   headers: Record<string, string>;
   body: string;
 }
 
-export interface SetUpOptions {
+interface SetUpOptions {
   /** Answers instead of the default upstream. */
   respond?: (url: URL, init: RequestInit | undefined) => Response;
   auth?: string;
