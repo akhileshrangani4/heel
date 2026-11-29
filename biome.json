@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["./biome.long-files.json"],
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -51,12 +52,20 @@
           "options": {
             "allow": ["error"]
           }
-        }
+        },
+        "noImportCycles": "error"
       },
       "style": {
         "noNonNullAssertion": "error",
         "useImportType": "error",
-        "useNodejsImportProtocol": "error"
+        "useNodejsImportProtocol": "error",
+        "noProcessEnv": "error",
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": {
+            "maxLines": 300
+          }
+        }
       }
     }
   },
@@ -120,6 +129,27 @@
       "linter": {
         "domains": {
           "playwright": "recommended"
+        }
+      }
+    },
+    {
+      "includes": ["**", "!src/**", "src/definitions/cli/generated/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off",
+            "noExcessiveLinesPerFile": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/serve.ts", "src/cli/tui.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
+          }
         }
       }
     }
