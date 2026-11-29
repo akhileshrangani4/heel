@@ -85,7 +85,7 @@ function resumeSwitch(pause: ActivePause, onResume: CeremonyCallback): Html {
 
 function pauseRow(name: Html, state: Html | "", control: Html): Html {
   return html`<li class="pause-row">
-    <div class="pause-row-text">${name}${state === "" ? "" : html`<span class="muted">${state}</span>`}</div>
+    <div class="pause-row-text">${name}${state !== "" && html`<span class="muted">${state}</span>`}</div>
     ${control}
   </li>`;
 }
@@ -162,30 +162,21 @@ export function pauseControl(props: PauseControlProps): Html {
     (p.scope === "agent" && p.target !== null && agents.includes(p.target)) ||
     (p.scope === "account" && p.target !== null && accounts.includes(p.target));
   const others = active.filter((p) => !listed(p));
-  const group = (title: string, rows: readonly Html[]): Html | "" =>
-    rows.length === 0
-      ? ""
-      : html`<li class="pause-group-label" aria-hidden="true">${title}</li>${rows}`;
+  const group = (title: string, rows: readonly Html[]): Html | "" => {
+    if (rows.length === 0) return "";
+    return html`<li class="pause-group-label" aria-hidden="true">${title}</li>${rows}`;
+  };
   return html`${heading} ${outcomeNotice(props.outcome)}
     <p class="muted pause-rule" id="${RESUME_HELP_ID}">Resuming asks for your passkey.</p>
     ${
-      canPauseAll || global !== undefined
-        ? html`<div class="card pause-everything${global === undefined ? "" : " is-paused"}">
+      (canPauseAll || global !== undefined) &&
+      html`<div class="card pause-everything${global !== undefined && " is-paused"}">
             <div class="pause-row-text">
               <strong>Everything</strong>
-              ${global === undefined ? "" : html`<span class="muted">${pausedBy(global)}</span>`}
+              ${global !== undefined && html`<span class="muted">${pausedBy(global)}</span>`}
             </div>
-            ${
-              global === undefined
-                ? postForm(
-                    props.pauseForm,
-                    { scope: "global", target: "" },
-                    html`<button type="submit" class="${btn("danger", "sm")}" aria-label="Pause everything">Pause everything</button>`,
-                  )
-                : resumeSwitch(global, props.onResume)
-            }
+            ${everythingControl(global, props)}
           </div>`
-        : ""
     }
     <ul class="pause-rows" aria-label="Agents and accounts">
       ${group(
@@ -208,8 +199,21 @@ export function pauseControl(props: PauseControlProps): Html {
       )}
     </ul>
     ${
-      agents.length === 0 && accounts.length === 0 && others.length === 0
-        ? html`<p class="muted">No agents or accounts to pause yet.</p>`
-        : ""
+      agents.length === 0 &&
+      accounts.length === 0 &&
+      others.length === 0 &&
+      html`<p class="muted">No agents or accounts to pause yet.</p>`
     }`;
+}
+
+/** Pause everything, or resume it when it is already paused. */
+function everythingControl(global: ActivePause | undefined, props: PauseControlProps): Html {
+  if (global === undefined) {
+    return postForm(
+      props.pauseForm,
+      { scope: "global", target: "" },
+      html`<button type="submit" class="${btn("danger", "sm")}" aria-label="Pause everything">Pause everything</button>`,
+    );
+  }
+  return resumeSwitch(global, props.onResume);
 }

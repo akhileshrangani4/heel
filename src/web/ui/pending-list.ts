@@ -1,7 +1,7 @@
 import type { RuleRef } from "../../core/call.ts";
 import type { ApprovalOrigin, ApprovalStatus } from "../../store/approvals.ts";
 import { approvalStatusBadge } from "./approval-request.ts";
-import { formatRelative, formatShort, middle } from "./format.ts";
+import { formatRelative, formatShort, middle, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_RIGHT } from "./icons.ts";
 import { notice, type PauseNotice } from "./layout.ts";
@@ -49,10 +49,13 @@ export const EXPIRY_SHOWN_WITHIN_MS = 60 * 60_000;
 function stateNote(row: PendingRow, now: Date): Html | "" {
   if (row.pausedBy) return html`On hold until you resume`;
   switch (row.status) {
-    case "pending":
-      return row.expiresAt.getTime() - now.getTime() <= EXPIRY_SHOWN_WITHIN_MS
-        ? html`<span class="req-soon">Expires in ${formatShort(row.expiresAt.getTime() - now.getTime())}</span>`
-        : "";
+    case "pending": {
+      const left = row.expiresAt.getTime() - now.getTime();
+      if (left <= EXPIRY_SHOWN_WITHIN_MS) {
+        return html`<span class="req-soon">Expires in ${formatShort(left)}</span>`;
+      }
+      return "";
+    }
     case "approved":
       return html`Runs when the agent tries again`;
     default:
@@ -86,8 +89,9 @@ const KIND_LABEL: Record<ServiceKind, string> = {
 function providerOf(row: Pick<PendingRow, "action" | "tool" | "account">): string {
   const kind = serviceKind(row);
   const microsoft = /outlook|microsoft|office/i.test(row.account);
-  if (kind === "mail") return microsoft ? "outlook" : "gmail";
-  if (kind === "calendar") return microsoft ? "outlook" : "google-calendar";
+  if (microsoft && (kind === "mail" || kind === "calendar")) return "outlook";
+  if (kind === "mail") return "gmail";
+  if (kind === "calendar") return "google-calendar";
   if (kind === "github") return "github";
   if (kind === "http") return "http";
   return row.account;
@@ -128,7 +132,7 @@ export function pendingList(props: PendingListProps): Html {
     const changes = props.ruleChangesWaiting ?? 0;
     if (changes > 0) {
       return html`${heading}
-        <p class="muted req-count">No calls waiting. ${changes === 1 ? "1 other request" : `${changes} other requests`} below.</p>`;
+        <p class="muted req-count">No calls waiting. ${plural(changes, "other request")} below.</p>`;
     }
     return html`${heading}
       <div class="req-empty">
@@ -150,7 +154,7 @@ export function pendingList(props: PendingListProps): Html {
       if (these.length === 0) return "";
       const headingId = `req-${section.id}`;
       return html`<section class="req-section" aria-labelledby="${headingId}">
-        <h2 id="${headingId}" class="req-section-title${only ? " visually-hidden" : ""}">
+        <h2 id="${headingId}" class="req-section-title${only && " visually-hidden"}">
           ${section.title} <span class="req-section-count">${String(these.length)}</span>
         </h2>
         <ul class="req-group" aria-label="${section.title}">
@@ -183,8 +187,8 @@ function requestRow(row: PendingRow, now: Date, showStatus: boolean): Html {
         >
         <span class="ap-meta">
           <time class="muted" datetime="${row.createdAt.toISOString()}" title="${formatRelative(row.createdAt, now)}">${formatShort(now.getTime() - row.createdAt.getTime())}</time>
-          ${showStatus ? approvalStatusBadge(row.status) : ""}
-          ${note === "" ? "" : html`<span class="req-foot muted">${note}</span>`}
+          ${showStatus && approvalStatusBadge(row.status)}
+          ${note !== "" && html`<span class="req-foot muted">${note}</span>`}
         </span>
       </span>
       <span class="req-review" aria-hidden="true">Review</span>
