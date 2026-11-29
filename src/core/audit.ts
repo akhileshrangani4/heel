@@ -110,9 +110,20 @@ export interface AuditRecord {
   mode: Mode | null;
 }
 
+/** Any event, seen through the fields only some kinds of event carry. */
+interface EventFields {
+  kind: AuditKind;
+  rule?: RuleRef | null;
+  approvalId?: string;
+  standingApprovalId?: string;
+  approverId?: string;
+  mode?: Mode;
+}
+
 /** Flattens an event into the row the audit log stores. */
 export function toAuditRecord(event: AuditEvent, at: Date): AuditRecord {
   const { call } = event;
+  const fields: EventFields = event;
   return {
     orgId: call.orgId,
     at,
@@ -129,13 +140,25 @@ export function toAuditRecord(event: AuditEvent, at: Date): AuditRecord {
     // Recorded exactly as hashed, so the row reproduces its own call_hash.
     args: argsOrNone(call.args),
     callHash: event.callHash,
-    rule: "rule" in event ? (event.rule ?? null) : null,
-    approvalId: "approvalId" in event ? (event.approvalId ?? null) : null,
-    standingApprovalId: "standingApprovalId" in event ? (event.standingApprovalId ?? null) : null,
-    approverId: "approverId" in event ? event.approverId : null,
-    pauseScope: event.kind === "paused" ? event.pauseScope : null,
-    reason: event.kind === "deny" || event.kind === "would_deny" ? event.reason : null,
-    adapter: event.kind === "deny" || event.kind === "would_deny" ? (event.adapter ?? null) : null,
-    mode: "mode" in event ? (event.mode ?? null) : null,
+    rule: fields.rule ?? null,
+    approvalId: fields.approvalId ?? null,
+    standingApprovalId: fields.standingApprovalId ?? null,
+    approverId: fields.approverId ?? null,
+    pauseScope: pauseScopeOf(event),
+    ...denialOf(event),
+    mode: fields.mode ?? null,
   };
+}
+
+function pauseScopeOf(event: AuditEvent): PauseScope | null {
+  if (event.kind === "paused") return event.pauseScope;
+  return null;
+}
+
+/** Only a deny row, or a would-deny one, says why and which adapter. */
+function denialOf(event: AuditEvent): { reason: string | null; adapter: string | null } {
+  if (event.kind === "deny" || event.kind === "would_deny") {
+    return { reason: event.reason, adapter: event.adapter ?? null };
+  }
+  return { reason: null, adapter: null };
 }

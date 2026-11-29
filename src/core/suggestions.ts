@@ -33,8 +33,10 @@ function recipientDomains(args: unknown): string[] {
   const domains: string[] = [];
   for (const key of RECIPIENT_KEYS) {
     const value = (args as Record<string, unknown>)[key];
-    for (const entry of Array.isArray(value) ? value : []) {
-      const address = typeof entry === "string" ? normalizeAddress(entry) : null;
+    if (!Array.isArray(value)) continue;
+    for (const entry of value) {
+      if (typeof entry !== "string") continue;
+      const address = normalizeAddress(entry);
       if (address !== null) domains.push(domainOf(address));
     }
   }
@@ -42,7 +44,19 @@ function recipientDomains(args: unknown): string[] {
 }
 
 function quote(value: string): string {
-  return /^[A-Za-z0-9_.:/-]+$/.test(value) ? value : JSON.stringify(value);
+  if (/^[A-Za-z0-9_.:/-]+$/.test(value)) return value;
+  return JSON.stringify(value);
+}
+
+function subjectCondition(byAction: boolean, subject: string): string {
+  if (byAction) return `action: ${quote(subject)}`;
+  return `tool: ${quote(subject)}`;
+}
+
+/** Sending mail stays an ask; anything else seen is suggested as allowed. */
+function suggestedDecision(subject: string): "ask" | "allow" {
+  if (subject === "email.send") return "ask";
+  return "allow";
 }
 
 /** Groups stopped calls into suggestions, most-seen first, at most `limit`. */
@@ -54,7 +68,7 @@ export function suggestRules(calls: readonly StoppedCall[], limit = 20): Suggest
   for (const call of calls) {
     const byAction = call.action !== null;
     const subject = call.action ?? call.tool;
-    const key = `${call.account}\u0000${byAction ? "a" : "t"}\u0000${subject}`;
+    const key = `${call.account}\u0000${byAction}\u0000${subject}`;
     const group = groups.get(key) ?? {
       account: call.account,
       subject,
@@ -71,19 +85,16 @@ export function suggestRules(calls: readonly StoppedCall[], limit = 20): Suggest
     .slice(0, limit)
     .map((g) => {
       const domains = [...g.domains].sort();
-      const match = [
-        `account: ${quote(g.account)}`,
-        g.byAction ? `action: ${quote(g.subject)}` : `tool: ${quote(g.subject)}`,
-        ...(domains.length > 0
-          ? [`recipients: { all_domain_in: [${domains.map(quote).join(", ")}] }`]
-          : []),
-      ];
+      const match = [`account: ${quote(g.account)}`, subjectCondition(g.byAction, g.subject)];
+      if (domains.length > 0) {
+        match.push(`recipients: { all_domain_in: [${domains.map(quote).join(", ")}] }`);
+      }
       return {
         account: g.account,
         subject: g.subject,
         seen: g.seen,
         domains,
-        yaml: `- match: { ${match.join(", ")} }\n  then: ${g.subject === "email.send" ? "ask" : "allow"}  # seen ${g.seen} times`,
+        yaml: `- match: { ${match.join(", ")} }\n  then: ${suggestedDecision(g.subject)}  # seen ${g.seen} times`,
       };
     });
 }

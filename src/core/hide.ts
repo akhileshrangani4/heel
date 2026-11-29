@@ -60,13 +60,11 @@ export function needsBody(entries: readonly CompiledHideEntry[]): boolean {
 function fieldValue(candidate: HideCandidate, field: HideField): FieldValue {
   switch (field) {
     case "from":
-      return candidate.from === null
-        ? { kind: "absent" }
-        : { kind: "single", value: candidate.from };
+      if (candidate.from === null) return { kind: "absent" };
+      return { kind: "single", value: candidate.from };
     case "subject":
-      return candidate.subject === null
-        ? { kind: "absent" }
-        : { kind: "single", value: candidate.subject };
+      if (candidate.subject === null) return { kind: "absent" };
+      return { kind: "single", value: candidate.subject };
     case "to":
       return { kind: "list", values: candidate.to };
     case "labels":
@@ -112,7 +110,8 @@ export function hideVerdict(
     if (plain === "unparseable") return { hidden: true, reason: "unparseable", entry: at };
     const looks = looksLikeOutcome(entry, candidate, judge);
     if (looks.outcome === false) continue;
-    return { hidden: true, reason: looks.uncertain ? "uncertain" : "matched", entry: at };
+    if (looks.uncertain) return { hidden: true, reason: "uncertain", entry: at };
+    return { hidden: true, reason: "matched", entry: at };
   }
   return { hidden: false };
 }

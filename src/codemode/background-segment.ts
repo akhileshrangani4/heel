@@ -9,7 +9,7 @@ import type { HeelDb } from "../store/db.ts";
 import { releaseParked, stopParked } from "../store/parked-scripts.ts";
 import { finishScript, mergedResult, sealResult, stored } from "./background-store.ts";
 import { modulesHash, openParked, type Sealer } from "./parking.ts";
-import { runScript, type ScriptResult } from "./run.ts";
+import { runScript, type ScriptResult, type ScriptStatus } from "./run.ts";
 import type { StubModule } from "./stubs.ts";
 import type { CodeWorker } from "./worker.ts";
 
@@ -78,23 +78,22 @@ export async function runSegment(
     };
     if ("parkedId" in from) {
       const claimed = openParked(deps.db, deps.sealer, agent, from.parkedId, deps.now());
-      if (claimed === null || claimed.modulesHash !== modulesHash(modules)) {
+      if (claimed === null) {
+        result = { status: "error", stdout: "", calls: [], error: "the parked script was gone" };
+      } else if (claimed.modulesHash !== modulesHash(modules)) {
         result = {
           status: "error",
           stdout: "",
           calls: [],
-          error:
-            claimed === null
-              ? "the parked script was gone"
-              : "the agent's accounts changed since the script parked",
+          error: "the agent's accounts changed since the script parked",
         };
       } else {
         result = await runScript({
           ...common,
           code: "",
           resume: claimed,
-          ...(claimed.runId === undefined ? {} : { runId: claimed.runId }),
-          ...(claimed.reason === undefined ? {} : { reason: claimed.reason }),
+          ...(claimed.runId !== undefined && { runId: claimed.runId }),
+          ...(claimed.reason !== undefined && { reason: claimed.reason }),
           onRestored: () => releaseParked(deps.db, agent, from.parkedId),
         });
       }
@@ -102,17 +101,12 @@ export async function runSegment(
       result = await runScript({
         ...common,
         code: from.code,
-        ...(from.runId === undefined ? {} : { runId: from.runId }),
-        ...(from.reason === undefined ? {} : { reason: from.reason }),
+        ...(from.runId !== undefined && { runId: from.runId }),
+        ...(from.reason !== undefined && { reason: from.reason }),
       });
     }
   } catch (error) {
-    result = {
-      status: "error",
-      stdout: "",
-      calls: [],
-      error: error instanceof Error ? error.message : String(error),
-    };
+    result = { status: "error", stdout: "", calls: [], error: messageOf(error) };
   } finally {
     clearTimeout(wall);
     running.delete(id);
@@ -146,11 +140,28 @@ export async function runSegment(
     runner.approvalDecided(result.approvalId);
     return;
   }
-  const status: BackgroundScriptStatus =
-    result.status === "completed" ? "completed" : result.status === "paused" ? "paused" : "error";
-  const error =
-    result.status === "pending"
-      ? `a call needs approval (${result.approvalId ?? "unknown"}) and the script couldn't wait for it: ${result.notParked ?? "it wasn't saved"}`
-      : result.error;
-  finishScript(deps, id, agent.agentId, status, { ...stored(result), error });
+  finishScript(deps, id, agent.agentId, FINAL_STATUS[result.status], {
+    ...stored(result),
+    error: finalError(result),
+  });
+}
+
+/** How a segment that ended without parking leaves the script. */
+const FINAL_STATUS: Record<ScriptStatus, BackgroundScriptStatus> = {
+  completed: "completed",
+  paused: "paused",
+  pending: "error",
+  error: "error",
+};
+
+function finalError(result: ScriptResult): string | null {
+  if (result.status === "pending") {
+    return `a call needs approval (${result.approvalId ?? "unknown"}) and the script couldn't wait for it: ${result.notParked ?? "it wasn't saved"}`;
+  }
+  return result.error;
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }

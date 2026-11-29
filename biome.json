@@ -229,16 +229,7 @@
       }
     },
     {
-      "includes": [
-        "src/web/ui/**",
-        "src/web/routes/**",
-        "src/web/*.ts",
-        "src/cli/**",
-        "src/core/**",
-        "src/gateway/**",
-        "src/codemode/**",
-        "src/runner/**"
-      ],
+      "includes": ["src/web/ui/**", "src/web/routes/**", "src/web/*.ts", "src/cli/**"],
       "linter": {
         "rules": {
           "style": {

@@ -2,7 +2,7 @@ import type { AdapterOutcome } from "../../core/adapters.ts";
 import type { AuditEvent } from "../../core/audit.ts";
 import type { Call } from "../../core/call.ts";
 import { type CountEvent, sumMatching } from "../../core/counts.ts";
-import { strictest } from "../../core/modes.ts";
+import { type Mode, strictest } from "../../core/modes.ts";
 import type { StateCheck } from "../../core/rules/compile.ts";
 import {
   type EvalContext,
@@ -138,6 +138,18 @@ async function stateCheck(
   }
 }
 
+/** `heel serve --watch`: the mode is `shadow` wherever no mode is stored. */
+function fallbackMode(watch: boolean): Mode {
+  if (watch) return "shadow";
+  return "enforce";
+}
+
+/** On someone else's account, who approves there; null on the agent owner's own. */
+function grantSigners(tx: HeelTx, call: Call, accountOwner: string): string[] | null {
+  if (accountOwner === call.ownerId) return null;
+  return accountApproverIds(tx, call.orgId, call.account, call.repo);
+}
+
 /** Steps 5–7 in one `BEGIN IMMEDIATE` transaction, so parallel calls can't both fit a limit. */
 function decide(ctx: PipelineContext, input: DecideInput): Decided {
   const { approvals, pauses } = ctx.deps;
@@ -161,29 +173,22 @@ function decide(ctx: PipelineContext, input: DecideInput): Decided {
       ctx.trace("decide");
       // Read once per call, beside the pause check, so a switch applies
       // from the next call on.
-      const fallback = ctx.deps.watch ? "shadow" : "enforce";
+      const fallback = fallbackMode(ctx.deps.watch);
       // On a shared account, the account owner's rollout mode counts too, strictest wins:
       // a sharee in shadow or record mode can't make the owner's account run unchecked.
       const accountOwner = findAccount(tx, call.orgId, call.account)?.ownerId ?? call.ownerId;
-      const mode = strictest(
-        [
-          modeFor(tx, call.orgId, call.ownerId, fallback),
-          ...(accountOwner === call.ownerId
-            ? []
-            : [modeFor(tx, call.orgId, accountOwner, fallback)]),
-        ],
-        fallback,
-      );
+      const modes = [modeFor(tx, call.orgId, call.ownerId, fallback)];
+      if (accountOwner !== call.ownerId)
+        modes.push(modeFor(tx, call.orgId, accountOwner, fallback));
+      const mode = strictest(modes, fallback);
       // Live intent grants for this agent, compiled once each. A grant stands in for an
       // approval, so on someone else's account it counts only when its signer approves that account.
-      const approvers =
-        accountOwner === call.ownerId
-          ? null
-          : accountApproverIds(tx, call.orgId, call.account, call.repo);
+      const approvers = grantSigners(tx, call, accountOwner);
       const grants = liveGrants(tx, call.orgId, call.agentId, at).flatMap((row) => {
         if (approvers !== null && !approvers.includes(row.createdBy)) return [];
         const compiled = ctx.grantRule(row);
-        return compiled === null ? [] : [compiled];
+        if (compiled === null) return [];
+        return [compiled];
       });
       const evaluation = evaluate(input.set, {
         owner: input.owner,

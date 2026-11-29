@@ -17,6 +17,7 @@ import {
   decideEgress,
   EgressConfigError,
   type EgressDecision,
+  type EgressTarget,
   isAllowlisted,
   parseConnectRequest,
   parseEgressAllow,
@@ -65,6 +66,22 @@ async function systemResolve(host: string): Promise<readonly string[]> {
   return results.map((result) => result.address);
 }
 
+function interceptWith(inject: EgressProxyOptions["inject"], connectTimeoutMs: number) {
+  if (inject === undefined) return undefined;
+  return { ...inject.intercept, connectTimeoutMs };
+}
+
+function connectTarget(head: string | undefined): EgressTarget | undefined {
+  if (head === undefined) return undefined;
+  return parseConnectRequest(head);
+}
+
+/** A request heel couldn't read is a 400; one it read and refused, a 403. */
+function refusalStatus(reason: string): 400 | 403 {
+  if (reason === "bad_request") return 400;
+  return 403;
+}
+
 /** Starts the proxy on `socketPath`. Every connection is one CONNECT, then a raw tunnel. */
 export async function startEgressProxy(options: EgressProxyOptions): Promise<EgressProxy> {
   const allow = parseEgressAllow(options.allow);
@@ -77,8 +94,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
       `credential host ${outside.host}:${outside.port} isn't allowlisted`,
     );
   }
-  const interceptOptions =
-    options.inject === undefined ? undefined : { ...options.inject.intercept, connectTimeoutMs };
+  const interceptOptions = interceptWith(options.inject, connectTimeoutMs);
   const sockets = new Set<Socket>();
   const clients = new Set<Socket>();
   const maxConnections = options.maxConnections ?? MAX_CONNECTIONS;
@@ -114,14 +130,10 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
     clients.add(client);
     readHead(client, headTimeoutMs)
       .then(async ({ head, rest }) => {
-        const decision = await decideEgress(
-          allow,
-          head === undefined ? undefined : parseConnectRequest(head),
-          resolve,
-        );
+        const decision = await decideEgress(allow, connectTarget(head), resolve);
         onDecision(decision);
         if (!decision.allowed) {
-          refuse(client, decision.reason === "bad_request" ? 400 : 403, decision.reason);
+          refuse(client, refusalStatus(decision.reason), decision.reason);
           return;
         }
         if (interceptOptions !== undefined && isAllowlisted(inject, decision.target)) {

@@ -189,7 +189,9 @@ function isMountableReadOnly(path: string): boolean {
 }
 
 export function isUnder(path: string, root: string): boolean {
-  return path === root || path.startsWith(root === "/" ? "/" : `${root}/`);
+  if (path === root) return true;
+  if (root === "/") return path.startsWith("/");
+  return path.startsWith(`${root}/`);
 }
 
 export function overlaps(a: string, b: string): boolean {

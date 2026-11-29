@@ -29,7 +29,10 @@ export interface HashedFeatures {
 export function tokenShape(token: string): string {
   if (isTokenLike(token)) return "<tok>";
   if (/^\d+$/.test(token)) return `<d${Math.min(token.length, 12)}>`;
-  if (/\d/.test(token)) return isCodeToken(token) ? "<code>" : "<mixed>";
+  if (/\d/.test(token)) {
+    if (isCodeToken(token)) return "<code>";
+    return "<mixed>";
+  }
   return token.toLowerCase();
 }
 
@@ -65,7 +68,8 @@ export function senderLocalPart(from: string): string {
   const angle = /<([^<>]*)>/.exec(from);
   const address = (angle?.[1] ?? from).trim();
   const at = address.lastIndexOf("@");
-  return at > 0 ? address.slice(0, at) : "";
+  if (at > 0) return address.slice(0, at);
+  return "";
 }
 
 function addUrlFeatures(into: Set<string>, raw: string): void {
@@ -131,14 +135,14 @@ export function hash32(input: string): number {
  * messages don't score higher just for being long.
  */
 export function hashFeatures(features: readonly string[], dims: number): HashedFeatures {
+  if (features.length === 0) return { indices: new Uint32Array(0), values: new Float32Array(0) };
   const buckets = new Map<number, number>();
   for (const feature of features) {
     const h = hash32(feature);
     const index = h & (dims - 1);
-    const sign = h & 0x80000000 ? -1 : 1;
-    buckets.set(index, (buckets.get(index) ?? 0) + sign);
+    buckets.set(index, (buckets.get(index) ?? 0) + signOf(h));
   }
-  const norm = features.length > 0 ? 1 / Math.sqrt(features.length) : 0;
+  const norm = 1 / Math.sqrt(features.length);
   const indices = new Uint32Array(buckets.size);
   const values = new Float32Array(buckets.size);
   let i = 0;
@@ -148,4 +152,9 @@ export function hashFeatures(features: readonly string[], dims: number): HashedF
     i += 1;
   }
   return { indices, values };
+}
+
+function signOf(h: number): number {
+  if ((h & 0x80000000) !== 0) return -1;
+  return 1;
 }

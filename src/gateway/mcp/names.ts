@@ -36,7 +36,7 @@ export function listedTool(tool: Tool, name: string, keepOutputSchema = false): 
     ...rest,
     name,
     inputSchema: withReason(tool.inputSchema),
-    ...(keepOutputSchema && outputSchema !== undefined ? { outputSchema } : {}),
+    ...(keepOutputSchema && outputSchema !== undefined && { outputSchema }),
   };
 }
 
@@ -83,6 +83,8 @@ export function takeReason(args: Record<string, unknown>): {
  * trimmed and capped, or undefined when blank or not text.
  */
 export function cleanReason(raw: unknown): string | undefined {
-  const text = typeof raw === "string" ? raw.trim() : "";
-  return text === "" ? undefined : text.slice(0, REASON_MAX_CHARS);
+  if (typeof raw !== "string") return undefined;
+  const text = raw.trim();
+  if (text === "") return undefined;
+  return text.slice(0, REASON_MAX_CHARS);
 }

@@ -101,10 +101,11 @@ export class CodemodeLanes {
       this.#waiting.push(waiter);
     });
     const cancel = () => {
-      const at = waiter === null ? -1 : this.#waiting.indexOf(waiter);
+      if (waiter === null) return;
+      const at = this.#waiting.indexOf(waiter);
       if (at < 0) return;
       this.#waiting.splice(at, 1);
-      waiter?.take(null);
+      waiter.take(null);
     };
     return { lane, cancel };
   }

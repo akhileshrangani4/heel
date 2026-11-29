@@ -35,7 +35,6 @@ export type RunIdParse =
 export function parseRunId(raw: unknown): RunIdParse {
   if (raw === undefined || raw === null || raw === "") return { kind: "absent" };
   if (typeof raw !== "string") return { kind: "invalid", problem: "not_a_string" };
-  return RUN_ID_PATTERN.test(raw)
-    ? { kind: "valid", runId: raw }
-    : { kind: "invalid", problem: "bad_format" };
+  if (RUN_ID_PATTERN.test(raw)) return { kind: "valid", runId: raw };
+  return { kind: "invalid", problem: "bad_format" };
 }

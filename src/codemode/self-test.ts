@@ -25,11 +25,10 @@ export async function probeCodeMode(worker: CodeWorker): Promise<CodeModeHealth>
   try {
     const step = await worker.start(SCRIPT, [], LIMITS, () => {});
     if (step.kind === "done" && step.output === 2) return { state: "ready" };
-    const reason =
-      step.kind === "failed" ? step.error : `the test script ended with "${step.kind}", not 2`;
-    return { state: "broken", reason };
+    if (step.kind === "failed") return { state: "broken", reason: step.error };
+    return { state: "broken", reason: `the test script ended with "${step.kind}", not 2` };
   } catch (error) {
-    return { state: "broken", reason: error instanceof Error ? error.message : String(error) };
+    return { state: "broken", reason: messageOf(error) };
   } finally {
     await worker.stop().catch(() => {});
   }
@@ -82,4 +81,9 @@ export function checkCodeMode({ worker, log, release }: CodeModeCheckOptions): C
       await done;
     },
   };
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }

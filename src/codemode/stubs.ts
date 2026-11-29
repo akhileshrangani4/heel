@@ -84,13 +84,15 @@ export interface StubModule {
 /** The module name for an account alias; null when it can't be one (aliases are designed to fit). */
 export function moduleName(alias: string): string | null {
   const name = alias.replaceAll("-", "_");
-  return IDENTIFIER.test(name) && !KEYWORDS.has(name) ? name : null;
+  if (IDENTIFIER.test(name) && !KEYWORDS.has(name)) return name;
+  return null;
 }
 
 /** A Python function name for a tool: invalid characters become `_`; null when it still can't be one. */
 export function functionName(tool: string): string | null {
   const name = tool.replace(/[^A-Za-z0-9_]/g, "_");
-  return IDENTIFIER.test(name) && !KEYWORDS.has(name) && !name.startsWith("__") ? name : null;
+  if (IDENTIFIER.test(name) && !KEYWORDS.has(name) && !name.startsWith("__")) return name;
+  return null;
 }
 
 type Schema = Record<string, unknown>;
@@ -106,7 +108,8 @@ export function pythonType(schema: unknown): string {
   const variants = (s["anyOf"] ?? s["oneOf"]) as unknown;
   if (Array.isArray(variants)) {
     const types = [...new Set(variants.map(pythonType))];
-    return types.includes("Any") ? "Any" : types.join(" | ");
+    if (types.includes("Any")) return "Any";
+    return types.join(" | ");
   }
   switch (s["type"]) {
     case "string":
@@ -133,6 +136,23 @@ function docstring(text: string | undefined): string {
   return `"""${text.replaceAll("\\", "\\\\").replaceAll('"""', '\\"\\"\\"')}"""`;
 }
 
+function requiredOf(schema: Record<string, unknown>): Set<string> {
+  const required = schema["required"];
+  if (Array.isArray(required)) return new Set(required as string[]);
+  return new Set();
+}
+
+/** A reserved word gets a trailing `_`, as `from_` for `from`. */
+function pythonName(key: string): string {
+  if (KEYWORDS.has(key)) return `${key}_`;
+  return key;
+}
+
+function keywordOnly(params: readonly string[]): string {
+  if (params.length === 0) return "";
+  return `*, ${params.join(", ")}`;
+}
+
 /**
  * One function's stub: keyword-only, required parameters first. A parameter
  * named after a reserved word gets a trailing underscore (`from` → `from_`,
@@ -146,24 +166,23 @@ function functionStub(
   twin?: string,
 ): string | null {
   const properties = (tool.inputSchema["properties"] ?? {}) as Record<string, unknown>;
-  const required = new Set(
-    Array.isArray(tool.inputSchema["required"]) ? (tool.inputSchema["required"] as string[]) : [],
-  );
+  const required = requiredOf(tool.inputSchema);
   const params: string[] = [];
   for (const [key, schema] of Object.entries(properties)) {
     // A parameter whose name can't be a Python identifier can't be passed;
     // neither can a reserved word whose `_` spelling is taken.
-    const python = KEYWORDS.has(key) ? `${key}_` : key;
+    const python = pythonName(key);
     if (!IDENTIFIER.test(key) || (python !== key && python in properties)) {
       if (required.has(key)) return null;
       continue;
     }
     if (python !== key) renamed.set(python, key);
     const type = pythonType(schema);
-    params.push(required.has(key) ? `${python}: ${type}` : `${python}: ${type} = ...`);
+    if (required.has(key)) params.push(`${python}: ${type}`);
+    else params.push(`${python}: ${type} = ...`);
   }
   params.sort((a, b) => Number(a.includes(" = ...")) - Number(b.includes(" = ...")));
-  const signature = params.length === 0 ? "" : `*, ${params.join(", ")}`;
+  const signature = keywordOnly(params);
   if (twin !== undefined) {
     return `async def ${twin}(${signature}) -> Any:\n    ` + `${docstring(`Awaitable ${name}.`)}\n`;
   }
@@ -223,17 +242,18 @@ export function accountModule(
       }
     }
   }
-  const twins =
-    asyncFunctions.size === 0
-      ? ""
-      : " Each read has an _async twin: await several at once with asyncio.gather. A twin that needs approval raises PermissionError; call the plain function to ask.";
-  const header = `"""heel: tools of the account ${alias}. Each call is checked by heel's rules.${twins}"""\nfrom typing import Any, Literal\n\n`;
+  const header = `"""heel: tools of the account ${alias}. Each call is checked by heel's rules.${twinsNote(asyncFunctions.size)}"""\nfrom typing import Any, Literal\n\n`;
   return {
     module,
     stubs: header + bodies.join("\n"),
     functions,
     renamed: renamedBy,
     skipped,
-    ...(asyncFunctions.size > 0 ? { asyncFunctions } : {}),
+    ...(asyncFunctions.size > 0 && { asyncFunctions }),
   };
+}
+
+function twinsNote(twins: number): string {
+  if (twins === 0) return "";
+  return " Each read has an _async twin: await several at once with asyncio.gather. A twin that needs approval raises PermissionError; call the plain function to ask.";
 }

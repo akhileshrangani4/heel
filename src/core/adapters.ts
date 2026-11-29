@@ -81,9 +81,9 @@ export function parseAdapterVerdict(value: unknown): AdapterOutcome["verdict"] {
  * through; anything else withholds it.
  */
 export function parseResponseVerdict(value: unknown): ResponseVerdict {
-  if (isRecord(value) && value["decision"] === "pass") return { decision: "pass" };
-  const reason = isRecord(value) ? detailOf(value["reason"]) : null;
-  return { decision: "withhold", reason: reason ?? "" };
+  if (!isRecord(value)) return { decision: "withhold", reason: "" };
+  if (value["decision"] === "pass") return { decision: "pass" };
+  return { decision: "withhold", reason: detailOf(value["reason"]) ?? "" };
 }
 
 function denyOf(outcome: AdapterOutcome): AdapterDeny | null {
@@ -92,11 +92,10 @@ function denyOf(outcome: AdapterOutcome): AdapterDeny | null {
     case "pass":
       return null;
     case "deny":
-      return {
-        adapter: outcome.adapter,
-        reason: "adapter_denied",
-        detail: verdict.reason === "" ? null : verdict.reason,
-      };
+      if (verdict.reason === "") {
+        return { adapter: outcome.adapter, reason: "adapter_denied", detail: null };
+      }
+      return { adapter: outcome.adapter, reason: "adapter_denied", detail: verdict.reason };
     case "unavailable":
       return { adapter: outcome.adapter, reason: "adapter_unavailable", detail: null };
   }
