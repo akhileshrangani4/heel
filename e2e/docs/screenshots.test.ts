@@ -85,7 +85,7 @@ async function setUp() {
       account,
       tool,
       args,
-      ...(reason === undefined ? {} : { reason }),
+      ...(reason !== undefined && { reason }),
     });
 
   const home = mkdtempSync(join(tmpdir(), "heel-docs-"));

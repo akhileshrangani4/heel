@@ -2,7 +2,7 @@
  * The sandboxed program gets the credential, and nothing the agent can see
  * carries it (I-34), under real bubblewrap. Setup is in sandbox-harness.ts.
  */
-import { execFile, spawnSync } from "node:child_process";
+import { type ExecFileException, execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -34,16 +34,20 @@ function allHostCommandLines(): string {
     .join("\n");
 }
 
+/** sudo's exit status: 0 when it succeeded, its own code when it has one, else 1. */
+function exitCode(error: ExecFileException | null): number {
+  if (error === null) return 0;
+  if (typeof error.code === "number") return error.code;
+  return 1;
+}
+
 function runAsNobody(args: readonly string[]): Promise<{ code: number; stderr: string }> {
   return new Promise((resolve) => {
     execFile(
       "sudo",
       ["-n", "-u", "nobody", ...args],
       { encoding: "utf8", timeout: 10_000 },
-      (error, _stdout, stderr) => {
-        const code = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
-        resolve({ code, stderr });
-      },
+      (error, _stdout, stderr) => resolve({ code: exitCode(error), stderr }),
     );
   });
 }

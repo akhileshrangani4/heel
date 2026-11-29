@@ -258,7 +258,6 @@
         "src/lookslike/**",
         "src/util/**",
         "test/**",
-        "e2e/**",
         "docs/site/**"
       ],
       "linter": {

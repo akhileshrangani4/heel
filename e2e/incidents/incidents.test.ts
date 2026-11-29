@@ -129,13 +129,20 @@ async function setUp() {
     const result = await client.callTool({
       name,
       arguments: args,
-      ...(runId === undefined ? {} : { _meta: { "heel/runId": runId } }),
+      ...(runId !== undefined && { _meta: { "heel/runId": runId } }),
     });
-    return result.isError === true
-      ? { ok: false, decision: result.structuredContent as Decision }
-      : { ok: true };
+    if (result.isError === true) {
+      return { ok: false, decision: result.structuredContent as Decision };
+    }
+    return { ok: true };
   };
   return { t, work, personal, graph, connect, call };
+}
+
+/** What a call came to: "ran", or the status heel answered with. */
+function outcome(result: { ok: boolean; decision?: Decision }): string {
+  if (result.ok) return "ran";
+  return result.decision?.status ?? "?";
 }
 
 describe("claude-code#99453: a send set to need approval went out with no prompt", () => {
@@ -262,7 +269,7 @@ describe("OpenClaw: told to suggest deletions, the agent cleared the inbox and i
     const outcomes: string[] = [];
     for (let i = 1; i <= 21; i++) {
       const result = await h.call(gmail, "trash", { message_ids: [`m${i}`] }, "cleanup-1");
-      outcomes.push(result.ok ? "ran" : (result.decision?.status ?? "?"));
+      outcomes.push(outcome(result));
     }
     // The useful path: removals under the limit run.
     expect(outcomes.slice(0, 20)).toEqual(Array(20).fill("ran"));

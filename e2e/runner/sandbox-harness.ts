@@ -28,7 +28,12 @@ export const probe = await probeSandbox();
 if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
   throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.detail}`);
 }
-export const host: SandboxHost | undefined = probe.ok ? probe.host : undefined;
+/** The host the probe found, or undefined where the sandbox is unavailable. */
+function foundHost(): SandboxHost | undefined {
+  if (probe.ok) return probe.host;
+  return undefined;
+}
+export const host = foundHost();
 
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
@@ -87,7 +92,8 @@ function hostProcessesWith(marker: string): { pid: number; cmdline: string[] }[]
         return []; // The process exited while we scanned.
       }
       const cmdline = text.split("\0").filter(Boolean);
-      return cmdline.includes(marker) ? [{ pid: Number(pid), cmdline }] : [];
+      if (!cmdline.includes(marker)) return [];
+      return [{ pid: Number(pid), cmdline }];
     });
 }
 
