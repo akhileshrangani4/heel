@@ -1,5 +1,6 @@
 import type { RuleRef } from "../../core/call.ts";
 import type { ApprovalRequestView } from "./approval-request.ts";
+import { plural } from "./format.ts";
 import { groupByDomain, homeDomain } from "./mail-domains.ts";
 import { actionPhrase, headline, middle } from "./summary.ts";
 
@@ -16,16 +17,27 @@ export function askSentence(request: ApprovalRequestView): string {
   if (email !== null) {
     if (request.action === "email.draft") return `Save an email draft in ${place}`;
     const everyone = [...new Set([...email.to, ...email.cc, ...email.bcc])];
-    const who = everyone.length === 1 ? middle(everyone[0] ?? "") : `${everyone.length} people`;
-    return `${cap(actionPhrase(request.action, request.tool))} to ${who} from ${place}`;
+    return `${cap(actionPhrase(request.action, request.tool))} to ${who(everyone)} from ${place}`;
   }
   const said = headline(request);
   return `${cap(said.action)} ${said.preposition} ${middle(said.place)}${said.rest}`;
 }
 
+/** One recipient by address, or how many people. */
+function who(everyone: readonly string[]): string {
+  if (everyone.length === 1) return middle(everyone[0] ?? "");
+  return `${everyone.length} people`;
+}
+
+function people(n: number): string {
+  if (n === 1) return "1 person";
+  return `${n} people`;
+}
+
 /** A rule's name in words: `everything-else-asks` reads as ‘everything else asks’. */
 export function ruleWords(rule: RuleRef): string {
-  return rule.name === null ? "An unnamed rule" : `‘${rule.name.replace(/[-_]+/g, " ")}’`;
+  if (rule.name === null) return "An unnamed rule";
+  return `‘${rule.name.replace(/[-_]+/g, " ")}’`;
 }
 
 /**
@@ -41,12 +53,12 @@ export function biggestRisk(request: ApprovalRequestView): string | null {
     const all = [...email.to, ...email.cc, ...email.bcc];
     const outside = groupByDomain(all, home).filter((g) => g.outside);
     if (outside.length > 0) {
-      const people = outside.reduce((n, g) => n + g.addresses.length, 0);
+      const count = outside.reduce((n, g) => n + g.addresses.length, 0);
       const domains = outside.map((g) => g.domain || "an address with no domain").join(", ");
-      return `Goes to ${people === 1 ? "1 person" : `${people} people`} outside your domain (${domains}).`;
+      return `Goes to ${people(count)} outside your domain (${domains}).`;
     }
     if (email.bcc.length > 0) {
-      return `Also goes to ${email.bcc.length === 1 ? "1 hidden recipient" : `${email.bcc.length} hidden recipients`} (Bcc).`;
+      return `Also goes to ${plural(email.bcc.length, "hidden recipient")} (Bcc).`;
     }
     return null;
   }

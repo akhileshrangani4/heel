@@ -15,11 +15,13 @@ import { type Html, trusted } from "./html.ts";
 
 /** `(2) Approvals · heel`: the count first, so it survives a narrow tab. */
 export function documentTitle(title: string, waiting: number): string {
-  return `${waiting > 0 ? `(${String(waiting)}) ` : ""}${title} · heel`;
+  if (waiting > 0) return `(${String(waiting)}) ${title} · heel`;
+  return `${title} · heel`;
 }
 
 export function thingsNeedYou(n: number): string {
-  return n === 1 ? "1 thing needs you" : `${String(n)} things need you`;
+  if (n === 1) return "1 thing needs you";
+  return `${String(n)} things need you`;
 }
 
 /**
@@ -45,7 +47,7 @@ export function waitingBanner(waiting: number): Html {
 }
 
 function bannerMarkup(waiting: number, shown: boolean): string {
-  return `<a id="heel-waiting" class="waiting-alert" href="/approvals"${shown ? "" : " hidden"}><span class="waiting-alert-icon">${BELL}</span><span class="waiting-alert-text" aria-live="polite">${thingsNeedYou(waiting)}</span><span class="waiting-alert-go" aria-hidden="true">→</span></a>`;
+  return `<a id="heel-waiting" class="waiting-alert" href="/approvals"${hiddenUnless(shown)}><span class="waiting-alert-icon">${BELL}</span><span class="waiting-alert-text" aria-live="polite">${thingsNeedYou(waiting)}</span><span class="waiting-alert-go" aria-hidden="true">→</span></a>`;
 }
 
 /**
@@ -57,9 +59,19 @@ export function liveStamp(state: "stale" | "offline"): Html {
   return trusted(stampMarkup(state));
 }
 
+/** The `hidden` attribute, for a banner that starts out of sight. */
+function hiddenUnless(shown: boolean): string {
+  if (shown) return "";
+  return " hidden";
+}
+
+const STAMP_WORDS: Record<"stale" | "offline", string> = {
+  stale: "Updated 3 min ago",
+  offline: "Offline. Updated 3 min ago",
+};
+
 function stampMarkup(state: "stale" | "offline"): string {
-  const words = state === "offline" ? "Offline. Updated 3 min ago" : "Updated 3 min ago";
-  return `<p id="heel-live-stamp" class="live-stamp" data-state="${state}"><span class="live-stamp-text">${words}</span><button type="button" class="live-stamp-refresh" onclick="location.reload()">Refresh</button></p>`;
+  return `<p id="heel-live-stamp" class="live-stamp" data-state="${state}"><span class="live-stamp-text">${STAMP_WORDS[state]}</span><button type="button" class="live-stamp-refresh" onclick="location.reload()">Refresh</button></p>`;
 }
 
 /**
