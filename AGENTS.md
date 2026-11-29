@@ -20,7 +20,7 @@ Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:bro
 | `src/gateway/` | What agents talk to: MCP server (`mcp/`), HTTP proxy, `heel run`, agent tokens |
 | `src/web/` | The owner's web UI: routes, passkeys, sessions. Pages are in `src/web/ui/` |
 | `src/definitions/` | Built-in services (GitHub, Gmail, Slack and others): tools, actions, fields |
-| `src/store/` | SQLite through Drizzle; schema in `schema/`, one file per area, migrations in `migrations/` |
+| `src/store/` | SQLite through Drizzle; schema in `schema/`, one file per area, migrations in `migrations/`. The only place that queries the database (ADR 0004) |
 | `src/cli/` | The `heel` command |
 | `skills/heel/SKILL.md` | The skill agents install to work through heel |
 | `docs/*.md` | The user docs, published at useheel.dev by `docs/site` |
