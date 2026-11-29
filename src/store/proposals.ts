@@ -1,4 +1,4 @@
-/** What the web pages show about rule proposals and connection requests, typed by the store. */
+/** The types of rule proposals and connection requests, for code outside the store. */
 export type {
   AgentRequestStatus,
   ConnectionRequestDetails,
