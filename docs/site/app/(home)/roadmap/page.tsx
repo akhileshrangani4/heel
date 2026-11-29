@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Items, JustShipped, Progress, Sticker, underline } from '@/components/roadmap';
 import { SiteFooter } from '@/components/site-footer';
-import { EXPLORING, PHASES, UPDATED } from '@/lib/roadmap';
+import { EXPLORING, PHASES, type Status, UPDATED } from '@/lib/roadmap';
 import { githubUrl } from '@/lib/shared';
 
 export const metadata: Metadata = {
@@ -10,6 +10,34 @@ export const metadata: Metadata = {
     'What heel is building next: an agent that sets heel up while you approve every change, then a public launch and fewer setup steps.',
   alternates: { canonical: '/roadmap' },
 };
+
+/** A phase's card in the row at the top; the current phase stands out. */
+function cardLook(isCurrent: boolean): string {
+  if (isCurrent) {
+    return 'border-amber-300 bg-white shadow-[0_12px_30px_-18px_rgba(180,120,0,0.5)] dark:border-amber-800 dark:bg-white/10';
+  }
+  return 'border-black/10 bg-white/70 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10';
+}
+
+/** A phase's dot on the line above the cards: filled when done, amber when current. */
+function dotLook(status: Status, isCurrent: boolean): string {
+  if (status === 'done') return 'border-emerald-500 bg-emerald-500';
+  if (isCurrent) return 'border-amber-500 bg-white dark:bg-neutral-900';
+  return 'border-black/20 bg-white dark:border-white/25 dark:bg-neutral-900';
+}
+
+/** The current phase's sticker sits at a slant. */
+function tilt(isCurrent: boolean): string {
+  if (isCurrent) return '-rotate-3';
+  return '';
+}
+
+/** What a phase's gate is called: the last phase's ends the roadmap. */
+function gateLabel(isLast: boolean, status: Status): string {
+  if (isLast) return 'done when';
+  if (status === 'done') return 'gate · met';
+  return 'gate';
+}
 
 export default function RoadmapPage() {
   const current = PHASES.findIndex((p) => p.status === 'now');
@@ -45,21 +73,11 @@ export default function RoadmapPage() {
             <li key={phase.name} className="relative lg:px-2">
               <a
                 href={`#phase-${i + 1}`}
-                className={`group block h-full rounded-xl border p-4 text-left transition-colors lg:mt-8 ${
-                  i === current
-                    ? 'border-amber-300 bg-white shadow-[0_12px_30px_-18px_rgba(180,120,0,0.5)] dark:border-amber-800 dark:bg-white/10'
-                    : 'border-black/10 bg-white/70 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10'
-                }`}
+                className={`group block h-full rounded-xl border p-4 text-left transition-colors lg:mt-8 ${cardLook(i === current)}`}
               >
                 <span
                   aria-hidden
-                  className={`absolute top-3 left-1/2 hidden size-3 -translate-x-1/2 rounded-full border-2 lg:block ${
-                    phase.status === 'done'
-                      ? 'border-emerald-500 bg-emerald-500'
-                      : i === current
-                        ? 'border-amber-500 bg-white dark:bg-neutral-900'
-                        : 'border-black/20 bg-white dark:border-white/25 dark:bg-neutral-900'
-                  }`}
+                  className={`absolute top-3 left-1/2 hidden size-3 -translate-x-1/2 rounded-full border-2 lg:block ${dotLook(phase.status, i === current)}`}
                 />
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-neutral-400">phase {i + 1}</span>
@@ -85,7 +103,7 @@ export default function RoadmapPage() {
         >
           <div className="md:sticky md:top-24">
             <div className="flex items-center gap-3">
-              <Sticker status={phase.status} tilt={i === current ? '-rotate-3' : ''} />
+              <Sticker status={phase.status} tilt={tilt(i === current)} />
               <span className="font-mono text-xs text-neutral-400">phase {i + 1}</span>
             </div>
             <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
@@ -99,7 +117,7 @@ export default function RoadmapPage() {
             </div>
             <p className="mt-6 max-w-md rounded-lg bg-black/[0.03] px-4 py-3 text-sm leading-relaxed text-neutral-600 dark:bg-white/5 dark:text-neutral-400">
               <span className="font-mono text-[11px] text-neutral-400">
-                {i === PHASES.length - 1 ? 'done when' : phase.status === 'done' ? 'gate · met' : 'gate'}
+                {gateLabel(i === PHASES.length - 1, phase.status)}
               </span>
               <br />
               {phase.gate}
