@@ -1,5 +1,3 @@
-/** The GitHub the docs screenshots run against, so a merge has a pull request to show. */
-
 export const GITHUB_TOKEN = "github-docs-token-not-real";
 const HEAD = "4f9c2e7a1b8d3f6e0a5c9b2d7e4f1a8c3b6d9e2f";
 
