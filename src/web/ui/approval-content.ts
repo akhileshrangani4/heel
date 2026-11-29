@@ -1,16 +1,11 @@
 import { type Folds, fold } from "./approval-fold.ts";
 import { ICONS } from "./approval-icons.ts";
 import type { ApprovalRequestView } from "./approval-request.ts";
+import { argumentLines } from "./argument-lines.ts";
 import { formatArguments, formatBytes, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
-import {
-  argumentLines,
-  type EmailPreview,
-  groupByDomain,
-  type HttpPreview,
-  homeDomain,
-  type MergePreview,
-} from "./summary.ts";
+import { groupByDomain, homeDomain } from "./mail-domains.ts";
+import type { EmailPreview, HttpPreview, MergePreview } from "./summary.ts";
 
 /** Design variant for the email header: like a mail client (A), or one labelled row per field (B). */
 export type EmailLayout = "mail" | "rows";

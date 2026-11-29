@@ -1,6 +1,7 @@
 import type { RuleRef } from "../../core/call.ts";
 import type { ApprovalRequestView } from "./approval-request.ts";
-import { actionPhrase, groupByDomain, headline, homeDomain, middle } from "./summary.ts";
+import { groupByDomain, homeDomain } from "./mail-domains.ts";
+import { actionPhrase, headline, middle } from "./summary.ts";
 
 export const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
