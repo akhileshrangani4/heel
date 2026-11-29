@@ -13,7 +13,7 @@ import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { decisionFor } from "../../src/gateway/mcp/results.ts";
 import { planSandbox, type SandboxHost } from "../../src/runner/plan.ts";
 import { findAccount } from "../../src/store/directory.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import {
   ConnectError,
   type ConnectInput,

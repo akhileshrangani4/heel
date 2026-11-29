@@ -8,7 +8,7 @@ import {
   type PauseKey,
   type PauseRow,
 } from "../store/pauses.ts";
-import { accounts, agents, users } from "../store/schema.ts";
+import { accounts, agents, users } from "../store/schema/org.ts";
 import type { SessionView } from "./sessions.ts";
 import type { PauseNotice } from "./ui/layout.ts";
 

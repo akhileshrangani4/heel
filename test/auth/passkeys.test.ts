@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { newId } from "../../src/store/ids.ts";
-import { passkeys, users, webauthnChallenges } from "../../src/store/schema.ts";
+import { passkeys, users } from "../../src/store/schema/org.ts";
+import { webauthnChallenges } from "../../src/store/schema/sign-in.ts";
 import { CHALLENGE_TTL_MS, deriveChallenge } from "../../src/web/challenges.ts";
 import {
   cancelEnrollment,

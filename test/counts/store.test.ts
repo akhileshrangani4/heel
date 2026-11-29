@@ -7,7 +7,8 @@ import {
   reserveCount,
 } from "../../src/store/counts.ts";
 import { newId } from "../../src/store/ids.ts";
-import { agents, countEvents } from "../../src/store/schema.ts";
+import { countEvents } from "../../src/store/schema/controls.ts";
+import { agents } from "../../src/store/schema/org.ts";
 import { reopen, type TestStore, testStore } from "../helpers/store.ts";
 
 /** The count-event store: reservations, windows and pruning over real SQLite. */

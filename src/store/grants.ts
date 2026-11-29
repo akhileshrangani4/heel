@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { HeelDb, HeelTx } from "./db.ts";
 import { newId } from "./ids.ts";
-import { grants } from "./schema.ts";
+import { grants } from "./schema/approvals.ts";
 
 /**
  * Intent grants in SQLite. The pipeline reads an agent's live grants

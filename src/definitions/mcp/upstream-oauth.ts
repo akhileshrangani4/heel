@@ -10,7 +10,7 @@ import {
 import { eq } from "drizzle-orm";
 import type { HeelDb } from "../../store/db.ts";
 import type { AccountRecord } from "../../store/directory.ts";
-import { accounts } from "../../store/schema.ts";
+import { accounts } from "../../store/schema/org.ts";
 import { type Vault, VaultError } from "../../vault/vault.ts";
 import { publicOnlyFetch } from "./public-only.ts";
 import { type HttpUpstream, upstreamSettings } from "./settings.ts";

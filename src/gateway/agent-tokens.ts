@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { type AgentTokenKind, agents, agentTokens, users } from "../store/schema.ts";
+import { type AgentTokenKind, agents, agentTokens, users } from "../store/schema/org.ts";
 
 /**
  * Per-agent bearer tokens.

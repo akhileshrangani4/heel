@@ -6,7 +6,7 @@ import { addAgent } from "../../src/gateway/agents.ts";
 import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { CALENDAR_TEST_TOKEN, FakeCalendar, OWNER_CALENDAR } from "./fake-calendar.ts";

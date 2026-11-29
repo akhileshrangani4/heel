@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
-import { orgs, users } from "./schema.ts";
+import { orgs, users } from "./schema/org.ts";
 
 /** The name of the user a single-user install creates for its operator. */
 export const LOCAL_OWNER_NAME = "owner";

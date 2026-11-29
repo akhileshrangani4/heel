@@ -5,7 +5,6 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, openStore } from "../../src/store/db.ts";
-import * as schema from "../../src/store/schema.ts";
 import { tempDir } from "../helpers/store.ts";
 
 /**
@@ -30,7 +29,7 @@ describe("migration 0032: rule proposal origin", () => {
     const path = join(tempDir(), "heel.db");
     const old = new Database(path);
     old.pragma("foreign_keys = ON");
-    migrate(drizzle(old, { schema }), {
+    migrate(drizzle(old), {
       migrationsFolder: migrationsThrough("0031_background_scripts"),
     });
     old.prepare("INSERT INTO orgs (id, name, created_at) VALUES ('org', 'default', 0)").run();

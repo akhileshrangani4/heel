@@ -13,15 +13,11 @@ import {
 import type { RuleSet } from "../core/rules/evaluate.ts";
 import { expireProposals, type ProposeOutcome, proposeRules } from "../proposals/rules.ts";
 import type { HeelDb } from "./db.ts";
-import {
-  agents,
-  approvals,
-  auditLog,
-  learningDismissals,
-  ruleProposals,
-  standingApprovals,
-  users,
-} from "./schema.ts";
+import { approvals, standingApprovals } from "./schema/approvals.ts";
+import { auditLog } from "./schema/audit.ts";
+import { agents, users } from "./schema/org.ts";
+import { ruleProposals } from "./schema/proposals.ts";
+import { learningDismissals } from "./schema/rules.ts";
 
 /**
  * Where heel's rule suggestions come from: what a person

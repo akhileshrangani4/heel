@@ -5,7 +5,9 @@ import type { RulesPaths } from "../config/rules.ts";
 import { lineDiff } from "../drafting/draft.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
-import { agents, ruleChanges, ruleFileSnapshots, ruleProposals, users } from "./schema.ts";
+import { agents, users } from "./schema/org.ts";
+import { ruleProposals } from "./schema/proposals.ts";
+import { ruleChanges, ruleFileSnapshots } from "./schema/rules.ts";
 
 /**
  * The history of the rules files. A change heel makes from a
