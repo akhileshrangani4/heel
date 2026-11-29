@@ -4,13 +4,14 @@ import { googleRefresher } from "../definitions/google/oauth.ts";
 import { microsoftRefresher } from "../definitions/microsoft/oauth.ts";
 import type { Logger } from "../log.ts";
 import type { HeelDb } from "../store/db.ts";
-import { loadMasterKey, MasterKeyError } from "../vault/key.ts";
+import type { Failure } from "../util/result.ts";
+import { loadMasterKey, type MasterKeyFailure } from "../vault/key.ts";
 import type { RefresherLookup } from "../vault/refresh.ts";
 import { Vault } from "../vault/vault.ts";
 import { VaultError } from "../vault/vault-error.ts";
 import type { ProviderClients } from "./clients.ts";
 
-export type VaultOpening = { ok: true; vault: Vault } | { ok: false; reason: string };
+export type VaultOpening = { ok: true; vault: Vault } | MasterKeyFailure | Failure<"key_mismatch">;
 
 /** Which OAuth client refreshes an account's tokens, by its provider and issuing client. */
 export function refresherLookup(
@@ -57,8 +58,10 @@ export function openVault(
   now: () => Date,
   refreshers: RefresherLookup,
 ): VaultOpening {
+  const loaded = loadMasterKey(options.env, options.config.vault.keyFile);
+  if (!loaded.ok) return loaded;
+  const { key } = loaded;
   try {
-    const key = loadMasterKey(options.env, options.config.vault.keyFile);
     const vault = Vault.open(db, key, {
       now,
       refreshers,
@@ -68,8 +71,9 @@ export function openVault(
     options.log.info({ source: key.source }, "vault open");
     return { ok: true, vault };
   } catch (error) {
-    if (error instanceof MasterKeyError || error instanceof VaultError) {
-      return { ok: false, reason: error.message };
+    // Vault.open throws a wrong key; here it leaves the vault closed instead of stopping the boot.
+    if (error instanceof VaultError && error.code === "key_mismatch") {
+      return { ok: false, code: "key_mismatch", message: error.message };
     }
     throw error;
   }

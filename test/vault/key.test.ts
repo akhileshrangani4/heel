@@ -9,18 +9,18 @@ import {
   encodeMasterKey,
   loadMasterKey,
   MASTER_KEY_ENV,
-  MasterKeyError,
+  type MasterKey,
 } from "../../src/vault/key.ts";
 import { tempDir } from "../helpers/store.ts";
 
-function problemOf(run: () => unknown): string {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof MasterKeyError) return error.problem;
-    throw error;
-  }
-  throw new Error("expected a MasterKeyError");
+function problemOf(loaded: ReturnType<typeof loadMasterKey>): string {
+  if (loaded.ok) throw new Error("expected the key to be refused");
+  return loaded.code;
+}
+
+function keyOf(loaded: ReturnType<typeof loadMasterKey>): MasterKey {
+  if (!loaded.ok) throw new Error(`expected a key: ${loaded.message}`);
+  return loaded.key;
 }
 
 describe("decodeMasterKey", () => {
@@ -40,32 +40,27 @@ describe("decodeMasterKey", () => {
 describe("loadMasterKey", () => {
   it("prefers HEEL_MASTER_KEY over the key file", () => {
     const bytes = randomBytes(KEY_BYTES);
-    const key = loadMasterKey({ [MASTER_KEY_ENV]: encodeMasterKey(bytes) }, "/nonexistent");
+    const key = keyOf(loadMasterKey({ [MASTER_KEY_ENV]: encodeMasterKey(bytes) }, "/nonexistent"));
     expect(key.source).toBe("env");
     expect(key.bytes.equals(bytes)).toBe(true);
   });
 
   it("reports a malformed env key without echoing it", () => {
     const bad = "c2VjcmV0LWJ1dC10b28tc2hvcnQ=";
-    try {
-      loadMasterKey({ [MASTER_KEY_ENV]: bad }, "/nonexistent");
-      expect.unreachable();
-    } catch (error) {
-      expect(error).toBeInstanceOf(MasterKeyError);
-      expect((error as MasterKeyError).problem).toBe("malformed");
-      expect(String(error)).not.toContain(bad);
-    }
+    const loaded = loadMasterKey({ [MASTER_KEY_ENV]: bad }, "/nonexistent");
+    expect(loaded).toMatchObject({ ok: false, code: "malformed" });
+    expect(JSON.stringify(loaded)).not.toContain(bad);
   });
 
   it("reports a missing key when neither env nor file exists", () => {
     const dir = tempDir();
-    expect(problemOf(() => loadMasterKey({}, join(dir, "master.key")))).toBe("missing");
+    expect(problemOf(loadMasterKey({}, join(dir, "master.key")))).toBe("missing");
   });
 
   it("loads a 0600 key file owned by the current user", () => {
     const file = join(tempDir(), "master.key");
     createMasterKeyFile(file);
-    const key = loadMasterKey({}, file);
+    const key = keyOf(loadMasterKey({}, file));
     expect(key.source).toBe(file);
     expect(key.bytes.length).toBe(KEY_BYTES);
   });
@@ -74,17 +69,17 @@ describe("loadMasterKey", () => {
     const file = join(tempDir(), "master.key");
     createMasterKeyFile(file);
     chmodSync(file, 0o640);
-    expect(problemOf(() => loadMasterKey({}, file))).toBe("insecure_permissions");
+    expect(problemOf(loadMasterKey({}, file))).toBe("insecure_permissions");
   });
 
   it("refuses a key file that does not hold a 32-byte key", () => {
     const file = join(tempDir(), "master.key");
     writeFileSync(file, "too short\n", { mode: 0o600 });
-    expect(problemOf(() => loadMasterKey({}, file))).toBe("malformed");
+    expect(problemOf(loadMasterKey({}, file))).toBe("malformed");
   });
 
   it("refuses a key path that is a directory", () => {
-    expect(problemOf(() => loadMasterKey({}, tempDir()))).toBe("insecure_permissions");
+    expect(problemOf(loadMasterKey({}, tempDir()))).toBe("insecure_permissions");
   });
 });
 
