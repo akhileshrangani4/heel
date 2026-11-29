@@ -12,6 +12,19 @@ import { agents, users } from "./schema/org.ts";
 
 export type ActivityRow = typeof auditLog.$inferSelect;
 
+/** A day in milliseconds: `callCountsByDay` numbers UTC days since the epoch in these. */
+export const DAY_MS = 24 * 60 * 60_000;
+/** Kinds that record a call's first decision, so one call counts once. */
+const CALL_KINDS = [
+  "allow",
+  "deny",
+  "ask",
+  "paused",
+  "would_allow",
+  "would_deny",
+  "would_ask",
+] as const;
+
 export interface ActivityQuery {
   orgId: string;
   /** Only these owners' agents; null for everyone (an admin). */
@@ -189,4 +202,27 @@ export function accountsSeen(
     .orderBy(auditLog.account)
     .all()
     .map((r) => r.account);
+}
+
+/** Calls per UTC day (days since the epoch) and kind since `since`, within what the viewer may see. */
+export function callCountsByDay(
+  db: HeelDb,
+  input: { orgId: string; ownerIds: readonly string[] | null; since: Date },
+): { day: number; kind: ActivityRow["kind"]; n: number }[] {
+  const conditions: SQL[] = [
+    eq(auditLog.orgId, input.orgId),
+    gte(auditLog.at, input.since),
+    inArray(auditLog.kind, [...CALL_KINDS]),
+  ];
+  if (input.ownerIds !== null) conditions.push(inArray(auditLog.ownerId, [...input.ownerIds]));
+  return db
+    .select({
+      day: sql<number>`cast(${auditLog.at} / ${DAY_MS} as integer)`,
+      kind: auditLog.kind,
+      n: sql<number>`count(*)`,
+    })
+    .from(auditLog)
+    .where(and(...conditions))
+    .groupBy(sql`1`, auditLog.kind)
+    .all();
 }

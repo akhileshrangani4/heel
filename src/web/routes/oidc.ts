@@ -1,8 +1,9 @@
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { OIDC_CALLBACK_PATH } from "../../config/resolve.ts";
+import { TooManySignIns } from "../../store/oidc-sign-ins.ts";
 import { OidcError, type OidcIdentity, type SignInStart } from "../../teams/oidc.ts";
-import { savePending, TooManySignIns, takePending, userForIdentity } from "../../teams/sign-in.ts";
+import { savePending, takePending, userForIdentity } from "../../teams/sign-in.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { readSessionCookie, renderPage, setSessionCookie } from "../http.ts";
 import { endSession, startSession } from "../sessions.ts";

@@ -2,6 +2,10 @@ import { and, eq } from "drizzle-orm";
 import type { HeelDb, HeelTx } from "./db.ts";
 import { type AccountStatus, accounts, agents, users } from "./schema/org.ts";
 
+export type { UserRole } from "./schema/org.ts";
+
+export type { AccountStatus };
+
 /** The account a call names, as the pipeline needs it. */
 export interface AccountRecord {
   id: string;
@@ -78,6 +82,81 @@ export function userName(db: HeelDb | HeelTx, orgId: string, userId: string): st
   return row?.name ?? null;
 }
 
+/** Whether an org already has an account named `alias`. */
+export function aliasTaken(db: HeelDb, orgId: string, alias: string): boolean {
+  return (
+    db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.orgId, orgId), eq(accounts.alias, alias)))
+      .get() !== undefined
+  );
+}
+
+/** The account named `alias` that `ownerId` owns in an org; null when they own none by that name. */
+export function ownedAccount(
+  db: HeelDb,
+  orgId: string,
+  ownerId: string,
+  alias: string,
+): { id: string; provider: string } | null {
+  return (
+    db
+      .select({ id: accounts.id, provider: accounts.provider })
+      .from(accounts)
+      .where(
+        and(eq(accounts.orgId, orgId), eq(accounts.alias, alias), eq(accounts.ownerId, ownerId)),
+      )
+      .get() ?? null
+  );
+}
+
+/** The account with this id that `ownerId` owns in an org; null when it isn't theirs. */
+export function ownedAccountById(
+  db: HeelDb,
+  orgId: string,
+  ownerId: string,
+  id: string,
+): { id: string; alias: string; provider: string } | null {
+  return (
+    db
+      .select({ id: accounts.id, alias: accounts.alias, provider: accounts.provider })
+      .from(accounts)
+      .where(and(eq(accounts.orgId, orgId), eq(accounts.id, id), eq(accounts.ownerId, ownerId)))
+      .get() ?? null
+  );
+}
+
+/** The id of the user named `name`; null when there is none. */
+export function findUserId(db: HeelDb, orgId: string, name: string): string | null {
+  const row = db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.orgId, orgId), eq(users.name, name)))
+    .get();
+  return row?.id ?? null;
+}
+
+/** The IdP identity of the user named `name`; null when there is no such user or they have none. */
+export function oidcSubjectOf(db: HeelDb, orgId: string, name: string): string | null {
+  return (
+    db
+      .select({ subject: users.oidcSubject })
+      .from(users)
+      .where(and(eq(users.orgId, orgId), eq(users.name, name)))
+      .get()?.subject ?? null
+  );
+}
+
+/** Every user's id and name. */
+export function listUserNames(db: HeelDb, orgId: string): { id: string; name: string }[] {
+  return db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(eq(users.orgId, orgId))
+    .all();
+}
+
 /** The id of the agent named `name`, revoked or not; null when there is none. */
 export function findAgentId(db: HeelDb, orgId: string, name: string): string | null {
   const agent = db
@@ -100,15 +179,6 @@ export function agentOwnerId(db: HeelDb, agentId: string): string | null {
     db.select({ ownerId: agents.ownerId }).from(agents).where(eq(agents.id, agentId)).get()
       ?.ownerId ?? null
   );
-}
-
-/** Every agent in the org, by name, with its owner. */
-export function agentsWithOwners(db: HeelDb, orgId: string): { name: string; ownerId: string }[] {
-  return db
-    .select({ name: agents.name, ownerId: agents.ownerId })
-    .from(agents)
-    .where(eq(agents.orgId, orgId))
-    .all();
 }
 
 /** Every account in the org, by alias, with its owner. */

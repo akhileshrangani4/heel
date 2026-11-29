@@ -1,10 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { setUserEmail } from "../../store/notifications.ts";
-import { addPerson, listPeople, personNameProblem } from "../../store/people.ts";
-import { users } from "../../store/schema/org.ts";
+import {
+  addPerson,
+  findPerson,
+  findPersonNamed,
+  listPeople,
+  personNameProblem,
+} from "../../store/people.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { createEnrollment, EnrollmentError } from "../enrollments.ts";
 import {
@@ -56,23 +60,11 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
 
   function personById(id: unknown) {
     if (typeof id !== "string") return null;
-    return (
-      deps.db
-        .select({ id: users.id, name: users.name, disabledAt: users.disabledAt })
-        .from(users)
-        .where(and(eq(users.orgId, deps.orgId), eq(users.id, id)))
-        .get() ?? null
-    );
+    return findPerson(deps.db, deps.orgId, id);
   }
 
   function personNamed(name: string) {
-    return (
-      deps.db
-        .select({ id: users.id, name: users.name, disabledAt: users.disabledAt })
-        .from(users)
-        .where(and(eq(users.orgId, deps.orgId), eq(users.name, name)))
-        .get() ?? null
-    );
+    return findPersonNamed(deps.db, deps.orgId, name);
   }
 
   /** A link for this person, kept for the admin to see once. */

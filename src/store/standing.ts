@@ -17,6 +17,7 @@ import {
 } from "./schema/approvals.ts";
 import { agents } from "./schema/org.ts";
 
+export type { StandingScope };
 export type StandingRow = typeof standingApprovals.$inferSelect;
 
 export interface StandingChoice {

@@ -1,10 +1,10 @@
 import type { Call, PauseScope } from "../core/call.ts";
+import { orgAgents } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
 import {
   accountsWithOwners,
   agentNameOf,
   agentOwnerId,
-  agentsWithOwners,
   findAccount,
   findAgentId,
 } from "../store/directory.ts";
@@ -124,7 +124,7 @@ export function pausableTargets(
   session: SessionView,
 ): { agents: string[]; accounts: string[] } {
   const own = session.role === "admin" ? undefined : session.userId;
-  const agentRows = agentsWithOwners(db, session.orgId);
+  const agentRows = orgAgents(db, session.orgId);
   const accountRows = accountsWithOwners(db, session.orgId);
   return {
     agents: agentRows.filter((a) => own === undefined || a.ownerId === own).map((a) => a.name),

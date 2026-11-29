@@ -1,7 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { oidcSubjectOf } from "../store/directory.ts";
 import { setUserEmail } from "../store/notifications.ts";
 import { addPerson } from "../store/people.ts";
-import { users } from "../store/schema/org.ts";
 import { createEnrollment } from "../web/enrollments.ts";
 import { type AdminDeps, type AdminMethodHandlers, Refused } from "./deps.ts";
 
@@ -28,12 +27,7 @@ export function userMethods(deps: AdminDeps, now: Date) {
         now,
       });
       // On a team install, say whose IdP identity this name is, so the admin enrolls the right person.
-      const subject =
-        db
-          .select({ subject: users.oidcSubject })
-          .from(users)
-          .where(and(eq(users.orgId, orgId), eq(users.name, request.params.name)))
-          .get()?.subject ?? null;
+      const subject = oidcSubjectOf(db, orgId, request.params.name);
       return {
         url: enrollment.url,
         expiresAt: enrollment.expiresAt.toISOString(),

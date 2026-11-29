@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
@@ -94,6 +94,17 @@ export interface PersonRecord {
   disabledAt: Date | null;
 }
 
+/** The person with this id in an org; null when there is none. */
+export function findPerson(db: HeelDb, orgId: string, id: string): PersonRecord | null {
+  return (
+    db
+      .select({ id: users.id, name: users.name, disabledAt: users.disabledAt })
+      .from(users)
+      .where(and(eq(users.orgId, orgId), eq(users.id, id)))
+      .get() ?? null
+  );
+}
+
 /** The person named `name` in an org; null when there is none. */
 export function findPersonNamed(db: HeelDb, orgId: string, name: string): PersonRecord | null {
   return (
@@ -105,9 +116,36 @@ export function findPersonNamed(db: HeelDb, orgId: string, name: string): Person
   );
 }
 
+/** Everyone in an org who isn't disabled, by id and name. */
+export function activePeople(db: HeelDb, orgId: string): { id: string; name: string }[] {
+  return db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(and(eq(users.orgId, orgId), isNull(users.disabledAt)))
+    .all();
+}
+
+/** Every user's id and name, in any org. */
+export function allUserNames(db: HeelDb): { id: string; name: string }[] {
+  return db.select({ id: users.id, name: users.name }).from(users).all();
+}
+
 /** A user's name by id alone, in any org; null when the id is unknown. */
 export function userNameById(db: HeelDb, userId: string): string | null {
   return (
     db.select({ name: users.name }).from(users).where(eq(users.id, userId)).get()?.name ?? null
   );
+}
+
+/** Whether a user has registered at least one passkey. */
+export function hasPasskey(db: HeelDb, userId: string): boolean {
+  return (
+    db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, userId)).get() !==
+    undefined
+  );
+}
+
+/** How many passkeys people on this heel have: none means nobody can approve yet. */
+export function countPasskeys(db: HeelDb, orgId: string): number {
+  return db.select({ n: count() }).from(passkeys).where(eq(passkeys.orgId, orgId)).get()?.n ?? 0;
 }

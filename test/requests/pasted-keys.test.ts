@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findRequest } from "../../src/requests/connection.ts";
+import { findRequest } from "../../src/store/agent-requests.ts";
 import { attribute } from "../helpers/human-plane.ts";
 import { accountNamed, setUp } from "./helpers.ts";
 

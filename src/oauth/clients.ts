@@ -1,17 +1,21 @@
-import { and, eq, gt, isNull, lt } from "drizzle-orm";
 import { isValidAgentName } from "../gateway/agents.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { agents } from "../store/schema/org.ts";
-import { oauthClients, oauthCodes } from "../store/schema/sign-in.ts";
+import {
+  addClient,
+  addClientAgent,
+  agentNameTaken,
+  type ClientRow,
+  clientAgent,
+  pruneUnusedClients,
+  unusedClientsSince,
+} from "../store/oauth.ts";
 import { agentNameFor, redirectUriProblem } from "./rules.ts";
 
 /**
  * OAuth clients: registering one, and the agent a person's connection from it
  * acts as. tokens.ts trades codes and refresh tokens for token pairs.
  */
-
-export type ClientRow = typeof oauthClients.$inferSelect;
 
 export class OAuthError extends Error {
   override readonly name = "OAuthError";
@@ -32,36 +36,6 @@ const UNUSED_CLIENT_MS = 24 * 60 * 60 * 1000;
  */
 export const MAX_UNUSED_CLIENTS = 50;
 
-function clientUsed(db: HeelDb, clientId: string): boolean {
-  return (
-    db.select({ id: agents.id }).from(agents).where(eq(agents.oauthClientId, clientId)).get() !==
-      undefined ||
-    db
-      .select({ hash: oauthCodes.codeHash })
-      .from(oauthCodes)
-      .where(eq(oauthCodes.clientId, clientId))
-      .get() !== undefined
-  );
-}
-
-/** Drops clients registered over a day ago that no agent and no code points at. */
-function pruneUnusedClients(db: HeelDb, orgId: string, now: Date): void {
-  const old = db
-    .select({ id: oauthClients.id })
-    .from(oauthClients)
-    .where(
-      and(
-        eq(oauthClients.orgId, orgId),
-        lt(oauthClients.createdAt, new Date(now.getTime() - UNUSED_CLIENT_MS)),
-      ),
-    )
-    .all();
-  for (const client of old) {
-    if (!clientUsed(db, client.id))
-      db.delete(oauthClients).where(eq(oauthClients.id, client.id)).run();
-  }
-}
-
 /** Dynamic client registration (RFC 7591), for public clients only. */
 export function registerClient(
   db: HeelDb,
@@ -74,19 +48,9 @@ export function registerClient(
     const problem = redirectUriProblem(uri);
     if (problem !== null) throw new OAuthError("invalid_redirect_uri", `${uri}: ${problem}`);
   }
-  pruneUnusedClients(db, input.orgId, input.now);
-  const recent = db
-    .select({ id: oauthClients.id })
-    .from(oauthClients)
-    .where(
-      and(
-        eq(oauthClients.orgId, input.orgId),
-        gt(oauthClients.createdAt, new Date(input.now.getTime() - UNUSED_CLIENT_MS)),
-      ),
-    )
-    .all()
-    .filter((client) => !clientUsed(db, client.id));
-  if (recent.length >= MAX_UNUSED_CLIENTS) {
+  const dayAgo = new Date(input.now.getTime() - UNUSED_CLIENT_MS);
+  pruneUnusedClients(db, input.orgId, dayAgo);
+  if (unusedClientsSince(db, input.orgId, dayAgo) >= MAX_UNUSED_CLIENTS) {
     throw new OAuthError(
       "temporarily_unavailable",
       "too many clients registered without being used; try again later",
@@ -99,18 +63,8 @@ export function registerClient(
     redirectUris: [...input.redirectUris],
     createdAt: input.now,
   };
-  db.insert(oauthClients).values(row).run();
+  addClient(db, row);
   return row;
-}
-
-export function findClient(db: HeelDb, orgId: string, clientId: string): ClientRow | null {
-  return (
-    db
-      .select()
-      .from(oauthClients)
-      .where(and(eq(oauthClients.orgId, orgId), eq(oauthClients.id, clientId)))
-      .get() ?? null
-  );
 }
 
 /**
@@ -123,29 +77,17 @@ export function plannedAgentForClient(
   tx: HeelTx | HeelDb,
   input: { orgId: string; ownerId: string; client: ClientRow },
 ): { name: string; existing: boolean } | null {
-  const existing = tx
-    .select({ name: agents.name })
-    .from(agents)
-    .where(
-      and(
-        eq(agents.orgId, input.orgId),
-        eq(agents.ownerId, input.ownerId),
-        eq(agents.oauthClientId, input.client.id),
-        isNull(agents.revokedAt),
-      ),
-    )
-    .get();
-  if (existing !== undefined) return { name: existing.name, existing: true };
+  const existing = clientAgent(tx, {
+    orgId: input.orgId,
+    ownerId: input.ownerId,
+    clientId: input.client.id,
+  });
+  if (existing !== null) return { name: existing.name, existing: true };
   const base = agentNameFor(input.client.name);
   for (let n = 1; n < 100; n++) {
     const name = n === 1 ? base : `${base}-${n}`;
     if (!isValidAgentName(name)) continue;
-    const taken = tx
-      .select({ id: agents.id })
-      .from(agents)
-      .where(and(eq(agents.orgId, input.orgId), eq(agents.name, name)))
-      .get();
-    if (taken === undefined) return { name, existing: false };
+    if (!agentNameTaken(tx, input.orgId, name)) return { name, existing: false };
   }
   return null;
 }
@@ -160,40 +102,24 @@ export function agentForClient(
   tx: HeelTx,
   input: { orgId: string; ownerId: string; client: ClientRow; now: Date },
 ): { agentId: string; name: string } {
-  const existing = tx
-    .select({ id: agents.id, name: agents.name })
-    .from(agents)
-    .where(
-      and(
-        eq(agents.orgId, input.orgId),
-        eq(agents.ownerId, input.ownerId),
-        eq(agents.oauthClientId, input.client.id),
-        isNull(agents.revokedAt),
-      ),
-    )
-    .get();
-  if (existing !== undefined) return { agentId: existing.id, name: existing.name };
+  const existing = clientAgent(tx, {
+    orgId: input.orgId,
+    ownerId: input.ownerId,
+    clientId: input.client.id,
+  });
+  if (existing !== null) return { agentId: existing.id, name: existing.name };
   const base = agentNameFor(input.client.name);
   for (let n = 1; n < 100; n++) {
     const name = n === 1 ? base : `${base}-${n}`;
     if (!isValidAgentName(name)) continue;
-    const taken = tx
-      .select({ id: agents.id })
-      .from(agents)
-      .where(and(eq(agents.orgId, input.orgId), eq(agents.name, name)))
-      .get();
-    if (taken !== undefined) continue;
-    const agentId = newId("agent");
-    tx.insert(agents)
-      .values({
-        id: agentId,
-        orgId: input.orgId,
-        ownerId: input.ownerId,
-        name,
-        oauthClientId: input.client.id,
-        createdAt: input.now,
-      })
-      .run();
+    if (agentNameTaken(tx, input.orgId, name)) continue;
+    const agentId = addClientAgent(tx, {
+      orgId: input.orgId,
+      ownerId: input.ownerId,
+      name,
+      clientId: input.client.id,
+      now: input.now,
+    });
     return { agentId, name };
   }
   throw new OAuthError("server_error", "no free agent name for this client");

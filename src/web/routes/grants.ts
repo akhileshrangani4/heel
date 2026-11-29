@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { isStandingDuration, STANDING_DURATIONS } from "../../core/approvals.ts";
 import { compileGrant, GrantError } from "../../grants/compile.ts";
+import { agentNames, agentOwner, orgAgents } from "../../store/agents.ts";
 import { createGrant, listGrants, revokeGrant } from "../../store/grants.ts";
-import { agents, users } from "../../store/schema/org.ts";
+import { allUserNames } from "../../store/people.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
@@ -41,12 +41,7 @@ const MAX_TASK = 500;
 const GRANT_DURATIONS = new Set(["1h", "1d", "7d"]);
 
 function mayGrantFor(deps: HumanPlaneDeps, session: SessionView, agentId: string): boolean {
-  const row = deps.db
-    .select({ ownerId: agents.ownerId })
-    .from(agents)
-    .where(and(eq(agents.orgId, deps.orgId), eq(agents.id, agentId)))
-    .get();
-  return row !== undefined && row.ownerId === session.userId;
+  return agentOwner(deps.db, deps.orgId, agentId) === session.userId;
 }
 
 export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -56,15 +51,9 @@ export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
 
   function visible(session: SessionView): GrantView[] {
     const now = deps.now();
-    const agentRows = deps.db.select().from(agents).where(eq(agents.orgId, deps.orgId)).all();
+    const agentRows = orgAgents(deps.db, deps.orgId);
     const agentById = new Map(agentRows.map((a) => [a.id, a]));
-    const names = new Map(
-      deps.db
-        .select({ id: users.id, name: users.name })
-        .from(users)
-        .all()
-        .map((u) => [u.id, u.name]),
-    );
+    const names = new Map(allUserNames(deps.db).map((u) => [u.id, u.name]));
     return listGrants(deps.db, deps.orgId)
       .filter(
         (g) => session.role === "admin" || agentById.get(g.agentId)?.ownerId === session.userId,
@@ -94,11 +83,7 @@ export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         : state(query["revoked"]) === "revoked"
           ? { kind: "revoked" }
           : { kind: "none" };
-    const mine = deps.db
-      .select({ id: agents.id, name: agents.name })
-      .from(agents)
-      .where(and(eq(agents.orgId, deps.orgId), eq(agents.ownerId, session.userId)))
-      .all();
+    const mine = agentNames(deps.db, deps.orgId, session.userId);
     return renderPage(c, {
       title: "Grants",
       viewer: viewerOf(session),
