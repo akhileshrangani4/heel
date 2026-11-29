@@ -20,7 +20,12 @@ export interface NewEnrollment {
 export function saveEnrollment(db: HeelDb, input: NewEnrollment): void {
   db.transaction((tx) => {
     tx.delete(enrollments)
-      .where(or(lt(enrollments.expiresAt, input.now), eq(enrollments.userId, input.userId)))
+      .where(
+        or(
+          lt(enrollments.expiresAt, input.now),
+          and(eq(enrollments.orgId, input.orgId), eq(enrollments.userId, input.userId)),
+        ),
+      )
       .run();
     tx.insert(enrollments)
       .values({

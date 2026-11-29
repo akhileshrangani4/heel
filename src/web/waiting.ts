@@ -46,8 +46,8 @@ function pendingCalls(src: Source, session: SessionView, now: Date) {
 
 export function waitingCounts(src: Source, session: SessionView, now: Date): WaitingCounts {
   const calls = pendingCalls(src, session, now).length;
-  const requests = pendingRequests(src.db, session.userId, now).length;
-  const proposals = pendingProposals(src.db, session.userId, now).length;
+  const requests = pendingRequests(src.db, src.orgId, session.userId, now).length;
+  const proposals = pendingProposals(src.db, src.orgId, session.userId, now).length;
   const recoveries = recoveriesFor(src, session, now).length;
   return {
     calls,
@@ -70,8 +70,8 @@ export function waitingVersion(
 ): { waiting: number; version: string } {
   const ids = [
     ...pendingCalls(src, session, now).map((r) => `c:${r.row.id}`),
-    ...pendingRequests(src.db, session.userId, now).map((r) => `r:${r.id}`),
-    ...pendingProposals(src.db, session.userId, now).map((r) => `p:${r.id}`),
+    ...pendingRequests(src.db, src.orgId, session.userId, now).map((r) => `r:${r.id}`),
+    ...pendingProposals(src.db, src.orgId, session.userId, now).map((r) => `p:${r.id}`),
     ...recoveriesFor(src, session, now).map((r) => `e:${r.id}`),
   ].sort();
   const version = createHash("sha256").update(ids.join("\n")).digest("hex").slice(0, 16);
@@ -110,23 +110,27 @@ export function waitingItems(src: Source, session: SessionView, now: Date): Wait
       http: httpPreviewFrom(row.call),
     }),
   }));
-  const requests: WaitingItem[] = pendingRequests(src.db, session.userId, now).map((row) => ({
-    kind: "connection",
-    href: `/requests/${encodeURIComponent(row.id)}`,
-    at: row.createdAt,
-    expiresAt: row.expiresAt,
-    agent: agentName(src, row.agentId),
-    service: serviceLabel(row.details),
-    provider: row.details.provider,
-  }));
-  const proposals: WaitingItem[] = pendingProposals(src.db, session.userId, now).map((row) => ({
-    kind: "rules",
-    href: `/proposals/${encodeURIComponent(row.id)}`,
-    at: row.createdAt,
-    expiresAt: row.expiresAt,
-    agent: proposerName(src, row),
-    changes: row.rules.length + row.hide.length + row.workdirs.length,
-  }));
+  const requests: WaitingItem[] = pendingRequests(src.db, src.orgId, session.userId, now).map(
+    (row) => ({
+      kind: "connection",
+      href: `/requests/${encodeURIComponent(row.id)}`,
+      at: row.createdAt,
+      expiresAt: row.expiresAt,
+      agent: agentName(src, row.agentId),
+      service: serviceLabel(row.details),
+      provider: row.details.provider,
+    }),
+  );
+  const proposals: WaitingItem[] = pendingProposals(src.db, src.orgId, session.userId, now).map(
+    (row) => ({
+      kind: "rules",
+      href: `/proposals/${encodeURIComponent(row.id)}`,
+      at: row.createdAt,
+      expiresAt: row.expiresAt,
+      agent: proposerName(src, row),
+      changes: row.rules.length + row.hide.length + row.workdirs.length,
+    }),
+  );
   const recoveries: WaitingItem[] = recoveriesFor(src, session, now).map((r) => ({
     kind: "recovery",
     href: "/approvals",

@@ -112,7 +112,7 @@ export class BackgroundRunner {
   ): StartOutcome {
     if (this.#closed) return { ok: false, message: "heel is shutting down" };
     this.#sweep();
-    const active = activeScriptOf(this.#deps.db, agent.agentId);
+    const active = activeScriptOf(this.#deps.db, agent);
     if (active !== null) {
       return {
         ok: false,

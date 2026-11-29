@@ -37,6 +37,20 @@ export interface LearningDeps {
   threshold: LearningThreshold | null;
 }
 
+/** A person, in the org whose decisions, proposals and approvals are theirs. */
+export interface Person {
+  orgId: string;
+  userId: string;
+}
+
+function nameOf(db: HeelDb, who: Person): { name: string } | undefined {
+  return db
+    .select({ name: users.name })
+    .from(users)
+    .where(and(eq(users.orgId, who.orgId), eq(users.id, who.userId)))
+    .get();
+}
+
 function onlyAgent(agentId: string | undefined): SQL | undefined {
   if (agentId === undefined) return undefined;
   return eq(approvals.agentId, agentId);
@@ -47,10 +61,10 @@ function decisionOf(kind: AuditKind): "approved" | "denied" {
   return "denied";
 }
 
-/** The requests `userId` decided on their own agents' behalf since `since`; one agent's with `agentId`. */
+/** What a person decided for their own agents since `since`; one agent's with `agentId`. */
 function decidedBy(
   db: HeelDb,
-  userId: string,
+  who: Person,
   since: Date,
   rules: RuleSet | null,
   owner: string,
@@ -70,10 +84,11 @@ function decidedBy(
     .innerJoin(agents, eq(agents.id, approvals.agentId))
     .where(
       and(
+        eq(auditLog.orgId, who.orgId),
         inArray(auditLog.kind, ["approved", "approval_denied"]),
-        eq(auditLog.approverId, userId),
+        eq(auditLog.approverId, who.userId),
         gte(auditLog.at, since),
-        eq(approvals.ownerId, userId),
+        eq(approvals.ownerId, who.userId),
         eq(approvals.origin, "owner"),
         onlyAgent(agentId),
       ),
@@ -103,7 +118,7 @@ function dismissed(db: HeelDb, userId: string): Set<string> {
 }
 
 /** Kind keys waiting as one of heel's proposals. */
-function pendingKinds(db: HeelDb, userId: string, now: Date): Set<string> {
+function pendingKinds(db: HeelDb, who: Person, now: Date): Set<string> {
   expireProposals(db, now);
   const keys = new Set<string>();
   const pending = db
@@ -111,7 +126,8 @@ function pendingKinds(db: HeelDb, userId: string, now: Date): Set<string> {
     .from(ruleProposals)
     .where(
       and(
-        eq(ruleProposals.ownerId, userId),
+        eq(ruleProposals.orgId, who.orgId),
+        eq(ruleProposals.ownerId, who.userId),
         eq(ruleProposals.origin, "heel"),
         eq(ruleProposals.status, "pending"),
       ),
@@ -127,17 +143,17 @@ function pendingKinds(db: HeelDb, userId: string, now: Date): Set<string> {
 
 function learned(
   deps: LearningDeps,
-  userId: string,
+  who: Person,
   now: Date,
   options: { skipPending: boolean; limit?: number; agentId?: string },
 ): LearnedRule[] {
   if (deps.threshold === null) return [];
-  const user = deps.db.select({ name: users.name }).from(users).where(eq(users.id, userId)).get();
+  const user = nameOf(deps.db, who);
   if (user === undefined) return [];
   const since = new Date(now.getTime() - LEARNING_WINDOW_DAYS * DAY_MS);
-  const skip = dismissed(deps.db, userId);
-  if (options.skipPending) for (const key of pendingKinds(deps.db, userId, now)) skip.add(key);
-  return learnRules(decidedBy(deps.db, userId, since, deps.rules, user.name), {
+  const skip = dismissed(deps.db, who.userId);
+  if (options.skipPending) for (const key of pendingKinds(deps.db, who, now)) skip.add(key);
+  return learnRules(decidedBy(deps.db, who, since, deps.rules, user.name), {
     owner: user.name,
     rules: deps.rules,
     threshold: deps.threshold,
@@ -151,6 +167,7 @@ function learned(
         .from(standingApprovals)
         .where(
           and(
+            eq(standingApprovals.orgId, who.orgId),
             eq(standingApprovals.agentId, agentId),
             eq(standingApprovals.ruleHash, ruleHash),
             isNull(standingApprovals.revokedAt),
@@ -162,28 +179,28 @@ function learned(
 }
 
 /** The rules heel suggests to this person now; none when learning is off. */
-export function suggestionsFor(deps: LearningDeps, userId: string, now: Date): LearnedRule[] {
-  return learned(deps, userId, now, { skipPending: true });
+export function suggestionsFor(deps: LearningDeps, who: Person, now: Date): LearnedRule[] {
+  return learned(deps, who, now, { skipPending: true });
 }
 
 /** The same, for one of their agents only (`heel_history`). */
 export function suggestionsForAgent(
   deps: LearningDeps,
-  userId: string,
+  who: Person,
   agentId: string,
   now: Date,
 ): LearnedRule[] {
-  return learned(deps, userId, now, { skipPending: true, agentId });
+  return learned(deps, who, now, { skipPending: true, agentId });
 }
 
 function offered(
   deps: LearningDeps,
-  userId: string,
+  who: Person,
   now: Date,
   agentId: string | undefined,
 ): LearnedRule[] {
-  if (agentId === undefined) return suggestionsFor(deps, userId, now);
-  return suggestionsForAgent(deps, userId, agentId, now);
+  if (agentId === undefined) return suggestionsFor(deps, who, now);
+  return suggestionsForAgent(deps, who, agentId, now);
 }
 
 /**
@@ -192,13 +209,13 @@ function offered(
  */
 export function stillSuggested(
   deps: LearningDeps,
-  userId: string,
+  who: Person,
   agentId: string,
   rule: Record<string, unknown>,
   now: Date,
 ): boolean {
   const key = learnedKey(agentId, rule);
-  return learned(deps, userId, now, { skipPending: false, limit: Number.POSITIVE_INFINITY }).some(
+  return learned(deps, who, now, { skipPending: false, limit: Number.POSITIVE_INFINITY }).some(
     (s) => s.key === key,
   );
 }
@@ -210,13 +227,13 @@ export function stillSuggested(
  */
 export function proposeSuggestion(
   deps: LearningDeps,
-  who: { orgId: string; userId: string },
+  who: Person,
   key: string,
   now: Date,
   /** When an agent asks: only among its own suggestions. */
   agentId?: string,
 ): ProposeOutcome | null {
-  const found = offered(deps, who.userId, now, agentId).find((s) => s.key === key);
+  const found = offered(deps, who, now, agentId).find((s) => s.key === key);
   if (found === undefined) return null;
   return proposeRules(
     deps.db,
@@ -237,13 +254,13 @@ function remember(db: HeelDb, userId: string, key: string, now: Date): void {
 /** Stops offering a suggestion, and others of its kind. True when it was on offer. */
 export function dismissSuggestion(
   deps: LearningDeps,
-  userId: string,
+  who: Person,
   key: string,
   now: Date,
 ): boolean {
-  const found = suggestionsFor(deps, userId, now).find((s) => s.key === key);
+  const found = suggestionsFor(deps, who, now).find((s) => s.key === key);
   if (found === undefined) return false;
-  remember(deps.db, userId, found.kindKey, now);
+  remember(deps.db, who.userId, found.kindKey, now);
   return true;
 }
 
@@ -272,19 +289,16 @@ export function rememberRejected(
  */
 export function historyFor(
   deps: LearningDeps,
-  agent: { agentId: string; ownerId: string },
+  agent: { orgId: string; agentId: string; ownerId: string },
   now: Date,
 ): { decisions: HistoryGroup[]; suggestions: LearnedRule[] } {
-  const user = deps.db
-    .select({ name: users.name })
-    .from(users)
-    .where(eq(users.id, agent.ownerId))
-    .get();
+  const owner = { orgId: agent.orgId, userId: agent.ownerId };
+  const user = nameOf(deps.db, owner);
   if (user === undefined) return { decisions: [], suggestions: [] };
   const since = new Date(now.getTime() - LEARNING_WINDOW_DAYS * DAY_MS);
-  const own = decidedBy(deps.db, agent.ownerId, since, deps.rules, user.name, agent.agentId);
+  const own = decidedBy(deps.db, owner, since, deps.rules, user.name, agent.agentId);
   return {
     decisions: summarizeDecisions(own, now),
-    suggestions: suggestionsForAgent(deps, agent.ownerId, agent.agentId, now),
+    suggestions: suggestionsForAgent(deps, owner, agent.agentId, now),
   };
 }

@@ -35,10 +35,20 @@ export function insertAgentToken(db: HeelQuery, token: NewAgentToken, now: Date)
     .run();
 }
 
-export function revokeAgentTokens(tx: HeelTx, agentId: string, now: Date): void {
+export function revokeAgentTokens(
+  tx: HeelTx,
+  agent: { orgId: string; id: string },
+  now: Date,
+): void {
   tx.update(agentTokens)
     .set({ revokedAt: now })
-    .where(and(eq(agentTokens.agentId, agentId), isNull(agentTokens.revokedAt)))
+    .where(
+      and(
+        eq(agentTokens.orgId, agent.orgId),
+        eq(agentTokens.agentId, agent.id),
+        isNull(agentTokens.revokedAt),
+      ),
+    )
     .run();
 }
 

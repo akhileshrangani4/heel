@@ -46,6 +46,7 @@ export function saveProposal(db: HeelDb, proposal: NewProposal, now: Date): void
         .set({ status: "superseded", decidedAt: now })
         .where(
           and(
+            eq(ruleProposals.orgId, proposal.orgId),
             eq(ruleProposals.agentId, proposal.agentId),
             eq(ruleProposals.origin, "agent"),
             eq(ruleProposals.status, "pending"),
@@ -59,7 +60,7 @@ export function saveProposal(db: HeelDb, proposal: NewProposal, now: Date): void
   });
 }
 
-/** Marks pending proposals past their time as expired. */
+/** Marks pending proposals past their time as expired, in every org. */
 export function expireProposals(db: HeelDb, now: Date): void {
   db.update(ruleProposals)
     .set({ status: "expired", decidedAt: now })
@@ -68,12 +69,23 @@ export function expireProposals(db: HeelDb, now: Date): void {
 }
 
 /** An owner's pending proposals, newest first. */
-export function pendingProposals(db: HeelDb, ownerId: string, now: Date): ProposalRow[] {
+export function pendingProposals(
+  db: HeelDb,
+  orgId: string,
+  ownerId: string,
+  now: Date,
+): ProposalRow[] {
   expireProposals(db, now);
   return db
     .select()
     .from(ruleProposals)
-    .where(and(eq(ruleProposals.ownerId, ownerId), eq(ruleProposals.status, "pending")))
+    .where(
+      and(
+        eq(ruleProposals.orgId, orgId),
+        eq(ruleProposals.ownerId, ownerId),
+        eq(ruleProposals.status, "pending"),
+      ),
+    )
     .orderBy(desc(ruleProposals.createdAt))
     .all();
 }
@@ -129,9 +141,20 @@ export function markProposalApplied(
 }
 
 /** Marks a proposal rejected, if it is still pending. */
-export function markProposalRejected(db: HeelDb, id: string, by: string, now: Date): void {
+export function markProposalRejected(
+  db: HeelDb,
+  proposal: Pick<ProposalRow, "id" | "orgId">,
+  by: string,
+  now: Date,
+): void {
   db.update(ruleProposals)
     .set({ status: "rejected", decidedBy: by, decidedAt: now })
-    .where(and(eq(ruleProposals.id, id), eq(ruleProposals.status, "pending")))
+    .where(
+      and(
+        eq(ruleProposals.orgId, proposal.orgId),
+        eq(ruleProposals.id, proposal.id),
+        eq(ruleProposals.status, "pending"),
+      ),
+    )
     .run();
 }

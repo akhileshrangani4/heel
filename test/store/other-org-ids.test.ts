@@ -6,6 +6,7 @@ import { rulesPaths } from "../../src/config/rules.ts";
 import { applyProposal } from "../../src/proposals/decide.ts";
 import { requestConnection } from "../../src/requests/connection.ts";
 import { newId } from "../../src/store/ids.ts";
+import { setUserEmail } from "../../src/store/notifications.ts";
 import { addPerson } from "../../src/store/people.ts";
 import { findProposal, saveProposal } from "../../src/store/proposals.ts";
 import { noticeRuleFiles } from "../../src/store/rule-changes.ts";
@@ -39,6 +40,26 @@ describe("ids from another org", () => {
     expect(email.sent.map((s) => s.notice)).toMatchObject([
       { kind: "connection", agent: "An agent" },
     ]);
+  });
+
+  it("a notice in this org never goes to another org's person", async () => {
+    const { t, agentId, notifierWith } = setUp();
+    const other = addOtherOrg(t.db);
+    setUserEmail(t.db, other.orgId, other.userName, "org-b@example.com");
+    const asked = requestConnection(
+      t.db,
+      { orgId: t.orgId, ownerId: other.userId, agentId },
+      { service: "gmail", alias: "inbox-new", why: "so I can triage your mail" },
+      NOW,
+    );
+    if (!asked.ok) throw new Error(asked.problem);
+    const email = fakeSender("email");
+    const notifier = notifierWith([email.sender]);
+
+    notifier.agentRequested(asked.requestId);
+    await notifier.drain();
+
+    expect(email.sent).toEqual([]);
   });
 
   it("applying a proposal doesn't change another org's agent's work roots", () => {

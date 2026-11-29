@@ -72,7 +72,7 @@ describe("device subscriptions", () => {
     expect(
       (await h.fetch("/push/subscribe", { as: owner, ...postJson(SUBSCRIPTION) })).status,
     ).toBe(200);
-    expect(pushSubscriptionsOf(h.t.db, h.t.ownerId)).toMatchObject([
+    expect(pushSubscriptionsOf(h.t.db, h.t.orgId, h.t.ownerId)).toMatchObject([
       {
         endpoint: SUBSCRIPTION.endpoint,
         p256dh: SUBSCRIPTION.keys.p256dh,
@@ -160,7 +160,7 @@ describe("device subscriptions", () => {
       const body = { ...SUBSCRIPTION, endpoint: `https://fcm.googleapis.com/fcm/send/phone-${i}` };
       expect((await h.fetch("/push/subscribe", { as: owner, ...postJson(body) })).status).toBe(200);
     }
-    const kept = pushSubscriptionsOf(h.t.db, h.t.ownerId).map((s) => s.endpoint);
+    const kept = pushSubscriptionsOf(h.t.db, h.t.orgId, h.t.ownerId).map((s) => s.endpoint);
     expect(kept).toHaveLength(10);
     expect(kept).not.toContain("https://fcm.googleapis.com/fcm/send/phone-0");
     expect(kept).not.toContain("https://fcm.googleapis.com/fcm/send/phone-1");
@@ -182,7 +182,7 @@ describe("device subscriptions", () => {
       body: new URLSearchParams({ csrf }).toString(),
     });
     expect(off.status).toBe(303);
-    expect(pushSubscriptionsOf(h.t.db, h.t.ownerId)).toEqual([]);
+    expect(pushSubscriptionsOf(h.t.db, h.t.orgId, h.t.ownerId)).toEqual([]);
     expect(
       await (await h.fetch(off.headers.get("location") ?? "", { as: owner })).text(),
     ).toContain("Notifications are off on 1 device.");

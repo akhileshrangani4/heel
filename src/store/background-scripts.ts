@@ -36,7 +36,7 @@ export function deleteExpiredScripts(db: HeelDb, now: Date): void {
   db.delete(backgroundScripts).where(lte(backgroundScripts.expiresAt, now)).run();
 }
 
-/** The approval each parked script waits on. */
+/** The approval each parked script waits on, in every org: one runner serves them all. */
 export function parkedScriptApprovals(db: HeelDb): { approvalId: string | null }[] {
   return db
     .select({ approvalId: backgroundScripts.approvalId })
@@ -85,13 +85,19 @@ export function orgScript(db: HeelDb, orgId: string, id: string): BackgroundScri
 /** A script that this agent started, whatever its status. */
 export function agentScript(
   db: HeelDb,
-  agentId: string,
+  agent: { orgId: string; agentId: string },
   id: string,
 ): BackgroundScriptRow | undefined {
   return db
     .select()
     .from(backgroundScripts)
-    .where(and(eq(backgroundScripts.id, id), eq(backgroundScripts.agentId, agentId)))
+    .where(
+      and(
+        eq(backgroundScripts.orgId, agent.orgId),
+        eq(backgroundScripts.id, id),
+        eq(backgroundScripts.agentId, agent.agentId),
+      ),
+    )
     .get();
 }
 
@@ -219,7 +225,7 @@ function activeOf(ids: readonly string[] | null, by: "owner" | "agent") {
 /** The agent's running or parked script, if it has one. */
 export function activeScriptOf(
   db: HeelDb,
-  agentId: string,
+  agent: { orgId: string; agentId: string },
 ): { id: string; status: BackgroundScriptStatus } | null {
   return (
     db
@@ -227,7 +233,8 @@ export function activeScriptOf(
       .from(backgroundScripts)
       .where(
         and(
-          eq(backgroundScripts.agentId, agentId),
+          eq(backgroundScripts.orgId, agent.orgId),
+          eq(backgroundScripts.agentId, agent.agentId),
           inArray(backgroundScripts.status, ["running", "parked"]),
         ),
       )

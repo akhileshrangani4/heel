@@ -74,8 +74,9 @@ export class FakeApprovalStore implements ApprovalStore {
     return id;
   }
 
-  consume(_db: unknown, approvalId: string): void {
+  consume(_db: unknown, orgId: string, approvalId: string): void {
     const row = this.get(approvalId);
+    if (row.orgId !== orgId) throw new Error(`approval ${approvalId} isn't in ${orgId}`);
     if (row.status !== "approved") throw new Error(`approval ${approvalId} is ${row.status}`);
     row.status = "executed";
   }

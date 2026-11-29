@@ -101,12 +101,13 @@ export class SqliteApprovalStore implements ApprovalStore {
     return id;
   }
 
-  consume(db: HeelQuery, approvalId: string, now: Date): void {
+  consume(db: HeelQuery, orgId: string, approvalId: string, now: Date): void {
     const result = db
       .update(approvals)
       .set({ status: "executed", executedAt: now })
       .where(
         and(
+          eq(approvals.orgId, orgId),
           eq(approvals.id, approvalId),
           eq(approvals.status, "approved"),
           gt(approvals.expiresAt, now),

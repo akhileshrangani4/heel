@@ -87,7 +87,7 @@ export function replaceAgentToken(
 ): AgentRow {
   return db.transaction((tx) => {
     const agent = requireLiveAgent(tx, orgId, name);
-    revokeAgentTokens(tx, agent.id, now);
+    revokeAgentTokens(tx, agent, now);
     insertAgentToken(tx, { orgId, agentId: agent.id, ...token }, now);
     return agent;
   });
@@ -98,7 +98,7 @@ export function revokeAgent(db: HeelDb, orgId: string, name: string, now: Date):
   db.transaction((tx) => {
     const agent = requireLiveAgent(tx, orgId, name);
     tx.update(agents).set({ revokedAt: now }).where(eq(agents.id, agent.id)).run();
-    revokeAgentTokens(tx, agent.id, now);
+    revokeAgentTokens(tx, agent, now);
   });
 }
 

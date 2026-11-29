@@ -40,7 +40,9 @@ describe("count windows", () => {
     reserve(t, agent, "run-b", 7, ago(20 * 60_000));
     reserve(t, agent, null, 2, ago(10 * 60_000));
 
-    expect(itemsOf(readCountWindow(t.db, agent, { per: "hour" }, NOW))).toEqual([5, 7, 2]);
+    expect(
+      itemsOf(readCountWindow(t.db, { orgId: t.orgId, agentId: agent }, { per: "hour" }, NOW)),
+    ).toEqual([5, 7, 2]);
   });
 
   it("slides: an event exactly an hour old has left the window", () => {
@@ -49,7 +51,9 @@ describe("count windows", () => {
     reserve(t, agent, null, 1, ago(HOUR_MS));
     reserve(t, agent, null, 2, ago(HOUR_MS - 1));
 
-    expect(itemsOf(readCountWindow(t.db, agent, { per: "hour" }, NOW))).toEqual([2]);
+    expect(
+      itemsOf(readCountWindow(t.db, { orgId: t.orgId, agentId: agent }, { per: "hour" }, NOW)),
+    ).toEqual([2]);
   });
 
   it("the run window holds only that run's events, from any age while the run is live", () => {
@@ -60,7 +64,12 @@ describe("count windows", () => {
     reserve(t, agent, "run-a", 1, ago(60_000));
     reserve(t, agent, null, 9, ago(60_000));
 
-    const run = readCountWindow(t.db, agent, { per: "run", runId: "run-a" }, NOW);
+    const run = readCountWindow(
+      t.db,
+      { orgId: t.orgId, agentId: agent },
+      { per: "run", runId: "run-a" },
+      NOW,
+    );
     expect(run).toEqual([
       { runId: "run-a", facts: FACTS, items: 5 },
       { runId: "run-a", facts: FACTS, items: 1 },
@@ -74,8 +83,14 @@ describe("count windows", () => {
     reserve(t, inbox, "r1", 4, ago(60_000));
     reserve(t, ci, "r1", 6, ago(60_000));
 
-    expect(itemsOf(readCountWindow(t.db, inbox, { per: "run", runId: "r1" }, NOW))).toEqual([4]);
-    expect(itemsOf(readCountWindow(t.db, ci, { per: "hour" }, NOW))).toEqual([6]);
+    expect(
+      itemsOf(
+        readCountWindow(t.db, { orgId: t.orgId, agentId: inbox }, { per: "run", runId: "r1" }, NOW),
+      ),
+    ).toEqual([4]);
+    expect(
+      itemsOf(readCountWindow(t.db, { orgId: t.orgId, agentId: ci }, { per: "hour" }, NOW)),
+    ).toEqual([6]);
   });
 
   it("refuses a row whose facts don't parse instead of counting it as something else", () => {
@@ -86,9 +101,9 @@ describe("count windows", () => {
       .values({ orgId: t.orgId, agentId: agent, runId: null, fields: {}, items: 3, at: ago(1000) })
       .run();
 
-    expect(() => readCountWindow(t.db, agent, { per: "hour" }, NOW)).toThrow(
-      CorruptCountEventError,
-    );
+    expect(() =>
+      readCountWindow(t.db, { orgId: t.orgId, agentId: agent }, { per: "hour" }, NOW),
+    ).toThrow(CorruptCountEventError);
   });
 
   it("I-04: count events survive a restart", () => {
@@ -99,7 +114,14 @@ describe("count windows", () => {
     const restarted = reopen(t);
 
     expect(
-      itemsOf(readCountWindow(restarted.db, agent, { per: "run", runId: "run-a" }, NOW)),
+      itemsOf(
+        readCountWindow(
+          restarted.db,
+          { orgId: restarted.orgId, agentId: agent },
+          { per: "run", runId: "run-a" },
+          NOW,
+        ),
+      ),
     ).toEqual([20]);
   });
 });
@@ -118,8 +140,15 @@ describe("pruning", () => {
     expect(pruneCountEvents(t.db, NOW)).toBe(2);
     const left = t.db.select().from(countEvents).all();
     expect(left.map((row) => row.items).sort()).toEqual([2, 4, 5]);
-    expect(itemsOf(readCountWindow(t.db, agent, { per: "run", runId: "live-run" }, NOW))).toEqual([
-      4, 5,
-    ]);
+    expect(
+      itemsOf(
+        readCountWindow(
+          t.db,
+          { orgId: t.orgId, agentId: agent },
+          { per: "run", runId: "live-run" },
+          NOW,
+        ),
+      ),
+    ).toEqual([4, 5]);
   });
 });

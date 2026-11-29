@@ -73,7 +73,13 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (row.origin !== "heel") return null;
     const learning = { db: deps.db, rules: deps.rules.set, threshold: deps.learning ?? null };
     const fits = row.rules.every((r) =>
-      stillSuggested(learning, row.ownerId, row.agentId, r.rule, deps.now()),
+      stillSuggested(
+        learning,
+        { orgId: row.orgId, userId: row.ownerId },
+        row.agentId,
+        r.rule,
+        deps.now(),
+      ),
     );
     if (fits) return null;
     return "heel wouldn't suggest this now: you decided a request it covers differently since, or your rules changed. Reject it.";
@@ -122,7 +128,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   app.get("/proposals/:id", signedIn, (c) => {
     const session = c.get("session");
     const now = deps.now();
-    pendingProposals(deps.db, session.userId, now); // expires old ones first
+    pendingProposals(deps.db, deps.orgId, session.userId, now); // expires old ones first
     const row = ownProposal(deps, session, c.req.param("id"));
     if (row === null) return notFound(c);
     return renderPage(c, {

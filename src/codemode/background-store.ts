@@ -50,7 +50,7 @@ export function readView(
   agent: AuthenticatedAgent,
   id: string,
 ): BackgroundView | null {
-  const row = agentScript(store.db, agent.agentId, id);
+  const row = agentScript(store.db, agent, id);
   if (row === undefined) return null;
   const view: BackgroundView = {
     scriptId: row.id,

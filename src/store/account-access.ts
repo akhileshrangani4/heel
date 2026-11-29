@@ -31,31 +31,31 @@ function freshGroups(user: { groups: string[]; groupsSyncedAt: Date | null }, no
   return [];
 }
 
-function liveUser(db: HeelQuery, userId: string) {
+function liveUser(db: HeelQuery, orgId: string, userId: string) {
   return db
     .select({ id: users.id, groups: users.groups, groupsSyncedAt: users.groupsSyncedAt })
     .from(users)
-    .where(and(eq(users.id, userId), isNull(users.disabledAt)))
+    .where(and(eq(users.orgId, orgId), eq(users.id, userId), isNull(users.disabledAt)))
     .get();
 }
 
 /** Whether a user may use an account: they own it, or it is shared with them or one of their groups. */
 export function mayUseAccount(
   db: HeelQuery,
-  account: Pick<AccountRecord, "id" | "ownerId">,
+  account: Pick<AccountRecord, "id" | "orgId" | "ownerId">,
   userId: string,
   now: Date = new Date(),
 ): boolean {
   // Nobody uses a disabled owner's account, and a disabled user uses nothing.
-  if (liveUser(db, account.ownerId) === undefined) return false;
+  if (liveUser(db, account.orgId, account.ownerId) === undefined) return false;
   if (account.ownerId === userId) return true;
-  const user = liveUser(db, userId);
+  const user = liveUser(db, account.orgId, userId);
   if (user === undefined) return false;
   const groups = freshGroups(user, now);
   const shares = db
     .select({ kind: accountShares.kind, principal: accountShares.principal })
     .from(accountShares)
-    .where(eq(accountShares.accountId, account.id))
+    .where(and(eq(accountShares.orgId, account.orgId), eq(accountShares.accountId, account.id)))
     .all();
   return shares.some(
     (s) =>
@@ -80,7 +80,12 @@ export function accountsUsableBy(
       .map((s) => s.accountId),
   );
   const shared = db
-    .select({ alias: accounts.alias, id: accounts.id, ownerId: accounts.ownerId })
+    .select({
+      alias: accounts.alias,
+      id: accounts.id,
+      orgId: accounts.orgId,
+      ownerId: accounts.ownerId,
+    })
     .from(accounts)
     .where(eq(accounts.orgId, orgId))
     .all()

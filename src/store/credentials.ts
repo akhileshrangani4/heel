@@ -43,6 +43,7 @@ export function hasCredential(db: HeelDb, accountId: string): boolean {
 }
 
 /**
+ * Any org's: its callers hold an account id already resolved in its org.
  * Stores (or replaces) an account's credential in one transaction. `seal` gets
  * the row's id, the stored one or a new one, since the seals bind it, and
  * returns the sealed columns. With `activate` the account is marked active too.
@@ -93,6 +94,7 @@ export type VaultKeyCheck =
 /**
  * The vault's key check for `version`, in one transaction: the stored one, or,
  * on a database with no credentials yet, `newCheck()` recorded as it.
+ * Counts every org's credentials: one key seals them all.
  */
 export function vaultKeyCheck(
   db: HeelDb,

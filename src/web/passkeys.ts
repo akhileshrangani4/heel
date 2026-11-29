@@ -222,6 +222,7 @@ export class Passkeys {
       return { ok: false, reason: "invalid_assertion" };
     }
     const recorded = recordPasskeyUse(this.#db, {
+      orgId: input.orgId,
       id: passkey.id,
       verifiedCounter: passkey.counter,
       newCounter: verified.authenticationInfo.newCounter,

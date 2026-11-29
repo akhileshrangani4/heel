@@ -218,7 +218,7 @@ describe("background scripts (C6)", () => {
     void settled;
   });
 
-  it("doesn't act on a decision in another org, whatever approval id it was parked on", async () => {
+  it("doesn't act on another org's decision, whatever approval id it parked on", async () => {
     const { h, call, settled } = await setUp();
     const started = await call("run_code", { code: ASKS, background: true });
     const approvalId = (await settled(started.script ?? "", "parked")).approvalId ?? "";
