@@ -1,6 +1,7 @@
 import { parse } from "yaml";
 import { compileRulesText } from "../config/rules.ts";
 import type { CompiledRule } from "../core/rules/compile.ts";
+import type { Failure } from "../util/result.ts";
 
 /**
  * Intent grants: the owner states a task, and a
@@ -24,10 +25,6 @@ export interface GrantProposer {
   propose(task: string): Promise<readonly GrantMatch[]>;
 }
 
-export class GrantError extends Error {
-  override readonly name = "GrantError";
-}
-
 const MAX_MATCH_LENGTH = 4_000;
 
 /** Keys a YAML or JSON round trip can turn into prototype changes; never part of a match. */
@@ -41,40 +38,61 @@ export interface CompiledGrant {
 
 /**
  * Compiles one grant into a rule the evaluator consults when the owner's
- * rules end in an ask or the default deny. Throws `GrantError`, with a
- * message for the person, unless the compiled rule names a literal action
- * or tool and has at least one condition: a grant must say what it allows,
- * judged on what heel will actually run, not on the text as written.
+ * rules end in an ask or the default deny. Fails, with a message for the
+ * person, unless the compiled rule names a literal action or tool and has at
+ * least one condition: a grant must say what it allows, judged on what heel
+ * will actually run, not on the text as written.
  */
-export function compileGrant(match: GrantMatch, ref: { id: string }): CompiledGrant {
-  if (match.length > MAX_MATCH_LENGTH) throw new GrantError("That match is too long.");
-  if (FORBIDDEN_KEYS.test(match)) throw new GrantError("That match uses a reserved word.");
+export function compileGrant(
+  match: GrantMatch,
+  ref: { id: string },
+): ({ ok: true } & CompiledGrant) | Failure<"invalid_grant"> {
+  if (match.length > MAX_MATCH_LENGTH)
+    return { ok: false, code: "invalid_grant", message: "That match is too long." };
+  if (FORBIDDEN_KEYS.test(match))
+    return { ok: false, code: "invalid_grant", message: "That match uses a reserved word." };
   let parsed: unknown;
   try {
     parsed = parse(match);
   } catch {
-    throw new GrantError("That match isn't valid YAML.");
+    return { ok: false, code: "invalid_grant", message: "That match isn't valid YAML." };
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new GrantError("A match is a mapping, such as { action: email.send }.");
+    return {
+      ok: false,
+      code: "invalid_grant",
+      message: "A match is a mapping, such as { action: email.send }.",
+    };
   }
   const canonical = JSON.stringify(parsed);
   const text = `rules:\n  - match: ${canonical}\n    then: allow\n`;
   const compiled = compileRulesText(text, `grant ${ref.id}`, "grants", "owner");
-  if (!compiled.ok) throw new GrantError(`That match isn't valid: ${compiled.message}`);
+  if (!compiled.ok)
+    return {
+      ok: false,
+      code: "invalid_grant",
+      message: `That match isn't valid: ${compiled.message}`,
+    };
   const { rules } = compiled.file;
   const [rule] = rules;
   if (rule === undefined || rules.length !== 1)
-    throw new GrantError("A grant is exactly one match.");
+    return { ok: false, code: "invalid_grant", message: "A grant is exactly one match." };
   if (rule.conditions.length === 0) {
-    throw new GrantError("A grant must say what it allows; this match allows everything.");
+    return {
+      ok: false,
+      code: "invalid_grant",
+      message: "A grant must say what it allows; this match allows everything.",
+    };
   }
   if (rule.names.actions.size + rule.names.tools.size === 0) {
-    throw new GrantError(
-      "A grant must name the action or tool it allows, such as action: email.send.",
-    );
+    return {
+      ok: false,
+      code: "invalid_grant",
+      message: "A grant must name the action or tool it allows, such as action: email.send.",
+    };
   }
   return {
+    ok: true,
     rule: { ...rule, ref: { name: `grant ${ref.id}`, file: "grants", line: 0 } },
     canonical,
   };

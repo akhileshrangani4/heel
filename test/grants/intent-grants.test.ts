@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileGrant, GrantError } from "../../src/grants/compile.ts";
+import { compileGrant } from "../../src/grants/compile.ts";
 import { createGrant, revokeGrant } from "../../src/store/grants.ts";
 import { approvalHarness, pendingId, SEND } from "../helpers/approvals.ts";
 import { oneRule } from "../helpers/pipeline.ts";
@@ -26,7 +26,9 @@ function grant(h: ReturnType<typeof approvalHarness>, match: string, expiresInMs
 
 describe("compileGrant", () => {
   it("compiles one match into an allow named after the grant", () => {
-    const { rule } = compileGrant(VENDOR_ONLY, { id: "grt_1" });
+    const compiled = compileGrant(VENDOR_ONLY, { id: "grt_1" });
+    if (!compiled.ok) throw new Error(compiled.message);
+    const { rule } = compiled;
     expect(rule.decision).toBe("allow");
     expect(rule.ref).toEqual({ name: "grant grt_1", file: "grants", line: 0 });
   });
@@ -41,7 +43,10 @@ describe("compileGrant", () => {
     ["a match naming no action or tool", "{ account: { matches: '.*' } }"],
     ["a match-all tool pattern", "{ tool: { matches: '.*' } }"],
   ])("refuses %s", (_, match) => {
-    expect(() => compileGrant(match, { id: "grt_1" })).toThrow(GrantError);
+    expect(compileGrant(match, { id: "grt_1" })).toMatchObject({
+      ok: false,
+      code: "invalid_grant",
+    });
   });
 });
 
@@ -105,10 +110,10 @@ describe("intent grants in the pipeline", () => {
   });
 
   it("the Grants page's example compiles", () => {
-    expect(() =>
+    expect(
       compileGrant("{ action: email.send, recipients: { all_domain_in: [vendor.com], max: 5 } }", {
         id: "x",
       }),
-    ).not.toThrow();
+    ).toMatchObject({ ok: true });
   });
 });
