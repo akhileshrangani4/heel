@@ -13,7 +13,9 @@ import { newId } from "../../src/store/ids.ts";
 import { setMode } from "../../src/store/modes.ts";
 import { enqueueApprovalNotifications } from "../../src/store/notifications.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { approvals, notificationDeliveries, users } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
+import { notificationDeliveries } from "../../src/store/schema/notifications.ts";
+import { users } from "../../src/store/schema/org.ts";
 import {
   accountApproverIds,
   accountsUsableBy,

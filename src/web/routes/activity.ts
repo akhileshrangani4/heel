@@ -12,7 +12,7 @@ import {
   readActivity,
   wouldHaveStopped,
 } from "../../store/activity.ts";
-import { agents } from "../../store/schema.ts";
+import { agents } from "../../store/schema/org.ts";
 import {
   type HumanPlaneDeps,
   readSessionCookie,

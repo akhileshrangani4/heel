@@ -27,15 +27,8 @@ import type {
 import { appendAudit } from "./audit.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
-import {
-  accounts,
-  agents,
-  approvals,
-  type StandingScope,
-  standingApprovals,
-  type UserRole,
-  users,
-} from "./schema.ts";
+import { approvals, type StandingScope, standingApprovals } from "./schema/approvals.ts";
+import { accounts, agents, type UserRole, users } from "./schema/org.ts";
 import { accountApproverIds } from "./sharing.ts";
 
 export type ApprovalRow = typeof approvals.$inferSelect;

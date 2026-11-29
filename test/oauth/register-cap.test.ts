@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_UNUSED_CLIENTS, OAuthError, registerClient } from "../../src/oauth/store.ts";
-import { oauthClients } from "../../src/store/schema.ts";
+import { oauthClients } from "../../src/store/schema/sign-in.ts";
 import { testStore } from "../helpers/store.ts";
 
 /**

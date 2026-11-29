@@ -16,7 +16,7 @@ import {
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import { historyFor, proposeSuggestion } from "../../store/learning.ts";
 import { SqlitePauseStore } from "../../store/pauses.ts";
-import { agentRequests, ruleProposals } from "../../store/schema.ts";
+import { agentRequests, ruleProposals } from "../../store/schema/proposals.ts";
 import { accountsUsableBy } from "../../store/sharing.ts";
 import { isMcpProvider } from "../../vault/connect.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";

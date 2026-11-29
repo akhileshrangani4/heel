@@ -9,7 +9,8 @@ import { decideApproval, SqliteApprovalStore } from "../../src/store/approvals.t
 import { openStore } from "../../src/store/db.ts";
 import { deliveriesFor, savePushSubscription } from "../../src/store/notifications.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { approvals, users } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
+import { users } from "../../src/store/schema/org.ts";
 import { MASTER_KEY_ENV } from "../../src/vault/key.ts";
 import { fakeUpstream } from "../helpers/mcp.ts";
 import { addAgentToken, adminOk, boot, configIn, newKey, urlOf } from "../helpers/serve.ts";

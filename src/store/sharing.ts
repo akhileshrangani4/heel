@@ -3,7 +3,8 @@ import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import type { HeelDb, HeelTx } from "./db.ts";
 import { type AccountRecord, accountsOwnedBy, findAccount } from "./directory.ts";
 import { newId } from "./ids.ts";
-import { accountApprovers, accountShares, accounts, type PrincipalKind, users } from "./schema.ts";
+import { accounts, users } from "./schema/org.ts";
+import { accountApprovers, accountShares, type PrincipalKind } from "./schema/sharing.ts";
 
 /**
  * Account sharing and approvers.

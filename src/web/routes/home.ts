@@ -6,7 +6,8 @@ import { agentInventory, readActivity, wouldHaveStopped } from "../../store/acti
 
 import { accountsOwnedBy } from "../../store/directory.ts";
 import { pushSubscriptionsOf } from "../../store/notifications.ts";
-import { auditLog, passkeys } from "../../store/schema.ts";
+import { auditLog } from "../../store/schema/audit.ts";
+import { passkeys } from "../../store/schema/org.ts";
 import {
   type HumanPlaneDeps,
   renderPage,

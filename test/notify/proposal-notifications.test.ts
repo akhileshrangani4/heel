@@ -15,11 +15,11 @@ import { findRequest, rejectRequest, requestConnection } from "../../src/request
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
 import { savePushSubscription, setUserEmail } from "../../src/store/notifications.ts";
 import {
-  agentRequests,
-  agents,
   type NotifyChannel,
   notificationDeliveries,
-} from "../../src/store/schema.ts";
+} from "../../src/store/schema/notifications.ts";
+import { agents } from "../../src/store/schema/org.ts";
+import { agentRequests } from "../../src/store/schema/proposals.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
 import { oneRule } from "../helpers/pipeline.ts";

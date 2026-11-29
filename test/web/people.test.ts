@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createAdminHandler } from "../../src/admin/handlers.ts";
-import { enrollments, passkeys, users } from "../../src/store/schema.ts";
+import { enrollments, passkeys, users } from "../../src/store/schema/org.ts";
 import {
   type Browser,
   type HumanPlaneHarness,

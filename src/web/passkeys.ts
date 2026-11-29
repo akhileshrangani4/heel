@@ -13,7 +13,7 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { enrollments, passkeys, users } from "../store/schema.ts";
+import { enrollments, passkeys, users } from "../store/schema/org.ts";
 import {
   type ChallengeBinding,
   type ChallengeRow,

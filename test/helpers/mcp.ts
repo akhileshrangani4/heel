@@ -13,7 +13,7 @@ import type { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
 import { approveRequest, needsKey } from "../../src/requests/connection.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { agentRequests } from "../../src/store/schema.ts";
+import { agentRequests } from "../../src/store/schema/proposals.ts";
 import { connectAccount } from "../../src/vault/connect.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";

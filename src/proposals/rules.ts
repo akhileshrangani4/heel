@@ -16,14 +16,13 @@ import { Rule } from "../core/rules/schema.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
 import { recordProposalChange } from "../store/rule-changes.ts";
+import { agents, users } from "../store/schema/org.ts";
 import {
-  agents,
   type ProposedHide,
   type ProposedRule,
   type ProposedWorkdir,
   ruleProposals,
-  users,
-} from "../store/schema.ts";
+} from "../store/schema/proposals.ts";
 import { hasErrnoCode } from "../util/errno.ts";
 
 /**

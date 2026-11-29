@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { HeelDb } from "../store/db.ts";
 import type { AccountRecord } from "../store/directory.ts";
-import { accounts } from "../store/schema.ts";
+import { accounts } from "../store/schema/org.ts";
 import type { OAuthTokens } from "../vault/refresh.ts";
 import type { Vault } from "../vault/vault.ts";
 import type { PendingSignIn, UpstreamSignIns } from "./mcp/upstream-oauth.ts";

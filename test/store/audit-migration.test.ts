@@ -6,8 +6,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { describe, expect, it } from "vitest";
 import { appendAudit } from "../../src/store/audit.ts";
 import { MIGRATIONS_DIR, openStore } from "../../src/store/db.ts";
-import * as schema from "../../src/store/schema.ts";
-import { auditLog } from "../../src/store/schema.ts";
+import { auditLog } from "../../src/store/schema/audit.ts";
 import { tempDir } from "../helpers/store.ts";
 
 /**
@@ -48,7 +47,7 @@ describe("migration 0003/0004: audit_log rebuild", () => {
     const path = join(tempDir(), "heel.db");
     const old = new Database(path);
     old.pragma("foreign_keys = ON");
-    const oldDb = drizzle(old, { schema });
+    const oldDb = drizzle(old);
     migrate(oldDb, { migrationsFolder: migrationsThrough("0002_siem_cursors") });
     // The org and owner are written as 0002's tables had them: today's code would
     // write columns later migrations add (such as users.email, from 0008).

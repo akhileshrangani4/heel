@@ -3,9 +3,8 @@ import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
 import { type BetterSQLite3Database, drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import * as schema from "./schema.ts";
 
-export type HeelDb = BetterSQLite3Database<typeof schema>;
+export type HeelDb = BetterSQLite3Database;
 /** The handle inside `db.transaction((tx) => …)`. */
 export type HeelTx = Parameters<Parameters<HeelDb["transaction"]>[0]>[0];
 
@@ -38,7 +37,7 @@ export function openStore(path: string): Store {
     sqlite.pragma("synchronous = FULL");
     sqlite.pragma("foreign_keys = ON");
     sqlite.pragma("busy_timeout = 5000");
-    const db = drizzle(sqlite, { schema });
+    const db = drizzle(sqlite);
     migrate(db, { migrationsFolder: MIGRATIONS_DIR });
     return { db, sqlite, close: () => sqlite.close() };
   } catch (error) {

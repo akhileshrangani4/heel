@@ -1,7 +1,7 @@
 import type { RuleRef, Surface } from "../../core/call.ts";
 import type { ApprovalHints, HintTone } from "../../core/hints.ts";
 import type { ApprovalScript } from "../../gateway/pipeline/ports.ts";
-import type { ApprovalOrigin, ApprovalStatus } from "../../store/schema.ts";
+import type { ApprovalOrigin, ApprovalStatus } from "../../store/schema/approvals.ts";
 import { actionBar, approvalShell, type Dock } from "./approval-shell.ts";
 import { type CeremonyCallback, ceremonyButton } from "./ceremony.ts";
 import {

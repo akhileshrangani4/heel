@@ -26,7 +26,8 @@ import { LOCAL_OWNER_NAME } from "../store/install.ts";
 import { setUserEmail } from "../store/notifications.ts";
 import { ADMIN_SOCKET_ACTOR, listPauses, type PauseKey, pause } from "../store/pauses.ts";
 import { addPerson } from "../store/people.ts";
-import { accounts, agents, passkeys, pushSubscriptions, users } from "../store/schema.ts";
+import { pushSubscriptions } from "../store/schema/notifications.ts";
+import { accounts, agents, passkeys, users } from "../store/schema/org.ts";
 import {
   SharingError,
   setApprovers,

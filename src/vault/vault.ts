@@ -3,7 +3,7 @@ import { count, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { accounts, credentials, vaultKeys } from "../store/schema.ts";
+import { accounts, credentials, vaultKeys } from "../store/schema/org.ts";
 import { KEY_BYTES, open, SealError, seal } from "./crypto.ts";
 import type { MasterKey } from "./key.ts";
 import {

@@ -7,7 +7,9 @@ import { rejectRequest } from "../../src/requests/connection.ts";
 import { decideApproval, SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { newId } from "../../src/store/ids.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { accounts, agentRequests, approvals } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
+import { accounts } from "../../src/store/schema/org.ts";
+import { agentRequests } from "../../src/store/schema/proposals.ts";
 import { connectRequested, type McpHarness, mcpHarness } from "../helpers/mcp.ts";
 
 /**

@@ -4,7 +4,8 @@ import { hashAgentToken, issueAgentToken } from "../gateway/agent-tokens.ts";
 import { isValidAgentName } from "../gateway/agents.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { agents, agentTokens, oauthClients, oauthCodes } from "../store/schema.ts";
+import { agents, agentTokens } from "../store/schema/org.ts";
+import { oauthClients, oauthCodes } from "../store/schema/sign-in.ts";
 import {
   ACCESS_TOKEN_TTL_MS,
   agentNameFor,

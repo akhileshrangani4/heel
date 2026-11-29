@@ -14,7 +14,7 @@ import { createLogger } from "../../src/log.ts";
 import { startHeel } from "../../src/serve.ts";
 import { appendAudit, readAuditPage } from "../../src/store/audit.ts";
 import { openStore } from "../../src/store/db.ts";
-import { orgs } from "../../src/store/schema.ts";
+import { orgs } from "../../src/store/schema/org.ts";
 import { encodeMasterKey, MASTER_KEY_ENV } from "../../src/vault/key.ts";
 import { type TestStore, tempDir, testStore } from "../helpers/store.ts";
 

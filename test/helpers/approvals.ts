@@ -10,7 +10,8 @@ import {
 } from "../../src/store/approvals.ts";
 import { newId } from "../../src/store/ids.ts";
 import { type PauseKey, pause, resume, SqlitePauseStore } from "../../src/store/pauses.ts";
-import { approvals, type UserRole, users } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
+import { type UserRole, users } from "../../src/store/schema/org.ts";
 import { type HarnessOptions, type PipelineHarness, pipelineHarness } from "./pipeline.ts";
 
 export const MINUTE = 60_000;

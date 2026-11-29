@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PauseTarget } from "../../src/gateway/pipeline/ports.ts";
 import { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
 import type { SandboxOutcome } from "../../src/runner/run.ts";
-import { approvals } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
 import { cliPipeline, GH_TEST_TOKEN } from "../helpers/cli-pipeline.ts";
 
 /** `/run` (D8b): the CLI runner's endpoint, through the real pipeline, with a fake sandbox. */

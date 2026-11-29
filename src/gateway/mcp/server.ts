@@ -28,7 +28,7 @@ import type { Logger } from "../../log.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import type { HeelDb } from "../../store/db.ts";
 import { type AccountRecord, findAccount } from "../../store/directory.ts";
-import { agentTokens } from "../../store/schema.ts";
+import { agentTokens } from "../../store/schema/org.ts";
 import { accountsUsableBy } from "../../store/sharing.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { isBuiltInProvider, isMcpProvider } from "../../vault/connect.ts";

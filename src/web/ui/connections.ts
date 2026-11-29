@@ -1,5 +1,5 @@
 import type { SignInSetup } from "../../definitions/sign-in-setup.ts";
-import type { AccountStatus } from "../../store/schema.ts";
+import type { AccountStatus } from "../../store/schema/org.ts";
 import { ceremonyButton } from "./ceremony.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
 import { formatRelative, middle } from "./format.ts";

@@ -19,7 +19,7 @@ import {
 } from "../../src/admin/server.ts";
 import { authenticateAgent } from "../../src/gateway/agent-tokens.ts";
 import { createLogger, type Logger } from "../../src/log.ts";
-import { credentials } from "../../src/store/schema.ts";
+import { credentials } from "../../src/store/schema/org.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { captureLogger } from "../helpers/log.ts";

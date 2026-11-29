@@ -4,7 +4,9 @@ import type { CodeWorker, Step } from "../../src/codemode/worker.ts";
 import { readActivity } from "../../src/store/activity.ts";
 import { decideApproval, SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { approvals, auditLog, parkedScripts } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
+import { auditLog } from "../../src/store/schema/audit.ts";
+import { parkedScripts } from "../../src/store/schema/scripts.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
 
 /**

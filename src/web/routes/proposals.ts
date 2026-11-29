@@ -13,7 +13,7 @@ import {
 } from "../../proposals/rules.ts";
 import { rememberRejected, stillSuggested } from "../../store/learning.ts";
 import { listRuleChanges } from "../../store/rule-changes.ts";
-import { users } from "../../store/schema.ts";
+import { users } from "../../store/schema/org.ts";
 import {
   type HumanPlaneDeps,
   jsonBody,
