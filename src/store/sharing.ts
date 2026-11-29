@@ -1,4 +1,5 @@
 import { and, eq, isNull, type SQL } from "drizzle-orm";
+import type { Failure } from "../util/result.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
 import { accounts, users } from "./schema/org.ts";
@@ -12,6 +13,7 @@ export interface Principal {
   name: string;
 }
 
+/** A refused sharing change, thrown inside its transaction so nothing is written. */
 export class SharingError extends Error {
   override readonly name = "SharingError";
   readonly code: "unknown_account" | "unknown_user" | "invalid";
@@ -22,14 +24,27 @@ export class SharingError extends Error {
   }
 }
 
-function accountId(db: HeelQuery, orgId: string, alias: string): string {
+function accountId(
+  db: HeelQuery,
+  orgId: string,
+  alias: string,
+): { ok: true; id: string } | Failure<"unknown_account"> {
   const row = db
     .select({ id: accounts.id })
     .from(accounts)
     .where(and(eq(accounts.orgId, orgId), eq(accounts.alias, alias)))
     .get();
-  if (row === undefined) throw new SharingError("unknown_account", `no account named "${alias}"`);
-  return row.id;
+  if (row === undefined) {
+    return { ok: false, code: "unknown_account", message: `no account named "${alias}"` };
+  }
+  return { ok: true, id: row.id };
+}
+
+/** The account's id, inside a change's transaction: throws a SharingError when there is none. */
+function changedAccountId(tx: HeelQuery, orgId: string, alias: string): string {
+  const account = accountId(tx, orgId, alias);
+  if (!account.ok) throw new SharingError(account.code, account.message);
+  return account.id;
 }
 
 /** A principal as stored: a user's id, or the group name. */
@@ -66,7 +81,7 @@ export function shareAccount(
   now: Date,
 ): void {
   db.transaction((tx) => {
-    const id = accountId(tx, orgId, alias);
+    const id = changedAccountId(tx, orgId, alias);
     tx.insert(accountShares)
       .values({
         id: newId("share"),
@@ -88,7 +103,7 @@ export function unshareAccount(
   principal: Principal,
 ): void {
   db.transaction((tx) => {
-    const id = accountId(tx, orgId, alias);
+    const id = changedAccountId(tx, orgId, alias);
     tx.delete(accountShares)
       .where(
         and(
@@ -121,7 +136,7 @@ export function setApprovers(
   now: Date,
 ): void {
   db.transaction((tx) => {
-    const id = accountId(tx, orgId, alias);
+    const id = changedAccountId(tx, orgId, alias);
     if (repo !== null) {
       const provider = tx
         .select({ provider: accounts.provider })
@@ -160,9 +175,22 @@ export function setApprovers(
   });
 }
 
-/** An account's shares and approvers, by name, for `heel account list`. */
-export function sharingOf(db: HeelQuery, orgId: string, alias: string) {
-  const id = accountId(db, orgId, alias);
+/** Who an account is shared with and who decides its calls, by name. */
+export type AccountSharing = ReturnType<typeof sharingById>;
+
+/** An account's shares and approvers, by its alias, for `heel account list`. */
+export function sharingOf(
+  db: HeelQuery,
+  orgId: string,
+  alias: string,
+): { ok: true; sharing: AccountSharing } | Failure<"unknown_account"> {
+  const account = accountId(db, orgId, alias);
+  if (!account.ok) return account;
+  return { ok: true, sharing: sharingById(db, orgId, account.id) };
+}
+
+/** An account's shares and approvers, by its id. */
+export function sharingById(db: HeelQuery, orgId: string, id: string) {
   const names = new Map(
     db
       .select({ id: users.id, name: users.name })

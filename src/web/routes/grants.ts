@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { isStandingDuration, STANDING_DURATIONS } from "../../core/approvals.ts";
-import { compileGrant, GrantError } from "../../grants/compile.ts";
+import { compileGrant } from "../../grants/compile.ts";
 import { agentNames, agentOwner, orgAgents } from "../../store/agents.ts";
 import { createGrant, type GrantRow, listGrants, revokeGrant } from "../../store/grants.ts";
 import { allUserNames } from "../../store/people.ts";
@@ -123,13 +123,9 @@ export function grantRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (!GRANT_DURATIONS.has(duration)) {
       return c.json({ ok: false, message: "Pick how long it lasts." }, 400);
     }
-    let canonical: string;
-    try {
-      canonical = compileGrant(match, { id: "draft" }).canonical;
-    } catch (error) {
-      if (error instanceof GrantError) return c.json({ ok: false, message: error.message }, 400);
-      throw error;
-    }
+    const compiled = compileGrant(match, { id: "draft" });
+    if (!compiled.ok) return c.json({ ok: false, message: compiled.message }, 400);
+    const { canonical } = compiled;
     // The canonical form is what is signed and stored, so what runs is what was signed.
     return passkeyChallenge(c, deps, "grant", { agent, task, match: canonical, duration });
   });

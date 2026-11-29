@@ -1,5 +1,6 @@
 import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { overlaps } from "../gateway/work-root-paths.ts";
+import type { Failure } from "../util/result.ts";
 import { insertAgentToken, type NewAgentToken, revokeAgentTokens } from "./agent-tokens.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
@@ -13,6 +14,10 @@ import { agents, agentTokens, users } from "./schema/org.ts";
 
 export type AgentErrorCode = "invalid_name" | "name_taken" | "not_found" | "revoked";
 
+/**
+ * A refused agent change, thrown where a void change fails inside its
+ * transaction (`revokeAgent`, `saveWorkRoots`) and by src/gateway/agents.ts.
+ */
 export class AgentError extends Error {
   override readonly name = "AgentError";
   readonly code: AgentErrorCode;
@@ -35,31 +40,36 @@ export function findAgentByName(db: HeelQuery, orgId: string, name: string): Age
   );
 }
 
-/** The agent with this name; throws an AgentError when there is none or it is revoked. */
-export function requireLiveAgent(db: HeelQuery, orgId: string, name: string): AgentRow {
+type LiveAgent = { ok: true; agent: AgentRow } | Failure<"not_found" | "revoked">;
+
+/** The agent with this name, unless there is none or it is revoked. */
+export function liveAgent(db: HeelQuery, orgId: string, name: string): LiveAgent {
   const agent = findAgentByName(db, orgId, name);
-  if (!agent) throw new AgentError("not_found", `no agent named "${name}"`);
-  if (agent.revokedAt) throw new AgentError("revoked", `agent "${name}" is revoked`);
-  return agent;
+  if (!agent) return { ok: false, code: "not_found", message: `no agent named "${name}"` };
+  if (agent.revokedAt) return { ok: false, code: "revoked", message: `agent "${name}" is revoked` };
+  return { ok: true, agent };
 }
 
 /** A token for an agent the same call creates or picks out by name. */
 export type AgentToken = Omit<NewAgentToken, "orgId" | "agentId">;
 
+type CreatedAgent = { ok: true; agentId: string } | Failure<"name_taken">;
+
 /**
  * Adds an agent with its first token and returns its id. A name already
- * used, even by a revoked agent, is refused.
+ * used, even by a revoked agent, is refused before anything is written.
  */
 export function createAgent(
   db: HeelDb,
   agent: { orgId: string; ownerId: string; name: string },
   token: AgentToken,
   now: Date,
-): string {
-  return db.transaction((tx) => {
+): CreatedAgent {
+  return db.transaction((tx): CreatedAgent => {
     // Names stay reserved after revocation so audit history keeps one meaning.
     if (findAgentByName(tx, agent.orgId, agent.name)) {
-      throw new AgentError("name_taken", `an agent named "${agent.name}" already exists`);
+      const message = `an agent named "${agent.name}" already exists`;
+      return { ok: false, code: "name_taken", message };
     }
     const agentId = newId("agent");
     tx.insert(agents)
@@ -73,32 +83,40 @@ export function createAgent(
       })
       .run();
     insertAgentToken(tx, { orgId: agent.orgId, agentId, ...token }, now);
-    return agentId;
+    return { ok: true, agentId };
   });
 }
 
-/** Revokes a live agent's tokens and stores its new one; returns the agent. */
+/**
+ * Revokes a live agent's tokens and stores its new one; returns the agent.
+ * A missing or revoked agent is refused before anything is written.
+ */
 export function replaceAgentToken(
   db: HeelDb,
   orgId: string,
   name: string,
   token: AgentToken,
   now: Date,
-): AgentRow {
-  return db.transaction((tx) => {
-    const agent = requireLiveAgent(tx, orgId, name);
-    revokeAgentTokens(tx, agent.id, now);
-    insertAgentToken(tx, { orgId, agentId: agent.id, ...token }, now);
-    return agent;
+): LiveAgent {
+  return db.transaction((tx): LiveAgent => {
+    const live = liveAgent(tx, orgId, name);
+    if (!live.ok) return live;
+    revokeAgentTokens(tx, live.agent.id, now);
+    insertAgentToken(tx, { orgId, agentId: live.agent.id, ...token }, now);
+    return live;
   });
 }
 
-/** Revokes an agent and all its tokens. Irreversible: add a new agent instead. */
+/**
+ * Revokes an agent and all its tokens. Irreversible: add a new agent instead.
+ * Throws an AgentError when the agent is missing or already revoked.
+ */
 export function revokeAgent(db: HeelDb, orgId: string, name: string, now: Date): void {
   db.transaction((tx) => {
-    const agent = requireLiveAgent(tx, orgId, name);
-    tx.update(agents).set({ revokedAt: now }).where(eq(agents.id, agent.id)).run();
-    revokeAgentTokens(tx, agent.id, now);
+    const live = liveAgent(tx, orgId, name);
+    if (!live.ok) throw new AgentError(live.code, live.message);
+    tx.update(agents).set({ revokedAt: now }).where(eq(agents.id, live.agent.id)).run();
+    revokeAgentTokens(tx, live.agent.id, now);
   });
 }
 
@@ -159,35 +177,40 @@ function listAgentRows(db: HeelDb, orgId: string) {
 
 /**
  * The live agent's id, once no root overlaps a root of another owner's
- * agent: the root is writable in the sandbox. Throws an AgentError when the
- * agent is missing or revoked, or a root overlaps.
+ * agent: the root is writable in the sandbox. Refused when the agent is
+ * missing or revoked, or a root overlaps.
  */
 export function checkWorkRootsFree(
   db: HeelQuery,
   orgId: string,
   name: string,
   workRoots: readonly string[],
-): string {
-  const agent = requireLiveAgent(db, orgId, name);
+): { ok: true; agentId: string } | Failure<"not_found" | "revoked" | "invalid_name"> {
+  const live = liveAgent(db, orgId, name);
+  if (!live.ok) return live;
   const others = orgAgents(db, orgId)
-    .filter((a) => a.ownerId !== agent.ownerId)
+    .filter((a) => a.ownerId !== live.agent.ownerId)
     .flatMap((a) => a.workRoots);
-  for (const root of workRoots) {
-    if (others.some((other) => overlaps(root, other))) {
-      throw new AgentError(
-        "invalid_name",
-        `not a usable work root: ${root} (it overlaps another owner's agent)`,
-      );
-    }
+  const overlapping = workRoots.find((root) => others.some((other) => overlaps(root, other)));
+  if (overlapping !== undefined) {
+    return {
+      ok: false,
+      code: "invalid_name",
+      message: `not a usable work root: ${overlapping} (it overlaps another owner's agent)`,
+    };
   }
-  return agent.id;
+  return { ok: true, agentId: live.agent.id };
 }
 
-/** Stores the directories a live agent's `heel run` may use, once `checkWorkRootsFree` passes. */
+/**
+ * Stores the directories a live agent's `heel run` may use, once
+ * `checkWorkRootsFree` passes; throws an AgentError when it doesn't.
+ */
 export function saveWorkRoots(db: HeelDb, orgId: string, name: string, workRoots: string[]): void {
   db.transaction((tx) => {
-    const agentId = checkWorkRootsFree(tx, orgId, name, workRoots);
-    saveWorkRootsUnchecked(tx, agentId, workRoots);
+    const free = checkWorkRootsFree(tx, orgId, name, workRoots);
+    if (!free.ok) throw new AgentError(free.code, free.message);
+    saveWorkRootsUnchecked(tx, free.agentId, workRoots);
   });
 }
 

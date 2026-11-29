@@ -72,7 +72,9 @@ export function requestView(
       actions: serviceActions(details.provider),
       grants: liveGrants(deps.db, deps.orgId, row.agentId, now).flatMap((g) => {
         try {
-          return [{ id: g.id, rule: compileGrant(g.match, { id: g.id }).rule }];
+          const compiled = compileGrant(g.match, { id: g.id });
+          if (!compiled.ok) return [];
+          return [{ id: g.id, rule: compiled.rule }];
         } catch {
           return [];
         }
