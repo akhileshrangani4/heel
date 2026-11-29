@@ -45,7 +45,6 @@ import { DeadlineExceededError, withDeadline } from "../../util/deadline.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import type {
   AdapterInput,
-  AllowedVia,
   ApprovalScript,
   ApprovalStore,
   CallRequest,
@@ -56,8 +55,6 @@ import type {
   Normalized,
   PauseStore,
   PauseTarget,
-  PipelineDenyReason,
-  PipelineResult,
   PipelineStage,
   ResponseAdapter,
 } from "./ports.ts";
@@ -67,6 +64,7 @@ import {
   ResponseUnparseableError,
   UpstreamError,
 } from "./ports.ts";
+import type { AllowedVia, PipelineDenyReason, PipelineResult } from "./result.ts";
 
 /**
  * The single decision pipeline every surface calls. The surface has already authenticated the agent token

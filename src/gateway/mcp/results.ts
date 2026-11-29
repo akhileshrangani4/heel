@@ -1,6 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { RuleRef } from "../../core/call.ts";
-import type { PipelineResult } from "../pipeline/ports.ts";
+import type { PipelineResult } from "../pipeline/result.ts";
 
 /**
  * What an agent gets back from a tool call. Pure.
