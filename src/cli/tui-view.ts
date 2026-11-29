@@ -14,6 +14,11 @@ const CODES: Record<Style, string> = {
   invert: "\u001b[7m",
 };
 
+function styled(text: string, style: Style, color: boolean): string {
+  if (color && style !== "plain") return `${CODES[style]}${text}\u001b[0m`;
+  return text;
+}
+
 /** Pure: one line, cut to `width` columns, with colour only when asked. */
 function draw(line: Line, width: number, color: boolean): string {
   let left = width;
@@ -23,34 +28,48 @@ function draw(line: Line, width: number, color: boolean): string {
     const chars = [...text];
     const part = chars.slice(0, left).join("");
     left -= Math.min(chars.length, left);
-    out += color && style !== "plain" ? `${CODES[style]}${part}\u001b[0m` : part;
+    out += styled(part, style, color);
   }
   return out;
 }
 
 function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (n === 1) return `${n} ${word}`;
+  return `${n} ${word}s`;
 }
 
 function header(data: TuiData): Line {
   const waiting = data.approvals.filter((a) => a.status === "pending").length;
-  const status: Segment[] =
-    data.error !== null
-      ? [["● not reachable", "red"]]
-      : data.pauses.some((p) => p.scope === "global")
-        ? [["● paused: everything", "blue"]]
-        : [["● running", "green"]];
   return [
     [" heel ", "bold"],
-    ...status,
-    [data.version === null ? "" : `  v${data.version}`, "dim"],
+    heelStatus(data),
+    [versionText(data.version), "dim"],
     [
-      `   ${waiting} waiting · ${plural(data.agents.filter((a) => a.revokedAt === null).length, "agent")} · ${plural(data.accounts.length, "account")}${
-        data.pauses.length > 0 ? ` · ${data.pauses.length} paused` : ""
-      }`,
+      `   ${waiting} waiting · ${plural(data.agents.filter((a) => a.revokedAt === null).length, "agent")} · ${plural(data.accounts.length, "account")}${pausedText(data.pauses.length)}`,
       "dim",
     ],
   ];
+}
+
+function heelStatus(data: TuiData): Segment {
+  if (data.error !== null) return ["● not reachable", "red"];
+  if (data.pauses.some((p) => p.scope === "global")) return ["● paused: everything", "blue"];
+  return ["● running", "green"];
+}
+
+function versionText(version: string | null): string {
+  if (version === null) return "";
+  return `  v${version}`;
+}
+
+function pausedText(count: number): string {
+  if (count > 0) return ` · ${count} paused`;
+  return "";
+}
+
+function tabStyle(tab: Tab, state: TuiState): Style {
+  if (tab === state.tab) return "invert";
+  return "dim";
 }
 
 function tabsLine(data: TuiData, state: TuiState): Line {
@@ -62,10 +81,7 @@ function tabsLine(data: TuiData, state: TuiState): Line {
   };
   const segments: Segment[] = [[" ", "plain"]];
   TABS.forEach((tab, i) => {
-    segments.push(
-      [` ${i + 1} ${label[tab]} `, tab === state.tab ? "invert" : "dim"],
-      [" ", "plain"],
-    );
+    segments.push([` ${i + 1} ${label[tab]} `, tabStyle(tab, state)], [" ", "plain"]);
   });
   return segments;
 }
