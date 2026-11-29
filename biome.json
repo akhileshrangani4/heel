@@ -229,7 +229,7 @@
       }
     },
     {
-      "includes": ["src/web/ui/**", "test/**", "e2e/**", "scripts/**", "bin/**"],
+      "includes": ["src/web/ui/**"],
       "linter": {
         "rules": {
           "style": {

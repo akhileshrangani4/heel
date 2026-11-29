@@ -128,9 +128,10 @@ describe("publicOnlyFetch, edge cases", () => {
     const seen: (string | null)[] = [];
     const inner = async (input: string | URL | Request, init?: RequestInit) => {
       seen.push(new Headers(init?.headers).get("content-type"));
-      return String(input).endsWith("/a")
-        ? new Response("moved", { status: 303, headers: { location: "/b" } })
-        : new Response("{}");
+      if (String(input).endsWith("/a")) {
+        return new Response("moved", { status: 303, headers: { location: "/b" } });
+      }
+      return new Response("{}");
     };
     await publicOnlyFetch(inner, async () => [PUBLIC])("https://mcp.example.com/a", {
       method: "POST",

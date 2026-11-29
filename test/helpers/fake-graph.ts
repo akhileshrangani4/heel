@@ -14,6 +14,21 @@ export const MAILBOX = "alice@company.com";
 
 const recipient = (address: string) => ({ emailAddress: { name: address, address } });
 
+function sender(address: string | undefined) {
+  if (address === undefined) return null;
+  return recipient(address);
+}
+
+function apiPath(url: URL): string | null {
+  if (!url.toString().startsWith(GRAPH_API_BASE)) return null;
+  return url.pathname.replace(new URL(GRAPH_API_BASE).pathname, "");
+}
+
+function decodedPart(part: string | undefined): string | undefined {
+  if (part === undefined) return undefined;
+  return decodeURIComponent(part);
+}
+
 export class FakeGraph {
   readonly messages = new Map<string, FakeGraphMessage>();
   readonly sent: GraphSent[] = [];
@@ -41,13 +56,12 @@ export class FakeGraph {
 
   mimeOf(m: FakeGraphMessage): string {
     if (m.mime !== undefined) return m.mime;
-    const lines = [
-      m.from === undefined ? null : `From: ${m.from}`,
-      m.to === undefined ? null : `To: ${m.to.join(", ")}`,
-      m.cc === undefined ? null : `Cc: ${m.cc.join(", ")}`,
-      m.bcc === undefined ? null : `Bcc: ${m.bcc.join(", ")}`,
-      `Subject: ${m.subject ?? ""}`,
-    ].filter((l) => l !== null);
+    const lines: string[] = [];
+    if (m.from !== undefined) lines.push(`From: ${m.from}`);
+    if (m.to !== undefined) lines.push(`To: ${m.to.join(", ")}`);
+    if (m.cc !== undefined) lines.push(`Cc: ${m.cc.join(", ")}`);
+    if (m.bcc !== undefined) lines.push(`Bcc: ${m.bcc.join(", ")}`);
+    lines.push(`Subject: ${m.subject ?? ""}`);
     return `${lines.join("\r\n")}\r\n\r\n${m.text ?? ""}`;
   }
 
@@ -58,7 +72,7 @@ export class FakeGraph {
       subject: m.subject ?? null,
       bodyPreview: (m.text ?? "").slice(0, 255),
       body: { contentType: "text", content: m.text ?? "" },
-      from: m.from === undefined ? null : recipient(m.from),
+      from: sender(m.from),
       toRecipients: (m.to ?? []).map(recipient),
       ccRecipients: (m.cc ?? []).map(recipient),
       bccRecipients: (m.bcc ?? []).map(recipient),
@@ -98,9 +112,7 @@ export class FakeGraph {
   readonly fetch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(input.toString());
     const method = init?.method ?? "GET";
-    const path = url.toString().startsWith(GRAPH_API_BASE)
-      ? url.pathname.replace(new URL(GRAPH_API_BASE).pathname, "")
-      : null;
+    const path = apiPath(url);
     this.requests.push(`${method} ${path}`);
     if (path === null) return Response.json({ error: "not graph" }, { status: 404 });
     const auth = new Headers(init?.headers).get("authorization");
@@ -117,7 +129,7 @@ export class FakeGraph {
     }
     const eventPath = /^me\/events(?:\/([^/]+))?$/.exec(path);
     if (eventPath !== null) {
-      const id = eventPath[1] === undefined ? undefined : decodeURIComponent(eventPath[1]);
+      const id = decodedPart(eventPath[1]);
       if (method !== "GET") this.eventWrites.push({ method, path });
       if (id === undefined && method === "POST") {
         const body = JSON.parse(String(init?.body)) as {
@@ -132,7 +144,8 @@ export class FakeGraph {
         this.events.set(event.id, event);
         return Response.json(this.#event(event), { status: 201 });
       }
-      const event = id === undefined ? undefined : this.events.get(id);
+      if (id === undefined) return notFound();
+      const event = this.events.get(id);
       if (event === undefined) return notFound();
       if (method === "DELETE") {
         this.events.delete(event.id);
@@ -160,14 +173,17 @@ export class FakeGraph {
       const raw = Buffer.from(String(init?.body), "base64").toString("utf8");
       const h = headersOf(raw);
       const id = `draft-${this.#nextId++}`;
-      const split = (v: string | undefined) => (v === undefined ? [] : v.split(/,\s*/));
+      const split = (v: string | undefined) => {
+        if (v === undefined) return [];
+        return v.split(/,\s*/);
+      };
       this.add({
         id,
         conversationId: `conv-${id}`,
         folder: "drafts",
         isDraft: true,
         mime: raw,
-        ...(h["from"] === undefined ? {} : { from: h["from"] }),
+        ...(h["from"] !== undefined && { from: h["from"] }),
         to: split(h["to"]),
         cc: split(h["cc"]),
         bcc: split(h["bcc"]),
@@ -236,15 +252,16 @@ export class FakeGraph {
         const folderId = this.#folderIdOf(decodeURIComponent(inFolder));
         list = list.filter((m) => this.#folderIdOf(m.folder) === folderId);
       }
-      const conversation = filter === null ? null : /^conversationId eq '(.*)'$/.exec(filter)?.[1];
-      if (conversation !== undefined && conversation !== null) {
+      const conversation = /^conversationId eq '(.*)'$/.exec(filter ?? "")?.[1];
+      if (conversation !== undefined) {
         list = list.filter((m) => m.conversationId === conversation.replaceAll("''", "'"));
       }
       const top = Number(url.searchParams.get("$top") ?? "10");
       const select = this.selectOnly;
       const shape = (m: FakeGraphMessage) => {
         const full = this.#serve(m) as Record<string, unknown>;
-        return select === null ? full : Object.fromEntries(select.map((k) => [k, full[k]]));
+        if (select === null) return full;
+        return Object.fromEntries(select.map((k) => [k, full[k]]));
       };
       return Response.json({
         value: list.slice(0, top).map(shape),
@@ -269,15 +286,14 @@ export class FakeGraph {
     }
     if (folder !== undefined) {
       const found = this.#folder(decodeURIComponent(folder));
-      return found === undefined
-        ? notFound()
-        : Response.json({
-            id: found.id,
-            displayName: found.name,
-            parentFolderId: found.parent === "" ? null : found.parent,
-            childFolderCount: 0,
-            isHidden: found.hidden ?? false,
-          });
+      if (found === undefined) return notFound();
+      return Response.json({
+        id: found.id,
+        displayName: found.name,
+        parentFolderId: found.parent || null,
+        childFolderCount: 0,
+        isHidden: found.hidden ?? false,
+      });
     }
     return notFound();
   };

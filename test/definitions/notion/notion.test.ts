@@ -55,6 +55,11 @@ const pages: Record<string, Record<string, unknown>> = {
   },
 };
 
+function jsonBody(init: RequestInit | undefined): unknown {
+  if (typeof init?.body === "string") return JSON.parse(init.body);
+  return undefined;
+}
+
 function fakeNotion(options: { refuse?: number; code?: string; moveAfterRead?: boolean } = {}) {
   let reads = 0;
   const sent: { method: string; path: string; body: unknown; version: string | null }[] = [];
@@ -64,7 +69,7 @@ function fakeNotion(options: { refuse?: number; code?: string; moveAfterRead?: b
     sent.push({
       method,
       path: url.pathname,
-      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      body: jsonBody(init),
       version: new Headers(init?.headers).get("notion-version"),
     });
     const page = /^\/v1\/pages\/([0-9a-f-]+)$/.exec(url.pathname);
@@ -74,9 +79,10 @@ function fakeNotion(options: { refuse?: number; code?: string; moveAfterRead?: b
       if (options.moveAfterRead === true && reads > 1 && p !== undefined) {
         return Response.json({ ...p, parent: { type: "workspace", workspace: true } });
       }
-      return p === undefined
-        ? Response.json({ object: "error", code: "object_not_found" }, { status: 404 })
-        : Response.json(p);
+      if (p === undefined) {
+        return Response.json({ object: "error", code: "object_not_found" }, { status: 404 });
+      }
+      return Response.json(p);
     }
     if (method === "GET" && url.pathname === `/v1/blocks/${BLOCK}`) {
       return Response.json({

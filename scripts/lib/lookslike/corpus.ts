@@ -249,6 +249,10 @@ export interface ManifestInputs {
 export function buildManifest(inputs: ManifestInputs): CorpusManifest {
   const heldOutUnits = new Set(inputs.synthetic.heldOutUnits);
   const mailboxes = (items: readonly IndexedMessage[]) => new Set(items.map((m) => m.user)).size;
+  const splitOf = (family: (typeof FAMILIES)[number]) => {
+    if (heldOutUnits.has(splitUnit(family))) return "held_out";
+    return "train";
+  };
   return {
     format: "heel.looks-like.corpus",
     version: 1,
@@ -268,7 +272,7 @@ export function buildManifest(inputs: ManifestInputs): CorpusManifest {
         id: f.id,
         source: f.source,
         labels: [...f.labels],
-        split: heldOutUnits.has(splitUnit(f)) ? "held_out" : "train",
+        split: splitOf(f),
       })),
       heldOutUnits: [...inputs.synthetic.heldOutUnits],
       counts: {

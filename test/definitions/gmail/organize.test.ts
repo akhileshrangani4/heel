@@ -18,10 +18,20 @@ const ORGANIZE = `rules:
     then: allow
 `;
 
+function threadOf(i: number): string {
+  if (i < 3) return "t1";
+  return `t${i}`;
+}
+
+function senderOf(i: number): string {
+  if (i === 4) return "Sarah <sarah@example.com>";
+  return "Bob <bob@company.com>";
+}
+
 const INBOX: FakeMessage[] = Array.from({ length: 5 }, (_, i) => ({
   id: `m${i}`,
-  threadId: i < 3 ? "t1" : `t${i}`,
-  from: i === 4 ? "Sarah <sarah@example.com>" : "Bob <bob@company.com>",
+  threadId: threadOf(i),
+  from: senderOf(i),
   to: "alice@company.com",
   subject: `Message ${i}`,
   labelIds: ["INBOX"],
@@ -31,7 +41,7 @@ const INBOX: FakeMessage[] = Array.from({ length: 5 }, (_, i) => ({
 const FAMILY = "hide:\n  - email: { from: { any_of: [sarah@example.com] } }\n";
 
 function setUp(owner = ORGANIZE, org?: string) {
-  const h = gmailPipeline({ owner, ...(org === undefined ? {} : { org }) });
+  const h = gmailPipeline({ owner, ...(org !== undefined && { org }) });
   h.gmail.add(...INBOX.map((m) => ({ ...m })));
   return h;
 }

@@ -107,10 +107,14 @@ async function signIn(h: ReturnType<typeof setUp>["h"], microsoft: FakeMicrosoft
   const landed = await h.fetch(callback.pathname + callback.search, { as: owner });
   const location = landed.headers.get("location") ?? "";
   const params = new URL(location, "https://x.test").searchParams;
+  if (!params.has("failed")) return { get: (key: string) => params.get(key) };
   // A failure's words are on the page; the redirect carries only an id (red-team round 3).
-  const page = params.has("failed") ? await (await h.fetch(location, { as: owner })).text() : "";
+  const page = await (await h.fetch(location, { as: owner })).text();
   return {
-    get: (key: string) => (key === "failed" && params.has("failed") ? page : params.get(key)),
+    get: (key: string) => {
+      if (key === "failed") return page;
+      return params.get(key);
+    },
   };
 }
 

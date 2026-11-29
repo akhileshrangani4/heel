@@ -15,6 +15,11 @@ const ROOT_FLAGS = new Map(
   (KUBECTL_TABLE.commands[""]?.persistent ?? []).map((flag) => [flag[0], flag]),
 );
 
+function spelling(name: string): string[] {
+  if (ROOT_FLAGS.get(name)?.[2] === "bool") return [`--${name}`];
+  return [`--${name}=x`];
+}
+
 describe("kubectl: finding the verb", () => {
   it("I-32: `-n prod delete pod x` parses as delete, with the namespace in flags", () => {
     const remove = kubectl("-n", "prod", "delete", "pod", "x");
@@ -156,7 +161,7 @@ describe("kubectl: redirect and debug flags", () => {
     (name) => {
       const def = ROOT_FLAGS.get(name);
       expect(def, `--${name} is a kubectl root flag`).toBeDefined();
-      const spelled = def?.[2] === "bool" ? [`--${name}`] : [`--${name}=x`];
+      const spelled = spelling(name);
       for (const argv of [
         [...spelled, "get", "pods"],
         ["get", ...spelled, "pods"],

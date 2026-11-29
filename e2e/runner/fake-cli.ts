@@ -32,9 +32,15 @@ function sha256(value: string): string {
 }
 
 function errorCode(error: unknown): string {
-  return error instanceof Error && "code" in error && typeof error.code === "string"
-    ? error.code
-    : String(error);
+  if (error instanceof Error && "code" in error && typeof error.code === "string")
+    return error.code;
+  return String(error);
+}
+
+/** The credential's SHA-256, so a report shows what arrived without printing it. */
+function credentialHash(credential: string | undefined): string | null {
+  if (credential === undefined) return null;
+  return sha256(credential);
 }
 
 function readOrUndefined(path: string): string | undefined {
@@ -67,7 +73,7 @@ function inspect(credentialVar: string, paths: readonly string[]): Report {
     cwd: process.cwd(),
     uid: process.getuid?.(),
     stdin: readlinkSync("/proc/self/fd/0"),
-    credentialSha256: credential === undefined ? null : sha256(credential),
+    credentialSha256: credentialHash(credential),
     processes: processes(credential),
     paths: Object.fromEntries(paths.map((path) => [path, existsSync(path)])),
   };
@@ -173,7 +179,8 @@ function alloc(mebibytes: number): Report {
     const buffer = Buffer.alloc(mebibytes * 1024 * 1024, 1);
     return { result: "allocated", bytes: buffer.length };
   } catch (error) {
-    return { result: error instanceof Error ? error.name : String(error) };
+    if (error instanceof Error) return { result: error.name };
+    return { result: String(error) };
   }
 }
 

@@ -45,13 +45,12 @@ function fakePipeline(seen: string[]): Pipeline {
   return {
     async run(request: CallRequest): Promise<PipelineResult> {
       seen.push(request.tool);
-      return request.tool === "ask"
-        ? { status: "pending", approvalId: "apr_1", rule: RULE }
-        : {
-            status: "allowed",
-            result: { ok: true },
-            via: { kind: "rule", rule: RULE, standingApprovalId: null },
-          };
+      if (request.tool === "ask") return { status: "pending", approvalId: "apr_1", rule: RULE };
+      return {
+        status: "allowed",
+        result: { ok: true },
+        via: { kind: "rule", rule: RULE, standingApprovalId: null },
+      };
     },
   };
 }

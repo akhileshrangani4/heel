@@ -22,6 +22,12 @@ interface FakeGitHub {
   fail?: boolean;
 }
 
+function combinedState(statuses: readonly { state: string }[]) {
+  if (statuses.length === 0) return "pending";
+  if (statuses.some((s) => s.state !== "success")) return "failure";
+  return "success";
+}
+
 function github(state: FakeGitHub) {
   const seen: string[] = [];
   const fetch = async (input: string | URL | Request): Promise<Response> => {
@@ -39,8 +45,8 @@ function github(state: FakeGitHub) {
     }
     if (p.endsWith("/files")) {
       const page = Number(url.searchParams.get("page") ?? "1");
-      const files = page === 1 ? (state.files ?? ["src/app.ts"]) : [];
-      return Response.json(files.map((filename) => ({ filename })));
+      if (page !== 1) return Response.json([]);
+      return Response.json((state.files ?? ["src/app.ts"]).map((filename) => ({ filename })));
     }
     if (p.endsWith("/check-runs")) {
       const runs = state.runs ?? [{ name: "ci", status: "completed", conclusion: "success" }];
@@ -52,25 +58,21 @@ function github(state: FakeGitHub) {
     }
     if (p.endsWith("/status")) {
       const statuses = state.statuses ?? [];
-      const failing = statuses.some((s) => s.state !== "success");
       return Response.json({
-        state: statuses.length === 0 ? "pending" : failing ? "failure" : "success",
+        state: combinedState(statuses),
         total_count: statuses.length,
         statuses,
       });
     }
     if (p === `/repos/acme/web/rules/branches/${state.base ?? "main"}`) {
       const required = state.required ?? [];
-      return Response.json(
-        required.length === 0
-          ? []
-          : [
-              {
-                type: "required_status_checks",
-                parameters: { required_status_checks: required.map((context) => ({ context })) },
-              },
-            ],
-      );
+      if (required.length === 0) return Response.json([]);
+      return Response.json([
+        {
+          type: "required_status_checks",
+          parameters: { required_status_checks: required.map((context) => ({ context })) },
+        },
+      ]);
     }
     return new Response("{}", { status: 404 });
   };

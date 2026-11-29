@@ -77,7 +77,18 @@ async function heel(argv: string[], home: string): Promise<Run> {
 function shownOutput(block: Block | undefined, command: string): string | null {
   if (block?.lang !== "text") return null;
   const prompt = `$ heel ${command}\n`;
-  return block.body.startsWith(prompt) ? block.body.slice(prompt.length) : null;
+  if (!block.body.startsWith(prompt)) return null;
+  return block.body.slice(prompt.length);
+}
+
+function checkExit(output: string) {
+  if (output.startsWith("heel: rules are invalid")) return EXIT.dataErr;
+  return EXIT.ok;
+}
+
+function testExit(output: string) {
+  if (/ 0 failed\n$/.test(output)) return EXIT.ok;
+  return EXIT.failed;
 }
 
 interface Example {
@@ -160,8 +171,7 @@ describe("docs/rules-reference.md examples", () => {
       const result = await heel(["rules", "check"], home);
       if (example.checkOutput !== null) {
         expect(result.output).toBe(example.checkOutput);
-        const invalid = example.checkOutput.startsWith("heel: rules are invalid");
-        expect(result.code).toBe(invalid ? EXIT.dataErr : EXIT.ok);
+        expect(result.code).toBe(checkExit(example.checkOutput));
       } else {
         expect(result.code).toBe(EXIT.ok);
         expect(result.output).not.toContain("warn");
@@ -174,8 +184,7 @@ describe("docs/rules-reference.md examples", () => {
       const result = await heel(["rules", "test", cases], home);
       if (example.testOutput !== null) {
         expect(result.output).toBe(example.testOutput);
-        const allPassed = / 0 failed\n$/.test(example.testOutput);
-        expect(result.code).toBe(allPassed ? EXIT.ok : EXIT.failed);
+        expect(result.code).toBe(testExit(example.testOutput));
       } else {
         expect(result.output).not.toMatch(/^(FAIL|ERROR)/m);
         expect(result.code).toBe(EXIT.ok);

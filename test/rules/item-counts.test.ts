@@ -19,11 +19,11 @@ rules:
     then: allow
 `;
   const remove = (items: number, runId?: string) =>
-    facts({ action: "email.remove", items, ...(runId === undefined ? {} : { runId }) });
+    facts({ action: "email.remove", items, ...(runId !== undefined && { runId }) });
   const counted =
     (run: number, hour: number) =>
     (_rule: CompiledRule, per: "run" | "hour"): number =>
-      per === "run" ? run : hour;
+      ({ run, hour })[per];
   const decidedBy = (evaluation: ReturnType<typeof run>) =>
     evaluation.verdict.rule?.ref.name ?? null;
 

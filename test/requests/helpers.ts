@@ -18,7 +18,7 @@ export function setUp(
   let fetched = 0;
   const h = humanPlaneHarness({
     owner: READS,
-    ...(checkKey === undefined ? {} : { checkKey }),
+    ...(checkKey !== undefined && { checkKey }),
     upstreamOAuth: {
       fetch: async () => {
         fetched++;

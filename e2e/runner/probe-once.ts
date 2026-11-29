@@ -3,8 +3,12 @@
  * e2e test runs this inside a user namespace whose nesting limit is zero, to
  * see the probe on a host where user namespaces are unavailable.
  */
-import { probeSandbox } from "../../src/runner/index.ts";
+import { probeSandbox, type SandboxProbe } from "../../src/runner/index.ts";
 
-const probe = await probeSandbox();
-const verdict = probe.ok ? { ok: true } : { ok: false, reason: probe.reason, detail: probe.detail };
-process.stdout.write(`${JSON.stringify(verdict)}\n`);
+/** The probe's verdict, without the host it found. */
+function verdict(probe: SandboxProbe) {
+  if (probe.ok) return { ok: true };
+  return { ok: false, reason: probe.reason, detail: probe.detail };
+}
+
+process.stdout.write(`${JSON.stringify(verdict(await probeSandbox()))}\n`);

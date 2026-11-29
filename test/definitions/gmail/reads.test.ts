@@ -40,9 +40,14 @@ const RESET: FakeMessage = {
   text: "We received a request to reset your password.",
 };
 
+function ownerRules(hide: string | undefined): string {
+  if (hide === undefined) return READS;
+  return `${READS}hide:\n${hide}`;
+}
+
 function setUp(options: { hide?: string; judge?: LooksLikeJudge } = {}) {
   const h = gmailPipeline({
-    owner: options.hide === undefined ? READS : `${READS}hide:\n${options.hide}`,
+    owner: ownerRules(options.hide),
     ...(options.judge !== undefined && { judge: options.judge }),
   });
   h.gmail.add(LUNCH, MOM, RESET);
@@ -50,7 +55,10 @@ function setUp(options: { hide?: string; judge?: LooksLikeJudge } = {}) {
 }
 
 const noMatch: LooksLikeJudge = () => "no_match";
-const matchResets: LooksLikeJudge = (m) => (m.subject.includes("Reset") ? "match" : "no_match");
+const matchResets: LooksLikeJudge = (m) => {
+  if (m.subject.includes("Reset")) return "match";
+  return "no_match";
+};
 
 describe("Gmail tools", () => {
   it("I-20: marks only the read tools read-only", () => {

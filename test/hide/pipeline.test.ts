@@ -40,7 +40,10 @@ describe("the pipeline's hiding", () => {
 
   it("uses the judge it is given", async () => {
     const h = harness({
-      looksLike: (message) => (message.subject === "Notes" ? "match" : "no_match"),
+      looksLike: (message) => {
+        if (message.subject === "Notes") return "match";
+        return "no_match";
+      },
     });
     const result = await h.call({ args: SEND });
     expect(result).toMatchObject({ status: "allowed", result: ["Lunch?"] });

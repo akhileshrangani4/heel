@@ -10,7 +10,8 @@ function standingFor(...ruleNames: string[]): StandingApprovals & { asked: strin
     find(rule) {
       const name = rule.ref.name ?? `#${rule.index}`;
       asked.push(name);
-      return ruleNames.includes(name) ? { id: `sa_${name}` } : null;
+      if (ruleNames.includes(name)) return { id: `sa_${name}` };
+      return null;
     },
   };
 }

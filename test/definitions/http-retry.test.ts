@@ -25,6 +25,18 @@ const signal = new AbortController().signal;
 type Answer = number | { status: number; text: string };
 
 /** A fetch that gives `answers` in order and records each request and token. */
+function expand(answer: Answer): { status: number; text: string } {
+  if (typeof answer === "number")
+    return { status: answer, text: JSON.stringify({ status: answer }) };
+  return answer;
+}
+
+/** 204 and 304 carry no body. */
+function bodyFor(status: number, text: string): string | null {
+  if (status === 204 || status === 304) return null;
+  return text;
+}
+
 function upstream(answers: Answer[]) {
   const requests: { url: string; headers: Record<string, string> }[] = [];
   let tokens = 0;
@@ -32,12 +44,8 @@ function upstream(answers: Answer[]) {
     const answer = answers[requests.length];
     requests.push({ url: String(input), headers: (init?.headers ?? {}) as Record<string, string> });
     if (answer === undefined) throw new Error("an extra request");
-    const { status, text } =
-      typeof answer === "number"
-        ? { status: answer, text: JSON.stringify({ status: answer }) }
-        : answer;
-    const empty = status === 204 || status === 304;
-    return new Response(empty ? null : text, {
+    const { status, text } = expand(answer);
+    return new Response(bodyFor(status, text), {
       status,
       headers: { "content-type": "application/json" },
     });

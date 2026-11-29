@@ -172,7 +172,7 @@ describe("httpPreviewFrom", () => {
   const call = (args: Record<string, unknown>, body?: unknown) => ({
     surface: "http",
     args,
-    http: { method: "PUT", path: "/items/5", query: {}, ...(body === undefined ? {} : { body }) },
+    http: { method: "PUT", path: "/items/5", query: {}, ...(body !== undefined && { body }) },
   });
 
   it("shows a parsed body as JSON, not the base64 the call carries", () => {

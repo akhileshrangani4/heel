@@ -15,6 +15,11 @@ const SEND = { action: "email.send", recipients: ["bob@vendor.com"] };
 const OWNER_DENY = "rules:\n  - match: { action: email.send }\n    then: deny\n";
 const ORG_DENY = "rules:\n  - match: { action: email.send }\n    then: deny\n";
 
+function modeOwner(ownerId: string, ownerRow: boolean) {
+  if (ownerRow) return ownerId;
+  return ORG_DEFAULT;
+}
+
 function withMode(
   mode: "enforce" | "shadow" | "record",
   files: { owner?: string; org?: string },
@@ -23,7 +28,7 @@ function withMode(
   const h = pipelineHarness(files);
   setMode(h.t.db, {
     orgId: h.t.orgId,
-    ownerId: ownerRow ? h.t.ownerId : ORG_DEFAULT,
+    ownerId: modeOwner(h.t.ownerId, ownerRow),
     mode,
     by: "admin",
     at: new Date(),

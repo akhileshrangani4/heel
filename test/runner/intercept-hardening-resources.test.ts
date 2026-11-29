@@ -8,6 +8,11 @@ import { describe, expect, it } from "vitest";
 import { tunnel } from "../helpers/proxy-client.ts";
 import { PLACEHOLDER, proxyTo, raw, settle, TOKEN, useSocketDir } from "./hardening-helpers.ts";
 
+function upgradeHeaders(upgrade: boolean): string[] {
+  if (!upgrade) return [];
+  return ["Connection: Upgrade", "Upgrade: websocket"];
+}
+
 useSocketDir();
 
 describe("resources", () => {
@@ -32,7 +37,7 @@ describe("resources", () => {
           "GET / HTTP/1.1",
           `Host: ${p.target}`,
           `Authorization: Bearer ${PLACEHOLDER}`,
-          ...(upgrade ? ["Connection: Upgrade", "Upgrade: websocket"] : []),
+          ...upgradeHeaders(upgrade),
           "",
           "",
         ].join("\r\n"),

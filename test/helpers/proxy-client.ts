@@ -43,6 +43,12 @@ export function secure(
   });
 }
 
+function splitResponse(text: string): { head: string; body: string } {
+  const end = text.indexOf("\r\n\r\n");
+  if (end === -1) return { head: text, body: "" };
+  return { head: text.slice(0, end), body: text.slice(end + 4) };
+}
+
 /** Sends raw bytes and reads until the server closes; `Connection: close` requests end that way. */
 export function exchange(
   tls: TLSSocket,
@@ -53,14 +59,8 @@ export function exchange(
     tls.on("data", (chunk: Buffer) => chunks.push(chunk));
     tls.once("error", reject);
     tls.once("close", () => {
-      const text = Buffer.concat(chunks).toString("utf8");
-      const end = text.indexOf("\r\n\r\n");
-      const head = end === -1 ? text : text.slice(0, end);
-      resolve({
-        status: Number(head.split(" ")[1]),
-        head,
-        body: end === -1 ? "" : text.slice(end + 4),
-      });
+      const { head, body } = splitResponse(Buffer.concat(chunks).toString("utf8"));
+      resolve({ status: Number(head.split(" ")[1]), head, body });
     });
     tls.write(raw);
   });

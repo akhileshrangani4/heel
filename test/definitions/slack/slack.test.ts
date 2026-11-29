@@ -23,6 +23,12 @@ interface Sent {
   params: Record<string, unknown>;
 }
 
+/** Slack takes a POST's arguments as a JSON body and a GET's in the query string. */
+function paramsOf(url: URL, init: RequestInit | undefined): Record<string, unknown> {
+  if (init?.method === "POST") return JSON.parse(String(init.body)) as Record<string, unknown>;
+  return Object.fromEntries(url.searchParams);
+}
+
 function fakeSlack(
   options: {
     refuse?: string;
@@ -35,10 +41,7 @@ function fakeSlack(
   const fetch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(input.toString());
     const method = url.pathname.replace("/api/", "");
-    const params =
-      init?.method === "POST"
-        ? (JSON.parse(String(init.body)) as Record<string, unknown>)
-        : Object.fromEntries(url.searchParams);
+    const params = paramsOf(url, init);
     sent.push({ method, params });
     if (method === "chat.postMessage" && options.status !== undefined) {
       return new Response("", { status: options.status });

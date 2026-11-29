@@ -18,6 +18,11 @@ const MODULE = accountModule("acct", [
   { name: "note", inputSchema: { type: "object", properties: { note: {} } } },
 ]);
 
+function modules() {
+  if (MODULE === null) return [];
+  return [{ ...MODULE, account: "acct" }];
+}
+
 const host = new CodemodeHost({ installDir: INSTALL_DIR });
 afterAll(() => host.close());
 
@@ -156,7 +161,7 @@ describe("the code-mode helper", () => {
     const result = await runScript({
       code: `import acct\nacct.ok()`,
       agent: AGENT,
-      modules: MODULE === null ? [] : [{ ...MODULE, account: "acct" }],
+      modules: modules(),
       pipeline: pipeline((tool) => calls.push(tool)),
       worker,
       limits: {},

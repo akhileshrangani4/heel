@@ -56,9 +56,14 @@ const SERVICE_KEYS = [
 type ServiceKey = (typeof SERVICE_KEYS)[number];
 type RegistryDeps = Parameters<typeof definitionRegistry>[0];
 
+function fakeFor(key: ServiceKey) {
+  if (key === "cli") return cli;
+  return api;
+}
+
 function depsWith(present: readonly ServiceKey[], nulls: readonly ServiceKey[] = []): RegistryDeps {
   const deps: Record<string, unknown> = { upstream, gmail: null };
-  for (const key of present) deps[key] = key === "cli" ? cli : api;
+  for (const key of present) deps[key] = fakeFor(key);
   for (const key of nulls) deps[key] = null;
   return deps as unknown as RegistryDeps;
 }
@@ -97,7 +102,8 @@ const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.n
 async function identify(definition: Definition | null): Promise<string | null> {
   if (definition === null) return null;
   if (definition.tools === undefined) {
-    return definition.executeTimeoutMs === undefined ? "http" : "cli";
+    if (definition.executeTimeoutMs === undefined) return "http";
+    return "cli";
   }
   const listed = names(await definition.tools(new AbortController().signal));
   const matches = Object.keys(LISTS).filter((label) => names(LISTS[label] ?? []) === listed);

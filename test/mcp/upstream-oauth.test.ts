@@ -162,7 +162,10 @@ describe("a server an agent asked for (roadmap 2.5)", () => {
     const h = humanPlaneHarness({
       upstreamOAuth: { fetch: upstream.fetch },
       // The server's metadata names an authorization server that resolves privately.
-      resolveHost: async (host) => [host === "auth.upstream.test" ? "10.0.0.5" : "93.184.216.34"],
+      resolveHost: async (host) => {
+        if (host === "auth.upstream.test") return ["10.0.0.5"];
+        return ["93.184.216.34"];
+      },
     });
     connectAccount(
       h.t.db,

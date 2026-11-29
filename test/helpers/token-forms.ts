@@ -14,7 +14,7 @@ export function tokenForms(token: string): string[] {
   for (let offset = 0; offset < 3; offset++) {
     const encoded = Buffer.from(`${"x".repeat(offset)}${token}`).toString("base64");
     // Characters that mix in the prefix or the padding depend on the neighbours; the middle doesn't.
-    const stable = encoded.slice(offset === 0 ? 0 : 4, -4);
+    const stable = encoded.slice(prefixChars(offset), -4);
     forms.add(stable);
     forms.add(stable.replaceAll("+", "-").replaceAll("/", "_"));
   }
@@ -22,8 +22,19 @@ export function tokenForms(token: string): string[] {
   return [...forms];
 }
 
+/** The base64 characters a prefix of `offset` bytes reaches into: none, or its first quantum. */
+function prefixChars(offset: number): number {
+  if (offset === 0) return 0;
+  return 4;
+}
+
 /** The forms of `token` found in `haystack`; empty when it carries none. */
 export function leakedForms(haystack: string | Uint8Array, token: string): string[] {
-  const text = typeof haystack === "string" ? haystack : Buffer.from(haystack).toString("latin1");
+  const text = asText(haystack);
   return tokenForms(token).filter((form) => text.includes(form));
+}
+
+function asText(haystack: string | Uint8Array): string {
+  if (typeof haystack === "string") return haystack;
+  return Buffer.from(haystack).toString("latin1");
 }
