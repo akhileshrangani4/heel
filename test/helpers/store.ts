@@ -5,7 +5,7 @@ import { onTestFinished } from "vitest";
 import { type HeelDb, openStore, type Store } from "../../src/store/db.ts";
 import { newId } from "../../src/store/ids.ts";
 import { ensureInstall, ensureLocalOwner } from "../../src/store/install.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 
 /** A private temp directory removed when the current test finishes. */
 export function tempDir(prefix = "heel-test-"): string {

@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { SandboxCredentialDelivery } from "../definitions/credential-delivery.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { type AccountStatus, accounts, users } from "../store/schema.ts";
+import { type AccountStatus, accounts, users } from "../store/schema/org.ts";
 import { ConnectError } from "./connect-error.ts";
 import type { ConnectInput } from "./connect-input.ts";
 import { sandboxCredentialDelivery } from "./delivery-settings.ts";

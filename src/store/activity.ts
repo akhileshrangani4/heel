@@ -1,7 +1,8 @@
 import { and, desc, eq, gt, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { AuditKind } from "../core/audit.ts";
 import type { HeelDb } from "./db.ts";
-import { agents, auditLog, users } from "./schema.ts";
+import { auditLog } from "./schema/audit.ts";
+import { agents, users } from "./schema/org.ts";
 
 /**
  * What the observability views read from the audit log: the newest

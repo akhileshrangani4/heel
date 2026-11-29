@@ -1,21 +1,14 @@
 import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { lineDiff } from "../../drafting/draft.ts";
-import {
-  applyProposal,
-  findProposal,
-  ownerRulesFile,
-  type ProposalRow,
-  pendingProposals,
-  previewProposal,
-  rejectProposal,
-  ruleYaml,
-} from "../../proposals/rules.ts";
+import { applyProposal, rejectProposal } from "../../proposals/decide.ts";
+import { ownerRulesFile, previewProposal, ruleYaml } from "../../proposals/preview.ts";
+import { findProposal, type ProposalRow, pendingProposals } from "../../proposals/rules.ts";
 import { rememberRejected, stillSuggested } from "../../store/learning.ts";
 import { listRuleChanges } from "../../store/rule-changes.ts";
-import { users } from "../../store/schema.ts";
+import { users } from "../../store/schema/org.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   nameOf,
   notFoundPage,
@@ -33,7 +26,7 @@ import {
 import type { SessionView } from "../sessions.ts";
 import { clientScript } from "../ui/client.ts";
 import { html } from "../ui/html.ts";
-import { type ProposalCard, proposalCards, proposalPage } from "../ui/proposals.ts";
+import { proposalPage } from "../ui/proposals.ts";
 import { ruleHistoryPage } from "../ui/rule-history.ts";
 import { hideInWords, ruleInWords } from "../ui/rule-words.ts";
 
@@ -56,22 +49,6 @@ import { hideInWords, ruleInWords } from "../ui/rule-words.ts";
 function ownProposal(deps: HumanPlaneDeps, session: SessionView, id: string): ProposalRow | null {
   const row = findProposal(deps.db, deps.orgId, id);
   return row !== null && row.ownerId === session.userId ? row : null;
-}
-
-/** Pending proposals for the Approvals page. */
-export function proposalCardsFor(deps: HumanPlaneDeps, session: SessionView, now: Date) {
-  const cards: ProposalCard[] = pendingProposals(deps.db, session.userId, now).map((row) => ({
-    id: row.id,
-    agent: nameOf(deps, "agent", row.agentId),
-    rules: row.rules.length,
-    hide: row.hide.length,
-    workdirs: row.workdirs.length,
-    reason: row.reason,
-    origin: row.origin,
-    createdAt: row.createdAt,
-    expiresAt: row.expiresAt,
-  }));
-  return { count: cards.length, cards: proposalCards(cards, now) };
 }
 
 export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {

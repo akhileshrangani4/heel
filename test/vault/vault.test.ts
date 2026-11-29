@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { accounts, credentials, vaultKeys } from "../../src/store/schema.ts";
+import { accounts, credentials, vaultKeys } from "../../src/store/schema/org.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import type { MasterKey } from "../../src/vault/key.ts";
 import {

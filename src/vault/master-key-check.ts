@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import type { HeelDb } from "../store/db.ts";
-import { credentials, vaultKeys } from "../store/schema.ts";
+import { credentials, vaultKeys } from "../store/schema/org.ts";
 import { open, seal } from "./crypto.ts";
 import { CURRENT_KEY_VERSION } from "./key.ts";
 import { VaultError } from "./vault-error.ts";

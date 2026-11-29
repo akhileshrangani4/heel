@@ -4,9 +4,10 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { setUserEmail } from "../../store/notifications.ts";
 import { addPerson, listPeople, personNameProblem } from "../../store/people.ts";
-import { users } from "../../store/schema.ts";
+import { users } from "../../store/schema/org.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
+import { createEnrollment, EnrollmentError } from "../enrollments.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,
@@ -18,7 +19,6 @@ import {
   verifiedBinding,
   viewerOf,
 } from "../http.ts";
-import { createEnrollment, EnrollmentError } from "../passkeys.ts";
 import type { SessionView } from "../sessions.ts";
 import { typedName } from "../typed-name.ts";
 import { clientScript } from "../ui/client.ts";

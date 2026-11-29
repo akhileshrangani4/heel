@@ -22,7 +22,7 @@ import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import { defaultLooksLikeJudge } from "../../src/lookslike/judge.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { pause, SqlitePauseStore } from "../../src/store/pauses.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { FakeGmail, GMAIL_TEST_TOKEN } from "../../test/helpers/fake-gmail.ts";

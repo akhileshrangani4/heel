@@ -34,13 +34,13 @@ import { factsOf, type RuleFacts } from "../../core/rules/facts.ts";
 import { parseRunId } from "../../core/run-id.ts";
 import { compileGrant } from "../../grants/compile.ts";
 import type { AdminAlerts } from "../../notify/admin-alerts.ts";
+import { accountApproverIds, mayUseAccount } from "../../store/account-access.ts";
 import { appendAudit } from "../../store/audit.ts";
 import { readCountWindow, reserveCount } from "../../store/counts.ts";
 import { type HeelDb, type HeelTx, sqliteErrorCode } from "../../store/db.ts";
 import { findAccount, userName } from "../../store/directory.ts";
 import { type GrantRow, liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
-import { accountApproverIds, mayUseAccount } from "../../store/sharing.ts";
 import { DeadlineExceededError, withDeadline } from "../../util/deadline.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import type {

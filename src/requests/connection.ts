@@ -3,7 +3,8 @@ import { z } from "zod";
 import { publicHostProblem, publicUrlProblem } from "../definitions/mcp/public-only.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { agentRequests, agents, type ConnectionRequestDetails, users } from "../store/schema.ts";
+import { agents, users } from "../store/schema/org.ts";
+import { agentRequests, type ConnectionRequestDetails } from "../store/schema/proposals.ts";
 
 /**
  * Connection requests: an agent asks its owner to connect an

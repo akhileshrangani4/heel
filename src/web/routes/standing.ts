@@ -2,12 +2,12 @@ import { Hono } from "hono";
 import { standingState } from "../../core/approvals.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import type { HeelQuery } from "../../gateway/pipeline/ports.ts";
-import { listStanding, revokeStanding, type StandingRecord } from "../../store/approvals.ts";
+import { accountApproverIds } from "../../store/account-access.ts";
 import { findAccount } from "../../store/directory.ts";
-import { accountApproverIds } from "../../store/sharing.ts";
+import { listStanding, revokeStanding, type StandingRecord } from "../../store/standing.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
-  type HumanPlaneDeps,
   renderPage,
   requireCsrfField,
   requireSession,

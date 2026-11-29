@@ -1,7 +1,7 @@
 import type { RuleRef, Surface } from "../../core/call.ts";
 import type { ApprovalHints } from "../../core/hints.ts";
 import type { ApprovalScript } from "../../gateway/pipeline/ports.ts";
-import type { ApprovalOrigin, ApprovalStatus } from "../../store/schema.ts";
+import type { ApprovalOrigin, ApprovalStatus } from "../../store/schema/approvals.ts";
 import {
   argumentsView,
   type EmailLayout,

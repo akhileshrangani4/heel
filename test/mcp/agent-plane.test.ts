@@ -2,15 +2,13 @@ import type { Client } from "@modelcontextprotocol/client";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { CONNECTED_NOTE_MS } from "../../src/gateway/mcp/connected.ts";
-import { decideApproval, SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { decideApproval } from "../../src/store/decide-approval.ts";
 import { pause, SqlitePauseStore } from "../../src/store/pauses.ts";
-import {
-  accounts,
-  agentRequests,
-  approvals,
-  auditLog,
-  ruleProposals,
-} from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
+import { auditLog } from "../../src/store/schema/audit.ts";
+import { accounts } from "../../src/store/schema/org.ts";
+import { agentRequests, ruleProposals } from "../../src/store/schema/proposals.ts";
 import { connectAccount } from "../../src/vault/connect.ts";
 import { connectRequested, mcpHarness } from "../helpers/mcp.ts";
 

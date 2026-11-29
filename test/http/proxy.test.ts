@@ -9,7 +9,7 @@ import { overridesHost, proxiedPath } from "../../src/gateway/http-proxy.ts";
 import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { approvals } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
 import { connectAccount } from "../../src/vault/connect.ts";
 import { ConnectError } from "../../src/vault/connect-error.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";

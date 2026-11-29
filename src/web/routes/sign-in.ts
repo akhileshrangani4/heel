@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { issueChallenge, openChallenge } from "../challenges.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
   clearSessionCookie,
-  type HumanPlaneDeps,
   jsonBody,
   readSessionCookie,
   renderPage,

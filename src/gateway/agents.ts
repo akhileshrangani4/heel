@@ -3,7 +3,7 @@ import { isAbsolute, resolve } from "node:path";
 import { and, eq, isNull } from "drizzle-orm";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { agents, agentTokens, users } from "../store/schema.ts";
+import { agents, agentTokens, users } from "../store/schema/org.ts";
 import { issueAgentToken, revokeAgentTokens } from "./agent-tokens.ts";
 
 /**

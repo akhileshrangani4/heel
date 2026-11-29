@@ -13,16 +13,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compileRulesText, loadRuleSet, rulesPaths } from "../../src/config/rules.ts";
 import { addAgent, setWorkRoots, workRootsByName } from "../../src/gateway/agents.ts";
+import { applyProposal, rejectProposal } from "../../src/proposals/decide.ts";
+import { describeProposal } from "../../src/proposals/describe.ts";
+import { ownerRulesFile, previewProposal } from "../../src/proposals/preview.ts";
 import {
-  applyProposal,
-  describeProposal,
   findProposal,
-  ownerRulesFile,
   ProposeRulesInput,
   pendingProposals,
-  previewProposal,
   proposeRules,
-  rejectProposal,
 } from "../../src/proposals/rules.ts";
 import { tempDir, testStore } from "../helpers/store.ts";
 

@@ -13,7 +13,7 @@ import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { decisionFor } from "../../src/gateway/mcp/results.ts";
 import { planSandbox, type SandboxHost } from "../../src/runner/plan.ts";
 import { findAccount } from "../../src/store/directory.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import { configureAccount } from "../../src/vault/configure.ts";
 import { connectAccount, listAccounts } from "../../src/vault/connect.ts";
 import { ConnectError } from "../../src/vault/connect-error.ts";

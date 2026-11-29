@@ -6,7 +6,7 @@ import type {
 } from "../definitions/credential-delivery.ts";
 import { upstreamSettings } from "../definitions/mcp/settings.ts";
 import type { HeelDb } from "../store/db.ts";
-import { accounts } from "../store/schema.ts";
+import { accounts } from "../store/schema/org.ts";
 import { ConnectError, requireAccount } from "./connect-error.ts";
 import type { CredentialPayload } from "./credential.ts";
 import {

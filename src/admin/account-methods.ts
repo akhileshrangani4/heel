@@ -1,0 +1,85 @@
+import { missingSignInSetup, signInSetupFor } from "../definitions/sign-in-setup.ts";
+import { setApprovers, shareAccount, sharingOf, unshareAccount } from "../store/sharing.ts";
+import { configureAccount } from "../vault/configure.ts";
+import { connectAccount, listAccounts } from "../vault/connect.ts";
+import { removeAccount, setAccountCredential } from "../vault/manage.ts";
+import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";
+
+/**
+ * Gmail, Calendar and Outlook sign in from the Connections page, which needs
+ * the operator's own client: whether that's possible yet. Null for other
+ * providers, and while the vault is closed, when nobody can sign in at all.
+ */
+function signInState(deps: AdminDeps, provider: string): "ready" | "needs_setup" | null {
+  if (deps.signIns === undefined || deps.vault === null || signInSetupFor(provider) === null) {
+    return null;
+  }
+  return missingSignInSetup(provider, deps.signIns) === null ? "ready" : "needs_setup";
+}
+
+/** `heel connect` and `heel account`. */
+export function accountMethods(deps: AdminDeps, now: Date) {
+  const { db, orgId } = deps;
+  return {
+    "account.connect": (request) => {
+      const { provider, alias, owner, credential, url, stdio, oauth, http, cli } = request.params;
+      const ownerId = resolveOwner(db, orgId, owner);
+      const input = {
+        orgId,
+        ownerId,
+        provider,
+        alias,
+        ...(credential ? { credential } : {}),
+        ...(url === undefined ? {} : { url }),
+        ...(stdio === undefined ? {} : { stdio }),
+        ...(oauth === undefined ? {} : { oauth }),
+        ...(http === undefined ? {} : { http }),
+        ...(cli === undefined ? {} : { cli }),
+      };
+      const connected = connectAccount(db, deps.vault, input, now);
+      return { ...connected, signIn: signInState(deps, provider) };
+    },
+    "account.list": () => listAccounts(db, orgId),
+    "account.configure": (request) => {
+      const { alias, credentialHosts, credentialAuth, credentialDelivery, credential } =
+        request.params;
+      const configured = configureAccount(db, deps.vault, orgId, alias, {
+        credentialHosts,
+        credentialAuth,
+        credentialDelivery,
+        credential,
+      });
+      // A running server holds whatever it started with; it starts again on its next call.
+      deps.onAccountConfigured?.(configured.accountId);
+      return configured;
+    },
+    "account.credential": (request) => {
+      const { alias, credential } = request.params;
+      const set = setAccountCredential(db, deps.vault, orgId, alias, credential);
+      // A local server holds the credential it started with; it starts again on its next call.
+      deps.onAccountConfigured?.(set.accountId);
+      return set;
+    },
+    "account.remove": (request) => {
+      const removed = removeAccount(db, orgId, request.params.alias, now);
+      deps.onAccountConfigured?.(removed.accountId);
+      return removed;
+    },
+    "account.share": (request) => {
+      const { alias, kind, name } = request.params;
+      shareAccount(db, orgId, alias, { kind, name }, now);
+      return sharingOf(db, orgId, alias);
+    },
+    "account.unshare": (request) => {
+      const { alias, kind, name } = request.params;
+      unshareAccount(db, orgId, alias, { kind, name });
+      return sharingOf(db, orgId, alias);
+    },
+    "account.approvers": (request) => {
+      const { alias, repo, approvers } = request.params;
+      setApprovers(db, orgId, alias, repo, approvers, now);
+      return sharingOf(db, orgId, alias);
+    },
+    "account.sharing": (request) => sharingOf(db, orgId, request.params.alias),
+  } satisfies Partial<AdminMethodHandlers>;
+}

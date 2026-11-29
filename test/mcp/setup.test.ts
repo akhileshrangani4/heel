@@ -4,7 +4,7 @@ import { addAgent } from "../../src/gateway/agents.ts";
 import { fullSetupPrompt, installPrompt, setupPrompt } from "../../src/gateway/mcp/setup-prompt.ts";
 import { proposeRules } from "../../src/proposals/rules.ts";
 import { KEY_SERVICES } from "../../src/requests/connection.ts";
-import { agents } from "../../src/store/schema.ts";
+import { agents } from "../../src/store/schema/org.ts";
 import { connectAccount } from "../../src/vault/connect.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
 

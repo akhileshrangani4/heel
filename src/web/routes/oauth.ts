@@ -1,19 +1,16 @@
 import { Hono } from "hono";
-import { isCodeChallenge, redirectWith } from "../../oauth/rules.ts";
 import {
   agentForClient,
   type ClientRow,
   findClient,
-  issueCode,
   OAuthError,
   plannedAgentForClient,
-  redeemCode,
-  refreshTokens,
   registerClient,
-  type TokenPair,
-} from "../../oauth/store.ts";
+} from "../../oauth/clients.ts";
+import { isCodeChallenge, redirectWith } from "../../oauth/rules.ts";
+import { issueCode, redeemCode, refreshTokens, type TokenPair } from "../../oauth/tokens.ts";
+import type { HumanPlaneDeps } from "../deps.ts";
 import {
-  type HumanPlaneDeps,
   jsonBody,
   passkeyChallenge,
   passkeyFailed,

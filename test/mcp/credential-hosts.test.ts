@@ -8,7 +8,7 @@ import { upstreamSettings } from "../../src/definitions/mcp/settings.ts";
 import { type StdioLauncher, UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { credentialDeliveryWarnings } from "../../src/security/exposure.ts";
 import { findAccount } from "../../src/store/directory.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import { configureAccount } from "../../src/vault/configure.ts";
 import { connectAccount, listAccounts } from "../../src/vault/connect.ts";
 import { ConnectError } from "../../src/vault/connect-error.ts";

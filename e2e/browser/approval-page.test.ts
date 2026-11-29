@@ -9,7 +9,8 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vites
 import { rulesPaths } from "../../src/config/rules.ts";
 import { proposeRules } from "../../src/proposals/rules.ts";
 import { createHumanApp } from "../../src/web/app.ts";
-import { createEnrollment, Passkeys, relyingPartyFor } from "../../src/web/passkeys.ts";
+import { createEnrollment } from "../../src/web/enrollments.ts";
+import { Passkeys, relyingPartyFor } from "../../src/web/passkeys.ts";
 import {
   type ApprovalHarness,
   approvalHarness,

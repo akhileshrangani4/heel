@@ -8,7 +8,7 @@ import {
   type StoredFacts,
 } from "../core/counts.ts";
 import type { HeelDb, HeelTx } from "./db.ts";
-import { countEvents } from "./schema.ts";
+import { countEvents } from "./schema/controls.ts";
 
 /**
  * Count events. Every call

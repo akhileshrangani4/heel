@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import { humanPlaneHarness } from "../helpers/human-plane.ts";
 
 /** The Home dashboard: what needs you across heel, at `/`. */

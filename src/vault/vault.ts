@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { accounts, credentials } from "../store/schema.ts";
+import { accounts, credentials } from "../store/schema/org.ts";
 import {
   type Credential,
   type CredentialPayload,

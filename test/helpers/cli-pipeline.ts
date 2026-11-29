@@ -17,7 +17,7 @@ import type { SandboxHost, SandboxSpec } from "../../src/runner/plan.ts";
 import type { SandboxOutcome } from "../../src/runner/run.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
 import { captureLogger } from "./log.ts";

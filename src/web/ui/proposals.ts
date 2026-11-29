@@ -1,5 +1,5 @@
 import { describeProposal } from "../../proposals/describe.ts";
-import type { RuleProposalStatus } from "../../store/schema.ts";
+import type { RuleProposalStatus } from "../../store/schema/proposals.ts";
 import {
   actionBar,
   approvalShell,
