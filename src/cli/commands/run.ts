@@ -59,14 +59,14 @@ export async function runCommand(args: string[], io: CliIo, deps: RunDeps): Prom
   const body = {
     argv,
     cwd: deps.cwd(),
-    ...(runId === undefined || runId === "" ? {} : { runId }),
-    ...(values.account === undefined ? {} : { account: values.account }),
-    ...(values.reason === undefined ? {} : { reason: values.reason }),
+    ...(runId !== undefined && runId !== "" && { runId }),
+    ...(values.account !== undefined && { account: values.account }),
+    ...(values.reason !== undefined && { reason: values.reason }),
   };
 
   let answer: Record<string, unknown>;
   try {
-    const response = await deps.fetch(new URL("run", base.endsWith("/") ? base : `${base}/`), {
+    const response = await deps.fetch(new URL("run", withSlash(base)), {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -87,7 +87,8 @@ export async function runCommand(args: string[], io: CliIo, deps: RunDeps): Prom
       io.stderr.write(String(answer["stderr"] ?? ""));
     }
     const code = answer["exitCode"];
-    return typeof code === "number" && Number.isInteger(code) ? code : RUN_EXIT.error;
+    if (typeof code === "number" && Number.isInteger(code)) return code;
+    return RUN_EXIT.error;
   }
   if (values.json !== true) io.stderr.write(`heel: ${JSON.stringify(answer)}\n`);
   // heel refused the request itself: the command line or the account choice, not a rule.
@@ -107,4 +108,10 @@ export async function runCommand(args: string[], io: CliIo, deps: RunDeps): Prom
     default:
       return RUN_EXIT.error;
   }
+}
+
+/** heel's agent plane with a trailing slash, so `run` resolves under it. */
+function withSlash(base: string): string {
+  if (base.endsWith("/")) return base;
+  return `${base}/`;
 }

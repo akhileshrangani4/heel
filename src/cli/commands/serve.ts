@@ -62,7 +62,8 @@ function whereRunning(background: boolean | undefined): string {
   return " (heel serve, in another terminal)";
 }
 
-function configArgs(config: string | undefined): string[] {
+/** `--config <file>` to pass on to another command, when one was given. */
+export function configArgs(config: string | undefined): string[] {
   if (config === undefined) return [];
   return ["--config", config];
 }

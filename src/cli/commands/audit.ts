@@ -35,9 +35,8 @@ export function parseExportTime(text: string, now: Date): string | null {
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
     const date = new Date(`${text}T00:00:00Z`);
-    return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text
-      ? null
-      : date.toISOString();
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) return null;
+    return date.toISOString();
   }
   if (z.iso.datetime({ offset: true }).safeParse(text).success) {
     return new Date(text).toISOString();
@@ -87,7 +86,7 @@ export async function auditCommand(args: string[], io: CliIo): Promise<number> {
           ...window,
           afterId,
           limit: AUDIT_EXPORT_MAX_PAGE,
-          ...(throughId === undefined ? {} : { throughId }),
+          ...(throughId !== undefined && { throughId }),
         },
       }),
     );

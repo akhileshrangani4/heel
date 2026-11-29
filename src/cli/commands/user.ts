@@ -20,6 +20,11 @@ const EnrollmentResult = z.object({
 });
 
 /** `heel user email <user> <address>` or `heel user email <user> --clear`. */
+function signsInAs(subject: string | null): string {
+  if (subject === null) return "";
+  return ` (signs in as ${subject})`;
+}
+
 async function userEmailCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({
@@ -36,11 +41,13 @@ async function userEmailCommand(args: string[], io: CliIo): Promise<number> {
   }
   const config = configFrom(io, values.config);
   await admin(config, { method: "user.email", params: { name, email: address ?? null } });
-  io.stdout.write(
-    address === undefined
-      ? `Cleared the email for "${name}".\n`
-      : `Notifications for "${name}" go to ${address} (email and Slack, when configured).\n`,
-  );
+  if (address === undefined) {
+    io.stdout.write(`Cleared the email for "${name}".\n`);
+  } else {
+    io.stdout.write(
+      `Notifications for "${name}" go to ${address} (email and Slack, when configured).\n`,
+    );
+  }
   return EXIT.ok;
 }
 
@@ -61,11 +68,8 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
     return EXIT.ok;
   }
   if (subcommand !== "enroll") {
-    throw new UsageError(
-      subcommand === undefined
-        ? "missing user subcommand"
-        : `unknown user subcommand "${subcommand}"`,
-    );
+    if (subcommand === undefined) throw new UsageError("missing user subcommand");
+    throw new UsageError(`unknown user subcommand "${subcommand}"`);
   }
   const name = onePositional(rest, "user name");
   const config = configFrom(io, values.config);
@@ -82,7 +86,7 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
     return EXIT.ok;
   }
   io.stdout.write(
-    `Enrollment link for "${name}"${enrollment.subject === null ? "" : ` (signs in as ${enrollment.subject})`} (one use, valid until ${enrollment.expiresAt}):\n` +
+    `Enrollment link for "${name}"${signsInAs(enrollment.subject)} (one use, valid until ${enrollment.expiresAt}):\n` +
       `${enrollment.url}\n` +
       "Open it on the device that will hold the passkey. A newer link replaces this one.\n",
   );

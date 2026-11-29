@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import type { AdminResults } from "../../admin/protocol.ts";
 import {
   admin,
   type CliIo,
@@ -12,6 +13,19 @@ import {
   shortTime,
   UsageError,
 } from "../common.ts";
+
+type StandingItem = AdminResults["standing.list"][number];
+
+function scopeWords(scope: string): string {
+  if (scope === "exact_call") return "this exact call";
+  if (scope === "rule") return "the rule";
+  return "the run";
+}
+
+function endText(approval: StandingItem): string {
+  if (approval.revokedAt === null) return `until ${shortTime(approval.expiresAt)}`;
+  return `revoked ${shortTime(approval.revokedAt)}`;
+}
 
 export async function approvalsCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
@@ -29,19 +43,7 @@ export async function approvalsCommand(args: string[], io: CliIo): Promise<numbe
       if (rest.length > 0) throw new UsageError(`unexpected argument "${rest[0]}"`);
       return printList(io, values.json, await admin(config, { method: "standing.list" }), {
         headers: ["id", "agent", "account", "covers", "status (UTC)"],
-        row: (a) => [
-          a.id,
-          a.agent,
-          a.account ?? "",
-          a.scope === "exact_call"
-            ? "this exact call"
-            : a.scope === "rule"
-              ? "the rule"
-              : "the run",
-          a.revokedAt === null
-            ? `until ${shortTime(a.expiresAt)}`
-            : `revoked ${shortTime(a.revokedAt)}`,
-        ],
+        row: (a) => [a.id, a.agent, a.account ?? "", scopeWords(a.scope), endText(a)],
         empty: "No standing approvals.",
       });
     case "revoke": {
@@ -51,10 +53,7 @@ export async function approvalsCommand(args: string[], io: CliIo): Promise<numbe
       return EXIT.ok;
     }
     default:
-      throw new UsageError(
-        subcommand === undefined
-          ? "missing approvals subcommand"
-          : `unknown approvals subcommand "${subcommand}"`,
-      );
+      if (subcommand === undefined) throw new UsageError("missing approvals subcommand");
+      throw new UsageError(`unknown approvals subcommand "${subcommand}"`);
   }
 }

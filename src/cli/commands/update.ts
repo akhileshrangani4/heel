@@ -8,7 +8,7 @@ import {
   parseOrUsage,
   UsageError,
 } from "../common.ts";
-import { restartCommand } from "./serve.ts";
+import { configArgs, restartCommand } from "./serve.ts";
 
 /** `heel update`: the newest heel from npm, installed the way this one was (src/cli/update.ts). */
 export async function updateCommand(args: string[], io: CliIo): Promise<number> {
@@ -28,9 +28,7 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   try {
     latest = await latestVersion();
   } catch (error) {
-    io.stderr.write(
-      `heel: couldn't ask npm for the newest version: ${error instanceof Error ? error.message : String(error)}\n`,
-    );
+    io.stderr.write(`heel: couldn't ask npm for the newest version: ${errorText(error)}\n`);
     return EXIT.unavailable;
   }
   if (values.check === true) {
@@ -65,5 +63,10 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
     return EXIT.ok;
   }
   io.stdout.write("Restarting heel in the background on the new version…\n");
-  return restartCommand(values.config === undefined ? [] : ["--config", values.config], io);
+  return restartCommand(configArgs(values.config), io);
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }

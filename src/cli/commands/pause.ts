@@ -17,24 +17,35 @@ import {
 
 const PauseResult = z.object({ scope: z.string(), created: z.boolean() });
 
+type PauseParams = Extract<AdminRequest, { method: "pause" }>["params"];
+
 /** Pure: the admin `pause` params for `heel pause`'s flags; exactly one scope must be named. */
 export function pauseParams(values: {
   all?: boolean | undefined;
   agent?: string | undefined;
   account?: string | undefined;
   owner?: string | undefined;
-}): Extract<AdminRequest, { method: "pause" }>["params"] {
-  const named = [
-    values.all === true ? ({ scope: "global" } as const) : null,
-    values.agent === undefined ? null : ({ scope: "agent", name: values.agent } as const),
-    values.account === undefined ? null : ({ scope: "account", name: values.account } as const),
-    values.owner === undefined ? null : ({ scope: "owner", name: values.owner } as const),
-  ].filter((scope) => scope !== null);
+}): PauseParams {
+  const named: PauseParams[] = [];
+  if (values.all === true) named.push({ scope: "global" });
+  if (values.agent !== undefined) named.push({ scope: "agent", name: values.agent });
+  if (values.account !== undefined) named.push({ scope: "account", name: values.account });
+  if (values.owner !== undefined) named.push({ scope: "owner", name: values.owner });
   const [only, ...extra] = named;
   if (only === undefined || extra.length > 0) {
     throw new UsageError("name exactly one of --all, --agent, --account or --owner");
   }
   return only;
+}
+
+function scopeWord(scope: string): string {
+  if (scope === "global") return "all";
+  return scope;
+}
+
+function pausedWhat(params: PauseParams): string {
+  if (params.scope === "global") return "everything";
+  return `${params.scope} "${params.name}"`;
 }
 
 /**
@@ -68,23 +79,20 @@ export async function pauseCommand(args: string[], io: CliIo): Promise<number> {
     }
     return printList(io, values.json, await admin(config, { method: "pause.list" }), {
       headers: ["scope", "what", "since (UTC)", "by"],
-      row: (p) => [
-        p.scope === "global" ? "all" : p.scope,
-        p.targetName,
-        shortTime(p.pausedAt),
-        p.pausedBy,
-      ],
+      row: (p) => [scopeWord(p.scope), p.targetName, shortTime(p.pausedAt), p.pausedBy],
       empty: "Nothing is paused.",
     });
   }
   const params = pauseParams(values);
   const paused = PauseResult.parse(await admin(config, { method: "pause", params }));
-  const what = params.scope === "global" ? "everything" : `${params.scope} "${params.name}"`;
-  io.stdout.write(
-    paused.created
-      ? `Paused ${what}. Calls in scope return paused until someone resumes it with a passkey.\n`
-      : `Already paused: ${what}.\n`,
-  );
+  const what = pausedWhat(params);
+  if (paused.created) {
+    io.stdout.write(
+      `Paused ${what}. Calls in scope return paused until someone resumes it with a passkey.\n`,
+    );
+  } else {
+    io.stdout.write(`Already paused: ${what}.\n`);
+  }
   return EXIT.ok;
 }
 
