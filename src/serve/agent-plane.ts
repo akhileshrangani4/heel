@@ -78,7 +78,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
   // Local (stdio) MCP servers run in the sandbox; without it their calls are denied.
   const sandbox = await probeSandbox();
   if (!sandbox.ok) {
-    log.warn({ reason: sandbox.reason }, `sandbox unavailable: ${sandbox.detail}`);
+    log.warn({ reason: sandbox.code }, `sandbox unavailable: ${sandbox.message}`);
   }
   const pauseStore = new SqlitePauseStore();
   // One count for code mode, `heel run` and local MCP servers: each is a sandbox.

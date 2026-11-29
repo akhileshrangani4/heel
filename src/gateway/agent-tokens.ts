@@ -6,6 +6,7 @@ import {
   tokenRevocations,
 } from "../store/agent-tokens.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
+import type { Failure } from "../util/result.ts";
 
 /**
  * Per-agent bearer tokens.
@@ -63,9 +64,7 @@ export interface AuthenticatedAgent {
   tokenExpiresAt?: Date | null;
 }
 
-export type AgentAuthResult =
-  | { ok: true; agent: AuthenticatedAgent }
-  | { ok: false; failure: AgentAuthFailure };
+export type AgentAuthResult = { ok: true; agent: AuthenticatedAgent } | Failure<AgentAuthFailure>;
 
 /**
  * Resolves an `Authorization` header to an agent. Runs first on every agent
@@ -81,14 +80,21 @@ export function authenticateAgent(
   now: Date = new Date(),
 ): AgentAuthResult {
   const parsed = parseBearer(header);
-  if (parsed.kind !== "token") return { ok: false, failure: parsed.kind };
+  if (parsed.kind === "missing") {
+    return { ok: false, code: "missing", message: "no agent token was sent" };
+  }
+  if (parsed.kind === "malformed") {
+    return { ok: false, code: "malformed", message: "the agent token isn't a heel token" };
+  }
   const row = findTokenByHash(db, hashAgentToken(parsed.token));
-  if (!row || row.tokenKind === "oauth_refresh") return { ok: false, failure: "unknown" };
+  if (!row || row.tokenKind === "oauth_refresh") {
+    return { ok: false, code: "unknown", message: "heel issued no such agent token" };
+  }
   if (row.tokenRevokedAt || row.agentRevokedAt || row.ownerDisabledAt) {
-    return { ok: false, failure: "revoked" };
+    return { ok: false, code: "revoked", message: "the agent token was revoked" };
   }
   if (row.tokenExpiresAt !== null && row.tokenExpiresAt.getTime() <= now.getTime()) {
-    return { ok: false, failure: "expired" };
+    return { ok: false, code: "expired", message: "the agent token has expired" };
   }
   return {
     ok: true,

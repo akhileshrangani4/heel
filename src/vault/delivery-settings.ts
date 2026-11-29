@@ -6,27 +6,19 @@ import type {
 } from "../definitions/credential-delivery.ts";
 import { credentialDelivery, isEnvName, upstreamSettings } from "../definitions/mcp/settings.ts";
 import { parseCredentialAuth } from "../runner/credential-auth.ts";
-import {
-  EgressConfigError,
-  type EgressTarget,
-  isAllowlisted,
-  parseEgressAllow,
-} from "../runner/egress.ts";
+import { type EgressTarget, isAllowlisted, parseEgressAllow } from "../runner/egress.ts";
 import { isReservedEnv } from "../runner/validate-spec.ts";
 import type { Failure } from "../util/result.ts";
 
 export type SettingsFailure = Failure<"invalid_settings">;
 
-/** `parseEgressAllow`, with a bad entry returned as a failure. */
+/** `parseEgressAllow`, with a bad entry failing as a setting the account can't have. */
 export function egressAllow(
   entries: readonly string[],
 ): { ok: true; allow: EgressTarget[] } | SettingsFailure {
-  try {
-    return { ok: true, allow: parseEgressAllow(entries) };
-  } catch (error) {
-    if (!(error instanceof EgressConfigError)) throw error;
-    return { ok: false, code: "invalid_settings", message: error.message };
-  }
+  const parsed = parseEgressAllow(entries);
+  if (!parsed.ok) return { ok: false, code: "invalid_settings", message: parsed.message };
+  return { ok: true, allow: parsed.targets };
 }
 
 /** A credential variable heel can set: a valid name, and not one the runner or (for npm) heel sets itself. */

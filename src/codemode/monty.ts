@@ -9,6 +9,7 @@ import {
   type MontySession,
   type Snapshot,
 } from "@pydantic/monty/wasm";
+import type { Failure } from "../util/result.ts";
 import type { StubModule } from "./stubs.ts";
 import { plainValue } from "./values.ts";
 import { type CodeWorker, MAX_SNAPSHOT_BYTES, type ScriptLimits, type Step } from "./worker.ts";
@@ -130,15 +131,13 @@ export class MontyWorker implements CodeWorker {
     } catch (error) {
       return { kind: "failed", error: messageOf(error) };
     }
-    let output: unknown;
-    let kwargs: Record<string, unknown>;
-    try {
-      if (snap instanceof MontyComplete) output = plainValue(snap.output, "output");
-      kwargs = kwargsOf(snap);
-    } catch (error) {
-      return { kind: "failed", error: messageOf(error) };
+    if (snap instanceof MontyComplete) {
+      const output = plainValue(snap.output, "output");
+      if (!output.ok) return { kind: "failed", error: output.message };
+      return { kind: "done", output: output.value };
     }
-    if (snap instanceof MontyComplete) return { kind: "done", output };
+    const args = kwargsOf(snap);
+    if (!args.ok) return { kind: "failed", error: args.message };
     if (snap instanceof FutureSnapshot) {
       const waiting = snap;
       return {
@@ -170,7 +169,7 @@ export class MontyWorker implements CodeWorker {
       kind: "call",
       module,
       fn,
-      kwargs,
+      kwargs: args.kwargs,
       positional: call.args.length,
       callId: call.callId,
       resume: (value) => this.#step(() => call.resume(value)),
@@ -234,9 +233,11 @@ function resumeOsCall(os: FunctionSnapshot): Promise<Snapshot> {
 }
 
 /** A call's keyword arguments; a snapshot that isn't a call has none. */
-function kwargsOf(snap: Snapshot): Record<string, unknown> {
-  if (snap instanceof FunctionSnapshot) {
-    return plainValue(snap.kwargs, "argument") as Record<string, unknown>;
-  }
-  return {};
+function kwargsOf(
+  snap: Snapshot,
+): { ok: true; kwargs: Record<string, unknown> } | Failure<"not_sendable"> {
+  if (!(snap instanceof FunctionSnapshot)) return { ok: true, kwargs: {} };
+  const plain = plainValue(snap.kwargs, "argument");
+  if (!plain.ok) return plain;
+  return { ok: true, kwargs: plain.value as Record<string, unknown> };
 }

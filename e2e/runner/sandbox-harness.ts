@@ -26,7 +26,7 @@ export const TOKEN = "ghp_e2eFakeCredential0123456789abcdefXYZ";
 
 export const probe = await probeSandbox();
 if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
-  throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.detail}`);
+  throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.message}`);
 }
 function foundHost(): SandboxHost | undefined {
   if (probe.ok) return probe.host;

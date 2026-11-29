@@ -20,6 +20,7 @@ import {
 } from "../store/background-scripts.ts";
 import { newId } from "../store/ids.ts";
 import { stopParked } from "../store/parked-scripts.ts";
+import type { Failure } from "../util/result.ts";
 import {
   BACKGROUND_WALL_MS,
   type RunningScript,
@@ -62,7 +63,9 @@ export interface BackgroundDeps extends SegmentDeps {
   log: Logger;
 }
 
-export type StartOutcome = { ok: true; id: string } | { ok: false; message: string };
+export type StartOutcome =
+  | { ok: true; id: string }
+  | Failure<"shutting_down" | "already_running" | "no_slot">;
 
 export class BackgroundRunner {
   readonly #deps: BackgroundDeps;
@@ -110,17 +113,18 @@ export class BackgroundRunner {
     agent: AuthenticatedAgent,
     script: { code: string; runId?: string | undefined; reason?: string | undefined },
   ): StartOutcome {
-    if (this.#closed) return { ok: false, message: "heel is shutting down" };
+    if (this.#closed) return { ok: false, code: "shutting_down", message: "heel is shutting down" };
     this.#sweep();
     const active = activeScriptOf(this.#deps.db, agent);
     if (active !== null) {
       return {
         ok: false,
+        code: "already_running",
         message: `you already have a background script ${activityOf(active.status)} (${active.id}); follow it with heel_status, or wait for it to end`,
       };
     }
     const slot = this.#deps.slots?.tryAcquire(agent.agentId) ?? UNLIMITED_SLOT;
-    if (!slot.ok) return { ok: false, message: slot.message };
+    if (!slot.ok) return { ok: false, code: "no_slot", message: slot.message };
     const id = newId("script");
     const now = this.#deps.now();
     try {
@@ -141,6 +145,7 @@ export class BackgroundRunner {
       slot.release();
       return {
         ok: false,
+        code: "already_running",
         message: "you already have a background script going; follow it with heel_status",
       };
     }

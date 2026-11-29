@@ -15,6 +15,13 @@ import {
 } from "../../src/runner/egress.ts";
 import { startEgressProxy } from "../../src/runner/egress-proxy.ts";
 
+/** A parsed allowlist, for entries that are all valid. */
+function allowlist(entries: readonly string[]) {
+  const parsed = parseEgressAllow(entries);
+  if (!parsed.ok) throw new Error(parsed.message);
+  return parsed.targets;
+}
+
 describe("parseHostPort", () => {
   it.each([
     ["api.github.com", 443, { host: "api.github.com", port: 443 }],
@@ -47,19 +54,26 @@ describe("parseHostPort", () => {
 
 describe("parseEgressAllow", () => {
   it("parses entries with port 443 by default", () => {
-    expect(parseEgressAllow(["github.com", "uploads.github.com:8443"])).toEqual([
-      { host: "github.com", port: 443 },
-      { host: "uploads.github.com", port: 8443 },
-    ]);
+    expect(parseEgressAllow(["github.com", "uploads.github.com:8443"])).toEqual({
+      ok: true,
+      targets: [
+        { host: "github.com", port: 443 },
+        { host: "uploads.github.com", port: 8443 },
+      ],
+    });
   });
 
-  it("throws a config error on a bad entry", () => {
-    expect(() => parseEgressAllow(["https://github.com"])).toThrow(EgressConfigError);
+  it("refuses a bad entry", () => {
+    expect(parseEgressAllow(["https://github.com"])).toEqual({
+      ok: false,
+      code: "bad_entry",
+      message: 'bad egress allowlist entry: "https://github.com"',
+    });
   });
 });
 
 describe("isAllowlisted", () => {
-  const allow = parseEgressAllow(["api.github.com"]);
+  const allow = allowlist(["api.github.com"]);
 
   it("needs the exact host and port", () => {
     expect(isAllowlisted(allow, { host: "api.github.com", port: 443 })).toBe(true);
@@ -120,7 +134,7 @@ describe("isPublicAddress", () => {
 });
 
 describe("decideEgress", () => {
-  const allow = parseEgressAllow(["api.github.com", "10.0.0.5:8080"]);
+  const allow = allowlist(["api.github.com", "10.0.0.5:8080"]);
   const target = { host: "api.github.com", port: 443 };
   const resolvesTo =
     (...addresses: string[]) =>

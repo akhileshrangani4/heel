@@ -54,7 +54,8 @@ describe("agent token expiry", () => {
     );
     expect(authenticateAgent(t.db, `Bearer ${token}`, new Date(NOW.getTime() + 2 * DAY))).toEqual({
       ok: false,
-      failure: "expired",
+      code: "expired",
+      message: "the agent token has expired",
     });
     expect(refusalBody("expired")).toMatchObject({ reason: "token_expired" });
     expect(refusalBody("expired").message).toContain("heel agent rotate");

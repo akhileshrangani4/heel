@@ -192,12 +192,14 @@ describe("normalizing", () => {
     const result = await h.call({ account: "github", tool: "merge", args: asked });
 
     expect(result.status).toBe("pending");
-    const expected = callHash({
+    const hashed = callHash({
       agentId: h.agent.agentId,
       account: "github",
       tool: "merge",
       args: pinned,
     });
+    if (!hashed.ok) throw new Error(hashed.message);
+    const expected = hashed.hash;
     expect(h.approvals.rows[0]?.callHash).toBe(expected);
     expect(h.approvals.rows[0]?.request.call.args).toEqual(pinned);
     expect(h.audit()[0]).toMatchObject({ callHash: expected, args: pinned });

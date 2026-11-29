@@ -19,7 +19,7 @@ const TOKEN = "fake-cli-e2e-credential-0123456789";
 
 const probe = await probeSandbox();
 if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
-  throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.detail}`);
+  throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.message}`);
 }
 
 describe.skipIf(!probe.ok)("heel run under bubblewrap", () => {
