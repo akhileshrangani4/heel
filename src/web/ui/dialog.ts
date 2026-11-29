@@ -21,13 +21,13 @@ export function dialog(props: {
   wide?: boolean;
 }): Html {
   const titleId = `${props.id}-title`;
-  return html`<dialog id="${props.id}" class="ui-dialog${props.wide ? " ui-dialog-wide" : ""}" aria-labelledby="${titleId}" onclick="if (event.target === this) this.close()">
+  return html`<dialog id="${props.id}" class="ui-dialog${props.wide === true && " ui-dialog-wide"}" aria-labelledby="${titleId}" onclick="if (event.target === this) this.close()">
     <div class="ui-dialog-panel">
       <div class="ui-dialog-head">
         <h2 id="${titleId}" class="ui-dialog-title">${props.title}</h2>
         <button type="button" class="${btn("ghost", "icon-sm")} ui-dialog-close" aria-label="Close" onclick="this.closest('dialog').close()">${trusted(X_ICON)}</button>
       </div>
-      ${props.description === undefined ? "" : html`<p class="ui-dialog-desc muted">${props.description}</p>`}
+      ${props.description !== undefined && html`<p class="ui-dialog-desc muted">${props.description}</p>`}
       ${props.body}
     </div>
   </dialog>`;

@@ -38,7 +38,8 @@ export function flag(
   name: "disabled" | "checked" | "selected" | "open" | "required" | "data-dock",
   on: boolean,
 ): Html | "" {
-  return on ? trusted(` ${name}`) : "";
+  if (!on) return "";
+  return trusted(` ${name}`);
 }
 
 /** Renders a page or fragment to the string a response sends. */

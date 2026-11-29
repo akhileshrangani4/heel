@@ -30,7 +30,8 @@ const PUBLIC_MAIL_DOMAINS = new Set([
 
 function domainOf(address: string): string {
   const at = address.lastIndexOf("@");
-  return at < 0 ? "" : address.slice(at + 1).toLowerCase();
+  if (at < 0) return "";
+  return address.slice(at + 1).toLowerCase();
 }
 
 /**
@@ -40,7 +41,8 @@ function domainOf(address: string): string {
  */
 export function homeDomain(from: string): string | null {
   const domain = domainOf(from);
-  return domain === "" || PUBLIC_MAIL_DOMAINS.has(domain) ? null : domain;
+  if (domain === "" || PUBLIC_MAIL_DOMAINS.has(domain)) return null;
+  return domain;
 }
 
 /** Recipients grouped by domain; every address appears exactly once, in order. */

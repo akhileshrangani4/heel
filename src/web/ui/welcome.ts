@@ -7,6 +7,12 @@ const CHECK_CIRCLE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 /** lucide's square-plus, for Add to Home Screen. */
 const ADD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>`;
 
+function deviceCount(devices: number): string {
+  if (devices === 0) return "No device gets notifications yet.";
+  if (devices === 1) return "1 device gets notifications.";
+  return `${devices} devices get notifications.`;
+}
+
 /**
  * Where a new passkey lands: signed in, with one tap to get
  * approval notifications on this device. On an iPhone a browser tab can't
@@ -32,7 +38,7 @@ export function welcomePage(props: { vapidPublicKey: string; devices: number }):
     </section>
     ${pushControl({ vapidPublicKey: props.vapidPublicKey })}
     <p class="muted welcome-count">
-      ${props.devices === 0 ? "No device gets notifications yet." : props.devices === 1 ? "1 device gets notifications." : `${props.devices} devices get notifications.`}
+      ${deviceCount(props.devices)}
     </p>
     <p class="welcome-go"><a class="${btn()}" href="/">Go to Home</a></p>
   </div>`;
