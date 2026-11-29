@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import type { ApprovalHints } from "../core/hints.ts";
 import type { HeelDb } from "./db.ts";
-import { approvalHints, auditLog } from "./schema.ts";
+import { approvalHints } from "./schema/approvals.ts";
+import { auditLog } from "./schema/audit.ts";
 
 /** Stores one adapter's hints for a request; a later answer from the same adapter replaces it. */
 export function saveHints(

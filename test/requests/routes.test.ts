@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { revokeAgent } from "../../src/gateway/agents.ts";
 import { findRequest, requestConnection } from "../../src/requests/connection.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import type { KeyCheck } from "../../src/vault/key-check.ts";
 import { removeAccount } from "../../src/vault/manage.ts";
 import { attribute, humanPlaneHarness } from "../helpers/human-plane.ts";

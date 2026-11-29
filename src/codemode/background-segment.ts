@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { type AuthenticatedAgent, agentStillLive } from "../gateway/agent-tokens.ts";
 import type { Pipeline } from "../gateway/pipeline/pipeline.ts";
 import type { HeelDb } from "../store/db.ts";
-import { type BackgroundScriptStatus, backgroundScripts } from "../store/schema.ts";
+import { type BackgroundScriptStatus, backgroundScripts } from "../store/schema/scripts.ts";
 import { finishScript, mergedResult, sealResult, stored } from "./background-store.ts";
 import { modulesHash, openParked, releaseParked, type Sealer, stopParked } from "./parking.ts";
 import { runScript, type ScriptResult } from "./run.ts";

@@ -14,7 +14,8 @@ import {
   removePushSubscription,
   updateDelivery,
 } from "../store/notifications.ts";
-import { agents, type NotifyChannel } from "../store/schema.ts";
+import type { NotifyChannel } from "../store/schema/notifications.ts";
+import { agents } from "../store/schema/org.ts";
 import { errorShape } from "../util/error-shape.ts";
 import type { ChannelSender, DeliveryTarget } from "./channels.ts";
 import { approvalUrl, type Notice, nextAttemptAfter, proposalUrl, requestUrl } from "./message.ts";

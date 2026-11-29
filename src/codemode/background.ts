@@ -3,7 +3,8 @@ import { type AuthenticatedAgent, agentStillLive } from "../gateway/agent-tokens
 import { type SandboxSlots, UNLIMITED_SLOT } from "../gateway/sandbox-slots.ts";
 import type { Logger } from "../log.ts";
 import { newId } from "../store/ids.ts";
-import { approvals, backgroundScripts } from "../store/schema.ts";
+import { approvals } from "../store/schema/approvals.ts";
+import { backgroundScripts } from "../store/schema/scripts.ts";
 import {
   BACKGROUND_WALL_MS,
   type RunningScript,

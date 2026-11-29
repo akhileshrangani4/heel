@@ -24,7 +24,7 @@ import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { needsKey } from "../../requests/connection.ts";
 import { lastUsedByAccount } from "../../store/activity.ts";
 import { accountsOwnedBy } from "../../store/directory.ts";
-import { users } from "../../store/schema.ts";
+import { users } from "../../store/schema/org.ts";
 import { sharingOf } from "../../store/sharing.ts";
 import { errorShape } from "../../util/error-shape.ts";
 import { type AccountNote, accountNotes } from "../account-notes.ts";

@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { and, count, eq, lte } from "drizzle-orm";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { approvals, type ParkedCall, parkedScripts } from "../store/schema.ts";
+import { approvals } from "../store/schema/approvals.ts";
+import { type ParkedCall, parkedScripts } from "../store/schema/scripts.ts";
 import type { StubModule } from "./stubs.ts";
 
 /**

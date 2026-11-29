@@ -5,12 +5,8 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { AuthenticatedAgent } from "../gateway/agent-tokens.ts";
 import type { HeelDb } from "../store/db.ts";
-import {
-  agents,
-  agentTokens,
-  type BackgroundScriptStatus,
-  backgroundScripts,
-} from "../store/schema.ts";
+import { agents, agentTokens } from "../store/schema/org.ts";
+import { type BackgroundScriptStatus, backgroundScripts } from "../store/schema/scripts.ts";
 import type { Sealer } from "./parking.ts";
 import type { CallRecord, ScriptResult } from "./run.ts";
 

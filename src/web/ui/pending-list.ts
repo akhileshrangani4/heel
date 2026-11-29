@@ -1,5 +1,5 @@
 import type { RuleRef } from "../../core/call.ts";
-import type { ApprovalOrigin, ApprovalStatus } from "../../store/schema.ts";
+import type { ApprovalOrigin, ApprovalStatus } from "../../store/schema/approvals.ts";
 import { approvalStatusBadge } from "./approval-request.ts";
 import { formatRelative, formatShort, middle } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";

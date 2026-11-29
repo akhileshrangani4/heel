@@ -3,7 +3,7 @@ import { and, eq, isNull, lt } from "drizzle-orm";
 import { canonicalJson } from "../core/canonical.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { type ChallengePurpose, webauthnChallenges } from "../store/schema.ts";
+import { type ChallengePurpose, webauthnChallenges } from "../store/schema/sign-in.ts";
 
 /** How long a person has to answer the passkey prompt. */
 export const CHALLENGE_TTL_MS = 5 * 60_000;

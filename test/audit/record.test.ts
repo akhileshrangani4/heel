@@ -10,7 +10,7 @@ import {
 } from "../../src/core/audit.ts";
 import type { Call, RuleRef } from "../../src/core/call.ts";
 import { appendAudit } from "../../src/store/audit.ts";
-import { auditLog } from "../../src/store/schema.ts";
+import { auditLog } from "../../src/store/schema/audit.ts";
 import { reopen, type TestStore, testStore } from "../helpers/store.ts";
 
 const RULE: RuleRef = { name: "client-sends-ask", file: "rules/owner.yaml", line: 14 };

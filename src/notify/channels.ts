@@ -1,7 +1,7 @@
 import type { WebClient } from "@slack/web-api";
 import type { Transporter } from "nodemailer";
 import type { PushSubscription, SendOptions, sendNotification, VapidKeys } from "web-push";
-import type { NotifyChannel } from "../store/schema.ts";
+import type { NotifyChannel } from "../store/schema/notifications.ts";
 import { type Notice, noticeText } from "./message.ts";
 
 /**

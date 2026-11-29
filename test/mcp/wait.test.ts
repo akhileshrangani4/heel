@@ -4,10 +4,13 @@ import { MontyWorker } from "../../src/codemode/monty.ts";
 import { MAX_HELD_PER_AGENT } from "../../src/gateway/mcp/server.ts";
 import { DEFAULT_APPROVAL_WAIT } from "../../src/gateway/mcp/wait.ts";
 import { rejectRequest } from "../../src/requests/connection.ts";
-import { decideApproval, SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { decideApproval } from "../../src/store/decide-approval.ts";
 import { newId } from "../../src/store/ids.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
-import { accounts, agentRequests, approvals } from "../../src/store/schema.ts";
+import { approvals } from "../../src/store/schema/approvals.ts";
+import { accounts } from "../../src/store/schema/org.ts";
+import { agentRequests } from "../../src/store/schema/proposals.ts";
 import { connectRequested, type McpHarness, mcpHarness } from "../helpers/mcp.ts";
 
 /**

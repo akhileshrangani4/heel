@@ -14,7 +14,7 @@ import { decisionFor } from "../../src/gateway/mcp/results.ts";
 import { planSandbox } from "../../src/runner/plan.ts";
 import type { SandboxHost } from "../../src/runner/spec.ts";
 import { findAccount } from "../../src/store/directory.ts";
-import { accounts } from "../../src/store/schema.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import {
   ConnectError,
   type ConnectInput,

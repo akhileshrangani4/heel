@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import type { Logger } from "../log.ts";
+import { mayUseAccount } from "../store/account-access.ts";
 import { approvalStatusForAgent } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import { findAccount } from "../store/directory.ts";
-import { mayUseAccount } from "../store/sharing.ts";
 import { requireServedHost } from "./allowed-hosts.ts";
 import { type HttpProxyDeps, handleHttpProxy } from "./http-proxy.ts";
 import type { McpSurface } from "./mcp/server.ts";

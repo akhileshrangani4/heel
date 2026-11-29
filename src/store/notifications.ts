@@ -3,15 +3,14 @@ import type { HeelQuery } from "../gateway/pipeline/ports.ts";
 import { approverIds } from "./approvals.ts";
 import type { HeelDb } from "./db.ts";
 import { newId } from "./ids.ts";
+import { approvals } from "./schema/approvals.ts";
 import {
-  agentRequests,
-  approvals,
   type NotifyChannel,
   notificationDeliveries,
   pushSubscriptions,
-  ruleProposals,
-  users,
-} from "./schema.ts";
+} from "./schema/notifications.ts";
+import { users } from "./schema/org.ts";
+import { agentRequests, ruleProposals } from "./schema/proposals.ts";
 
 /**
  * The notification outbox, push subscriptions and people's email addresses.
