@@ -35,7 +35,7 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
   /**
    * What a held `heel_accounts` watches: what the agent asked for that still
    * waits, and each account it can use with its status. An account its owner
-   * connects another way (`heel connect` for a key, leaving the request open)
+   * connects another way (`heel connect` for a key, which closes the request)
    * or reconnects changes it too.
    */
   function watched(agent: AuthenticatedAgent): { waiting: string; key: string } {

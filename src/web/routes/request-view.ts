@@ -3,7 +3,7 @@ import type { Mode } from "../../core/modes.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { compileGrant } from "../../grants/compile.ts";
 import { serviceActions } from "../../requests/actions.ts";
-import { KEY_HINTS, needsKey, serviceLabel } from "../../requests/connection.ts";
+import { KEY_HELP, type KeyService, needsKey, serviceLabel } from "../../requests/connection.ts";
 import { coverage } from "../../requests/coverage.ts";
 import type { RequestRow } from "../../store/agent-requests.ts";
 import { agentIsLive } from "../../store/agents.ts";
@@ -126,6 +126,7 @@ function outcomeOf(query: Record<string, string>, row: RequestRow): RequestPageP
 }
 
 function keyPrompt(provider: string): RequestPageProps["key"] {
-  if (needsKey(provider)) return { hint: KEY_HINTS[provider as keyof typeof KEY_HINTS] };
-  return null;
+  if (!needsKey(provider)) return null;
+  const { key, url, permissions, tradeoff } = KEY_HELP[provider as KeyService];
+  return { what: key, url, permissions, tradeoff };
 }

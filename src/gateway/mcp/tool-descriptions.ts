@@ -170,6 +170,7 @@ export const HEEL_REQUEST_CONNECTION_TOOL: Tool = {
     "Ask your owner to connect an account you need: Gmail, Google Calendar, Outlook, GitHub, Slack, Linear, Notion, Stripe, or a remote MCP server by its https URL. " +
     "Your owner reads the request on heel's approval page and approves it with a passkey, then signs in there or pastes the service's key there; you never see a password, token or key. " +
     "Nothing is connected, and the URL isn't contacted, until they do. Once it's connected, your owner's rules decide what you can do with it. " +
+    "For a key, the answer's keyHelp says where to make it, which permissions to give it and the command that hands it to heel: pass that to your owner, and never ask for the key. " +
     "Give it a short alias (how rules and tools will name it, like gmail-work) and a why. " +
     "Asking again for the same alias replaces your earlier request; at most 5 can wait at once.",
   inputSchema: {

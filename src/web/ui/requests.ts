@@ -104,8 +104,8 @@ export interface RequestPageProps {
   outcome: "approved" | "rejected" | null;
   /** heel couldn't check the pasted key with its service, so it was stored as it is. */
   unchecked?: boolean;
-  /** For a service that uses a key: what key it takes. The owner pastes it here, never the agent. */
-  key: { hint: string } | null;
+  /** For a service that uses a key: what key it takes and where to make it. The owner pastes it here, never the agent. */
+  key: { what: string; url: string; permissions: string; tradeoff: string } | null;
   /** Phones: pin the action bar to the bottom, or keep it in the panel. */
   dock?: Dock;
   /** Design round: actions grouped by outcome (`groups`) or one list, outcome per row (`list`). */
@@ -223,7 +223,9 @@ function keyField(props: RequestPageProps): Html | "" {
       <label for="request-key-input">${props.service} key</label>
       ${pageFold(
         "Where do I get this key?",
-        html`<p>${props.key.hint}</p>
+        html`<p>${props.key.what}. <a href="${props.key.url}" target="_blank" rel="noopener noreferrer">Make one</a>.</p>
+          <p>${props.key.permissions}</p>
+          <p>${props.key.tradeoff}</p>
           <p>Only heel keeps it. The agent never sees it.</p>`,
         "ap-hint",
       )}
@@ -343,6 +345,7 @@ const CLOSED: Record<Exclude<AgentRequestStatus, "pending" | "approved">, string
   rejected: "Rejected",
   expired: "Expired",
   superseded: "Replaced by a newer request",
+  connected: "Connected another way",
 };
 
 /** A pending request past its expiry reads as expired. */

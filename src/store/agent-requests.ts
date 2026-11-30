@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, lt } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, lt } from "drizzle-orm";
 import type { Failure } from "../util/result.ts";
 import type { HeelDb } from "./db.ts";
 import { agents, users } from "./schema/org.ts";
@@ -276,7 +276,7 @@ export function waitingAskIds(db: HeelDb, orgId: string, agentId: string, now: D
   return [...requests, ...proposals].map((row) => row.id);
 }
 
-/** The accounts this agent asked for that its owner connected after `since`. */
+/** The accounts this agent asked for that its owner connected after `since`, on its page or another way. */
 export function connectedAccountIds(
   db: HeelDb,
   orgId: string,
@@ -290,7 +290,7 @@ export function connectedAccountIds(
       and(
         eq(agentRequests.orgId, orgId),
         eq(agentRequests.agentId, agentId),
-        eq(agentRequests.status, "approved"),
+        inArray(agentRequests.status, ["approved", "connected"]),
         gt(agentRequests.decidedAt, since),
       ),
     )

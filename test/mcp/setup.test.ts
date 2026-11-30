@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { addAgent } from "../../src/gateway/agents.ts";
 import { fullSetupPrompt, installPrompt, setupPrompt } from "../../src/gateway/mcp/setup-prompt.ts";
 import { proposeRules } from "../../src/proposals/rules.ts";
-import { KEY_SERVICES } from "../../src/requests/connection.ts";
 import { agents } from "../../src/store/schema/org.ts";
 import { connected } from "../helpers/connect.ts";
 import { mcpHarness } from "../helpers/mcp.ts";
@@ -16,15 +15,6 @@ import { mcpHarness } from "../helpers/mcp.ts";
  */
 
 const READS = `rules:\n  - match: { tool: search_notes }\n    then: allow\n`;
-
-/** Where the owner makes each key service's key; a new key service needs its page in the prompt. */
-const KEY_PAGES: Readonly<Record<(typeof KEY_SERVICES)[number], string>> = {
-  github: "https://github.com/settings/personal-access-tokens/new",
-  slack: "https://api.slack.com/apps",
-  linear: "https://linear.app/settings/account/security",
-  notion: "https://www.notion.so/my-integrations",
-  stripe: "https://dashboard.stripe.com/apikeys",
-};
 
 type Answer = {
   accounts: { alias: string; service: string; status: string }[];
@@ -111,9 +101,12 @@ describe("the setup prompt", () => {
 
   it("helps the owner make each key in chat, with both ways to hand it over, and never asks for it", () => {
     const text = setupPrompt(null);
-    for (const service of KEY_SERVICES) expect(text).toContain(KEY_PAGES[service]);
+    // Where to make each key comes from heel_request_connection's keyHelp, not the prompt.
+    expect(text).toContain("the answer's keyHelp says where to make it");
     expect(text).toContain("never ask me for one, and never put one in a command you run");
-    expect(text).toContain("paste it on heel's page, or pipe it in from my own terminal");
+    expect(text).toContain(
+      "paste the key on heel's page (approveAt), or pipe it into keyHelp.command",
+    );
     expect(text).toContain("pbpaste | heel connect github --as github --credential-stdin");
     // gh auth token is the owner's choice, with its tradeoff, never forbidden.
     expect(text).toContain("gh auth token works too");
@@ -162,7 +155,7 @@ describe("heel_accounts", () => {
     expect(JSON.stringify(answer)).not.toMatch(/token|secret|credential/i);
   });
 
-  it("still lists a request the owner's own heel connect didn't settle, as the setup prompt says", async () => {
+  it("closes a request the owner's own heel connect settles, as the setup prompt says", async () => {
     const h = await mcpHarness({ owner: READS });
     const client = await h.connect("/mcp?tools=direct");
     await client.callTool({
@@ -179,10 +172,8 @@ describe("heel_accounts", () => {
     const answer = (await client.callTool({ name: "heel_accounts", arguments: {} }))
       .structuredContent as Answer;
     expect(answer.accounts.map((a) => a.alias)).toContain("github");
-    expect(answer.waiting.connections.map((c) => c.alias)).toEqual(["github"]);
-    expect(setupPrompt(null)).toContain(
-      "The command doesn't settle a request, so request only what I'll paste",
-    );
+    expect(answer.waiting.connections).toEqual([]);
+    expect(setupPrompt(null)).toContain("Either way settles the request.");
   });
 
   it("lists only the agent's own proposals, not heel's suggestions about it (2.10)", async () => {

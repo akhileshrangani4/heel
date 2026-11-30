@@ -1,5 +1,6 @@
 import { compileRulesText } from "../../../config/rules.ts";
 import { serviceActions } from "../../../requests/actions.ts";
+import { KEY_HELP } from "../../../requests/connection.ts";
 import { coverage } from "../../../requests/coverage.ts";
 import type { ConnectionRequestDetails } from "../../../store/agent-requests.ts";
 import type { FormTarget } from "../layout.ts";
@@ -56,9 +57,6 @@ function covered(text: string, agent: string, details: ConnectionRequestDetails)
   });
 }
 
-const GITHUB_HINT =
-  "A fine-grained token with only the repositories and permissions the agent needs. (gh auth token works too, but gives everything your gh login can do.)";
-
 export const GITHUB_REQUEST: RequestPageProps = {
   id: "req_01JD8Q4W9ZK3M2N5P7R8S0T1V2",
   agent: "claude-code-heel",
@@ -80,7 +78,12 @@ export const GITHUB_REQUEST: RequestPageProps = {
   reject: form("/requests/req_01JD8Q4W9ZK3M2N5P7R8S0T1V2/reject"),
   signIn: null,
   outcome: null,
-  key: { hint: GITHUB_HINT },
+  key: {
+    what: KEY_HELP.github.key,
+    url: KEY_HELP.github.url,
+    permissions: KEY_HELP.github.permissions,
+    tradeoff: KEY_HELP.github.tradeoff,
+  },
 };
 
 const MCP_URL = "https://mcp.example.com/mcp";
@@ -152,6 +155,13 @@ export const REJECTED_REQUEST: RequestPageProps = {
   status: "rejected",
   decision: { by: "michael", at: minutes(-1) },
   outcome: "rejected",
+};
+
+export const CONNECTED_ELSEWHERE_REQUEST: RequestPageProps = {
+  ...GITHUB_REQUEST,
+  status: "connected",
+  decision: null,
+  outcome: null,
 };
 
 export const TAKEN_REQUEST: RequestPageProps = {

@@ -7,6 +7,7 @@ import {
   addAccount,
   unregisterAccount,
 } from "../store/accounts.ts";
+import { closeConnectedRequests } from "../store/agent-requests-connected.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
 import { cliAccountSettings } from "./cli-account-settings.ts";
@@ -182,6 +183,14 @@ export function connectAccount(
   }
   const row = accountState(db, accountId);
   if (!row) throw new Error(`account ${accountId} vanished while connecting`);
+  // A built-in service an agent asked for under this name is now connected: its request closes.
+  if (passthrough === null) {
+    closeConnectedRequests(
+      db,
+      { orgId: input.orgId, ownerId: input.ownerId, provider, alias: input.alias, accountId },
+      now,
+    );
+  }
   return {
     ok: true,
     account: { accountId, alias: input.alias, provider, status: row.status },

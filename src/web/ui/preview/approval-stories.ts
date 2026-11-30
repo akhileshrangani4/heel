@@ -5,6 +5,7 @@ import { proposalCards, proposalPage } from "../proposals.ts";
 import { requestCards, requestPage } from "../requests.ts";
 import {
   APPLIED_PROPOSAL,
+  CONNECTED_ELSEWHERE_REQUEST,
   CONNECTED_REQUEST,
   GITHUB_REQUEST,
   LONG_REASON,
@@ -101,6 +102,7 @@ export const APPROVAL_STORIES: readonly Story[] = [
   connection("connected", "After approving: the confirmation", CONNECTED_REQUEST),
   connection("connected-sign-in", "After approving a sign-in service", SIGN_IN_REQUEST),
   connection("rejected", "Rejected", REJECTED_REQUEST),
+  connection("connected-elsewhere", "Connected another way", CONNECTED_ELSEWHERE_REQUEST),
 
   // Rule changes
   ruleChange("pending", "A: one rule, bar pinned on phones", { ...PROPOSAL, dock: "pinned" }),

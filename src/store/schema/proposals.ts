@@ -90,12 +90,18 @@ export interface ProposedWorkdir {
 export const AGENT_REQUEST_KINDS = ["connection"] as const;
 export type AgentRequestKind = (typeof AGENT_REQUEST_KINDS)[number];
 
+/**
+ * `connected`: the owner connected the same name and service another way
+ * (`heel connect`, Connections), so the request closed with no passkey
+ * decision on it. `approved` is only ever a passkey decision (I-56).
+ */
 export const AGENT_REQUEST_STATUSES = [
   "pending",
   "approved",
   "rejected",
   "superseded",
   "expired",
+  "connected",
 ] as const;
 export type AgentRequestStatus = (typeof AGENT_REQUEST_STATUSES)[number];
 
