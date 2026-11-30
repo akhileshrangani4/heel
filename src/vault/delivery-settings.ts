@@ -1,8 +1,9 @@
 import { isNpmConfigEnv } from "../definitions/cli/npm.ts";
 import { cliCredentialDelivery, cliSettings } from "../definitions/cli/settings.ts";
-import type {
-  CredentialDeliveryChoice,
-  SandboxCredentialDelivery,
+import {
+  type CredentialDeliveryChoice,
+  envDeliveryRefusedOn,
+  type SandboxCredentialDelivery,
 } from "../definitions/credential-delivery.ts";
 import { credentialDelivery, isEnvName, upstreamSettings } from "../definitions/mcp/settings.ts";
 import { parseCredentialAuth } from "../runner/credential-auth.ts";
@@ -66,11 +67,12 @@ interface DeliveryStored {
  * - `--credential-delivery env`: the operator chose to give the program the
  *   credential itself; there must be a variable for it, and no hosts.
  * - Neither, with a credential variable: refused, naming both fixes, since
- *   such an account's calls would be refused anyway.
+ *   such an account's calls would be refused anyway. On macOS, where `env`
+ *   delivery is refused, only the credential hosts.
  */
 export function deliverySettings(
   flags: DeliveryFlags,
-  options: { npm: boolean },
+  options: { npm: boolean; platform: NodeJS.Platform },
 ): { ok: true; delivery: DeliveryStored } | SettingsFailure {
   const hosts = flags.credentialHosts;
   if (flags.credentialDelivery === "env") {
@@ -95,7 +97,7 @@ export function deliverySettings(
       delivery: { credentialHosts: [], credentialAuth: null, credentialDelivery: "env" },
     };
   }
-  if (hosts.length === 0) return deliveryWithoutHosts(flags);
+  if (hosts.length === 0) return deliveryWithoutHosts(flags, options.platform);
   if (flags.credentialEnv === null && !options.npm) {
     return {
       ok: false,
@@ -142,6 +144,7 @@ export function deliverySettings(
 /** No credential hosts: nothing to deliver, unless a credential variable would hold it unchosen. */
 function deliveryWithoutHosts(
   flags: DeliveryFlags,
+  platform: NodeJS.Platform,
 ): { ok: true; delivery: DeliveryStored } | SettingsFailure {
   if (flags.credentialDelivery === "proxy") {
     return {
@@ -159,13 +162,15 @@ function deliveryWithoutHosts(
     };
   }
   if (flags.credentialEnv !== null) {
+    const fix =
+      "Add --credential-host <host> (one of its --egress hosts) and heel adds the credential on the wire instead";
+    let message = `${fix}, or accept that risk with --credential-delivery env`;
+    // macOS refuses env delivery outright (I-78): offering it would only lead to a second refusal.
+    if (envDeliveryRefusedOn(platform)) message = `${fix}.`;
     return {
       ok: false,
       code: "invalid_settings",
-      message:
-        `the credential would be in the program's environment (${flags.credentialEnv}), where anything it runs can read it. ` +
-        "Add --credential-host <host> (one of its --egress hosts) and heel adds the credential on the wire instead, " +
-        "or accept that risk with --credential-delivery env",
+      message: `the credential would be in the program's environment (${flags.credentialEnv}), where anything it runs can read it. ${message}`,
     };
   }
   return {

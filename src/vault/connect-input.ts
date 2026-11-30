@@ -2,6 +2,8 @@ import type { CredentialDeliveryChoice } from "../definitions/credential-deliver
 import type { CredentialPayload } from "./credential.ts";
 
 export interface ConnectInput {
+  /** The platform heel runs on, for advice that differs there; defaults to this process's. */
+  platform?: NodeJS.Platform;
   orgId: string;
   ownerId: string;
   provider: string;

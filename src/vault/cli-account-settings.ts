@@ -102,7 +102,7 @@ export function cliAccountSettings(input: ConnectInput): CheckedSettings {
       credentialAuth: cli.credentialAuth ?? null,
       credentialDelivery: cli.credentialDelivery ?? null,
     },
-    { npm },
+    { npm, platform: input.platform ?? process.platform },
   );
   if (!delivery.ok) return delivery;
   return {
