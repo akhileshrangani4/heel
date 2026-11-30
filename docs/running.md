@@ -218,9 +218,9 @@ Fix any absolute path into `~/.heel` in `heel.yaml`. Agents, accounts and passke
 
 `heel run` runs commands as `_heel`, in your project's folder at the same path. What `_heel` can do there depends on the folder's permissions:
 
-- **It can read most of your home folder.** macOS puts every local account, `_heel` included, in the group `staff`, and your home folder and most files in it are readable by that group. So `_heel`, and any command you approve through `heel run`, can read files such as `~/.zshrc` and the projects in your home.
+- **It can read most of your home folder.** macOS puts every local account, `_heel` included, in the group `staff`, and your home folder and most files in it are readable by that group. So `_heel` can read files such as `~/.zshrc`. A command you approve through `heel run` is sandboxed to its workdir and reads nothing else of your home, but heel itself and any program `_heel` runs outside the sandbox can read those files.
 - **It can't write there.** In a project in your home, read-only commands work and commands that write fail.
-- **It can't open `~/Documents`, `~/Desktop` or `~/Downloads`.** `heel-admin agent workdir` then says the folder isn't usable because it doesn't exist; that means `_heel` can't open it.
+- **It can't open `~/Documents`,** which only you can open, and usually not `~/Desktop` or `~/Downloads` either. `heel-admin agent workdir` then says the folder isn't usable because it doesn't exist; that means `_heel` can't open it.
 
 Keep projects for `heel run` outside those three folders, such as in `~/code`. To let `_heel` write in one, run this as yourself, with your project's path:
 ```sh
