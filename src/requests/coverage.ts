@@ -71,6 +71,23 @@ function covers(rule: CompiledRule, facts: { agent: string; account: string; pro
   return { holds, namesIt: scoped.length > 0 };
 }
 
+/** The conditions that pick out an account: its name and its provider. */
+const ACCOUNT_SCOPE: ReadonlySet<string> = new Set(["account", "provider"]);
+
+/**
+ * Whether a rule names this account: it has an `account` or `provider`
+ * condition, and every such condition holds for the account. A rule that
+ * names only an agent, or nothing, covers every account but names none.
+ */
+export function namesAccount(rule: CompiledRule, details: ConnectionRequestDetails): boolean {
+  const scoped = rule.conditions.filter(
+    (c) => c.field.kind === "text" && ACCOUNT_SCOPE.has(c.field.name),
+  );
+  if (scoped.length === 0) return false;
+  const facts = { agent: "", account: details.alias, provider: storedProvider(details), items: 1 };
+  return scoped.every((c) => evalCondition(c, resolveField(facts, c.field)) === true);
+}
+
 /** Fields every call on the account has before it's made; `tool` and `kind` only with a definition. */
 const ACCOUNT_KEYS: ReadonlySet<string> = new Set(["account", "provider", "agent", "kind"]);
 const TOOL_KEYS: ReadonlySet<string> = new Set([...ACCOUNT_KEYS, "tool"]);

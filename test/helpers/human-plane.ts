@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { FetchLike } from "@modelcontextprotocol/client";
 import type { Hono } from "hono";
-import { rulesPaths } from "../../src/config/rules.ts";
+import { loadRuleSet, rulesPaths } from "../../src/config/rules.ts";
 import type { BuiltInGoogleClient } from "../../src/definitions/google/builtin.ts";
 import type { GoogleClient } from "../../src/definitions/google/oauth.ts";
 import { UpstreamSignIns } from "../../src/definitions/mcp/upstream-oauth.ts";
@@ -149,7 +149,14 @@ export function humanPlaneHarness(
     // No real DNS in tests: every name resolves to a public documentation address unless a test says otherwise.
     resolveHost: options.resolveHost ?? (async () => ["93.184.216.34"]),
     ...(options.rulesHome !== undefined && {
-      ruleFiles: { paths: rulesPaths(options.rulesHome), reload: () => {} },
+      ruleFiles: {
+        paths: rulesPaths(options.rulesHome),
+        // As heel's watcher does: the rules on disk decide from now on.
+        reload: () => {
+          const loaded = loadRuleSet(rulesPaths(options.rulesHome as string));
+          if (loaded.ok) h.rules.set = loaded.set;
+        },
+      },
     }),
     ...(options.checkKey !== undefined && { checkKey: options.checkKey }),
     ...(options.background !== undefined && { background: options.background }),

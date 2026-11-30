@@ -56,6 +56,11 @@ export const ruleProposals = sqliteTable(
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
     decidedBy: text("decided_by").references(() => users.id),
     decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
+    /**
+     * The connection request the owner approved it with, under one passkey;
+     * null when it was added on its own page. Links the two decisions.
+     */
+    requestId: text("request_id"),
   },
   (t) => [
     index("rule_proposals_owner_status").on(t.ownerId, t.status),

@@ -1,20 +1,16 @@
 import { canonicalHash } from "../../core/canonical.ts";
-import type { Mode } from "../../core/modes.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
-import { compileGrant } from "../../grants/compile.ts";
-import { serviceActions } from "../../requests/actions.ts";
 import { KEY_HELP, type KeyService, needsKey, serviceLabel } from "../../requests/connection.ts";
-import { coverage } from "../../requests/coverage.ts";
 import type { ConnectionRequestRow, RequestRow } from "../../store/agent-requests.ts";
 import { agentIsLive } from "../../store/agents.ts";
 import { type DeliveryView, deliveriesFor } from "../../store/deliveries.ts";
 import { type AccountStatus, aliasTaken, ownedAccountById } from "../../store/directory.ts";
-import { liveGrants } from "../../store/grants.ts";
-import { modeFor } from "../../store/modes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { nameOf } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
 import type { RequestPageProps } from "../ui/requests.ts";
+import { requestCoverage } from "./request-coverage-view.ts";
+import { activeRulesView, withRulesView } from "./request-rules-view.ts";
 
 /** What the passkey signs: the request and exactly what it asks for. */
 export function requestHash(row: RequestRow): string {
@@ -68,19 +64,9 @@ export function requestView(
     expiresAt: row.expiresAt,
     decision: decisionOf(deps, row),
     now,
-    coverage: coverage(deps.rules.set, nameOf(deps, "user", row.ownerId), agent, details, {
-      actions: serviceActions(details.provider),
-      grants: liveGrants(deps.db, deps.orgId, row.agentId, now).flatMap((g) => {
-        try {
-          const compiled = compileGrant(g.match, { id: g.id });
-          if (!compiled.ok) return [];
-          return [{ id: g.id, rule: compiled.rule }];
-        } catch {
-          return [];
-        }
-      }),
-      mode: modeFor(deps.db, deps.orgId, row.ownerId, fallbackMode(deps)),
-    }),
+    coverage: requestCoverage(deps, row, deps.rules.set, now),
+    withRules: withRulesView(deps, row, now),
+    activeRules: activeRulesView(deps, row),
     problem: connectionProblem(deps, row),
     setup: missingSignInSetup(details.provider, signIns),
     hash: requestHash(row),
@@ -112,12 +98,6 @@ function deliveriesOf(
 export function decisionOf(deps: HumanPlaneDeps, row: RequestRow): { by: string; at: Date } | null {
   if (row.decidedBy === null || row.decidedAt === null) return null;
   return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
-}
-
-/** `heel serve --watch`: rows with no stored mode behave as shadow. */
-function fallbackMode(deps: HumanPlaneDeps): Mode {
-  if (deps.watchFallback) return "shadow";
-  return "enforce";
 }
 
 /** Signing in again, for an account the request connected that needs it. */

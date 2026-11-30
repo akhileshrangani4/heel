@@ -21,7 +21,7 @@ const days = (n: number): Date => minutes(n * 24 * 60);
 const form = (action: string): FormTarget => ({ action, csrfToken: "preview-csrf-token" });
 
 /** The rules `heel init` writes. */
-const STARTER = `rules:
+export const STARTER = `rules:
   - name: reads
     match: { kind: read }
     then: allow
@@ -44,14 +44,14 @@ const BUSY = `rules:
     then: ask
 `;
 
-function rules(text: string) {
+export function rules(text: string) {
   const owner = compileRulesText(text, "owner.yaml", "rules/owner.yaml", "owner");
   // The fixtures' rules are written here; one that doesn't compile is a bug in this file.
   if (!owner.ok) throw new Error(owner.message);
   return { org: null, owners: new Map([["michael", owner.file]]) };
 }
 
-function covered(text: string, agent: string, details: ConnectionRequestDetails) {
+export function covered(text: string, agent: string, details: ConnectionRequestDetails) {
   return coverage(rules(text), "michael", agent, details, {
     grants: [],
     mode: "enforce",

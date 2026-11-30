@@ -19,6 +19,7 @@ import { peopleRoutes } from "./routes/people.ts";
 import { proposalRoutes } from "./routes/proposals.ts";
 import { pushRoutes } from "./routes/push.ts";
 import { renameAgentRoutes } from "./routes/rename-agent.ts";
+import { requestWithRulesRoutes } from "./routes/request-with-rules.ts";
 import { requestRoutes } from "./routes/requests.ts";
 import { rulesEditorRoutes } from "./routes/rules-editor.ts";
 import { signInRoutes } from "./routes/sign-in.ts";
@@ -67,6 +68,7 @@ export function createHumanApp(deps: HumanPlaneDeps): Hono {
   app.route("/", approvalRoutes(deps));
   app.route("/", proposalRoutes(deps));
   app.route("/", suggestionRoutes(deps));
+  app.route("/", requestWithRulesRoutes(deps));
   app.route("/", requestRoutes(deps));
   app.route("/", pauseRoutes(deps));
   app.route("/", standingRoutes(deps));

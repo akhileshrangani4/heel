@@ -4,7 +4,6 @@ import type { AgentRequestStatus } from "../../store/proposals.ts";
 import {
   actionBar,
   approvalShell,
-  cardReason,
   codeChip,
   type Dock,
   pageFold,
@@ -12,12 +11,19 @@ import {
   shorten,
   technical,
 } from "./approval-shell.ts";
-import { ceremonyButton } from "./ceremony.ts";
 import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
 import { formatRelative } from "./format.ts";
-import { type Html, html, trusted } from "./html.ts";
+import { type Html, html } from "./html.ts";
 import { type FormTarget, notice, postForm, time } from "./layout.ts";
 import { coverageSummary, decidingRules, groupsView, listView } from "./request-coverage.ts";
+import { keyField } from "./request-key.ts";
+import {
+  type ActiveRulesProps,
+  activeRulesNote,
+  decideButtons,
+  type WithRulesProps,
+  withRulesSection,
+} from "./request-rules.ts";
 import { btn } from "./shadcn/button.ts";
 
 /** A card's expiry, only when it's close (under a day). */
@@ -47,6 +53,10 @@ export interface RequestPageProps {
   now: Date;
   /** The owner's rules and the agent's grants that would cover the account. */
   coverage: Coverage;
+  /** The agent's waiting rule proposal that names this account, approvable with it; or null. */
+  withRules?: WithRulesProps | null;
+  /** Rules from this agent's proposal already added that name this account; or null. */
+  activeRules?: ActiveRulesProps | null;
   /** Why it can't be connected as asked (the name is taken), or null. */
   problem: string | null;
   /** Sign-in this heel can't do yet for the provider. */
@@ -78,8 +88,9 @@ export interface RequestPageProps {
  * "See what it can do". An MCP server has no actions to list: just the line.
  */
 function coverageFold(props: RequestPageProps): Html {
-  const a = props.coverage.actions;
-  const line = coverageSummary(props.coverage);
+  const shown = shownCoverage(props);
+  const a = shown.actions;
+  const line = html`${withRulesLead(props)}${coverageSummary(shown)}`;
   if (a.kind === "opaque") return html`<p class="cov-summary">${line}</p>`;
   return html`<details class="ap-more cov-more" name="ap-page">
     <summary><span class="fold-label cov-summary">${line}<span class="visually-hidden"> See what it can do.</span></span></summary>
@@ -118,7 +129,7 @@ function asAlias(props: RequestPageProps): Html | "" {
  * deciding rules, tool names). The agent's name only when the title cut it.
  */
 function detailsFold(props: RequestPageProps): Html {
-  const a = props.coverage.actions;
+  const a = shownCoverage(props).actions;
   return pageFold(
     "Details",
     html`<dl class="facts ap-facts-list">
@@ -142,7 +153,7 @@ function detailsFold(props: RequestPageProps): Html {
         <dd>${time(props.createdAt)}</dd>
         ${decidedOrExpires(props)}
         <dt>Rules</dt>
-        <dd>${decidingRules(props.coverage)}</dd>
+        <dd>${decidingRules(shownCoverage(props))}</dd>
         ${
           a.kind !== "opaque" &&
           html`<dt>Tools</dt>
@@ -161,9 +172,23 @@ function decidedOrExpires(props: RequestPageProps): Html {
               <dd>By ${props.decision.by}, ${time(props.decision.at)}</dd>`;
 }
 
+/** The coverage the page shows: with the proposed rules in, when they come with it. */
+function shownCoverage(props: RequestPageProps): Coverage {
+  const effect = props.withRules?.effect;
+  if (effect?.ok === true) return effect.coverage;
+  return props.coverage;
+}
+
+function withRulesLead(props: RequestPageProps): string {
+  if (props.withRules?.effect.ok === true) return "With these rules: ";
+  return "";
+}
+
 /** One line of what the agent could do, then the page's folds side by side. */
 function coverageView(props: RequestPageProps): Html {
-  return html`<section class="cov" aria-label="What it could do">
+  return html`${activeRulesNote(props.activeRules ?? null, props.alias)}${
+    props.withRules != null && withRulesSection(props.withRules, props.alias)
+  }<section class="cov" aria-label="What it could do">
     ${coverageFold(props)}
     ${
       props.coverage.mode === "watch" &&
@@ -173,36 +198,19 @@ function coverageView(props: RequestPageProps): Html {
   </section>`;
 }
 
-function keyField(props: RequestPageProps): Html | "" {
-  if (props.problem !== null || props.key === null) return "";
-  return html`<fieldset id="request-key" class="ap-key-field">
-    <div class="ap-key-head">
-      <label for="request-key-input">${props.service} key</label>
-      ${pageFold(
-        "Where do I get this key?",
-        html`<p>${props.key.what}. <a href="${props.key.url}" target="_blank" rel="noopener noreferrer">Make one</a>.</p>
-          <p>${props.key.permissions}</p>
-          <p>${props.key.tradeoff}</p>
-          <p>Only heel keeps it. The agent never sees it.</p>`,
-        "ap-hint",
-      )}
-    </div>
-    <input
-      id="request-key-input"
-      name="key"
-      type="password"
-      autocomplete="new-password"
-      data-1p-ignore
-      data-lpignore="true"
-      data-bwignore
-      spellcheck="false"
-      required
-    />
-  </fieldset>`;
-}
-
 function pendingPage(props: RequestPageProps): Html {
   const helpId = "request-passkey";
+  const buttons = decideButtons(
+    {
+      id: props.id,
+      hash: props.hash,
+      open: props.problem === null,
+      keyed: props.key !== null,
+      withRules: props.withRules ?? null,
+      coverage: props.coverage,
+    },
+    helpId,
+  );
   const trust =
     props.url !== null && html`<p class="ap-warn" role="note">Only connect servers you trust.</p>`;
   const problem = props.problem !== null && notice("error", html`<p>${props.problem}</p>`);
@@ -224,17 +232,18 @@ function pendingPage(props: RequestPageProps): Html {
     status: expiryBadge(props.expiresAt, props.now),
     side: html`${trust}${problem}${setup}
       <section class="ap-decide" aria-label="Decide">
-        ${keyField(props)}
+        ${keyField(props.problem === null, props.key, props.service)}
         ${actionBar({
-          yes: connectButton(props, helpId),
+          yes: buttons.yes,
           no: postForm(
             props.reject,
             {},
             html`<button type="submit" class="${btn("outline")}">Reject</button>`,
           ),
           helpId,
-          help: "Your passkey confirms it. Nothing is connected or contacted until then.",
+          help: buttons.help,
         })}
+        ${buttons.alt}
       </section>
       ${deliveryLines(props.deliveries ?? null, props.now)}`,
     main: coverageView(props),
@@ -247,20 +256,6 @@ export function expiryBadge(expiresAt: Date, now: Date): Html | "" {
     return html`<span class="badge" data-tone="warn">Expires ${formatRelative(expiresAt, now)}</span>`;
   }
   return "";
-}
-
-/** Nothing to connect while there is a problem; a key, when the service takes one, rides with the passkey. */
-function connectButton(props: RequestPageProps, helpId: string): Html | "" {
-  if (props.problem !== null) return "";
-  return ceremonyButton({
-    callback: { handler: "approveConnection" },
-    intent: "connect",
-    label: "Connect it",
-    tone: "primary",
-    binding: { requestId: props.id, hash: props.hash },
-    describedBy: helpId,
-    ...(props.key !== null && { optionsFrom: "request-key" }),
-  });
 }
 
 /** After approving: the page becomes the confirmation (note 11). */

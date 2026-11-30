@@ -70,6 +70,7 @@ export const HEEL_PROPOSE_RULES_TOOL: Tool = {
     "hide entries, for email your owner wants kept from agents (yourself included); " +
     "and workdirs, the directories your own heel run may work in. " +
     "Nothing changes until your owner reads them on heel's approval page and adds them with a passkey. " +
+    "When they name an account you request, that request's page shows them too and one passkey approves both (the answers' approveAt points there). " +
     "Rules go first in the file, so they decide the calls they match. Each rule, hide entry and workdir needs a short why, in one plain sentence. " +
     "A newer proposal replaces your earlier one that is still waiting, so send every rule in one call. Rules reference: https://useheel.dev/docs/rules-reference",
   inputSchema: {

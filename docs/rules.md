@@ -107,6 +107,7 @@ During setup, or when a call keeps asking or is denied, your agent can propose r
 
 - **Nothing changes until you add it.** heel notifies you, and the proposal waits under **Rule changes** on **Approvals**. Its page says what each rule does in plain words, written by heel from the rule itself, then the agent's why and the file after the change. **Add these rules** asks for your passkey.
 - **Proposed rules go first in your file,** so a proposed `allow` decides before your own rules. The page says so.
+- **With a connection, one passkey adds both.** When the agent also asks to connect an account its proposal names (as setup does), that connection's page shows every rule in the proposal, including those for other accounts, and what the account could do with them. **Connect and add rules** does both, or neither if the request or the proposal changed since you opened the page. **Connect only** leaves the rules waiting on their own page. The other connections' pages then show the rules as added.
 - **heel writes the file, never the agent.** The agent sends rule objects for its own owner's file only and never sees your file.
 - **The passkey signs the exact file.** If the file changes before you confirm, nothing is written.
 - **One proposal per agent waits at a time,** and it expires after 7 days.

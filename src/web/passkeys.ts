@@ -80,6 +80,7 @@ export type AssertionSubject =
         | "add_device"
         | "rules"
         | "connection"
+        | "connection_rules"
         | "manage"
         | "account"
         | "people";

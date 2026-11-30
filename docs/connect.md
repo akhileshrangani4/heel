@@ -184,7 +184,7 @@ On **Connections**, **Add connection** opens a grid of services. Pick one, give 
 
 ## Your agent can ask
 
-When your agent needs an account you haven't connected, it asks with `heel_request_connection` instead of asking you to run `heel connect`. You're notified, and the request waits on the Approvals page until you connect it with your passkey (signing in, or pasting the key on heel's page). The agent never handles a password or key, and learns nothing about which accounts you already have.
+When your agent needs an account you haven't connected, it asks with `heel_request_connection` instead of asking you to run `heel connect`. You're notified, and the request waits on the Approvals page until you connect it with your passkey (signing in, or pasting the key on heel's page). If the agent also proposed rules that name the account, the request's page shows them, and one passkey connects the account and adds the rules. The rules stay if you then cancel the sign-in or remove the account. The agent never handles a password or key, and learns nothing about which accounts you already have.
 
 For a service that takes a key, the agent's answer says where to make the key, the least permissions to give it, and the `heel connect` command for it. Paste the key on heel's page, or run that command on heel's machine: either one closes the request. The agent never sees the key.
 

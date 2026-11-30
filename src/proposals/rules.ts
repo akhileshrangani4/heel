@@ -3,6 +3,7 @@ import { parseDocument } from "yaml";
 import { z } from "zod";
 import { compileRulesText } from "../config/rules.ts";
 import type { YamlIssue } from "../config/yaml.ts";
+import type { CompiledRule } from "../core/rules/compile.ts";
 import { Rule } from "../core/rules/schema.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
@@ -125,6 +126,13 @@ function proposalText(rules: readonly ProposedRule[], hide: readonly ProposedHid
       hide.map((h) => h.entry),
     );
   return doc.toString();
+}
+
+/** Pure: a proposal's rules compiled on their own, in order; none when they don't compile. */
+export function compileProposedRules(rules: readonly ProposedRule[]): readonly CompiledRule[] {
+  const compiled = compileRulesText(proposalText(rules, []), "proposal", "proposal", "owner");
+  if (!compiled.ok) return [];
+  return compiled.file.rules;
 }
 
 /**

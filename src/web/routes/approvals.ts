@@ -127,7 +127,7 @@ export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     );
   }
 
-  // Rule changes come before agent requests: setup asks the owner to add its rules first.
+  // Rule changes come before agent requests: a connection's page can add the rules that name it.
   app.get("/approvals", signedIn, (c) => {
     const session = c.get("session");
     const now = deps.now();

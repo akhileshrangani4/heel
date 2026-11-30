@@ -1,11 +1,14 @@
 import type { CallToolResult, Tool } from "@modelcontextprotocol/server";
 import type { BackgroundRunner } from "../../codemode/background.ts";
 import { LEARNING_WINDOW_DAYS } from "../../core/learning.ts";
+import { rulesNaming } from "../../proposals/names-account.ts";
 import { ProposeRulesInput, proposeRules } from "../../proposals/rules.ts";
 import { keyHelp, RequestConnectionInput, requestConnection } from "../../requests/connection.ts";
+import { findRequest, waitingConnectionRequests } from "../../store/agent-requests.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import { historyFor, proposeSuggestion } from "../../store/learning.ts";
 import { SqlitePauseStore } from "../../store/pauses.ts";
+import { findProposal, waitingAgentProposal } from "../../store/proposals.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { heelAccountsTool } from "./heel-accounts.ts";
 import { heelRenameTool } from "./heel-rename.ts";
@@ -171,16 +174,27 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     if (!outcome.ok) return refuse({ status: "invalid", problems: outcome.problems });
     deps.log.info({ agent: agent.agentName, proposal: outcome.proposalId }, "rules proposed");
     deps.onRuleProposal?.(outcome.proposalId);
+    // A connection it already asked for, whose account these rules name: one page, one passkey.
+    const rules = findProposal(deps.db, agent.orgId, outcome.proposalId)?.rules ?? [];
+    const named = waitingConnectionRequests(deps.db, agent.orgId, agent.agentId, now()).filter(
+      (row) => rulesNaming(rules, row.details) !== null,
+    );
+    const page = named[0];
     const answer = {
       status: "proposed",
       proposalId: outcome.proposalId,
-      ...approveAt(`/proposals/${encodeURIComponent(outcome.proposalId)}`),
+      ...approveAt(proposalPage(outcome.proposalId, page?.id)),
+      ...(page !== undefined && { withConnection: page.id }),
       expiresAt: outcome.expiresAt.toISOString(),
-      message:
-        "Your owner will see this on heel's approval page and can add it with a passkey. " +
-        "Nothing changes until then; calls it would allow are still decided as they are now.",
+      message: proposedMessage(page?.details.alias),
     };
     return jsonResult(answer);
+  }
+
+  /** The proposal's own page, or the connection request's when they're approved together. */
+  function proposalPage(proposalId: string, requestId: string | undefined): string {
+    if (requestId !== undefined) return `/requests/${encodeURIComponent(requestId)}`;
+    return `/proposals/${encodeURIComponent(proposalId)}`;
   }
 
   /** Stores a connection request for the agent's owner; nothing is connected or contacted. */
@@ -207,16 +221,27 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     deps.log.info({ agent: agent.agentName, request: outcome.requestId }, "connection requested");
     deps.onAgentRequest?.(outcome.requestId);
     const help = keyHelp(input.data.service, input.data.alias);
+    const rules = proposalNaming(agent, outcome.requestId);
     const answer = {
       status: "requested",
       requestId: outcome.requestId,
       ...approveAt(`/requests/${encodeURIComponent(outcome.requestId)}`),
+      ...(rules !== null && { withRules: rules }),
       expiresAt: outcome.expiresAt.toISOString(),
       // heel's own fixed text and a command for the owner; never a credential (I-02).
       ...(help !== null && { keyHelp: help }),
-      message: requestedMessage(help !== null),
+      message: requestedMessage(help !== null, rules !== null),
     };
     return jsonResult(answer);
+  }
+
+  /** The agent's waiting proposal, when its rules name the account this request asks for. */
+  function proposalNaming(agent: AuthenticatedAgent, requestId: string): string | null {
+    const request = findRequest(deps.db, agent.orgId, requestId);
+    const proposal = waitingAgentProposal(deps.db, agent.orgId, agent.agentId, now());
+    if (request?.kind !== "connection" || proposal === null) return null;
+    if (rulesNaming(proposal.rules, request.details) === null) return null;
+    return proposal.id;
   }
 
   function heelStatus(agent: AuthenticatedAgent, args: Record<string, unknown>): CallToolResult {
@@ -241,11 +266,27 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
   return new Map(tools.map((entry) => [entry.tool.name, entry]));
 }
 
-function requestedMessage(key: boolean): string {
+/** With a waiting proposal that names the account, the request's page approves both. */
+const BOTH =
+  " Your waiting rule proposal (withRules) names this account, so approveAt shows it too: one passkey connects the account and adds every rule in the proposal. Send your owner that one link, not the proposal's.";
+
+function requestedMessage(key: boolean, withRules: boolean): string {
+  let both = "";
+  if (withRules) both = BOTH;
   if (key) {
-    return "Tell your owner where to make the key (keyHelp.url) and what to give it (keyHelp.permissions). They paste it on heel's approval page (approveAt), or pipe it into keyHelp.command on heel's machine (pbpaste | heel connect ...), so it never shows on screen. Never ask for the key. Nothing is connected until then; once it is, the account's tools appear and your owner's rules decide what you can do.";
+    return `Tell your owner where to make the key (keyHelp.url) and what to give it (keyHelp.permissions). They paste it on heel's approval page (approveAt), or pipe it into keyHelp.command on heel's machine (pbpaste | heel connect ...), so it never shows on screen. Never ask for the key. Nothing is connected until then; once it is, the account's tools appear and your owner's rules decide what you can do.${both}`;
   }
-  return "Your owner will see this on heel's approval page and can connect it with a passkey. Nothing is connected until then. Once it is, the account's tools appear and your owner's rules decide what you can do.";
+  return `Your owner will see this on heel's approval page and can connect it with a passkey. Nothing is connected until then. Once it is, the account's tools appear and your owner's rules decide what you can do.${both}`;
+}
+
+function proposedMessage(alias: string | undefined): string {
+  const base =
+    "Your owner will see this on heel's approval page and can add it with a passkey. " +
+    "Nothing changes until then; calls it would allow are still decided as they are now.";
+  if (alias === undefined) {
+    return `${base} If you request a connection these rules name next, its page shows them too, and one passkey approves both.`;
+  }
+  return `${base} These rules name ${alias}, which you already asked to connect, so approveAt is that request's page: one passkey connects it and adds every rule here.`;
 }
 
 function historyMessage(suggestions: number): string {
