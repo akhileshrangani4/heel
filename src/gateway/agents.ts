@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { accessSync, realpathSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import {
   AgentError,
@@ -14,6 +14,7 @@ import type { HeelDb, HeelQuery } from "../store/db.ts";
 import { type RenamedAgent, renameAgentRow } from "../store/rename-agent.ts";
 import { pathKey } from "../util/canonical-path.ts";
 import { generateAgentToken, hashAgentToken } from "./agent-tokens.ts";
+import { cantOpenReason, isAccessError, OPEN_DIRECTORY } from "./heel-user.ts";
 import {
   EXACT_SYSTEM_DIRS,
   overlaps,
@@ -176,7 +177,8 @@ export function checkedWorkRoots(
 
 /**
  * Each root as heel stores it, resolved; throws an AgentError for one that
- * doesn't exist, is or sits in a system directory, or overlaps heel's files.
+ * doesn't exist, heel's user can't open, is or sits in a system directory,
+ * or overlaps heel's files.
  */
 function usableWorkRoots(roots: readonly string[], protectedPaths: readonly string[]): string[] {
   const guarded = protectedPaths.map((p) => realOrSelf(p));
@@ -190,7 +192,10 @@ function usableWorkRoots(roots: readonly string[], protectedPaths: readonly stri
     try {
       // In the disk's own case: on a Mac `/Users/X` is `/Users/x`, and heel's checks compare strings.
       real = realpathSync.native(resolve(root));
-    } catch {
+      accessSync(real, OPEN_DIRECTORY);
+    } catch (error) {
+      // A folder heel's user can't open (on a Mac, `~/Documents` under its own user) does exist.
+      if (isAccessError(error)) throw refuse(cantOpenReason());
       throw refuse("it doesn't exist");
     }
     if (EXACT_SYSTEM_DIRS.has(real) || SYSTEM_TREES.some((dir) => within(real, dir))) {

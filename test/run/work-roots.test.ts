@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, symlinkSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -48,6 +48,27 @@ describe("agent work roots", () => {
   ])("refuses %s", (root) => {
     const { t } = setUp();
     expect(() => setWorkRoots(t.db, t.orgId, "coder", [root])).toThrow(/work root/);
+  });
+
+  // Root opens anything, so these only show something as another user.
+  const asRoot = process.getuid?.() === 0;
+
+  it.skipIf(asRoot).each([
+    ["the folder itself", (locked: string) => locked],
+    ["a folder inside it", (locked: string) => join(locked, "project")],
+  ])("says heel's user can't open %s, not that it doesn't exist", (_, pick) => {
+    const { t, agentId } = setUp();
+    const locked = join(dir(), "Documents");
+    mkdirSync(join(locked, "project"), { recursive: true });
+    chmodSync(locked, 0o000);
+    try {
+      expect(() => setWorkRoots(t.db, t.orgId, "coder", [pick(locked)])).toThrow(
+        /heel's user \(.+\) can't open it/,
+      );
+      expect(workRootsOf(t.db, t.orgId, agentId)).toEqual([]);
+    } finally {
+      chmodSync(locked, 0o700);
+    }
   });
 
   it("refuses a root that overlaps heel's home", () => {
