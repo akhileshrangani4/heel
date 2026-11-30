@@ -17,7 +17,7 @@ What changes for such an account:
 - **No egress allowlist.** Nothing forces the program through heel's egress proxy, so `--egress` is stored but not enforced.
 - **The program holds the credential.** heel's proxy can't add it on the wire: the program can skip the proxy, and some TLS stacks ignore the CA heel would point them at (Go's on macOS ignores `SSL_CERT_FILE`, checked by hand, so `gh` would fail). So the placeholder becomes the credential itself, read once as the program starts. I-75 still holds for every sandboxed account; this account isn't one.
 - **A pause stops the next command, not one already running.** In the sandbox, heel's proxy asks before each request; outside, the program already has the credential.
-- **No memory or process-count limits** (prlimit is Linux only), and no network or PID namespace.
+- **No memory or process-count limits** (prlimit is Linux only), and no network or PID namespace. If heel itself crashes, a program it started outside the sandbox keeps running until it ends.
 - **npm with `--credential-host` is refused**: heel gives npm its token in a config file that only the sandbox has.
 
 Invariant I-77 holds this: an account runs outside the sandbox only when its owner connected it with `--no-sandbox`, and it is marked wherever it is listed. The choice is made only at `heel connect` on heel's admin socket. Agents can't make it: `heel_request_connection` and the web app never connect a CLI or a local server, and `heel account set` keeps the setting as it is.

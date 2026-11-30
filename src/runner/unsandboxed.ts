@@ -56,7 +56,7 @@ export async function startUnsandboxed(
       // Its own process group, so a limit or an abort ends whatever it started too.
       detached: true,
     });
-    const secrets = [...secretsOf(spec)];
+    const secrets = secretsOf(spec);
     if (credential !== null) secrets.push(credential.value);
     return supervise(child, spec, { limits, secrets }, options, () =>
       rm(dir, { recursive: true, force: true }),
@@ -137,13 +137,12 @@ function supervise(
   return { stdin, stdout, stderr, done, kill: () => run.stop({ kind: "aborted" }) };
 }
 
-/** Kills the program and everything it started; the program alone when it has no group yet. */
+/** Kills the program and everything it started. */
 function killGroup(child: ChildProcess): void {
   if (child.pid === undefined) return;
   try {
     process.kill(-child.pid, "SIGKILL");
   } catch {
-    // The group is already gone.
-    child.kill("SIGKILL");
+    // ESRCH: the group has already exited.
   }
 }
