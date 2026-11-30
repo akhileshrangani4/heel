@@ -47,7 +47,7 @@ codex mcp add heel --url "http://127.0.0.1:7300/mcp" --bearer-token-env-var HEEL
 }
 ```
 
-**heel on another machine: sign in instead of a token.** When heel's agent plane has an HTTPS address (`agent_public_url`, which `heel init --approve-from tailscale` or `cloudflare` sets), the agent signs in with OAuth and you confirm it with your passkey. No token is copied anywhere. Each sign-in is a new agent, named after the app (rename it to tell machines apart), so revoke old ones on **Agents**. Only approve a sign-in you just started.
+**heel on another machine: sign in instead of a token.** When heel's agent plane has an HTTPS address (`agent_public_url`, which `heel init --approve-from tailscale` or `cloudflare` sets), the agent signs in with OAuth and you confirm it with your passkey. No token is copied anywhere. Each sign-in is a new agent. heel fills in a name from the app's own, and you can change it on the page before you connect (`mbp16` tells machines apart better than `claude-2`); the passkey signs that exact name. An app that signed in before keeps its agent and name, so revoke old ones on **Agents**. Only approve a sign-in you just started.
 
 ```sh
 claude mcp add --transport http --scope user heel https://heel-box.your-tailnet.ts.net:8443/mcp

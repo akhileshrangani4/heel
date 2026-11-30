@@ -238,10 +238,11 @@ export function clientScript(csrfToken: string | null): string {
         sign: getAssertion,
         finish: "/approvals/" + encodeURIComponent(binding.approvalId) + "/decide",
       }),
-    connect: ({ binding, status }) =>
+    connect: ({ binding, options, status }) =>
       run({
         status,
-        start: { url: "/oauth/authorize/challenge", body: binding },
+        // The typed agent name goes into the challenge, so the passkey signs it.
+        start: { url: "/oauth/authorize/challenge", body: { ...options, ...binding } },
         sign: getAssertion,
         finish: "/oauth/authorize/confirm",
       }),
