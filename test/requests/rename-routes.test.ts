@@ -70,9 +70,15 @@ describe("rename requests on the approval page", () => {
     const list = await (await h.fetch("/approvals", { as: owner })).text();
     expect(list).toContain("inbox-bot wants to be called <mark>mbp16</mark>");
     const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();
-    expect(page).toMatch(/inbox-bot<\/code> wants to be called <code[^>]*>mbp16<\/code>/);
-    expect(page).toMatch(/1 rule names <code[^>]*>inbox-bot<\/code> and will stop applying/);
-    expect(page).toMatch(/1 rule names <code[^>]*>mbp16<\/code> and will start applying/);
+    expect(page).toMatch(
+      /inbox-bot<\/code><\/span> wants to be called <span class="ap-code"><code>mbp16<\/code>/,
+    );
+    expect(page).toMatch(
+      /1 rule names <span class="ap-code"><code>inbox-bot<\/code><\/span> and will stop applying/,
+    );
+    expect(page).toMatch(
+      /1 rule names <span class="ap-code"><code>mbp16<\/code><\/span> and will start applying/,
+    );
     expect(page).toContain("rule 1 (");
     expect(page).toContain("rule 2 (");
     expect(page).toContain("so approvals say which machine asks");
@@ -133,7 +139,9 @@ describe("rename requests on the approval page", () => {
     const event = h.t.db.select().from(countEvents).where(eq(countEvents.agentId, agentId)).get();
     expect(event?.fields).toMatchObject({ agent: "mbp16" });
     const after = await (await h.fetch(`/requests/${id}?approved`, { as: owner })).text();
-    expect(after).toMatch(/inbox-bot<\/code> is now <code[^>]*>mbp16<\/code>/);
+    expect(after).toMatch(
+      /inbox-bot<\/code><\/span> is now <span class="ap-code"><code>mbp16<\/code>/,
+    );
   });
 
   it("I-56: a passkey signed for one rename can't approve another", async () => {

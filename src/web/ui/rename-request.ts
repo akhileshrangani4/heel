@@ -6,7 +6,6 @@ import {
   codeChip,
   pageFold,
   quote,
-  shorten,
   technical,
 } from "./approval-shell.ts";
 import { ceremonyButton } from "./ceremony.ts";
@@ -18,7 +17,8 @@ import { btn } from "./shadcn/button.ts";
 /**
  * An agent asking its owner for a new name. It leads with the ask, then the
  * rules that stop and start naming the agent, since rules match agents by
- * name. Both names are shown whole in Details (I-57).
+ * name. The passkey approves both names, so the page shows both whole
+ * wherever it names them, never cut (I-57).
  */
 
 export interface RenamePageProps {
@@ -44,14 +44,15 @@ export interface RenamePageProps {
   approved: boolean;
 }
 
-function short(name: string): Html {
-  return html`<code class="ap-short" title="${name}">${shorten(name, 16, 10)}</code>`;
+/** A name as a code chip that wraps, never cut. */
+function whole(name: string): Html {
+  return html`<span class="ap-code"><code>${name}</code></span>`;
 }
 
 /** "1 rule names x" or "2 rules name x". */
 function rulesName(n: number, name: string): Html {
-  if (n === 1) return html`1 rule names ${short(name)}`;
-  return html`${String(n)} rules name ${short(name)}`;
+  if (n === 1) return html`1 rule names ${whole(name)}`;
+  return html`${String(n)} rules name ${whole(name)}`;
 }
 
 function ruleGroup(rules: readonly string[], name: string, change: string): Html | "" {
@@ -75,7 +76,7 @@ function rulesView(props: RenamePageProps): Html {
   const none =
     stop.length === 0 &&
     start.length === 0 &&
-    html`<p>No rule names ${short(props.from)} or ${short(props.to)}, so the same rules apply.</p>`;
+    html`<p>No rule names ${whole(props.from)} or ${whole(props.to)}, so the same rules apply.</p>`;
   return html`<section class="cov" aria-label="Rules">
     ${none}
     ${ruleGroup(stop, props.from, change.stop)}
@@ -131,7 +132,7 @@ function pendingPage(props: RenamePageProps): Html {
     kind: "connection",
     crumb: "",
     dock: "pinned",
-    title: html`${short(props.from)} wants to be called ${short(props.to)}`,
+    title: html`${whole(props.from)} wants to be called ${whole(props.to)}`,
     quote: quote(props.from, props.why),
     status: expiryBadge(props.expiresAt, props.now),
     side: html`<p>It keeps its token and history. The old name stays taken.</p>
@@ -159,7 +160,7 @@ export function renamePage(props: RenamePageProps): Html {
       kind: "connection",
       crumb: "",
       dock: "inline",
-      title: html`${short(props.from)} is now ${short(props.to)}`,
+      title: html`${whole(props.from)} is now ${whole(props.to)}`,
       ...(props.approved && { why: "It keeps its token and history." }),
       side: html``,
       main: rulesView(props),
