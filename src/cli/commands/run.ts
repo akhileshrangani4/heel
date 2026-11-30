@@ -113,7 +113,7 @@ export async function runCommand(args: string[], io: CliIo, deps: RunDeps): Prom
 /** Pure: the stderr line for a command that didn't run. A host that can't run it at all says so in words. */
 function refusalLine(answer: Record<string, unknown>): string {
   if (answer["reason"] === "sandbox_unavailable") {
-    return "heel: sandbox_unavailable: heel run needs heel on Linux or in Docker, and heel's machine can't run its sandbox. heel status there says why.\n";
+    return "heel: sandbox_unavailable: heel run needs heel on Linux, macOS or in Docker, and heel's machine can't run its sandbox. heel status there says why.\n";
   }
   return `heel: ${JSON.stringify(answer)}\n`;
 }

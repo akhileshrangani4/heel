@@ -4,7 +4,7 @@ import { npmRegistryKey, npmUserConfig } from "../../src/definitions/cli/npm.ts"
 import { cliSettings } from "../../src/definitions/cli/settings.ts";
 import { CredentialDeliveryRefused } from "../../src/definitions/credential-delivery.ts";
 import { planSandbox } from "../../src/runner/plan.ts";
-import type { SandboxHost, SandboxNetwork } from "../../src/runner/spec.ts";
+import type { BwrapHost, SandboxNetwork } from "../../src/runner/spec.ts";
 import { cliPipeline } from "../helpers/cli-pipeline.ts";
 import { allowAll, LEGACY_CLI, TOKEN } from "./credential-delivery-helpers.ts";
 
@@ -23,7 +23,8 @@ function egressOf(network: SandboxNetwork | undefined) {
  * fine and land in the refused case.
  */
 
-const HOST: SandboxHost = {
+const HOST: BwrapHost = {
+  kind: "bwrap",
   bwrap: "/usr/bin/bwrap",
   prlimit: "/usr/bin/prlimit",
   node: "/opt/node/bin/node",
@@ -83,6 +84,21 @@ describe("--credential-delivery env, the escape hatch", () => {
     const [spec] = h.started;
     expect(spec?.secretEnv).toEqual({ TF_TOKEN: TOKEN });
     expect(spec?.network).toEqual({ kind: "egress", allow: ["app.terraform.io"] });
+  });
+
+  it("I-78: is refused before any rule under Seatbelt (macOS), and nothing starts", async () => {
+    const h = cliPipeline({
+      owner: allowAll("terraform"),
+      settings: { ...LEGACY_CLI, credentialDelivery: "env" },
+      credential: TOKEN,
+      host: { kind: "seatbelt", sandboxExec: "/usr/bin/sandbox-exec", node: "/n", protect: [] },
+    });
+    const answer = await h.run({ argv: ["terraform", "plan"], cwd: h.repo });
+    expect(answer.status).toBe(403);
+    expect(answer.body).toMatchObject({ status: "denied", reason: "credential_delivery" });
+    expect(String(answer.body["message"])).toContain("on macOS any program of heel's user");
+    expect(h.started).toEqual([]);
+    expect(JSON.stringify(answer.body)).not.toContain(TOKEN);
   });
 });
 

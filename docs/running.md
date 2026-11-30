@@ -2,7 +2,7 @@
 
 How to install, run and upgrade heel, and how to run one heel on a server for every computer you use.
 
-heel is one process. Agents reach it on port 7300 (MCP, the HTTP proxy, `heel run`); you reach the approval page on port 7301. You need Node 26.13 or later, or Docker. `heel run` and local MCP servers also need Linux with bubblewrap ([security](security.md)); elsewhere heel turns them off and everything else works.
+heel is one process. Agents reach it on port 7300 (MCP, the HTTP proxy, `heel run`); you reach the approval page on port 7301. You need Node 26.13 or later, or Docker. `heel run` and local MCP servers also need Linux with bubblewrap, or macOS ([security](security.md)); elsewhere heel turns them off and everything else works.
 
 ## Choose where heel runs
 

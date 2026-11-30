@@ -20,7 +20,7 @@ describe("boot probe", () => {
     expect(probe.ok).toBe(true);
   });
 
-  it("reports a missing bubblewrap", async () => {
+  it.skipIf(process.platform !== "linux")("reports a missing bubblewrap", async () => {
     const missing = await probeSandbox({ bwrap: "/nonexistent/bwrap" });
     expect(missing).toMatchObject({ ok: false, code: "bwrap_missing" });
     expect(messageOf(missing)).toMatch(/install the bubblewrap package/);

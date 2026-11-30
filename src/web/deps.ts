@@ -101,6 +101,8 @@ export interface HumanPlaneDeps {
    */
   /** `reload` says whether every rules file loaded, so what was just saved is in force. */
   ruleFiles?: { paths: RulesPaths; reload: () => boolean | void };
+  /** Every path of heel's own state (`heelStatePaths`); no agent work root may overlap one. */
+  statePaths?: readonly string[];
   /** `heel serve --watch`: rows with no stored mode behave as shadow. */
   watchFallback: boolean;
   /** Resolves a host name to its addresses; tests pass a fake. Defaults to DNS. */

@@ -100,4 +100,11 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
     "A sandboxed program whose credential heel adds at its egress proxy never receives the token's bytes: not in its environment, files, arguments, bwrap options or any fd.",
   // Renaming an agent: rules name agents, so a name keeps one meaning
   "I-76": "A rename never frees a name for another agent.",
+  // The macOS sandbox (Seatbelt)
+  "I-77":
+    "On macOS a sandboxed program can't read, write or stat heel's home or any other file of heel's state heel.yaml names (database, master key, secret files), even when a grant would cover it or a path names it in another case (heel compares paths in the disk's own case and without case, as Seatbelt does, and denies its state after every grant but a work root inside its home), reads nothing of Homebrew's etc or var, and reaches the network only through heel's egress proxy on its own port on IPv4 loopback. A sandbox-exec that runs programs without enforcing its profile fails the boot probe, so nothing runs unsandboxed.",
+  "I-78":
+    "On macOS no credential sits in a process environment a sandboxed program could read: env delivery is refused before approval and before the credential is decrypted, and the sandbox stays off while heel's own environment holds one of its secrets.",
+  "I-79":
+    "On macOS a sandboxed program can't get the system to fetch or connect for it: its profile grants no trust service, and the boot probe fails if a direct connection (to 127.0.0.1 or [::1]) or a certificate check reaches a local listener from inside the sandbox, or if either trial didn't run as it does when refused.",
 };

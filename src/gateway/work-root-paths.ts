@@ -1,5 +1,4 @@
-import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { canonicalPath } from "../util/canonical-path.ts";
 
 /** Which directories can be an agent's work root, and how heel compares their paths. */
 
@@ -42,10 +41,7 @@ export function overlaps(a: string, b: string): boolean {
   return within(a, b) || within(b, a);
 }
 
+/** Where a path really is, in the disk's own case; as far as it exists, for one that doesn't yet. */
 export function realOrSelf(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return resolve(path);
-  }
+  return canonicalPath(path);
 }

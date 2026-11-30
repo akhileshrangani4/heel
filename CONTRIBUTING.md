@@ -31,6 +31,7 @@ pnpm test:browser    # the approval page in a real browser
 pnpm package:smoke   # the npm package installs and serves
 ```
 
+- **The sandbox suites:** `pnpm test:e2e` runs the real sandbox where the host has one. The `sandbox-*.test.ts` suites need Linux with bubblewrap; `e2e/runner/seatbelt.test.ts`, `e2e/runner/seatbelt-escape.test.ts` and `e2e/runner/seatbelt-case.test.ts` need macOS; CI's `macos-sandbox` job runs all of `e2e/runner` on `macos-15`, where the bubblewrap suites skip. Run them on a Mac when you change `src/runner/seatbelt-*.ts` (ADR 0011). On a Mac, start the suites with no `HEEL_*` secret in your environment (`HEEL_MASTER_KEY` and the like): the probe turns the sandbox off while one is set.
 - **The docs site:** it's in [`docs/site`](docs/site/README.md) and builds from the README and `docs/*.md`.
 - **The rules reference:** every example in [`docs/rules-reference.md`](docs/rules-reference.md) is run by `pnpm test`, and its built-in service tables come from the definitions. After changing a built-in tool, run `pnpm gen:rules-reference` (and update its entry in `scripts/lib/rules-reference-facts.ts` if the test asks).
 - **The setup prompt:** the prompt an agent reads at useheel.dev/setup.md lives in `src/gateway/mcp/setup-prompt.ts`, and `docs/quickstart.md` prints it whole under "The prompt". Change the code, then paste it into the quickstart; `pnpm test` fails until they match.

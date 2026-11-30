@@ -5,6 +5,8 @@ import {
   CredentialDeliveryChoice,
   CredentialDeliveryRefused,
   effectiveDelivery,
+  envDeliveryOnMacosMessage,
+  envDeliveryRefusedOn,
   type SandboxCredentialDelivery,
 } from "../credential-delivery.ts";
 
@@ -111,7 +113,13 @@ export function credentialDelivery(upstream: StdioUpstream): SandboxCredentialDe
  */
 export async function stdioSandboxSpec(
   upstream: StdioUpstream,
-  options: { workRoot: string; credential: (() => Promise<string>) | null; alias: string },
+  options: {
+    workRoot: string;
+    credential: (() => Promise<string>) | null;
+    alias: string;
+    /** heel's own platform unless a test asks for another. */
+    platform?: NodeJS.Platform;
+  },
 ): Promise<SandboxSpec> {
   const base = {
     binary: upstream.command,
@@ -149,5 +157,10 @@ export async function stdioSandboxSpec(
     };
   }
   if (delivery !== "env") throw new CredentialDeliveryRefused(options.alias, "mcp");
+  // Before the credential is read: on macOS it would be readable in the server's environment.
+  if (envDeliveryRefusedOn(options.platform ?? process.platform)) {
+    const message = envDeliveryOnMacosMessage(options.alias, "mcp");
+    throw new CredentialDeliveryRefused(options.alias, "mcp", message);
+  }
   return { ...base, secretEnv: { [env]: await options.credential() }, network: network() };
 }

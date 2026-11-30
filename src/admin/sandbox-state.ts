@@ -1,13 +1,19 @@
+import {
+  type CredentialDeliveryChoice,
+  ENV_DELIVERY_ON_MACOS,
+  effectiveDelivery,
+  envDeliveryRefusedOn,
+} from "../definitions/credential-delivery.ts";
 import type { AdminDeps, Refusal } from "./deps.ts";
 
 /** Where to read how to run heel so the sandbox works. */
 const DOCKER_POINTER =
-  "Run heel on Linux with bubblewrap, or in Docker: https://useheel.dev/docs/connect#any-cli-with-heel-run";
+  "Run heel on Linux with bubblewrap, on macOS, or in Docker: https://useheel.dev/docs/connect#any-cli-with-heel-run";
 
 /** What `heel status` shows: whether `heel run` and local MCP servers can work on this host. */
 export type SandboxState =
   | { state: "checking" }
-  | { state: "ready" }
+  | { state: "ready"; warning?: string }
   | { state: "unavailable"; reason: string };
 
 /**
@@ -19,6 +25,7 @@ export function sandboxState(deps: AdminDeps): SandboxState | null {
   if (deps.sandbox === undefined || deps.vault === null) return null;
   const probe = deps.sandbox();
   if (probe === null) return { state: "checking" };
+  if (probe.ok && probe.warning !== undefined) return { state: "ready", warning: probe.warning };
   if (probe.ok) return { state: "ready" };
   return { state: "unavailable", reason: probe.message };
 }
@@ -45,4 +52,34 @@ export function sandboxRefusal(deps: AdminDeps, sandboxed: boolean): Refusal | n
     code: "invalid",
     message: `this needs heel's sandbox, which can't run here: ${state.reason}. ${DOCKER_POINTER}`,
   };
+}
+
+/** The delivery fields `heel connect` or `heel account set` asked for. */
+export interface AskedDelivery {
+  /** A CLI's command (`gh` always gets its token at heel's proxy), or a local server's absolute path. */
+  command?: string | undefined;
+  credentialEnv: string | null;
+  credentialHosts?: readonly string[] | undefined;
+  credentialDelivery?: CredentialDeliveryChoice | null | undefined;
+}
+
+/**
+ * Asking for the credential in the program's environment is refused on
+ * macOS, where any program of heel's user could read it there; null when
+ * that isn't what was asked, or heel isn't on macOS.
+ */
+export function envDeliveryRefusal(
+  platform: NodeJS.Platform,
+  asked: AskedDelivery | undefined,
+): Refusal | null {
+  if (asked === undefined || asked.command === "gh" || !envDeliveryRefusedOn(platform)) {
+    return null;
+  }
+  const delivery = effectiveDelivery({
+    credentialEnv: asked.credentialEnv,
+    credentialHosts: asked.credentialHosts ?? [],
+    credentialDelivery: asked.credentialDelivery ?? null,
+  });
+  if (delivery !== "env") return null;
+  return { ok: false, code: "invalid", message: ENV_DELIVERY_ON_MACOS };
 }

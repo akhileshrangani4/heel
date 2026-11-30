@@ -13,7 +13,7 @@ heel reads `$HEEL_HOME/heel.yaml`, or the file named by `HEEL_CONFIG` or `--conf
 | `public_url` | `http://localhost:` + the `listen.human` port (`7301`) | The approval page's address, used in links and as the passkey domain, so it must be `https://` anywhere but localhost. Unset, it follows `listen.human`. A localhost `public_url` on another port than `listen.human` gets a `public_url_port` warning. |
 | `listen.agent`, `listen.human` | `127.0.0.1:7300`, `127.0.0.1:7301` | Where each plane listens. Use `0.0.0.0:<port>` in a container. |
 | `admin_socket` | `$HEEL_HOME/admin.sock` | The admin socket's path. |
-| `vault.key_file` | `master.key` | The master key file. `HEEL_MASTER_KEY` takes precedence. |
+| `vault.key_file` | `master.key` | The master key file. `HEEL_MASTER_KEY` takes precedence; on macOS, setting it turns the sandbox off ([why](security.md#the-sandbox-on-macos)). |
 | `database` | `heel.db` | The SQLite database. |
 | `providers.google`, `providers.microsoft` | none | Your OAuth clients, needed to sign in Gmail, Calendar and Outlook accounts. Each takes a `client_id`. The secret comes from `HEEL_GOOGLE_CLIENT_SECRET` (`HEEL_MICROSOFT_CLIENT_SECRET`) or the `client_secret_file`, `google-client-secret` (`microsoft-client-secret`) by default. Their redirect URIs are `public_url` + `/oauth/google/callback` and `/oauth/microsoft/callback`. Step by step: [Google sign-in](connect.md#google-sign-in). |
 | `agent_public_url` | none | Where cloud agents (Claude, ChatGPT and Grok connectors) reach the agent plane. Setting it turns on OAuth for them. |

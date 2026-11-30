@@ -21,7 +21,7 @@ import type { AccountRecord } from "../../store/directory.ts";
 import type { PauseTarget } from "../../store/pauses.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { accountToken } from "../api-deps.ts";
-import { deliveryRefusedMessage } from "../credential-delivery.ts";
+import { deliveryRefusedMessage, envDeliveryOnMacosMessage } from "../credential-delivery.ts";
 import { isMergeAction } from "../github/writes.ts";
 import type { FetchFn } from "../sign-in.ts";
 import { credentialSpec } from "./credential-spec.ts";
@@ -183,6 +183,14 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
           ok: false,
           reason: "credential_delivery",
           detail: deliveryRefusedMessage(account.alias, "cli"),
+        };
+      }
+      // Before approval: under Seatbelt (macOS) the credential would be readable in the program's environment.
+      if (delivery === "env" && deps.sandbox?.kind === "seatbelt") {
+        return {
+          ok: false,
+          reason: "credential_delivery",
+          detail: envDeliveryOnMacosMessage(account.alias, "cli"),
         };
       }
       const parsed = CliArgsSchema.safeParse(base.args);

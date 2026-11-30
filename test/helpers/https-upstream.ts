@@ -12,23 +12,26 @@ export interface SeenRequest {
 }
 
 /**
- * An HTTPS server on 127.0.0.1 with its own CA, standing in for a credential
- * host. It records every request and reflects it back as JSON (method, url,
+ * An HTTPS server on 127.0.0.1 (or the IPv4 address `host`) with its own
+ * CA, standing in for a credential host. It records every request and reflects it back as JSON (method, url,
  * headers, body), the way a hostile or careless upstream might. A websocket
  * upgrade is answered with 101 and an echo.
  *
  * `echoCredential` makes it also put the given value in a response header
  * and the body, so the proxy's response scrub has something to find.
  */
-export async function httpsUpstream(options: { echo?: () => string | undefined } = {}): Promise<{
+export async function httpsUpstream(
+  options: { echo?: () => string | undefined; host?: string } = {},
+): Promise<{
   readonly port: number;
   /** Trust roots that verify this server. */
   readonly ca: string;
   readonly seen: SeenRequest[];
   close(): Promise<void>;
 }> {
-  const ca = await createSandboxCa(["127.0.0.1"]);
-  const leaf = await ca.leaf("127.0.0.1");
+  const host = options.host ?? "127.0.0.1";
+  const ca = await createSandboxCa([host]);
+  const leaf = await ca.leaf(host);
   const seen: SeenRequest[] = [];
   const sockets = new Set<Socket>();
   const server: Server = createServer({ cert: leaf.cert, key: leaf.key }, (req, res) => {
@@ -67,7 +70,7 @@ export async function httpsUpstream(options: { echo?: () => string | undefined }
     if (head.length > 0) socket.write(head);
     socket.pipe(socket);
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(0, host, resolve));
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("no upstream port");
   return {

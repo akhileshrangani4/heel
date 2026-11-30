@@ -14,7 +14,7 @@ import type { ConnectErrorCode, ConnectFailure } from "../vault/connect-error.ts
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
 import { type AdminDeps, type AdminMethodHandlers, type Refusal, resolveOwner } from "./deps.ts";
 import type { AdminErrorCode } from "./protocol.ts";
-import { sandboxRefusal } from "./sandbox-state.ts";
+import { envDeliveryRefusal, sandboxRefusal } from "./sandbox-state.ts";
 
 const CONNECT_ERROR_CODES: Record<ConnectErrorCode, AdminErrorCode> = {
   invalid_alias: "invalid",
@@ -74,6 +74,9 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       if (!resolved.ok) return resolved;
       const unsandboxed = sandboxRefusal(deps, cli !== undefined || stdio !== undefined);
       if (unsandboxed !== null) return unsandboxed;
+      const platform = deps.platform ?? process.platform;
+      const inEnv = envDeliveryRefusal(platform, cli) ?? envDeliveryRefusal(platform, stdio);
+      if (inEnv !== null) return inEnv;
       const input = {
         orgId,
         ownerId: resolved.ownerId,
@@ -94,6 +97,13 @@ export function accountMethods(deps: AdminDeps, now: Date) {
     "account.configure": (request) => {
       const { alias, credentialHosts, credentialAuth, credentialDelivery, credential } =
         request.params;
+      // The account's own variable is checked when it runs; asking for env is enough to refuse here.
+      const inEnv = envDeliveryRefusal(deps.platform ?? process.platform, {
+        credentialEnv: "",
+        credentialHosts,
+        credentialDelivery: credentialDelivery ?? null,
+      });
+      if (inEnv !== null) return inEnv;
       const configured = configureAccount(db, deps.vault, orgId, alias, {
         credentialHosts,
         credentialAuth,

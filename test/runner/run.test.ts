@@ -11,7 +11,7 @@ import {
   sandboxErrorDetail,
   statusShowsStarted,
 } from "../../src/runner/run-state.ts";
-import { type SandboxHost, type SandboxSpec, SandboxSpecError } from "../../src/runner/spec.ts";
+import { type BwrapHost, type SandboxSpec, SandboxSpecError } from "../../src/runner/spec.ts";
 
 // These tests stand a shell script in for bwrap: it sees the same argv, options
 // pipe (fd 3) and status pipe (fd 4) and misbehaves on purpose, so the run
@@ -39,11 +39,12 @@ afterAll(async () => {
 });
 
 /** A host whose "bwrap" is a /bin/sh script with the given body. bwrap gets an empty env, so commands need full paths. */
-async function fakeBwrap(body: string): Promise<SandboxHost> {
+async function fakeBwrap(body: string): Promise<BwrapHost> {
   const path = join(dir, `bwrap-${scripts++}.sh`);
   await writeFile(path, `#!/bin/sh\n${body}\n`);
   await chmod(path, 0o755);
   return {
+    kind: "bwrap",
     bwrap: path,
     prlimit: "/usr/bin/prlimit",
     node: process.execPath,
@@ -93,7 +94,7 @@ describe("runSandboxed", () => {
     );
     expect(result.outcome.kind).toBe("sandbox_error");
     expect(result.outcome.kind === "sandbox_error" && result.outcome.detail).toMatch(
-      /^can't start bwrap: .*ENOENT/,
+      /^can't start the sandbox: .*ENOENT/,
     );
   });
 

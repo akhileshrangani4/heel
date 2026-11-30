@@ -23,8 +23,9 @@ function stopScriptsOf(deps: AdminDeps, db: HeelDb, orgId: string, name: string)
   if (agent !== null) deps.backgroundScripts?.stopAgent(agent.id);
 }
 
-/** Paths no agent may work in: heel's home, when the admin socket knows it. */
+/** Paths no agent may work in: heel's home and every other file of its state, when known. */
 function protectedPaths(deps: AdminDeps): string[] {
+  if (deps.statePaths !== undefined) return [...deps.statePaths];
   if (deps.home === undefined) return [];
   return [deps.home];
 }

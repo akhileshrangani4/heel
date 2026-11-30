@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 import { setWorkRoots, workRootsByName } from "../../src/gateway/agents.ts";
@@ -94,6 +94,21 @@ describe("proposing workdirs", () => {
       expect(preview.ok).toBe(false);
       if (!preview.ok) expect(preview.message).toContain(why);
     }
+  });
+
+  it("I-77: refuses heel's home spelled in another case, where the disk ignores case", () => {
+    const setup = setUp(ASKS);
+    const { t, who, file, paths } = setup;
+    const upper = paths.home.toUpperCase();
+    // Only where the disk ignores case (a Mac's usually does): elsewhere it's another path.
+    if (upper === paths.home || !existsSync(upper)) return;
+    const proposed = proposeRules(t.db, who, { workdirs: [{ path: upper, why: "w" }] }, NOW);
+    if (!proposed.ok) throw new Error(proposed.problems.join("; "));
+    const row = findProposal(t.db, t.orgId, proposed.proposalId);
+    if (row === null) throw new Error("stored");
+    const preview = previewProposal(row, file, "rules/owner.yaml", "my-agent", ctx(setup));
+    expect(preview.ok).toBe(false);
+    if (!preview.ok) expect(preview.message).toContain("it overlaps heel's own files");
   });
 
   it("refuses when the agent's workdirs changed after the passkey signed", () => {

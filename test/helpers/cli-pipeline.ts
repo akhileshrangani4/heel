@@ -13,7 +13,7 @@ import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import { handleRun } from "../../src/gateway/run-route.ts";
 import type { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
 import type { SandboxOutcome } from "../../src/runner/run-state.ts";
-import type { SandboxHost, SandboxSpec } from "../../src/runner/spec.ts";
+import type { BwrapHost, SandboxHost, SandboxSpec } from "../../src/runner/spec.ts";
 import { workRootsOf } from "../../src/store/agents.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { type PauseTarget, SqlitePauseStore } from "../../src/store/pauses.ts";
@@ -27,21 +27,23 @@ import { addAccount, testStore } from "./store.ts";
 /** A low-entropy stand-in for a GitHub token. */
 export const GH_TEST_TOKEN = "gh-test-token-not-real";
 
-const FAKE_HOST: SandboxHost = {
+const FAKE_HOST: BwrapHost = {
+  kind: "bwrap",
   bwrap: "/usr/bin/bwrap",
   prlimit: "/usr/bin/prlimit",
   node: "/usr/bin/node",
   relay: "/heel/relay.ts",
-  arch: "x86_64" as SandboxHost["arch"],
+  arch: "x86_64" as BwrapHost["arch"],
   systemDirs: [],
 };
 
 function sandboxHost(
   sandbox: boolean | undefined,
   real: { host: SandboxHost } | undefined,
+  host: SandboxHost | undefined,
 ): SandboxHost | null {
   if (sandbox === false) return null;
-  return real?.host ?? FAKE_HOST;
+  return real?.host ?? host ?? FAKE_HOST;
 }
 
 /**
@@ -54,6 +56,8 @@ export function cliPipeline(options: {
   outcome?: SandboxOutcome;
   stdout?: string;
   sandbox?: boolean;
+  /** The fake sandbox's host facts; bwrap's by default. */
+  host?: SandboxHost;
   /** A real sandbox host and runner, for the e2e suite; the fake one otherwise. */
   real?: { host: SandboxHost; start: StartSandboxed };
   /** The account's settings and credential, in place of `gh`'s. */
@@ -127,7 +131,7 @@ export function cliPipeline(options: {
       gmail: null,
       cli: {
         vault,
-        sandbox: sandboxHost(options.sandbox, options.real),
+        sandbox: sandboxHost(options.sandbox, options.real, options.host),
         start: startWith(options.real),
         workRoots: (orgId, agentId) => workRootsOf(t.db, orgId, agentId),
         fetch: options.fetch ?? (async () => new Response("{}", { status: 500 })),

@@ -21,7 +21,7 @@ import { sandboxLauncher } from "../../src/definitions/mcp/launch.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import type { CredentialAuth } from "../../src/runner/credential-auth.ts";
 import { planSandbox } from "../../src/runner/plan.ts";
-import type { SandboxHost, SandboxNetwork, SandboxSpec } from "../../src/runner/spec.ts";
+import type { BwrapHost, SandboxNetwork, SandboxSpec } from "../../src/runner/spec.ts";
 import { findAccount } from "../../src/store/directory.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
@@ -31,7 +31,8 @@ import { captureLogger } from "../helpers/log.ts";
 import { testStore } from "../helpers/store.ts";
 import { leakedForms, tokenForms } from "../helpers/token-forms.ts";
 
-const HOST: SandboxHost = {
+const HOST: BwrapHost = {
+  kind: "bwrap",
   bwrap: "/usr/bin/bwrap",
   prlimit: "/usr/bin/prlimit",
   node: "/opt/node/bin/node",

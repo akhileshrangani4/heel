@@ -8,6 +8,7 @@ import { SiemSink } from "./audit/siem.ts";
 import type { HeelConfig } from "./config/resolve.ts";
 import { rulesPaths } from "./config/rules.ts";
 import type { RulesHolder } from "./config/rules-reload.ts";
+import { heelStatePaths } from "./config/state-paths.ts";
 import { builtInGoogleClient } from "./definitions/google/builtin.ts";
 import { UpstreamSignIns } from "./definitions/mcp/upstream-oauth.ts";
 import { superviseTunnel } from "./gateway/tunnel.ts";
@@ -152,6 +153,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
         version,
         publicUrl: config.publicUrl,
         home: config.home,
+        statePaths: heelStatePaths(config),
         now,
         // The pool exists only once the agent plane is up; until then nothing is running to stop.
         onAccountConfigured: (accountId) => agentPlane.evictLocalServer(accountId),
@@ -221,6 +223,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
         approvalAdapters,
         notifier,
         installDir: INSTALL_DIR,
+        env: options.env,
         handles: agentPlane,
       });
     }

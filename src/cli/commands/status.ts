@@ -30,16 +30,20 @@ export function codeModeStatus(codeMode: CodeModeStatus): { warning: string; lin
 }
 
 /** What `heel status` says about the sandbox: ping's `sandbox`, from heel's boot probe. */
-type SandboxStatus = { state: string; reason?: string } | null | undefined;
+type SandboxStatus = { state: string; reason?: string; warning?: string } | null | undefined;
 
 /** Pure: the `heel run:` line, which also covers local MCP servers; nothing from an older heel. */
 export function heelRunStatus(sandbox: SandboxStatus): string[] {
   if (sandbox === null || sandbox === undefined) return [];
   if (sandbox.state === "unavailable") {
     const reason = sandbox.reason ?? "no reason given";
-    return [`  heel run:  can't work on this host: ${reason}. Run heel on Linux or in Docker`];
+    return [
+      `  heel run:  can't work on this host: ${reason}. Run heel on Linux, macOS or in Docker`,
+    ];
   }
-  return [`  heel run:  ${readyWord(sandbox.state)}`];
+  const line = `  heel run:  ${readyWord(sandbox.state)}`;
+  if (sandbox.warning === undefined) return [line];
+  return [line, `    ${sandbox.warning}`];
 }
 
 function logsHint(reason: string): string {

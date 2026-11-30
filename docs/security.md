@@ -26,7 +26,7 @@ What the agent never gets: a credential, the reason a rule matched, or a way to 
 
 ## Credentials stay outside the sandbox
 
-`heel run` and local MCP servers run in heel's sandbox, on Linux, and reach the network only through heel's egress proxy. For `gh`, and for any CLI or local MCP server connected with `--credential-host`, heel keeps the credential on its side of that proxy:
+`heel run` and local MCP servers run in heel's sandbox (bubblewrap on Linux, Seatbelt on macOS) and reach the network only through heel's egress proxy. For `gh`, and for any CLI or local MCP server connected with `--credential-host`, heel keeps the credential on its side of that proxy:
 
 - The program gets a random placeholder where it expects the credential (`GH_TOKEN`, the account's `--credential-env` variable, or npm's `_authToken`).
 - For the credential hosts, the proxy opens TLS itself, with a certificate authority made for that one sandbox and host, and puts the real credential in the header only where the program sent the placeholder.
@@ -40,18 +40,43 @@ printf %s "$ACME_TOKEN" | heel connect cli acme --as acme --bin /usr/local/bin/a
   --credential-host api.acme.example --credential-stdin
 ```
 
-- **npm:** heel writes an npm config with the placeholder and its CA, so npm and Node must live under `/usr` (a distribution package or NodeSource, not nvm, volta or Homebrew).
-- **A program that must hold the credential** (a key in a URL, say) can have it with `--credential-delivery env` instead of `--credential-host`. Anything that program runs can read it; heel warns at every start, and `heel account list` shows `env`.
+- **npm:** heel writes an npm config with the placeholder and its CA. On Linux, npm and Node must live under `/usr` (a distribution package or NodeSource, not nvm, volta or Homebrew). On macOS, Homebrew's npm and Node work.
+- **A program that must hold the credential** (a key in a URL, say) can have it with `--credential-delivery env` instead of `--credential-host`. Anything that program runs can read it; heel warns at every start, and `heel account list` shows `env`. Not on macOS, where heel refuses it ([why](#the-sandbox-on-macos)).
 - **Accounts from older versions** that put the credential in the environment are refused until you add `--credential-host` (better) or `--credential-delivery env` with `heel account set`. `heel account list` shows them as `refused`.
 
 ## How code mode runs
 
 The agent's script runs in [Monty](https://github.com/pydantic/monty), a Python interpreter built for code a model wrote. It has no files, network, environment or clock, and can only call the functions heel gives it. Each call leaves the script, goes through your rules like any other call, and only an allowed result goes back in. The script never holds a credential.
 
-- **On Linux with bubblewrap,** each script runs in its own `heel codemode-worker`, with no network and only heel's install mounted read-only.
-- **Everywhere else** (macOS, Windows, a container without the options below), scripts run on a `heel codemode-host` helper, one per agent, a few at a time (one per 2 GB of memory, 2 to 8). It runs Monty compiled to WebAssembly under Node's permission model: no files beyond heel's install, no network, no programs. On macOS it also runs inside Seatbelt. Every script gets a fresh worker, with capped values, output and time.
+- **On Linux with bubblewrap, and on macOS,** each script runs in its own `heel codemode-worker` in the sandbox, with no network and only heel's install readable.
+- **Everywhere else** (Windows, a container without the options below, or a Mac whose sandbox fails its startup check), scripts run on a `heel codemode-host` helper, one per agent, a few at a time (one per 2 GB of memory, 2 to 8). It runs Monty compiled to WebAssembly under Node's permission model: no files beyond heel's install, no network, no programs. On macOS it also runs inside Seatbelt. Every script gets a fresh worker, with capped values, output and time.
 
-**Requirements for the Linux sandbox:** install `bubblewrap` and `util-linux`. In Docker, start heel with `--security-opt seccomp=unconfined --security-opt systempaths=unconfined` on a kernel that allows unprivileged user namespaces. Those loosen the container's own isolation, not the sandbox's. Without them, `heel run` and local MCP servers are unavailable, and code mode uses the helper.
+**Requirements for the Linux sandbox:** install `bubblewrap` and `util-linux`. macOS needs nothing extra. In Docker, start heel with `--security-opt seccomp=unconfined --security-opt systempaths=unconfined` on a kernel that allows unprivileged user namespaces. Those loosen the container's own isolation, not the sandbox's. Without them, `heel run` and local MCP servers are unavailable, and code mode uses the helper.
+
+## The sandbox on macOS
+
+On a Mac, heel uses Seatbelt, the sandbox built into macOS (`/usr/bin/sandbox-exec`), instead of bubblewrap.
+
+**Run heel as its own macOS user, not as you.** Seatbelt can't stop a sandboxed program from reading the command line and environment of every other program running as the same user. If heel runs as the person logged in at the Mac, that's your terminals and apps, with any API keys or tokens in their environment. heel warns about this at startup and in `heel status` when it runs as the logged-in user. The rest of this section holds either way.
+
+A sandboxed program:
+
+- reads only the system, its own binary and libraries, the paths you mount, and the agent's workdir. Of Homebrew (`/opt/homebrew`, or `/usr/local` on an Intel Mac) it reads only programs and libraries, not `etc` or `var`, where services keep their configs and data. Anything else, including your home folder, looks like it doesn't exist.
+- can't read heel's own files: its home, and the database, master key (`vault.key_file`) and every secret file `heel.yaml` names, wherever they are. They are blocked even if a mount would cover them, and however the path's letters are cased (a Mac's disk ignores case, and so does heel's check). A database that is a symlink has its `-wal` and `-shm` files blocked beside the file it points to.
+- writes only to the agent's workdir and a private home and temp folder of its own.
+- reaches the network only through heel's egress proxy, on the one port on `127.0.0.1` its sandbox may connect to. A program that ignores the proxy has no route out.
+- can't use the keychain, start other apps or background jobs, or ask macOS's certificate service (`trustd`) to check a certificate, which would fetch any URL the certificate names from outside the sandbox. Programs check TLS against a CA bundle heel writes for them instead. A program that can only check certificates through macOS itself (a Swift tool using URLSession) may fail its TLS checks.
+- never gets a credential in its environment. Connect CLIs and local MCP servers with `--credential-host` so heel adds the credential at its proxy (gh does this by default). `--credential-delivery env` is refused on macOS when you connect or set an account, and an older account set to it is refused before any call is approved.
+
+heel checks this at startup. It runs real sandboxes that must fail to read a file beside the workdir, to connect to a port heel opens (on `127.0.0.1` and `[::1]`), and to make `trustd` fetch from that port. If any of them succeeds, or a trial didn't get as far as trying, the sandbox stays off.
+
+What's weaker than on Linux:
+
+- **No memory or process limits.** macOS doesn't enforce them for one program, so only the time and output limits apply.
+- **Stray processes.** heel kills the program's whole process group when it ends or passes a limit, but a program can leave that group (with `setsid`) and keep running.
+- **Other programs are visible.** A sandboxed program can read the command line and environment of any other program running as heel's user, heel's own included (macOS hides only its own apps). Run as you, that's every program you run (above). Removing a variable after start doesn't help: macOS returns the environment a program started with. That's why credentials never go in a sandboxed program's environment, and why heel turns its sandbox off while its own environment holds one of its secrets: `HEEL_MASTER_KEY`, `HEEL_DRAFTING_API_KEY`, `HEEL_TYPESAFE_API_KEY`, `HEEL_OIDC_CLIENT_SECRET`, `HEEL_GOOGLE_CLIENT_SECRET`, `HEEL_MICROSOFT_CLIENT_SECRET`, `HEEL_SMTP_PASSWORD`, `HEEL_SLACK_TOKEN` or `HEEL_SIEM_TOKEN`. The startup log and `heel status` name the variable and the file setting to use instead (`vault.key_file` for the master key).
+- **The proxy port is on your Mac's loopback.** Each sandbox may connect only to its own proxy's port, but a program outside any sandbox can connect to any of them. Most get nothing they couldn't do anyway: tunnels only to the allowlisted hosts. A program that also knows a sandbox's placeholder gets heel to add the real credential to its requests to that account's credential hosts, for as long as that sandbox runs, which for a local MCP server is as long as heel runs it. The placeholder sits in the sandboxed program's environment, which any program running as heel's user can read (above). So **run heel as its own macOS user**: then only heel and its sandboxes run as that user, and a sandbox can't reach another sandbox's port.
+- **Apple has deprecated `sandbox-exec`'s command line,** though macOS still uses Seatbelt itself. If a macOS update breaks it, heel's startup check fails and `heel run` and local MCP servers turn off rather than run without a sandbox.
 
 ## Definitions
 

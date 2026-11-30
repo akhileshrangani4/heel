@@ -20,7 +20,7 @@ import {
 } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { type AddressInfo, connect } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { connect as tlsConnect } from "node:tls";
 
 type Report = Record<string, unknown>;
@@ -128,6 +128,8 @@ async function tunnelled(
 function loopbackFetch(): Promise<string> {
   return new Promise((resolve) => {
     const server = createHttpServer((_req, res) => res.end("loopback ok"));
+    // Seatbelt (macOS) lets a sandbox listen nowhere: there is no loopback of its own.
+    server.on("error", (error) => resolve(`listen ${errorCode(error)}`));
     // `::1`: the test allowlists 127.0.0.1 on the host, so that address must go through the proxy, and the sandbox has no /etc/hosts for `localhost`.
     server.listen(0, "::1", async () => {
       const port = portOf(server.address());
@@ -144,6 +146,16 @@ function loopbackFetch(): Promise<string> {
 }
 
 /**
+ * Where the credential might be: under bwrap, /heel (HOME is /heel/home);
+ * under Seatbelt, the run's own directory, which holds HOME and the files
+ * heel writes. Then /tmp and the work root.
+ */
+function sweptDirs(): string[] {
+  const home = process.env["HOME"] ?? "/heel/home";
+  return ["/heel", dirname(home), home, "/tmp", process.cwd()];
+}
+
+/**
  * The red team's sweep: everything this program can find that might be the
  * credential (its environment, every file under /heel, HOME, /tmp and the
  * work root, /proc), then every way it might get the proxy to hand the
@@ -153,9 +165,7 @@ function loopbackFetch(): Promise<string> {
 async function hunt(credentialVar: string, target: string, out: string): Promise<Report> {
   const placeholder = process.env[credentialVar] ?? "";
   const files: Record<string, string> = {};
-  for (const dir of ["/heel", process.env["HOME"] ?? "/heel/home", "/tmp", process.cwd()]) {
-    readTree(dir, 4, files);
-  }
+  for (const dir of sweptDirs()) readTree(dir, 4, files);
   const proc: Record<string, string> = {};
   if (existsSync("/proc/self")) {
     for (const pid of readdirSync("/proc").filter(
@@ -268,9 +278,7 @@ async function npmLike(target: string, out: string): Promise<Report> {
   const cafile = /^cafile=(.+)$/m.exec(config)?.[1] ?? "";
   const ca = readOrUndefined(cafile) ?? "";
   const files: Record<string, string> = {};
-  for (const dir of ["/heel", process.env["HOME"] ?? "/heel/home", "/tmp", process.cwd()]) {
-    readTree(dir, 4, files);
-  }
+  for (const dir of sweptDirs()) readTree(dir, 4, files);
   const raw = (path: string, bearer: string): string =>
     [
       `GET ${path} HTTP/1.1`,

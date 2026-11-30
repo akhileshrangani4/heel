@@ -23,7 +23,7 @@ If you can't fetch it, the outline is: Node 26.13 or later (if older, tell the u
 
 ## heel run
 
-`heel run` needs heel on Linux or in Docker, with the project at the same path on heel's machine: the command runs there. `workdir_missing` means heel's machine has no such directory; tell the user rather than proposing it. `sandbox_unavailable` (exit 70) means heel's machine can't run commands at all, such as heel on a Mac outside Docker: tell the user and don't retry.
+`heel run` needs heel on Linux, macOS or in Docker, with the project at the same path on heel's machine: the command runs there. `workdir_missing` means heel's machine has no such directory; tell the user rather than proposing it. `sandbox_unavailable` (exit 70) means heel's machine can't run commands at all, such as heel on Linux without bubblewrap: tell the user and don't retry. On macOS, a call on an account that would put its credential in the program's environment is denied with `credential_delivery` before anyone approves it; the message names the `heel account set ... --credential-host` fix. Pass it to the user; retrying won't help.
 
 ## What a call's outcome means
 

@@ -1,6 +1,7 @@
 import type { HeelConfig } from "../config/resolve.ts";
 import type { RulesHolder } from "../config/rules-reload.ts";
 import { humanPlaneUrlProblem } from "../config/schema.ts";
+import { heelStatePaths } from "../config/state-paths.ts";
 import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
 import type { UpstreamSignIns } from "../definitions/mcp/upstream-oauth.ts";
 import { agentMcpUrl } from "../gateway/mcp-url.ts";
@@ -66,6 +67,7 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     approvals: new SqliteApprovalStore(),
     pauses: new SqlitePauseStore(),
     rules,
+    statePaths: heelStatePaths(config),
     ruleFiles: {
       paths: rules.paths,
       reload: () => {

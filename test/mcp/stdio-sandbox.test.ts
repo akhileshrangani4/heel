@@ -18,7 +18,7 @@ import { callFor, FIXTURE, STDIO, setUp, TOKEN } from "./stdio-setup.ts";
 describe("local MCP servers", () => {
   it("denies calls when the host can't run the sandbox", async () => {
     const { pool, account } = setUp({ launch: false });
-    const normalized = await mcpPassthrough(account, pool).normalize(
+    const normalized = await mcpPassthrough(account, pool, "linux").normalize(
       { ...callFor(account), tool: "echo", args: {} },
       { signal: AbortSignal.timeout(10_000), hide: hidingFor([], UNSURE_JUDGE) },
     );
@@ -54,7 +54,12 @@ describe("local MCP servers", () => {
   it("runs long-lived with no output cap, in its own work root, with only its egress hosts", async () => {
     const spec = await stdioSandboxSpec(
       { transport: "stdio", ...STDIO, egress: ["api.notes.example"] },
-      { workRoot: "/srv/heel/mcp/local-notes", credential: async () => TOKEN, alias: "notes" },
+      {
+        workRoot: "/srv/heel/mcp/local-notes",
+        credential: async () => TOKEN,
+        alias: "notes",
+        platform: "linux",
+      },
     );
     expect(spec).toMatchObject({
       binary: process.execPath,
@@ -107,5 +112,30 @@ describe("local MCP servers", () => {
     // Nothing read it while building the spec; only the proxy will, per request.
     expect(reads).toBe(0);
     expect(JSON.stringify(spec)).not.toContain(TOKEN);
+  });
+
+  it("I-78: on macOS a server set to env delivery is refused before its credential is read", async () => {
+    const { pool, account } = setUp({ launch: false });
+    const normalized = await mcpPassthrough(account, pool, "darwin").normalize(
+      { ...callFor(account), tool: "echo", args: {} },
+      { signal: AbortSignal.timeout(10_000), hide: hidingFor([], UNSURE_JUDGE) },
+    );
+    expect(normalized).toMatchObject({ ok: false, reason: "credential_delivery" });
+    let read = false;
+    await expect(
+      stdioSandboxSpec(
+        { transport: "stdio", ...STDIO },
+        {
+          workRoot: "/w",
+          credential: async () => {
+            read = true;
+            return TOKEN;
+          },
+          alias: "notes",
+          platform: "darwin",
+        },
+      ),
+    ).rejects.toThrow(/on macOS any program of heel's user/);
+    expect(read).toBe(false);
   });
 });

@@ -31,8 +31,9 @@ import type { StubModule } from "./stubs.ts";
 import type { CodeWorker, ScriptLimits, Step } from "./worker.ts";
 
 /**
- * Code mode where bubblewrap isn't available (macOS, Windows, a container
- * without the extra flags, a VPS without user namespaces): one long-lived
+ * Code mode where the sandbox runner isn't available (Windows, a container
+ * without the extra flags, a VPS without user namespaces, a Mac whose
+ * Seatbelt probe failed): one long-lived
  * `heel codemode-host` per heel, running every script with Monty compiled to
  * WebAssembly. This file is heel's side of it; `host-main.ts` is the helper.
  *

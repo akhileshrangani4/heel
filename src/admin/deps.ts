@@ -16,8 +16,12 @@ export interface AdminDeps {
   version: string;
   /** The human plane's public origin; enrollment links point at it. */
   publicUrl: URL;
-  /** heel's own state directory; no agent work root may overlap it. */
+  /** heel's own state directory. */
   home?: string;
+  /** The platform heel runs on; `process.platform` unless a test says otherwise. */
+  platform?: NodeJS.Platform;
+  /** Every path of heel's own state (`heelStatePaths`); no agent work root may overlap one. */
+  statePaths?: readonly string[];
   /** `heel account set` changed how an account's server runs: stop the one running now. */
   onAccountConfigured?: (accountId: string) => void;
   /**

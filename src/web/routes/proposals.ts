@@ -115,7 +115,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const workdirs = {
       db: deps.db,
       orgId: deps.orgId,
-      protectedPaths: [where.home],
+      protectedPaths: [where.home, ...(deps.statePaths ?? [])],
     };
     return {
       where,
