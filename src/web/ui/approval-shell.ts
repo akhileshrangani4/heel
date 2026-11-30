@@ -143,7 +143,7 @@ export function actionBar(props: {
   dock?: boolean;
 }): Html {
   // `data-heel-bar`: the passkey script writes this bar's progress and errors to its
-  // own one-line status slot, which always holds its line, so the bar never grows.
+  // own status line, which always holds one line; only an error long enough to wrap grows it.
   return html`<div class="ap-bar" data-heel-bar${flag("data-dock", props.dock ?? true)}>
       ${props.yes !== "" && html`<span class="ap-bar-yes">${props.yes}</span>`}
       ${props.no !== "" && html`<span class="ap-bar-no">${props.no}</span>`}

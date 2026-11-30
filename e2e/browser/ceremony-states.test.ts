@@ -33,8 +33,11 @@ const pageFor = (dock: "inline" | "pinned") =>
   );
 const HTML = { inline: pageFor("inline"), pinned: pageFor("pinned") };
 
-/** `hang` never resolves; `refuse` is the person cancelling; `answer` signs. */
-type Mode = "hang" | "refuse" | "answer";
+/** `hang` never resolves; `refuse` is the person cancelling; `answer` signs; `fail` signs and heel refuses. */
+type Mode = "hang" | "refuse" | "answer" | "fail";
+
+const LONG_ERROR =
+  "GitHub rejected this key (wrong, expired or revoked), so heel didn't connect it. Check you copied all of it, or make a new one.";
 
 function fakeCredentials(mode: Mode) {
   const bytes = () => new Uint8Array([1, 2, 3]).buffer;
@@ -77,6 +80,12 @@ async function open(
           challengeId: "chl",
           options: { challenge: "AAAA", allowCredentials: [] },
         },
+      });
+    }
+    if (url.endsWith("/decide") && mode === "fail") {
+      return route.fulfill({
+        status: 400,
+        json: { ok: false, code: "refused", message: LONG_ERROR },
       });
     }
     if (url.endsWith("/decide")) return route.fulfill({ json: { ok: true, message: "Approved." } });
@@ -163,4 +172,33 @@ describe("passkey buttons while the passkey prompt is open", () => {
     expect((await measure(page)).buttonWidth).toBeCloseTo(idle.buttonWidth, 0);
     await page.close();
   });
+});
+
+/** Whether the bar's status line shows all of its text, on screen (as source, like MEASURE). */
+const FITS = `(() => {
+  const el = document.querySelector(".ap-bar-status");
+  const r = el.getBoundingClientRect();
+  return {
+    clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+    onScreen: r.top >= 0 && r.bottom <= innerHeight + 0.5,
+  };
+})()`;
+
+describe("an error under the bar", () => {
+  for (const [width, height] of [
+    [360, 780],
+    [390, 844],
+    [1280, 800],
+  ] as const) {
+    it(`I-57: wraps in full, never cut, and stays on screen at ${width}x${height}`, async () => {
+      const page = await open("fail", width, height);
+      await page.getByRole("button", { name: "Approve once" }).click();
+      await page.locator('[data-heel-state="error"]').waitFor();
+      const slot = page.locator(".ap-bar-status");
+      expect(await slot.textContent()).toBe(`${LONG_ERROR} Nothing changed.`);
+      expect(await page.evaluate(FITS)).toEqual({ clipped: false, onScreen: true });
+      expect((await measure(page)).past).toBe(0);
+      await page.close();
+    });
+  }
 });
