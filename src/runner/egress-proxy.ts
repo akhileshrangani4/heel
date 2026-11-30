@@ -9,6 +9,13 @@
  * For the hosts a sandbox's credential goes to (`inject`), the proxy doesn't
  * tunnel blindly: it terminates TLS and adds the credential itself (see
  * intercept.ts), so the sandbox never holds it.
+ *
+ * On macOS there is no network namespace and Seatbelt can only scope a TCP
+ * target, so the proxy listens on a fresh port on `127.0.0.1` instead, the
+ * one destination that sandbox's profile allows. Any local process can reach
+ * that port, but it gets nothing it couldn't do itself: tunnels to the
+ * allowlist (never to private addresses), and a credential only for a
+ * request that carries the sandbox's own random placeholder.
  */
 import { lookup as dnsLookup } from "node:dns/promises";
 import { STATUS_CODES } from "node:http";
@@ -56,6 +63,12 @@ export interface EgressProxy {
   close(): Promise<void>;
 }
 
+/** The proxy on a loopback port, for Seatbelt (macOS). */
+export interface LoopbackEgressProxy {
+  readonly port: number;
+  close(): Promise<void>;
+}
+
 const HEAD_TIMEOUT_MS = 10_000;
 const MAX_CONNECTIONS = 64;
 const MAX_HEADER_BYTES = 8 * 1024;
@@ -84,6 +97,29 @@ function refusalStatus(reason: string): 400 | 403 {
 
 /** Starts the proxy on `socketPath`. Every connection is one CONNECT, then a raw tunnel. */
 export async function startEgressProxy(options: EgressProxyOptions): Promise<EgressProxy> {
+  const { server, close } = proxyServer(options);
+  await listen(server, { path: options.socketPath });
+  return { socketPath: options.socketPath, close };
+}
+
+/** Starts the proxy on a free port on `127.0.0.1`. */
+export async function startLoopbackEgressProxy(
+  options: Omit<EgressProxyOptions, "socketPath">,
+): Promise<LoopbackEgressProxy> {
+  const { server, close } = proxyServer(options);
+  await listen(server, { host: "127.0.0.1", port: 0 });
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    await close();
+    throw new Error("the egress proxy has no loopback port");
+  }
+  return { port: address.port, close };
+}
+
+function proxyServer(options: Omit<EgressProxyOptions, "socketPath">): {
+  server: Server;
+  close: () => Promise<void>;
+} {
   const allowed = parseEgressAllow(options.allow);
   if (!allowed.ok) throw new EgressConfigError(allowed.message);
   const allow = allowed.targets;
@@ -157,22 +193,25 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
       });
   });
 
-  await new Promise<void>((resolveListen, reject) => {
+  const close = (): Promise<void> =>
+    new Promise<void>((resolveClose) => {
+      for (const socket of sockets) socket.destroy();
+      server.close(() => resolveClose());
+    });
+  return { server, close };
+}
+
+function listen(
+  server: Server,
+  at: { path: string } | { host: string; port: number },
+): Promise<void> {
+  return new Promise<void>((resolveListen, reject) => {
     server.once("error", reject);
-    server.listen(options.socketPath, () => {
+    server.listen(at, () => {
       server.off("error", reject);
       resolveListen();
     });
   });
-
-  return {
-    socketPath: options.socketPath,
-    close: () =>
-      new Promise<void>((resolveClose) => {
-        for (const socket of sockets) socket.destroy();
-        server.close(() => resolveClose());
-      }),
-  };
 }
 
 /**

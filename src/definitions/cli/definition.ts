@@ -278,6 +278,10 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
         call.repo,
         account.alias,
       );
+      // On macOS any program of heel's user could read it there (runner/seatbelt-plan.ts).
+      if (sandbox.kind === "seatbelt" && Object.keys(spec.secretEnv ?? {}).length > 0) {
+        return notRun("sandbox_error", ENV_REFUSED_ON_MACOS);
+      }
       const process = await deps.start(
         sandbox,
         {
@@ -310,6 +314,9 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
     },
   };
 }
+
+const ENV_REFUSED_ON_MACOS =
+  "on macOS heel doesn't put a credential in a program's environment; reconnect this CLI with --credential-host";
 
 function notRun(stopped: "workdir_moved" | "sandbox_error", detail: string): CliResult {
   return { exitCode: 70, stdout: "", stderr: `heel: ${detail}\n`, stopped };

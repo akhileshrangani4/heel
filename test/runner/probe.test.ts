@@ -3,6 +3,7 @@ import { decideSandboxHost, type HostFacts } from "../../src/runner/host.ts";
 import { classifyTrial, usernsHint } from "../../src/runner/probe.ts";
 
 const FACTS: HostFacts = {
+  realPath: (path) => path,
   platform: "linux",
   arch: "x64",
   isExecutable: (path) => ["/usr/bin/bwrap", "/usr/bin/prlimit", "/opt/bwrap"].includes(path),
@@ -25,6 +26,7 @@ describe("decideSandboxHost", () => {
     expect(decideSandboxHost(FACTS)).toEqual({
       ok: true,
       host: {
+        kind: "bwrap",
         bwrap: "/usr/bin/bwrap",
         prlimit: "/usr/bin/prlimit",
         node: FACTS.node,
@@ -40,7 +42,9 @@ describe("decideSandboxHost", () => {
 
   it("uses a configured bwrap path", () => {
     const detection = decideSandboxHost(FACTS, { bwrap: "/opt/bwrap" });
-    expect(detection.ok && detection.host.bwrap).toBe("/opt/bwrap");
+    expect(detection.ok && detection.host.kind === "bwrap" && detection.host.bwrap).toBe(
+      "/opt/bwrap",
+    );
   });
 
   it("reports a missing bubblewrap, with how to install it", () => {
@@ -67,8 +71,36 @@ describe("decideSandboxHost", () => {
     expect(detection).toMatchObject({ ok: false, code: "prlimit_missing" });
   });
 
+  it("uses Seatbelt on macOS and protects heel's home by its real path", () => {
+    const detection = decideSandboxHost(
+      {
+        ...FACTS,
+        platform: "darwin",
+        arch: "arm64",
+        isExecutable: (path) => path === "/usr/bin/sandbox-exec",
+        realPath: (path) => path.replace(/^\/var\//, "/private/var/"),
+      },
+      { protect: ["/var/heel", "/var/heel"] },
+    );
+    expect(detection).toEqual({
+      ok: true,
+      host: {
+        kind: "seatbelt",
+        sandboxExec: "/usr/bin/sandbox-exec",
+        node: FACTS.node,
+        protect: ["/private/var/heel"],
+      },
+    });
+  });
+
+  it("refuses a Mac without sandbox-exec", () => {
+    expect(
+      decideSandboxHost({ ...FACTS, platform: "darwin", isExecutable: () => false }),
+    ).toMatchObject({ ok: false, code: "sandbox_exec_missing" });
+  });
+
   it("refuses hosts it has no sandbox for", () => {
-    expect(decideSandboxHost({ ...FACTS, platform: "darwin" })).toMatchObject({
+    expect(decideSandboxHost({ ...FACTS, platform: "win32" })).toMatchObject({
       code: "unsupported_platform",
     });
     expect(decideSandboxHost({ ...FACTS, arch: "ia32" })).toMatchObject({

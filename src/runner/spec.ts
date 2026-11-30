@@ -1,7 +1,8 @@
 /**
  * What a caller asks the sandbox runner for (`SandboxSpec` and its parts),
  * and the facts about the host a plan depends on. plan.ts turns them into a
- * bwrap command line, after validate-spec.ts has checked them.
+ * bwrap command line and seatbelt-plan.ts into a Seatbelt profile, after
+ * validate-spec.ts has checked them.
  */
 import type { CredentialAuth } from "./credential-auth.ts";
 import type { SeccompArch } from "./seccomp.ts";
@@ -95,7 +96,11 @@ export type SystemDir =
   | { readonly path: string; readonly kind: "dir" };
 
 /** Facts about the host the plan depends on, gathered once by `detectSandboxHost`. */
-export interface SandboxHost {
+export type SandboxHost = BwrapHost | SeatbeltHost;
+
+/** Linux: bubblewrap with namespaces, seccomp and prlimit. */
+export interface BwrapHost {
+  readonly kind: "bwrap";
   readonly bwrap: string;
   readonly prlimit: string;
   /** The Node binary that runs the egress relay inside the sandbox. */
@@ -104,6 +109,16 @@ export interface SandboxHost {
   readonly relay: string;
   readonly arch: SeccompArch;
   readonly systemDirs: readonly SystemDir[];
+}
+
+/** macOS: Apple's Seatbelt through `sandbox-exec`, with a deny-by-default profile (seatbelt-profile.ts). */
+export interface SeatbeltHost {
+  readonly kind: "seatbelt";
+  readonly sandboxExec: string;
+  /** The Node binary heel runs on; code mode starts its worker with it. */
+  readonly node: string;
+  /** Real paths no sandbox may read, write or stat, whatever else it is granted: heel's home. */
+  readonly protect: readonly string[];
 }
 
 export class SandboxSpecError extends Error {

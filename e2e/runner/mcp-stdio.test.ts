@@ -96,45 +96,49 @@ function text(result: CallToolResult): string {
 }
 
 describe.skipIf(!probe.ok)("a local MCP server in the sandbox", () => {
-  it("I-02: lists and calls its tools over stdio, with the credential delivered and scrubbed", async () => {
-    const { pool, account } = setUp({}, TOKEN);
-    const signal = AbortSignal.timeout(30_000);
+  // A credential in the environment: bwrap only, since macOS lets any program of heel's user read it (ADR 0009).
+  it.skipIf(!probe.ok || probe.host.kind !== "bwrap")(
+    "I-02: lists and calls its tools over stdio, with the credential delivered and scrubbed",
+    async () => {
+      const { pool, account } = setUp({}, TOKEN);
+      const signal = AbortSignal.timeout(30_000);
 
-    expect((await pool.listTools(account, signal)).map((tool) => tool.name)).toEqual([
-      "echo",
-      "token",
-      "big",
-      "request",
-      "sweep",
-    ]);
-    const echoed = await pool.callTool(account, "echo", { text: "from the sandbox" }, signal);
-    expect(echoed).toMatchObject({ content: [{ text: "from the sandbox" }] });
+      expect((await pool.listTools(account, signal)).map((tool) => tool.name)).toEqual([
+        "echo",
+        "token",
+        "big",
+        "request",
+        "sweep",
+      ]);
+      const echoed = await pool.callTool(account, "echo", { text: "from the sandbox" }, signal);
+      expect(echoed).toMatchObject({ content: [{ text: "from the sandbox" }] });
 
-    // Without credential hosts the server receives the credential; the output scrub redacts it.
-    const result = await mcpPassthrough(account, pool).execute(
-      {
-        orgId: account.orgId,
-        agentId: "agt_e2e",
-        ownerId: account.ownerId,
-        surface: "mcp",
-        account: account.alias,
-        provider: account.provider,
-        tool: "token",
-        args: {},
-        items: 1,
-      },
-      signal,
-    );
-    expect(JSON.stringify(result)).not.toContain(TOKEN);
-    expect(JSON.stringify(result)).toContain("[redacted by heel]");
+      // Without credential hosts the server receives the credential; the output scrub redacts it.
+      const result = await mcpPassthrough(account, pool).execute(
+        {
+          orgId: account.orgId,
+          agentId: "agt_e2e",
+          ownerId: account.ownerId,
+          surface: "mcp",
+          account: account.alias,
+          provider: account.provider,
+          tool: "token",
+          args: {},
+          items: 1,
+        },
+        signal,
+      );
+      expect(JSON.stringify(result)).not.toContain(TOKEN);
+      expect(JSON.stringify(result)).toContain("[redacted by heel]");
 
-    // A response larger than heel reads fails that call only; the server restarts for the next.
-    await expect(
-      pool.callTool(account, "big", { bytes: MAX_MESSAGE_BYTES + 1024 }, signal),
-    ).rejects.toBeInstanceOf(UpstreamError);
-    const after = await pool.callTool(account, "echo", { text: "after" }, signal);
-    expect(after).toMatchObject({ content: [{ text: "after" }] });
-  });
+      // A response larger than heel reads fails that call only; the server restarts for the next.
+      await expect(
+        pool.callTool(account, "big", { bytes: MAX_MESSAGE_BYTES + 1024 }, signal),
+      ).rejects.toBeInstanceOf(UpstreamError);
+      const after = await pool.callTool(account, "echo", { text: "after" }, signal);
+      expect(after).toMatchObject({ content: [{ text: "after" }] });
+    },
+  );
 
   it("I-75: with credential hosts, the server holds a placeholder and heel's proxy adds the token", async () => {
     const upstream = await httpsUpstream();

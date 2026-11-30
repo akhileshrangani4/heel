@@ -7,9 +7,14 @@
  * It decides by running real sandboxes, with every option heel uses, rather
  * than by reading sysctls: a host can have the AppArmor restriction on and
  * still allow bwrap through a profile. The sysctls only explain a failure.
+ *
+ * On macOS it runs the same trials under Seatbelt, plus one that must fail:
+ * reading a file beside the work root. A `sandbox-exec` that runs programs
+ * but no longer enforces its profile fails the probe, rather than running
+ * every program unconfined.
  */
 import { readFileSync } from "node:fs";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Failure } from "../util/result.ts";
@@ -23,7 +28,9 @@ export type SandboxUnavailableReason =
   /** bwrap is there, but the kernel or a security policy won't let it create user namespaces. */
   | "userns_unavailable"
   /** The sandbox failed for another reason; `message` says what bwrap or the relay reported. */
-  | "sandbox_failed";
+  | "sandbox_failed"
+  /** The sandbox ran a program but let it read a file outside its grants. */
+  | "sandbox_not_enforced";
 
 export type SandboxProbe =
   | { readonly ok: true; readonly host: SandboxHost }
@@ -60,9 +67,9 @@ export async function probeSandbox(options: ProbeOptions = {}): Promise<SandboxP
   const detection = detectSandboxHost(options);
   if (!detection.ok) return detection;
   const { host } = detection;
-  const workRoot = await realpath(
-    await mkdtemp(join(options.scratchDir ?? tmpdir(), "heel-probe-")),
-  );
+  const root = await realpath(await mkdtemp(join(options.scratchDir ?? tmpdir(), "heel-probe-")));
+  const workRoot = join(root, "work");
+  await mkdir(workRoot);
   try {
     const base: SandboxSpec = {
       binary: TRIAL_BINARY,
@@ -72,11 +79,7 @@ export async function probeSandbox(options: ProbeOptions = {}): Promise<SandboxP
       limits: { wallTimeMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS },
     };
     const bare = await runSandboxed(host, base);
-    const bareFailure = classifyTrial(
-      bare.outcome,
-      bare.stderr.toString("utf8"),
-      readUsernsSysctls(),
-    );
+    const bareFailure = trialFailure(host, bare.outcome, bare.stderr.toString("utf8"));
     if (bareFailure !== undefined) return bareFailure;
 
     // The discard port on loopback: never dialled, since `true` makes no connection.
@@ -84,18 +87,49 @@ export async function probeSandbox(options: ProbeOptions = {}): Promise<SandboxP
       ...base,
       network: { kind: "egress", allow: ["127.0.0.1:9"] },
     });
-    const egressFailure = classifyTrial(
-      egress.outcome,
-      egress.stderr.toString("utf8"),
-      readUsernsSysctls(),
-    );
+    const egressFailure = trialFailure(host, egress.outcome, egress.stderr.toString("utf8"));
     if (egressFailure !== undefined) {
-      return { ...egressFailure, message: `the egress relay failed: ${egressFailure.message}` };
+      return { ...egressFailure, message: `the egress trial failed: ${egressFailure.message}` };
+    }
+    if (host.kind === "seatbelt") {
+      const canary = join(root, "canary");
+      await writeFile(canary, "heel probe\n");
+      const read = await runSandboxed(host, { ...base, binary: HEAD, args: [canary] });
+      const leaked = enforcementFailure(read.outcome, read.stdout.toString("utf8"));
+      if (leaked !== undefined) return leaked;
     }
     return { ok: true, host };
   } finally {
-    await rm(workRoot, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
+}
+
+/** Under `/usr` on both hosts, so the spec checks allow it as a binary. */
+const HEAD = "/usr/bin/head";
+
+/** Why a trial failed; user namespaces only explain a failure under bwrap. */
+function trialFailure(
+  host: SandboxHost,
+  outcome: SandboxOutcome,
+  stderr: string,
+): Extract<SandboxProbe, { ok: false }> | undefined {
+  if (host.kind === "seatbelt" && outcome.kind === "sandbox_error") {
+    return { ok: false, code: "sandbox_failed", message: outcome.detail };
+  }
+  return classifyTrial(outcome, stderr, readUsernsSysctls());
+}
+
+/** Pure: a failure when the canary trial read the file it must not reach. */
+export function enforcementFailure(
+  outcome: SandboxOutcome,
+  stdout: string,
+): Extract<SandboxProbe, { ok: false }> | undefined {
+  if (outcome.kind === "exited" && outcome.code !== 0 && stdout === "") return undefined;
+  return {
+    ok: false,
+    code: "sandbox_not_enforced",
+    message: "sandbox-exec ran a program but didn't stop it reading a file outside its grants",
+  };
 }
 
 /** Pure: why a trial run failed, or `undefined` if it succeeded. */

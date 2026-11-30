@@ -5,9 +5,10 @@ import type { StubModule } from "./stubs.ts";
  * (`run.ts`) depends only on this, so the same loop drives all three:
  *
  * - `SandboxedCodeWorker` (`sandboxed.ts`): one `heel codemode-worker`
- *   process per script, under bubblewrap. Linux with user namespaces.
+ *   process per script, in the sandbox runner: bubblewrap on Linux with
+ *   user namespaces, Seatbelt on macOS.
  * - `HostedCodeWorker` (`hosted.ts`): one script on the long-lived `heel
- *   codemode-host` helper. Everywhere bubblewrap doesn't run.
+ *   codemode-host` helper. Everywhere the sandbox runner doesn't run.
  * - `MontyWorker` (`monty.ts`): Monty itself. Both processes above run
  *   their scripts with it, and tests run it in-process.
  *

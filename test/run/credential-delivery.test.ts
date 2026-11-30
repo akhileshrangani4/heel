@@ -4,7 +4,7 @@ import { npmRegistryKey, npmUserConfig } from "../../src/definitions/cli/npm.ts"
 import { cliSettings } from "../../src/definitions/cli/settings.ts";
 import { CredentialDeliveryRefused } from "../../src/definitions/credential-delivery.ts";
 import { planSandbox } from "../../src/runner/plan.ts";
-import type { SandboxHost, SandboxNetwork } from "../../src/runner/spec.ts";
+import type { BwrapHost, SandboxNetwork } from "../../src/runner/spec.ts";
 import { cliPipeline } from "../helpers/cli-pipeline.ts";
 import { allowAll, LEGACY_CLI, TOKEN } from "./credential-delivery-helpers.ts";
 
@@ -23,7 +23,8 @@ function egressOf(network: SandboxNetwork | undefined) {
  * fine and land in the refused case.
  */
 
-const HOST: SandboxHost = {
+const HOST: BwrapHost = {
+  kind: "bwrap",
   bwrap: "/usr/bin/bwrap",
   prlimit: "/usr/bin/prlimit",
   node: "/opt/node/bin/node",

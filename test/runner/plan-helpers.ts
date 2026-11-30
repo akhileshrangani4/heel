@@ -1,7 +1,8 @@
 import { planSandbox } from "../../src/runner/plan.ts";
-import { type SandboxHost, type SandboxSpec, SandboxSpecError } from "../../src/runner/spec.ts";
+import { type BwrapHost, type SandboxSpec, SandboxSpecError } from "../../src/runner/spec.ts";
 
-export const HOST: SandboxHost = {
+export const HOST: BwrapHost = {
+  kind: "bwrap",
   bwrap: "/usr/bin/bwrap",
   prlimit: "/usr/bin/prlimit",
   node: "/opt/node/bin/node",

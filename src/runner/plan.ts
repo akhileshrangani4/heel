@@ -16,41 +16,27 @@
  * - nothing else from the host: no other home directories, no `/etc/passwd`,
  *   no heel state, and no network unless egress is on.
  */
-import { parseHostPort } from "./egress.ts";
+import { sandboxEnv, secretsOf } from "./env.ts";
 import {
   RELAY_PORT,
   SANDBOX_CA_FILE,
-  SANDBOX_CA_PATH,
   SANDBOX_EGRESS_SOCKET,
   SANDBOX_HOME,
   SANDBOX_RELAY,
   SANDBOX_RUN,
   SANDBOX_TMP,
-  TRUST_ENV,
 } from "./layout.ts";
 import {
+  type BwrapHost,
   DEFAULT_LIMITS,
-  type SandboxHost,
   type SandboxLimits,
   type SandboxSpec,
   SandboxSpecError,
 } from "./spec.ts";
+
+export { sandboxEnv, sandboxNoProxy, secretsOf } from "./env.ts";
+
 import { isUnder, overlaps, requirePath, validateLimits, validateSpec } from "./validate-spec.ts";
-
-/** The sandbox's own loopback names, reached directly rather than through the proxy. */
-const LOOPBACK_NAMES = ["localhost", "127.0.0.1", "::1"];
-
-/**
- * `NO_PROXY` for a sandbox: its own loopback, so Node's env proxy doesn't
- * send a server talking to itself out to heel. A loopback name the egress
- * list allows (a service on the host's loopback) is left out: that one must
- * go through the proxy, the only route to the host.
- */
-export function sandboxNoProxy(allow: readonly string[]): string {
-  const allowed = new Set(allow.map((entry) => parseHostPort(entry, 443)?.host));
-  return LOOPBACK_NAMES.filter((name) => !allowed.has(name)).join(",");
-}
-const SANDBOX_PATH_ENV = "/usr/local/bin:/usr/bin:/bin";
 
 /** One fd the child inherits: data heel writes into it, or a status pipe heel reads. */
 export type PlanFd =
@@ -91,7 +77,7 @@ export const ARGS_FD = 3;
  * that would weaken the sandbox.
  */
 export function planSandbox(
-  host: SandboxHost,
+  host: BwrapHost,
   spec: SandboxSpec,
   seccomp: Uint8Array,
   egressSocket?: string,
@@ -177,7 +163,7 @@ const NAMESPACE_OPTIONS = [
 ];
 
 /** The read-only system view plus the sandbox's own `/proc`, `/dev` and tmpfs directories. */
-function systemMounts(host: SandboxHost, proc: boolean): string[] {
+function systemMounts(host: BwrapHost, proc: boolean): string[] {
   const options = ["--ro-bind", "/usr", "/usr"];
   for (const dir of host.systemDirs) {
     if (dir.kind === "symlink") options.push("--symlink", dir.target, dir.path);
@@ -204,7 +190,7 @@ function systemMounts(host: SandboxHost, proc: boolean): string[] {
 
 /** The binary, extra read-only paths and, with egress, the relay and the proxy socket. */
 function programMounts(
-  host: SandboxHost,
+  host: BwrapHost,
   spec: SandboxSpec,
   egressSocket: string | undefined,
 ): string[] {
@@ -230,41 +216,9 @@ function programMounts(
   return options;
 }
 
-/** The program's whole environment; nothing is inherited from heel. */
-export function sandboxEnv(
-  spec: SandboxSpec,
-  egress: boolean,
-  trust = false,
-): Record<string, string> {
-  const env: Record<string, string> = {
-    ...spec.env,
-    ...spec.secretEnv,
-    HOME: SANDBOX_HOME,
-    TMPDIR: SANDBOX_TMP,
-    PATH: SANDBOX_PATH_ENV,
-  };
-  if (egress) {
-    const proxy = `http://127.0.0.1:${RELAY_PORT}`;
-    const noProxy = sandboxNoProxy(egressAllow(spec.network));
-    Object.assign(env, {
-      HTTPS_PROXY: proxy,
-      HTTP_PROXY: proxy,
-      https_proxy: proxy,
-      http_proxy: proxy,
-      // Node's fetch and http ignore the proxy variables without it, and there is no other route.
-      NODE_USE_ENV_PROXY: "1",
-      // Loopback is the sandbox's own network namespace; the proxy would refuse it anyway.
-      NO_PROXY: noProxy,
-      no_proxy: noProxy,
-    });
-  }
-  if (trust) for (const name of TRUST_ENV) env[name] = SANDBOX_CA_PATH;
-  return env;
-}
-
 /** prlimit sets the limits, the relay (with egress) opens the proxy port, then the program runs. */
 function sandboxCommand(
-  host: SandboxHost,
+  host: BwrapHost,
   spec: SandboxSpec,
   limits: SandboxLimits,
   egress: boolean,
@@ -291,18 +245,7 @@ function sandboxCommand(
   return command;
 }
 
-/** Every value scrubbed from the output: credential env values and the explicit list. */
-export function secretsOf(spec: SandboxSpec): string[] {
-  const values = [...Object.values(spec.secretEnv ?? {}), ...(spec.secrets ?? [])];
-  return [...new Set(values.filter((value) => value !== ""))];
-}
-
 function toBytes(content: string | Uint8Array): Uint8Array {
   if (typeof content === "string") return Buffer.from(content, "utf8");
   return content;
-}
-
-function egressAllow(network: SandboxSpec["network"]): readonly string[] {
-  if (network?.kind === "egress") return network.allow;
-  return [];
 }

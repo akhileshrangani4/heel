@@ -88,7 +88,7 @@ heel connect mcp --as notes --url https://mcp.example.com/mcp --oauth
 
 With `--oauth`, sign in from **Connections**. For a server that takes a token, use `--credential-stdin` instead.
 
-**A local server** (a command heel starts) runs in heel's sandbox, on Linux. Name the hosts it talks to, and it gets a placeholder instead of the credential:
+**A local server** (a command heel starts) runs in heel's sandbox, on Linux or macOS. Name the hosts it talks to, and it gets a placeholder instead of the credential:
 
 ```sh
 heel connect mcp --as notes --command /usr/bin/node --arg /opt/notes/server.js \
@@ -121,7 +121,7 @@ Paths the file doesn't describe still go through heel, matched on `method` and `
 
 `heel run` lets an agent use a CLI such as `gh` or `npm` without holding its credential. heel checks the command against your rules and runs it itself, in a sandbox on heel's machine, then sends back the output and exit code.
 
-You need heel on **Linux with bubblewrap**, or in Docker with the options below (on a Mac, run heel in Docker), and the `heel` command where the agent runs.
+You need heel on **Linux with bubblewrap**, on **macOS**, or in Docker with the options below, and the `heel` command where the agent runs. On macOS heel uses the sandbox built into the system ([what differs from Linux](security.md#the-sandbox-on-macos)).
 
 1. **Connect the CLI.** `--bin` is its path on heel's machine, a real file outside every workdir:
    ```sh
@@ -172,7 +172,7 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 - `unknown_endpoint`: no CLI account for that command, or `HEEL_URL` ends in a path such as `/mcp`.
 - `unknown_host`: `HEEL_URL` uses a name heel doesn't serve. Use `127.0.0.1`, or set `listen.agent` to that name in heel.yaml.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
-- `sandbox_unavailable`: heel's machine can't run the sandbox (macOS, or Docker without the options above). `heel logs` says why.
+- `sandbox_unavailable`: heel's machine can't run the sandbox (Linux without bubblewrap, Windows, or Docker without the options above). `heel logs` says why.
 
 ## From the web app
 

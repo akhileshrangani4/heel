@@ -76,7 +76,8 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
   const { config, db, orgId, log, version, now, vault, rules, watch, handles, closers } = input;
   const { approvalAdapters, notifier, hideCounts } = input;
   // Local (stdio) MCP servers run in the sandbox; without it their calls are denied.
-  const sandbox = await probeSandbox();
+  // On macOS every sandbox profile denies heel's home, whatever else it grants.
+  const sandbox = await probeSandbox({ protect: [config.home] });
   if (!sandbox.ok) {
     log.warn({ reason: sandbox.code }, `sandbox unavailable: ${sandbox.message}`);
   }

@@ -17,7 +17,7 @@ import type { CodeWorker, ScriptLimits, Step } from "./worker.ts";
 
 /**
  * A `CodeWorker` that runs each script in its own `heel codemode-worker`
- * under bubblewrap:
+ * in the sandbox runner (bubblewrap on Linux, Seatbelt on macOS):
  *
  * - no network namespace and no credentials: the runner gives it a clean
  *   environment with its own HOME and TMPDIR inside the sandbox;

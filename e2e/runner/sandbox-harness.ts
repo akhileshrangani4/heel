@@ -28,8 +28,13 @@ export const probe = await probeSandbox();
 if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
   throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.message}`);
 }
+/**
+ * These suites check bwrap's own guarantees (mounts, /proc, prlimit, its
+ * network namespace), so they run only under bwrap. seatbelt.test.ts covers
+ * the macOS sandbox.
+ */
 function foundHost(): SandboxHost | undefined {
-  if (probe.ok) return probe.host;
+  if (probe.ok && probe.host.kind === "bwrap") return probe.host;
   return undefined;
 }
 export const host = foundHost();

@@ -1,6 +1,8 @@
 /**
- * One bwrap process as run.ts supervises it: its scrubbed output, the output
+ * One sandbox process as run.ts supervises it: its scrubbed output, the output
  * limit, and the outcome it ends with, told apart from bwrap's own errors.
+ * `sandbox-exec` (macOS) has no status fd: it applies the profile and execs
+ * the program in place, so its run counts as started from the first byte.
  */
 import type { ChildProcess } from "node:child_process";
 import { constants } from "node:os";
@@ -31,7 +33,17 @@ export function sandboxErrorDetail(stderr: string, code: number): string {
   return line ?? `bwrap exited with status ${code} before the program started`;
 }
 
-/** Output, limits and the outcome of one bwrap process. */
+/** What RunState needs of a plan: the limits it enforces and the values it scrubs. */
+export type RunPlan = Pick<SandboxPlan, "limits" | "secrets">;
+
+export interface RunHow {
+  /** No status fd to wait for: the program is running as soon as the process is (sandbox-exec). */
+  readonly startedAtOnce?: boolean;
+  /** Kills everything the run started; by default the child itself. */
+  readonly kill?: () => void;
+}
+
+/** Output, limits and the outcome of one sandbox process. */
 export class RunState {
   readonly finished: Promise<SandboxOutcome>;
   private statusText = "";
@@ -43,12 +55,20 @@ export class RunState {
   private readonly stdoutScrubber: Scrubber;
   private readonly stderrScrubber: Scrubber;
   private readonly child: ChildProcess;
-  private readonly plan: SandboxPlan;
+  private readonly plan: RunPlan;
   private readonly stdout: PassThrough;
   private readonly stderr: PassThrough;
+  private readonly how: RunHow;
 
-  constructor(child: ChildProcess, plan: SandboxPlan, stdout: PassThrough, stderr: PassThrough) {
+  constructor(
+    child: ChildProcess,
+    plan: RunPlan,
+    stdout: PassThrough,
+    stderr: PassThrough,
+    how: RunHow = {},
+  ) {
     this.child = child;
+    this.how = how;
     this.plan = plan;
     this.stdout = stdout;
     this.stderr = stderr;
@@ -80,11 +100,12 @@ export class RunState {
     if (this.stopped !== undefined) return;
     this.stopped = outcome;
     // Killing bwrap kills the sandbox: its init has --die-with-parent, and the pid namespace dies with init.
-    this.child.kill("SIGKILL");
+    if (this.how.kill !== undefined) this.how.kill();
+    else this.child.kill("SIGKILL");
   }
 
   private get started(): boolean {
-    return statusShowsStarted(this.statusText);
+    return this.how.startedAtOnce === true || statusShowsStarted(this.statusText);
   }
 
   private output(chunk: Buffer, stream: "stdout" | "stderr"): void {
@@ -122,7 +143,7 @@ export class RunState {
     this.stderr.end(this.stderrScrubber.end());
     if (this.stopped !== undefined) return this.stopped;
     if (spawnError !== undefined)
-      return { kind: "sandbox_error", detail: `can't start bwrap: ${spawnError.message}` };
+      return { kind: "sandbox_error", detail: `can't start the sandbox: ${spawnError.message}` };
     if (!started) {
       const early = Buffer.concat(this.earlyStderr).toString("utf8");
       const detail = failureDetail(early, this.inputFailure);

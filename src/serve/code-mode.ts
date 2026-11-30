@@ -9,7 +9,7 @@ import type { Closer } from "./closers.ts";
 
 /**
  * Code mode everywhere, and heel never loads Monty itself: each script in its own
- * worker under bubblewrap where that runs, otherwise on a locked-down helper
+ * worker in the sandbox runner (bubblewrap or Seatbelt) where that runs, otherwise on a locked-down helper
  * running Monty as WebAssembly, one per agent (a lane), a few at a time.
  */
 export function codeModeWorkers(

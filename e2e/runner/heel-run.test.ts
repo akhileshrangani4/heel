@@ -22,7 +22,35 @@ if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
   throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.message}`);
 }
 
-describe.skipIf(!probe.ok)("heel run under bubblewrap", () => {
+/** An account that hands the CLI its credential in the environment: bwrap only (ADR 0009). */
+const bwrap = probe.ok && probe.host.kind === "bwrap";
+const seatbelt = probe.ok && probe.host.kind === "seatbelt";
+
+describe.skipIf(!seatbelt)("heel run under Seatbelt", () => {
+  it("I-34: refuses an account that would put the credential in the environment, and says why", async () => {
+    if (!probe.ok) throw new Error("no sandbox");
+    const h = cliPipeline({
+      owner: "rules:\n  - match: { command: fake }\n    then: allow\n",
+      real: { host: probe.host, start: startSandboxed },
+      settings: {
+        transport: "cli",
+        command: "fake",
+        bin: probe.host.node,
+        egress: [],
+        credentialEnv: "FAKE_TOKEN",
+        credentialDelivery: "env",
+      },
+      credential: TOKEN,
+    });
+    const answer = await h.run({ argv: ["fake", "-e", "1"], cwd: h.repo });
+    expect(answer.body["status"]).toBe("error");
+    expect(answer.body["stopped"]).toBe("sandbox_error");
+    expect(String(answer.body["stderr"])).toMatch(/reconnect this CLI with --credential-host/);
+    expect(JSON.stringify(answer.body)).not.toContain(TOKEN);
+  });
+});
+
+describe.skipIf(!bwrap)("heel run under bubblewrap", () => {
   function setUp() {
     if (!probe.ok) throw new Error("no sandbox");
     const h = cliPipeline({

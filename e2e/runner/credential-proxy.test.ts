@@ -37,7 +37,22 @@ if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
   throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.message}`);
 }
 
-describe.skipIf(!probe.ok)("credentials added at heel's egress proxy, under bubblewrap", () => {
+/** Where heel writes the program's files: /heel/run under bwrap, the run's own directory under Seatbelt. */
+function runFile(name: string): RegExp {
+  const escaped = name.replaceAll(".", "\\.");
+  if (probe.ok && probe.host.kind === "seatbelt") {
+    return new RegExp(`^/.+/heel-sandbox-[^/]+/run/${escaped}$`);
+  }
+  return new RegExp(`^/heel/run/${escaped}$`);
+}
+
+/** bwrap gives the sandbox a loopback of its own; Seatbelt lets it listen nowhere. */
+function ownLoopback(): string {
+  if (probe.ok && probe.host.kind === "seatbelt") return "listen EPERM";
+  return "200 loopback ok";
+}
+
+describe.skipIf(!probe.ok)("credentials added at heel's egress proxy, in the sandbox", () => {
   let upstream: Awaited<ReturnType<typeof httpsUpstream>>;
   let dir: string;
 
@@ -95,7 +110,7 @@ describe.skipIf(!probe.ok)("credentials added at heel's egress proxy, under bubb
     expect(leakedForms(result.stdout, TOKEN)).toEqual([]);
     expect(leakedForms(result.stderr, TOKEN)).toEqual([]);
     expect(report.placeholder).toBe(placeholder);
-    expect(report.env["SSL_CERT_FILE"]).toBe("/heel/run/ca.pem");
+    expect(report.env["SSL_CERT_FILE"]).toMatch(runFile("ca.pem"));
     expect(report.env["NODE_USE_ENV_PROXY"]).toBe("1");
 
     // The upstream: the token in the Authorization header and nowhere else; the placeholder unchanged elsewhere.
@@ -131,7 +146,7 @@ describe.skipIf(!probe.ok)("credentials added at heel's egress proxy, under bubb
     expect(report.requests["websocket"]).toMatch(/^HTTP\/1\.1 101 /);
     expect(report.requests["fetch"]).toMatch(/^200 /);
     // NO_PROXY keeps the sandbox's own loopback out of the proxy.
-    expect(report.requests["loopback"]).toBe("200 loopback ok");
+    expect(report.requests["loopback"]).toBe(ownLoopback());
     // The reflected request came back with the token scrubbed by the proxy.
     expect(report.requests["auth"]).toContain("[redacted by heel]");
     expect(events.filter((event) => event.injected).length).toBeGreaterThanOrEqual(3);
@@ -183,13 +198,13 @@ describe.skipIf(!probe.ok)("credentials added at heel's egress proxy, under bubb
       requests: Record<string, string>;
     };
 
-    // npm's config is heel's, read-only under /heel/run, and its token is the placeholder.
-    expect(report.configPath).toBe("/heel/run/npmrc");
+    // npm's config is heel's, read-only under /heel/run (the run's directory on macOS), and its token is the placeholder.
+    expect(report.configPath).toMatch(runFile("npmrc"));
     expect(report.token).toMatch(/^heel-placeholder-[0-9a-f]+$/);
     expect(report.env["NPM_TOKEN"]).toBe(report.token);
     expect(report.config).toContain(`//${target}/:_authToken=${report.token}`);
-    expect(report.cafile).toBe("/heel/run/ca.pem");
-    expect(report.env["NODE_EXTRA_CA_CERTS"]).toBe("/heel/run/ca.pem");
+    expect(report.cafile).toMatch(runFile("ca.pem"));
+    expect(report.env["NODE_EXTRA_CA_CERTS"]).toMatch(runFile("ca.pem"));
 
     // Nothing the program could read, send or write carries the token, in any form.
     expect(leakedForms(readFileSync(out), TOKEN)).toEqual([]);
