@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { GOOGLE_CALLBACK_PATH, MICROSOFT_CALLBACK_PATH } from "../../config/integrations.ts";
+import { hideGaps } from "../../core/rules/hide-gaps.ts";
 import { CALENDAR_PROFILE, GMAIL_PROFILE, googleSignIn } from "../../definitions/google/oauth.ts";
+import { unhideableOperations } from "../../definitions/http/unhideable.ts";
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
@@ -71,8 +73,17 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       session.orgId,
       owned.map((a) => a.alias),
     );
+    const gaps = hideGaps(
+      deps.rules.set,
+      owned.map((a) => ({
+        alias: a.alias,
+        owner: a.ownerName,
+        unhideable: unhideableOperations(a.settings),
+      })),
+    );
     const rows = owned.map((account) => ({
       alias: account.alias,
+      unhideable: gaps.find((gap) => gap.alias === account.alias)?.operations ?? [],
       lastUsedAt: lastUsed.get(account.alias) ?? null,
       provider: account.provider,
       status: account.status,

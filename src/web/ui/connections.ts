@@ -4,6 +4,7 @@ import { connectForm } from "./connect-form.ts";
 import { rowControls } from "./connection-manage.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
 import { formatRelative, middle, plural } from "./format.ts";
+import { hideGapNote } from "./hide-gap-note.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_DOWN } from "./icons.ts";
 import { badge, type FormTarget, notice, postForm, time } from "./layout.ts";
@@ -28,6 +29,8 @@ export interface ConnectionRow {
     sharedWith: readonly { user?: string; group?: string }[];
     approvers: readonly { user?: string; group?: string; repo?: string }[];
   };
+  /** Operations the owner's hide entries can't reach into (I-46). */
+  unhideable?: readonly string[];
 }
 
 export type ConnectionsOutcome =
@@ -236,6 +239,7 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
                       <h2 class="conn-name mono" title="${row.alias}">${middle(row.alias)}</h2>
                       <p class="muted conn-kind">${providerLabel(row.provider)} · ${lastUsed(row, now)}</p>
                       ${step?.kind === "hint" && html`<p class="conn-step conn-hint">${step.html}</p>`}
+                      ${hideGapNote(row.unhideable ?? [])}
                     </div>
                     <div class="conn-status">${statusPill(row)}</div>
                     <div class="conn-actions">
