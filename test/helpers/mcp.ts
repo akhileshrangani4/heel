@@ -121,6 +121,8 @@ export async function mcpHarness(options: {
   approvalWait?: ApprovalWait;
   /** Told of each new connection request, as `heel serve` tells its notifier. */
   onAgentRequest?: (requestId: string) => void;
+  /** The approvals page's URL, as `heel serve` gives it from its public URL. */
+  approvalsUrl?: string;
 }): Promise<McpHarness> {
   const t = testStore();
   const { logger } = captureLogger();
@@ -193,6 +195,7 @@ export async function mcpHarness(options: {
     ...(options.learning !== undefined && { learning: { rules, threshold: options.learning } }),
     ...(options.approvalWait !== undefined && { approvalWait: options.approvalWait }),
     ...(options.onAgentRequest !== undefined && { onAgentRequest: options.onAgentRequest }),
+    ...(options.approvalsUrl !== undefined && { approvalsUrl: options.approvalsUrl }),
     version: "test",
   });
   const app = createAgentApp({ db: t.db, log: logger, mcp });

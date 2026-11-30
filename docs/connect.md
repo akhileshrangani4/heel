@@ -15,7 +15,7 @@ heel knows these services' tools, so rules can name what a call does (`action: g
 | **GitHub** | `gh auth token \| heel connect github --as github --credential-stdin` | A token: `gh auth token`, or a fine-grained token |
 | **Slack** | `heel connect slack --as slack --credential-stdin` | A bot token (`xoxb-…`) |
 | **Linear** | `heel connect linear --as linear --credential-stdin` | A personal API key (`lin_api_…`) |
-| **Notion** | `heel connect notion --as notion --credential-stdin` | An internal integration secret |
+| **Notion** | `heel connect notion --as notion --credential-stdin` | An internal connection's API token |
 | **Stripe** | `heel connect stripe --as stripe --credential-stdin` | A restricted key (`rk_…`) with only what the agent needs |
 | **Gmail** | `heel connect gmail --as gmail-work` | Sign in with Google, no setup ([below](#google-sign-in)) |
 | **Google Calendar** | `heel connect google-calendar --as calendar` | Sign in with Google, no setup |
@@ -182,6 +182,8 @@ On **Connections**, **Add connection** opens a grid of services. Pick one, give 
 ## Your agent can ask
 
 When your agent needs an account you haven't connected, it asks with `heel_request_connection` instead of asking you to run `heel connect`. You're notified, and the request waits on the Approvals page until you connect it with your passkey (signing in, or pasting the key on heel's page). The agent never handles a password or key, and learns nothing about which accounts you already have.
+
+For a service that takes a key, the agent's answer says where to make the key, the least permissions to give it, and the `heel connect` command for it. Paste the key on heel's page, or run that command on heel's machine: either one closes the request. The agent never sees the key.
 
 ## Change or remove an account
 

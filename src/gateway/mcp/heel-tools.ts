@@ -2,7 +2,7 @@ import type { CallToolResult, Tool } from "@modelcontextprotocol/server";
 import type { BackgroundRunner } from "../../codemode/background.ts";
 import { LEARNING_WINDOW_DAYS } from "../../core/learning.ts";
 import { ProposeRulesInput, proposeRules } from "../../proposals/rules.ts";
-import { RequestConnectionInput, requestConnection } from "../../requests/connection.ts";
+import { keyHelp, RequestConnectionInput, requestConnection } from "../../requests/connection.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import { historyFor, proposeSuggestion } from "../../store/learning.ts";
 import { SqlitePauseStore } from "../../store/pauses.ts";
@@ -197,13 +197,18 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     if (!outcome.ok) return refuse({ status: "refused", problem: outcome.message });
     deps.log.info({ agent: agent.agentName, request: outcome.requestId }, "connection requested");
     deps.onAgentRequest?.(outcome.requestId);
+    const help = keyHelp(input.data.service, input.data.alias);
     const answer = {
       status: "requested",
       requestId: outcome.requestId,
+      ...(deps.approvalsUrl !== undefined && {
+        approveAt: new URL(`/requests/${encodeURIComponent(outcome.requestId)}`, deps.approvalsUrl)
+          .href,
+      }),
       expiresAt: outcome.expiresAt.toISOString(),
-      message:
-        "Your owner will see this on heel's approval page and can connect it with a passkey. " +
-        "Nothing is connected until then. Once it is, the account's tools appear and your owner's rules decide what you can do.",
+      // heel's own fixed text and a command for the owner; never a credential (I-02).
+      ...(help !== null && { keyHelp: help }),
+      message: requestedMessage(help !== null),
     };
     return jsonResult(answer);
   }
@@ -227,6 +232,13 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     { tool: HEEL_REQUEST_CONNECTION_TOOL, call: requestConnectionTool },
   ];
   return new Map(tools.map((entry) => [entry.tool.name, entry]));
+}
+
+function requestedMessage(key: boolean): string {
+  if (key) {
+    return "Tell your owner where to make the key (keyHelp.url) and what to give it (keyHelp.permissions). They paste it on heel's approval page (approveAt), or run keyHelp.command on heel's machine. Never ask for the key. Nothing is connected until then; once it is, the account's tools appear and your owner's rules decide what you can do.";
+  }
+  return "Your owner will see this on heel's approval page and can connect it with a passkey. Nothing is connected until then. Once it is, the account's tools appear and your owner's rules decide what you can do.";
 }
 
 function historyMessage(suggestions: number): string {
