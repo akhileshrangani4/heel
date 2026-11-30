@@ -85,7 +85,9 @@ describe("the setup prompt", () => {
 
   it("hands the owner the sign-in command, since the agent's own session can't sign in", () => {
     const text = installPrompt();
-    expect(text).toContain("ask me to run claude mcp login heel in my own terminal");
+    // The same two ways the quickstart gives the owner: /mcp, or claude mcp login.
+    expect(text).toContain("ask me to pick heel in /mcp and choose Authenticate");
+    expect(text).toContain("or to run claude mcp login heel in my own terminal");
     expect(text).toContain("claude mcp login heel --no-browser");
     expect(text).toContain("claude mcp list no longer says Needs authentication");
     // The session that added heel doesn't have its tools until it reloads or a new one starts.

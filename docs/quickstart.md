@@ -17,7 +17,7 @@ It asks where heel should run: on a server you use (the safest place), on a serv
 You do this:
 
 1. **Make your passkey.** Open the link the agent gives you and choose **Create a passkey** (Touch ID, Windows Hello or a security key).
-2. **Load heel in your agent.** In Claude Code, run `/mcp` or restart. With heel on a server, pick heel in `/mcp`, choose **Authenticate** and confirm with your passkey. If you restart, give it the same line again; it picks up where it left off.
+2. **Load heel in your agent.** In Claude Code, run `/mcp` or restart. With heel on a server, pick heel in `/mcp`, choose **Authenticate** (or run `claude mcp login heel` in a terminal) and confirm with your passkey. If you restart, give it the same line again; it picks up where it left off.
 3. **Approve what it asks for** on heel's approval page: the rules it proposes first, then each connection (sign in, or paste the service's key on heel's page).
 4. **Remove the old keys** with it, one change at a time.
 
@@ -53,7 +53,7 @@ Rules for the whole task:
 
 5. Add yourself as an agent.
    - If heel runs on this computer: heel agent add <a short name for you, like claude-code> --client claude-code. heel adds itself to Claude Code for every project, and the token goes straight into Claude Code's config, so you never see it. If heel says it couldn't, run the command it prints instead. For Codex, use --client codex and run the commands it prints. For any other app, leave out --client and tell me the MCP URL to add, with the token as a bearer token.
-   - If heel runs on a server: there's no token. Use heel's agent address, the one heel init printed after "Agents on your other machines connect at"; it ends in /mcp, so use it as it is (ask me for it if you don't have it). Add it as a remote MCP server that signs in: heel names the agent after your app, and I confirm on heel's sign-in page with Connect with a passkey (if my passkey is on my phone, the browser offers a QR code). In Claude Code: claude mcp add --transport http --scope user heel <address>. Your session can't sign in, so ask me to run claude mcp login heel in my own terminal (with no browser there: claude mcp login heel --no-browser, open the link it prints and paste back where the browser lands). Then check that claude mcp list no longer says Needs authentication for heel. In Codex: codex mcp add heel --url <address>; it opens heel's sign-in page itself, and only if it doesn't, run codex mcp login heel.
+   - If heel runs on a server: there's no token. Use heel's agent address, the one heel init printed after "Agents on your other machines connect at"; it ends in /mcp, so use it as it is (ask me for it if you don't have it). Add it as a remote MCP server that signs in: heel names the agent after your app, and I confirm on heel's sign-in page with Connect with a passkey (if my passkey is on my phone, the browser offers a QR code). In Claude Code: claude mcp add --transport http --scope user heel <address>. You can't sign in yourself, so ask me to pick heel in /mcp and choose Authenticate, or to run claude mcp login heel in my own terminal (with no browser there: claude mcp login heel --no-browser, open the link it prints and paste back where the browser lands). Then check that claude mcp list no longer says Needs authentication for heel. In Codex: codex mcp add heel --url <address>; it opens heel's sign-in page itself, and only if it doesn't, run codex mcp login heel.
 
 6. This session doesn't have heel's tools yet. Ask me to reload it (in Claude Code, /mcp) or to start a new session and give it this same line. Then check that heel's tools are there, such as heel_accounts.
 
@@ -71,7 +71,7 @@ Rules for the whole task:
 heel run (a CLI such as gh, through heel) needs heel on Linux or in Docker, with this project at the same path on heel's machine. Otherwise, don't offer it.
 
 1. Call heel_accounts to see what's already behind heel and what's still waiting.
-   You may also ask me once, with heel_request_rename, to name you <hostname>-<client>, such as mbp16-claude-code.
+   You may also ask me once, with heel_request_rename, for a name that says which machine and app you are. Keep it short, such as mbp16-claude-code: approval pages cut long names.
 
 2. Find the services I use, by name only:
    - environment variables such as GH_TOKEN, GITHUB_TOKEN, SLACK_BOT_TOKEN, LINEAR_API_KEY, NOTION_TOKEN, STRIPE_API_KEY (names only, never values);
