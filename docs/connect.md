@@ -140,11 +140,12 @@ You need heel on **Linux with bubblewrap**, on **macOS**, or in Docker with the 
    ```sh
    heel agent workdir my-agent /home/me/code
    ```
-4. **Point the agent at heel,** where the agent runs:
+4. **Point the agent at heel.** For Claude Code on heel's machine, `heel agent add my-agent --client claude-code` (or `heel agent rotate my-agent --client claude-code` for an agent you already have) does it: it puts `HEEL_TOKEN` and `HEEL_URL` in the `env` of Claude Code's settings (`~/.claude/settings.json`), beside heel's MCP entry, and every command Claude Code runs gets them. For any other agent, set them where it runs:
    ```sh
    export HEEL_TOKEN=heel_…              # the agent's token
    export HEEL_URL=http://127.0.0.1:7300 # heel's agent plane, no /mcp
    ```
+   Rotating or revoking the agent without `--client claude-code` takes its old token back out of Claude Code's settings. An agent that signed in with a passkey has no token to put there, so `heel run` needs one from `heel agent add`.
 5. **Check it** from inside the workdir:
    ```sh
    cd /home/me/code/web && heel run -- gh pr list -R acme/web

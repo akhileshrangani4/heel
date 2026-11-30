@@ -26,8 +26,10 @@ export const USAGE = `usage:
                                           token expires in 90 days unless --expires
                                           says otherwise. --client claude-code adds
                                           heel to Claude Code for every project (the
-                                          token goes there, not to the screen);
-                                          --client codex prints the commands to run
+                                          token goes there, not to the screen) and
+                                          sets heel run's HEEL_TOKEN and HEEL_URL in
+                                          its settings; --client codex prints the
+                                          commands to run
   heel agent workdir <name>               list the directories heel run may work in
   heel agent workdir <name> <dir>...      set them (replaces the list); each <dir> is
                                           an absolute path that exists on heel's host
@@ -35,10 +37,13 @@ export const USAGE = `usage:
   heel agent rotate <name> [--expires <days>d|never] [--client claude-code|codex]
                                           replace an agent's token (renews it; no
                                           passkey needed); --client puts the new one
-                                          in that app, as for heel agent add
+                                          in that app, as for heel agent add.
+                                          Without --client claude-code, the old one
+                                          comes out of Claude Code's settings
   heel agent rename <old> <new>           rename an agent; it keeps its token, grants
                                           and history, and the old name stays taken
-  heel agent revoke <name>                revoke an agent's token
+  heel agent revoke <name>                revoke an agent's token (and take it out
+                                          of Claude Code's settings)
   heel agent list
   heel connect <provider> --as <alias> [--owner <user>] [--credential-stdin]
   heel connect gmail|google-calendar|outlook --as <alias> [--owner <user>]

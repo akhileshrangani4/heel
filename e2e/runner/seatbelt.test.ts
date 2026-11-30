@@ -105,6 +105,26 @@ describe.skipIf(host === undefined)("the macOS sandbox, under real Seatbelt", ()
     expect(listed.out).toBe("");
   });
 
+  it("I-80: an agent's HEEL_TOKEN never reaches the program, from heel's environment or Claude Code's settings", async () => {
+    const agentToken = `heel_${TOKEN}`;
+    process.env["HEEL_TOKEN"] = agentToken;
+    process.env["HEEL_URL"] = "http://127.0.0.1:7300";
+    try {
+      const env = await run(spec("/usr/bin/env", []));
+      expect(env.outcome).toEqual({ kind: "exited", code: 0 });
+      expect(env.out).not.toMatch(/^HEEL_(TOKEN|URL)=/m);
+      expect(leakedForms(env.out + env.err, agentToken)).toEqual([]);
+      const settings = await run(
+        spec("/usr/bin/head", [join(homedir(), ".claude", "settings.json")]),
+      );
+      expect(settings.out).toBe("");
+      expect(settings.err).toMatch(/No such file or directory/);
+    } finally {
+      delete process.env["HEEL_TOKEN"];
+      delete process.env["HEEL_URL"];
+    }
+  });
+
   it("I-77: a work root inside heel's home (a local MCP server's) sees its own files, not heel's", async () => {
     const mcpRoot = join(heelHome, "mcp", "server");
     mkdirSync(mcpRoot, { recursive: true });
