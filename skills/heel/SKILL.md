@@ -31,6 +31,7 @@ What a refusal means:
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
 - `persistence_unnamed`: the command could leave something behind after it ends (`gh api` among them), so only a rule that names it can allow it. Propose one if the user wants it.
 - `sandbox_unavailable` (exit 70): heel's machine can't run commands right now, such as heel on Linux without bubblewrap, or on macOS while heel's own environment holds one of its secrets (`HEEL_MASTER_KEY`). Ask the user to run `heel status` there, which says why and how to fix it; don't retry.
+- `binary_missing`: the CLI's binary moved on heel's machine (an upgrade such as `brew upgrade gh`). The message names the `heel account set <alias> --bin <path>` fix. Pass it to the user; retrying won't help.
 - `credential_delivery` (macOS): the account would put its credential in the program's environment, so it's denied before anyone approves it; the message names the `heel account set ... --credential-host` fix. Pass it to the user; retrying won't help.
 
 ## What a call's outcome means

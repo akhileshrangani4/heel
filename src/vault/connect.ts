@@ -1,3 +1,4 @@
+import { cliSettings } from "../definitions/cli/settings.ts";
 import type { SandboxCredentialDelivery } from "../definitions/credential-delivery.ts";
 import { unhideableOperations } from "../definitions/http/unhideable.ts";
 import {
@@ -231,6 +232,8 @@ export interface AccountSummary {
   credentialDelivery: SandboxCredentialDelivery | null;
   /** Operations whose responses heel can't hide in (HTTP accounts only), as `<METHOD> <path>`. */
   unhideable: string[];
+  /** A CLI account's command and the binary heel runs for it; null for any other account. */
+  cli: { command: string; bin: string } | null;
 }
 
 export function listAccounts(db: HeelDb, orgId: string): AccountSummary[] {
@@ -238,5 +241,12 @@ export function listAccounts(db: HeelDb, orgId: string): AccountSummary[] {
     ...row,
     credentialDelivery: sandboxCredentialDelivery(settings),
     unhideable: unhideableOperations(settings),
+    cli: cliBinaryOf(settings),
   }));
+}
+
+function cliBinaryOf(settings: Record<string, unknown>): { command: string; bin: string } | null {
+  const cli = cliSettings(settings);
+  if (cli === null) return null;
+  return { command: cli.command, bin: cli.bin };
 }
