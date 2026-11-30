@@ -1,6 +1,11 @@
 import { Hono } from "hono";
-import { agentForClient, plannedAgentForClient, registerClient } from "../../oauth/clients.ts";
-import { isCodeChallenge, redirectWith } from "../../oauth/rules.ts";
+import {
+  agentForClient,
+  agentNameProblem,
+  plannedAgentForClient,
+  registerClient,
+} from "../../oauth/clients.ts";
+import { redirectWith } from "../../oauth/rules.ts";
 import {
   type Issued,
   issueCode,
@@ -8,8 +13,6 @@ import {
   refreshTokens,
   type TokenPair,
 } from "../../oauth/tokens.ts";
-import { type ClientRow, findClient } from "../../store/oauth.ts";
-import type { Failure } from "../../util/result.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   jsonBody,
@@ -24,7 +27,8 @@ import {
   viewerOf,
 } from "../http.ts";
 import { clientScript } from "../ui/client.ts";
-import { type ConnectRequest, connectPage } from "../ui/connect.ts";
+import { connectPage } from "../ui/connect.ts";
+import { chosenName, NAME_STATUS, readRequest } from "./oauth-request.ts";
 
 /**
  * OAuth for cloud connectors. Claude, ChatGPT, Grok and other MCP hosts
@@ -63,56 +67,6 @@ function tokenResponse(pair: TokenPair) {
     token_type: "Bearer",
     expires_in: pair.expiresInSeconds,
     refresh_token: pair.refreshToken,
-  };
-}
-
-type ConnectRequestFailure = Failure<
-  "unknown_client" | "unregistered_redirect" | "not_code_flow" | "no_pkce" | "other_resource"
->;
-
-/** The authorization request's parameters, checked against the registered client. */
-function readRequest(
-  deps: HumanPlaneDeps,
-  agentPublicUrl: URL,
-  params: Record<string, string | undefined>,
-): { ok: true; client: ClientRow; request: ConnectRequest } | ConnectRequestFailure {
-  const client = findClient(deps.db, deps.orgId, params["client_id"] ?? "");
-  if (client === null) {
-    return { ok: false, code: "unknown_client", message: "The app isn't registered with heel." };
-  }
-  const redirectUri = params["redirect_uri"] ?? "";
-  if (!client.redirectUris.includes(redirectUri)) {
-    return {
-      ok: false,
-      code: "unregistered_redirect",
-      message: "The app asked to return somewhere it didn't register.",
-    };
-  }
-  if ((params["response_type"] ?? "code") !== "code") {
-    return { ok: false, code: "not_code_flow", message: "Only the code flow is supported." };
-  }
-  const codeChallenge = params["code_challenge"] ?? "";
-  if (params["code_challenge_method"] !== "S256" || !isCodeChallenge(codeChallenge)) {
-    return { ok: false, code: "no_pkce", message: "The app didn't send a PKCE S256 challenge." };
-  }
-  const resource = params["resource"] ?? agentPublicUrl.toString();
-  if (!URL.canParse(resource) || new URL(resource).origin !== agentPublicUrl.origin) {
-    return {
-      ok: false,
-      code: "other_resource",
-      message: "The app asked for access to something other than this heel.",
-    };
-  }
-  return {
-    ok: true,
-    client,
-    request: {
-      clientId: client.id,
-      redirectUri,
-      codeChallenge,
-      state: params["state"] ?? "",
-      resource,
-    },
   };
 }
 
@@ -218,7 +172,26 @@ export function oauthRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       resource: stringField(body, "resource"),
     });
     if (!read.ok) return c.json({ ok: false, message: read.message }, 400);
-    return passkeyChallenge(c, deps, "connect", { ...read.request });
+    const planned = plannedAgentForClient(deps.db, {
+      orgId: deps.orgId,
+      ownerId: c.get("session").userId,
+      client: read.client,
+    });
+    if (planned === null) {
+      return c.json(
+        { ok: false, message: "heel couldn't find a free agent name for this app." },
+        409,
+      );
+    }
+    const agentName = chosenName(planned, stringField(body, "agentName"));
+    if (!planned.existing) {
+      const problem = agentNameProblem(deps.db, deps.orgId, agentName);
+      if (problem !== null) {
+        return c.json({ ok: false, message: problem.message }, NAME_STATUS[problem.code]);
+      }
+    }
+    // The name rides in the signed challenge, so the agent gets exactly the name the passkey approved.
+    return passkeyChallenge(c, deps, "connect", { ...read.request, agentName });
   });
 
   app.post("/oauth/authorize/confirm", signedIn, csrf, async (c) => {
@@ -237,14 +210,23 @@ export function oauthRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     });
     if (!read.ok) return c.json({ ok: false, message: read.message }, 400);
     const { client, request } = read;
-    const { code, agentName } = deps.db.transaction(
+    const boundName = binding["agentName"];
+    if (boundName === undefined) {
+      return c.json(
+        { ok: false, message: "This page is out of date. Reload it and try again." },
+        400,
+      );
+    }
+    const connected = deps.db.transaction(
       (tx) => {
         const agent = agentForClient(tx, {
           orgId: deps.orgId,
           ownerId: session.userId,
           client,
+          name: boundName,
           now,
         });
+        if (!agent.ok) return agent;
         const issuedCode = issueCode(tx, {
           orgId: deps.orgId,
           clientId: client.id,
@@ -253,10 +235,14 @@ export function oauthRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
           codeChallenge: request.codeChallenge,
           now,
         });
-        return { code: issuedCode, agentName: agent.name };
+        return { ok: true as const, code: issuedCode, agentName: agent.name };
       },
       { behavior: "immediate" },
     );
+    if (!connected.ok) {
+      return c.json({ ok: false, message: connected.message }, NAME_STATUS[connected.code]);
+    }
+    const { code, agentName } = connected;
     deps.log.info({ clientId: client.id, agent: agentName, by: session.userId }, "app connected");
     return c.json({
       ok: true,

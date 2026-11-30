@@ -176,8 +176,7 @@ describe("the token endpoint", () => {
       authorize.searchParams.set(key, value);
     }
     const page = await (await h.fetch(authorize.pathname + authorize.search, { as: owner })).text();
-    const said = page.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(said).toContain("as a new agent inbox-bot-2.");
-    expect(said).not.toContain("as a new agent inbox-bot.");
+    expect(page).toContain('id="connect-agent-name" name="agentName" value="inbox-bot-2"');
+    expect(page).not.toContain('value="inbox-bot"');
   });
 });

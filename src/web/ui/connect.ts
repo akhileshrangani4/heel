@@ -20,7 +20,7 @@ export type ConnectProps =
       clientName: string;
       /** Where heel sends the person back; the host is the part to check. */
       redirectHost: string;
-      /** The agent this connection will act as: the name it will really have. */
+      /** The agent this connection will act as: its name, or for a new agent the name the field starts with. */
       agentName: string;
       /** A new agent, rather than this app's existing one. */
       newAgent?: boolean;
@@ -50,10 +50,26 @@ function appTile(name: string): Html {
   return html`<span class="consent-app" aria-hidden="true">${letter}</span>`;
 }
 
-/** A client that has signed in before keeps its agent; any other gets a new one. */
-function agentWords(newAgent: boolean | undefined): string {
-  if (newAgent === false) return "its agent";
-  return "a new agent";
+/**
+ * The sentence's end: a client that has signed in before keeps its agent,
+ * shown by name (renaming lives on the Agents page); any other gets a new
+ * agent, named in the field below.
+ */
+function agentWords(props: { agentName: string; newAgent?: boolean }): Html {
+  if (props.newAgent === false) return html`as its agent <code>${props.agentName}</code>.`;
+  return html`as a new agent.`;
+}
+
+/** The new agent's name, filled in from the app's own name. The connect button reads it. */
+function nameField(props: { agentName: string; newAgent?: boolean }): Html | "" {
+  if (props.newAgent === false) return "";
+  return html`<div id="connect-name" class="stack-form consent-name">
+    <div class="row">
+      <label for="connect-agent-name">Agent name</label>
+      <input id="connect-agent-name" name="agentName" value="${props.agentName}" maxlength="64" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="connect-name-help" />
+    </div>
+    <p id="connect-name-help" class="muted">Rules and approvals use this name.</p>
+  </div>`;
 }
 
 export function connectPage(props: ConnectProps): Html {
@@ -76,8 +92,9 @@ export function connectPage(props: ConnectProps): Html {
     <p class="consent-sub" id="connect-help">
       An app calling itself <strong>${props.clientName}</strong>, returning to
       <strong class="mono">${props.redirectHost}</strong>, wants to use your accounts through heel
-      as ${agentWords(props.newAgent)} <code>${props.agentName}</code>.
+      ${agentWords(props)}
     </p>
+    ${nameField(props)}
     ${notice(
       "warn",
       html`<p>Only continue if you just started this sign-in yourself; an app on your own computer returns to localhost or 127.0.0.1.</p>`,
@@ -90,6 +107,7 @@ export function connectPage(props: ConnectProps): Html {
         label: "Connect with a passkey",
         tone: "primary",
         binding: { ...props.request },
+        ...(props.newAgent !== false && { optionsFrom: "connect-name" }),
         describedBy: "connect-help",
         icon: KEY_ICON,
       })}
