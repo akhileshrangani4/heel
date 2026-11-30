@@ -97,6 +97,23 @@ function firstStatus(
   return "reconnect_required";
 }
 
+/**
+ * How an agent's request would name this account: a built-in service, or a
+ * remote MCP server by its URL. Null for what an agent can't ask for.
+ */
+function requestedAs(
+  passthrough: Passthrough | null,
+  provider: string,
+  settings: Record<string, unknown>,
+): { provider: string; url: string | null } | null {
+  if (passthrough === null) return { provider, url: null };
+  const url = settings["url"];
+  if (passthrough === PASSTHROUGHS.mcp && typeof url === "string") {
+    return { provider: "mcp", url: new URL(url).href };
+  }
+  return null;
+}
+
 export interface ConnectedAccount {
   accountId: string;
   alias: string;
@@ -183,11 +200,12 @@ export function connectAccount(
   }
   const row = accountState(db, accountId);
   if (!row) throw new Error(`account ${accountId} vanished while connecting`);
-  // A built-in service an agent asked for under this name is now connected: its request closes.
-  if (passthrough === null) {
+  // An account an agent asked for under this name is now connected: its request closes.
+  const asked = requestedAs(passthrough, provider, settings);
+  if (asked !== null) {
     closeConnectedRequests(
       db,
-      { orgId: input.orgId, ownerId: input.ownerId, provider, alias: input.alias, accountId },
+      { orgId: input.orgId, ownerId: input.ownerId, alias: input.alias, accountId, ...asked },
       now,
     );
   }

@@ -56,12 +56,22 @@ describe("heel_request_connection key help", () => {
 });
 
 describe("a request the owner connects another way", () => {
-  async function asked(alias: string, service = "github") {
+  async function asked(alias: string, service = "github", extra: Record<string, unknown> = {}) {
     const h = await mcpHarness({ owner: READS_ALLOWED });
     const client = await h.connect("/mcp/notes");
-    await client.callTool({ name: "heel_request_connection", arguments: { service, alias } });
+    await client.callTool({
+      name: "heel_request_connection",
+      arguments: { service, alias, ...extra },
+    });
     return h;
   }
+  const mcpAt = (h: Awaited<ReturnType<typeof mcpHarness>>, url: string) =>
+    connected(
+      h.t.db,
+      h.vault,
+      { orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "mcp", alias: "wiki", url },
+      new Date(),
+    );
   const statusOf = (h: Awaited<ReturnType<typeof mcpHarness>>) =>
     h.t.db.select().from(agentRequests).all()[0];
 
@@ -113,10 +123,26 @@ describe("a request the owner connects another way", () => {
         provider: "github",
         alias: "github-work",
         accountId: "acct_x",
+        url: null,
       },
       new Date(),
     );
     expect(closed).toBe(0);
+    expect(statusOf(h)?.status).toBe("pending");
+  });
+  it("I-56: closes an MCP request when the owner runs heel connect mcp with the same name and URL", async () => {
+    const h = await asked("wiki", "mcp", { url: "https://mcp.example.com/mcp", oauth: false });
+    const account = mcpAt(h, "https://mcp.example.com/mcp");
+    expect(statusOf(h)).toMatchObject({
+      status: "connected",
+      decidedBy: null,
+      accountId: account.accountId,
+    });
+  });
+
+  it("keeps an MCP request waiting when the owner connects another URL under its name", async () => {
+    const h = await asked("wiki", "mcp", { url: "https://mcp.example.com/mcp", oauth: false });
+    mcpAt(h, "https://other.example.com/mcp");
     expect(statusOf(h)?.status).toBe("pending");
   });
 });

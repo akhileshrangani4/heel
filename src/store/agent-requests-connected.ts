@@ -9,11 +9,14 @@ export interface ConnectedElsewhere {
   provider: string;
   alias: string;
   accountId: string;
+  /** For an MCP server, its URL: a request for another URL stays waiting. */
+  url: string | null;
 }
 
 /**
  * Closes the owner's waiting requests for an account they just connected
- * another way (`heel connect`, Connections): same name and same service.
+ * another way (`heel connect`, Connections): same name and same service, and
+ * for an MCP server the same URL.
  * They become `connected`, never `approved`, since no passkey decided them
  * (I-56). Returns how many it closed.
  */
@@ -33,6 +36,7 @@ export function closeConnectedRequests(db: HeelDb, account: ConnectedElsewhere, 
     .all()
     .filter((r) => {
       const details = r.details as ConnectedElsewhere;
+      if (account.url !== null && details.url !== account.url) return false;
       return details.alias === account.alias && details.provider === account.provider;
     });
   for (const row of waiting) {
