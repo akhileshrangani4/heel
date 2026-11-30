@@ -11,6 +11,11 @@ import { type HiddenVerdict, hiddenMessages, UNJUDGED_ENTRY } from "./schema/hid
  */
 
 export const HIDDEN_KEEP_DAYS = 30;
+
+/** Whether a row's entry is the one for messages heel couldn't judge. */
+export function isUnjudged(row: { entryFile: string; entryKey: string }): boolean {
+  return row.entryFile === UNJUDGED_ENTRY.file && row.entryKey === UNJUDGED_ENTRY.key;
+}
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function cutoff(now: Date): Date {
@@ -126,5 +131,20 @@ export function hiddenFor(db: HeelDb, ownerId: string, now: Date): HiddenRow[] {
     .from(hiddenMessages)
     .where(and(eq(hiddenMessages.ownerId, ownerId), gte(hiddenMessages.hiddenAt, cutoff(now))))
     .orderBy(desc(hiddenMessages.hiddenAt), desc(sql`rowid`))
+    .all();
+}
+
+/** How many messages each entry hid in this person's accounts in the last 30 days. */
+export function hiddenCountsByEntry(
+  db: HeelDb,
+  ownerId: string,
+  now: Date,
+): { file: string; key: string; count: number }[] {
+  return db
+    .select({ file: hiddenMessages.entryFile, key: hiddenMessages.entryKey, count: count() })
+    .from(hiddenMessages)
+    .where(and(eq(hiddenMessages.ownerId, ownerId), gte(hiddenMessages.hiddenAt, cutoff(now))))
+    .groupBy(hiddenMessages.entryFile, hiddenMessages.entryKey)
+    .orderBy(hiddenMessages.entryFile, hiddenMessages.entryKey)
     .all();
 }

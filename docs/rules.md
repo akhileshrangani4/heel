@@ -136,7 +136,8 @@ hide:
 
 - **Hidden messages drop out** of searches, lists and threads, with a placeholder saying how many. Fetching, forwarding, replying to or deleting one is denied.
 - **`looks_like`** is the one place a model judges a live call, and it can only hide. When it's unsure, the message is hidden.
-- **What heel hid:** Activity and the Rules page say how many messages heel hid from agents in your accounts in the last 30 days. heel keeps which entry hid each one and the message's id, never its content.
+- **What heel hid:** Activity and the Rules page say how many messages heel hid from agents in your accounts in the last 30 days. On the Rules page, each hide entry links to what it hid, with the sender and subject heel reads from your mailbox as you look. heel keeps only which entry hid each one and the message's id, and only you see them.
+- **Unhide one sender:** **Unhide this sender** leaves that sender out of the entry (it adds `except`), saved with your passkey like any rules change.
 - **Where it works:** built-in services and OpenAPI-described APIs, where heel knows the response shape. For other MCP servers and CLIs, heel can allow or deny but can't remove items. On an HTTP account, only operations with an `x-heel-hide` mapping are hidden in. `heel rules check` and the Connections page name read operations without one; an account connected without an OpenAPI file gets no warning, and nothing in it is hidden.
 
 [`examples/rules/owner.yaml`](../examples/rules/owner.yaml) holds this page's example rules and hide entries.

@@ -58,15 +58,20 @@ export function compileHideEntry(
         report,
       ).condition,
   );
-  const { except: _, ...rest } = entry;
   return {
     file: source.file,
     line: source.lineOf(at),
-    key: canonicalHash(rest),
+    key: hideEntryKey(entry),
     conditions,
     looksLike,
     except,
   };
+}
+
+/** An entry's `key`: its `email` mapping as written, less `except`, hashed. */
+export function hideEntryKey(email: Readonly<Record<string, unknown>>): string {
+  const { except: _, ...rest } = email;
+  return canonicalHash(rest);
 }
 
 /** `looks_like` takes one label or a list; repeats collapse. */

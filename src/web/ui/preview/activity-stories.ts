@@ -1,3 +1,4 @@
+import { hideEntryKey } from "../../../core/rules/hide-entry.ts";
 import type { ActivityRow } from "../../../store/activity.ts";
 import { ACTIVITY_PANELS_SCRIPT, activityPage } from "../activity-page.ts";
 import { ruleHistoryPage } from "../rule-history.ts";
@@ -12,6 +13,8 @@ import {
 } from "./rules-fixtures.ts";
 
 import { ago, DAY, pageStory, type Story } from "./story.ts";
+
+const FAMILY_KEY = hideEntryKey({ from: { any_domain_in: ["family.example"] } });
 
 function providerOf(account: string): string {
   if (account.startsWith("github")) return "github";
@@ -217,7 +220,17 @@ export const ACTIVITY_STORIES: readonly Story[] = [
   ),
   activity("member", "A member: no audit log download", ACTIVITY_ROWS, {}, { canExport: false }),
 
-  rulesEditor("loaded", "Rules load: three rules and a hide entry", { hidden: 8 }),
+  rulesEditor("loaded", "Rules load: three rules and a hide entry", {
+    hidden: {
+      file: "rules/alice.yaml",
+      orgFile: "org-rules.yaml",
+      byEntry: [
+        { file: "", key: "unjudged", count: 1 },
+        { file: "rules/alice.yaml", key: FAMILY_KEY, count: 5 },
+        { file: "org-rules.yaml", key: "org1", count: 2 },
+      ],
+    },
+  }),
   rulesEditor("problems", "The file has problems: last good rules still decide", {
     file: rulesFile(BROKEN_RULES_TEXT),
   }),

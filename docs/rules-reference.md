@@ -792,7 +792,7 @@ In the last rule, `one_of` lets through only command lines whose every word is i
 
 Keys in one entry must all hold; a message that matches any entry is hidden. An entry needs at least one key besides `except`.
 
-`except` leaves senders out of one entry: a message from any of them isn't hidden by that entry, though another entry can still hide it. A sender heel can't parse is never left out.
+`except` leaves senders out of one entry: a message from any of them isn't hidden by that entry, though another entry can still hide it. A sender heel can't parse is never left out. **Unhide this sender**, on the page that lists what an entry hid, writes it for you.
 
 ```yaml title="rules/owner.yaml"
 hide:

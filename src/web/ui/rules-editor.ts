@@ -6,7 +6,7 @@ import { flag, type Html, html, trusted } from "./html.ts";
 import { APPLY_ON_CHANGE, CHEVRON_DOWN, TRASH_ICON } from "./icons.ts";
 import { notice } from "./layout.ts";
 import { ruleInWords } from "./rule-words.ts";
-import { hideSection } from "./rules-hide.ts";
+import { type HiddenHits, hideSection, NO_HITS } from "./rules-hide.ts";
 import { btn } from "./shadcn/button.ts";
 
 /**
@@ -60,6 +60,8 @@ function describe(edit: RulesEdit, before: RulesFileView, after: RulesFileView):
       return `This removes the rule "${ruleSaid(before.rules[edit.index])}". Calls it decided go on to the rules below it.`;
     case "remove-hide":
       return `This removes the hide entry "${hideSaid(before.hide[edit.index])}". Agents may see that email again.`;
+    case "unhide":
+      return `This hide entry will read: ${hideSaid(after.hide[edit.index])} Agents may see email from ${edit.from} again.`;
     case "replace":
       return "Your rules file as you edited it.";
   }
@@ -243,8 +245,8 @@ export function rulesEditorPage(props: {
   problem: string | null;
   saved: "live" | "pending" | null;
   csrfToken: string;
-  /** Messages heel hid from agents in the viewer's accounts, last 30 days. */
-  hidden?: number;
+  /** What heel hid from agents in the viewer's accounts, last 30 days. */
+  hidden?: HiddenHits;
 }): Html {
   const heading = html`<h1>Rules</h1>`;
   if (props.file === null) {
@@ -280,7 +282,7 @@ export function rulesEditorPage(props: {
     }
     <h2>Your rules</h2>
     ${ruleList(view, props.csrfToken)}
-    ${hideSection(view, props.csrfToken, props.hidden ?? 0)}
+    ${hideSection(view, props.csrfToken, props.hidden ?? NO_HITS)}
     <details class="rules-yaml fold">
       <summary>Edit the file directly (YAML)${trusted(CHEVRON_DOWN)}</summary>
       <p class="muted">heel checks it before you save. <a href="https://useheel.dev/docs/rules-reference" target="_blank" rel="noopener">Every key</a>.</p>

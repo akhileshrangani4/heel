@@ -92,6 +92,7 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     providerClients,
     builtInGoogle,
     oidc: teamSignIn(config.oidc, env, now),
+    ...(vault !== null && { hiddenLookup: { vault, fetch } }),
     now,
   });
   const server = await listenHttp(humanApp.fetch, config.listen.human);
