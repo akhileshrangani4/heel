@@ -51,7 +51,8 @@ type ProposedRule = WithRulesProps["rules"][number];
 /** A rule's place in the file, then what it does; a provider-wide rule says so. */
 function ruleItem(rule: ProposedRule, service: string): Html {
   const wide =
-    rule.scope === "provider" && html`<span class="badge" data-tone="warn">All your ${service} accounts</span>`;
+    rule.scope === "provider" &&
+    html`<span class="badge" data-tone="warn">All your ${service} accounts</span>`;
   return html`<li>
     <p class="rule-words"><span class="rule-pos">#${String(rule.position)}</span> ${rule.words}</p>
     ${wide}<pre class="mono">${rule.yaml}</pre>
