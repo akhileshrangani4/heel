@@ -127,6 +127,7 @@ You need heel on **Linux with bubblewrap**, on **macOS**, or in Docker with the 
    ```sh
    gh auth token | heel connect cli gh --as gh --bin /usr/bin/gh --credential-stdin
    ```
+   On a Mac with Homebrew, `/opt/homebrew/bin/gh` is a link, and heel refuses a link (an agent could repoint it). Give the file it points to, `--bin "$(realpath /opt/homebrew/bin/gh)"`. That path names gh's version, so after `brew upgrade gh` connect it again: `heel account remove gh`, then the same command.
 2. **Allow it in your rules.** A command no rule matches is denied. gh commands on a repo need `-R <owner>/<repo>`:
    ```yaml
    rules:
