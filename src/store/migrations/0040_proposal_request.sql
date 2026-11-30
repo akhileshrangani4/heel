@@ -1,0 +1,1 @@
+ALTER TABLE `rule_proposals` ADD `request_id` text;

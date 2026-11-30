@@ -335,6 +335,30 @@ export function clientScript(csrfToken: string | null): string {
         if (field) field.value = "";
       });
     },
+    approveConnectionWithRules: ({ binding, options, status }) => {
+      const field = document.getElementById("request-key-input");
+      // Ask for the key before the passkey, so an empty field doesn't use up a passkey tap.
+      if (field && !(options && options.key && options.key.trim())) {
+        if (status) status.textContent = "Paste the key first. Nothing changed.";
+        field.focus();
+        return "error";
+      }
+      return run({
+        status,
+        // One passkey signs the request's hash and the rules file's sha together.
+        start: {
+          url: "/requests/with-rules/challenge",
+          body: { requestId: binding.requestId, hash: binding.hash, proposalId: binding.proposalId, sha: binding.sha },
+        },
+        sign: getAssertion,
+        finish: "/requests/with-rules/confirm",
+        // A pasted key goes only to heel, only with the signed answer.
+        extra: options && options.key ? { key: options.key } : {},
+      }).finally(() => {
+        // Whatever happened, the key doesn't stay on the page.
+        if (field) field.value = "";
+      });
+    },
     mode: ({ binding, status }) =>
       run({
         status,

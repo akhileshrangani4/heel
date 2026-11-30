@@ -174,6 +174,31 @@ export function approveRequest<Refused extends Failure<string>>(
   }
 }
 
+/** The agent's connection requests that still wait for its owner, oldest first. */
+export function waitingConnectionRequests(
+  db: HeelDb,
+  orgId: string,
+  agentId: string,
+  now: Date,
+): ConnectionRequestRow[] {
+  return db
+    .select()
+    .from(agentRequests)
+    .where(
+      and(
+        eq(agentRequests.orgId, orgId),
+        eq(agentRequests.agentId, agentId),
+        eq(agentRequests.kind, "connection"),
+        eq(agentRequests.status, "pending"),
+        gt(agentRequests.expiresAt, now),
+      ),
+    )
+    .orderBy(agentRequests.createdAt)
+    .all()
+    .map(typed)
+    .filter((row): row is ConnectionRequestRow => row.kind === "connection");
+}
+
 /**
  * The ids of the connection requests and rule proposals this agent made that
  * still wait for its owner. Read-only: rows past their time count as gone

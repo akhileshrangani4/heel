@@ -281,6 +281,13 @@
       "when": 1796007454108,
       "tag": "0039_hidden_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1796075382907,
+      "tag": "0040_proposal_request",
+      "breakpoints": true
     }
   ]
 }

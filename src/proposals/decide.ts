@@ -28,6 +28,8 @@ export function applyProposal(
   now: Date,
   /** The file as the history names it, relative to heel's home; the path when absent. */
   display: string = file,
+  /** The connection request approved with it under one passkey, if any. */
+  requestId: string | null = null,
 ): { ok: true } | Failure<"not_waiting" | "changed" | "write_failed"> {
   if (proposal.status !== "pending" || proposal.expiresAt < now) {
     return { ok: false, code: "not_waiting", message: "This proposal is no longer waiting." };
@@ -64,7 +66,7 @@ export function applyProposal(
       now,
     });
   }
-  markProposalApplied(db, proposal, preview.workRoots, by, now);
+  markProposalApplied(db, proposal, preview.workRoots, by, now, requestId);
   return { ok: true };
 }
 

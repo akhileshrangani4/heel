@@ -24,7 +24,13 @@ function who(change: RuleChangeView): Html | null {
   if (change.origin === "heel") {
     return html`Added by ${by} from heel's suggestion for ${change.agent ?? "an agent"}${proposal}.`;
   }
-  return html`Added by ${by} from what ${change.agent ?? "an agent"} proposed${proposal}.`;
+  return html`Added by ${by} from what ${change.agent ?? "an agent"} proposed${proposal}${withRequest(change.requestId)}.`;
+}
+
+/** A proposal approved together with a connection, under one passkey. */
+function withRequest(requestId: string | null): Html | "" {
+  if (requestId === null) return "";
+  return html`, with <a href="/requests/${encodeURIComponent(requestId)}">the connection it names</a>`;
 }
 
 function proposalLink(proposalId: string | null): Html | "" {

@@ -1,14 +1,11 @@
 import { type Context, Hono } from "hono";
 import { applyProposal, rejectProposal } from "../../proposals/decide.ts";
-import { ownerRulesFile, previewProposal } from "../../proposals/preview.ts";
 import { rememberRejected, stillSuggested } from "../../store/learning.ts";
-import { findPerson } from "../../store/people.ts";
 import { findProposal, type ProposalRow, pendingProposals } from "../../store/proposals.ts";
 import { listRuleChanges } from "../../store/rule-changes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   jsonBody,
-  nameOf,
   notFoundPage,
   passkeyChallenge,
   passkeyFailed,
@@ -26,6 +23,7 @@ import { clientScript } from "../ui/client.ts";
 import { html } from "../ui/html.ts";
 import { proposalPage } from "../ui/proposals.ts";
 import { ruleHistoryPage } from "../ui/rule-history.ts";
+import { proposalEffect } from "./proposal-effect.ts";
 import { proposalView } from "./proposal-view.ts";
 
 /**
@@ -85,43 +83,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     return "heel wouldn't suggest this now: you decided a request it covers differently since, or your rules changed. Reject it.";
   }
 
-  function target(row: ProposalRow) {
-    const files = deps.ruleFiles;
-    if (files === undefined) return null;
-    const owner = findPerson(deps.db, deps.orgId, row.ownerId)?.name;
-    if (owner === undefined) return null;
-    const file = ownerRulesFile(files.paths, owner);
-    if (file === null) return null;
-    return {
-      file,
-      home: files.paths.home,
-      display: `rules/${owner}.yaml`,
-      agent: nameOf(deps, "agent", row.agentId),
-    };
-  }
-
-  function preview(row: ProposalRow) {
-    const where = target(row);
-    if (where === null) {
-      return {
-        where,
-        effect: {
-          ok: false as const,
-          code: "file_unusable" as const,
-          message: "heel can't write this person's rules file from the approval page.",
-        },
-      };
-    }
-    const workdirs = {
-      db: deps.db,
-      orgId: deps.orgId,
-      protectedPaths: [where.home, ...(deps.statePaths ?? [])],
-    };
-    return {
-      where,
-      effect: previewProposal(row, where.file, where.display, where.agent, workdirs),
-    };
-  }
+  const preview = (row: ProposalRow) => proposalEffect(deps, row);
 
   const notFound = (c: Context<SignedInEnv>) =>
     notFoundPage(c, html`There's no proposal with that id for your rules.`);

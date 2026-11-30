@@ -13,6 +13,7 @@ export const CHALLENGE_PURPOSES = [
   "add_device",
   "rules",
   "connection",
+  "connection_rules",
   "manage",
   "account",
   "people",

@@ -110,4 +110,7 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   // heel run's token and address in Claude Code's settings (--client claude-code)
   "I-80":
     "An agent's heel token and address (`HEEL_TOKEN`, `HEEL_URL`) never reach a sandboxed program: the program gets only the environment its spec names, never heel's own, `heel run` sends heel no environment, `heel start` leaves both out of heel's, and on macOS the program can't read Claude Code's settings in the user's home.",
+  // Approving a connection and the rules that name it with one passkey (#257)
+  "I-81":
+    "One passkey connects an account and adds the agent's rule proposal that names it, both or neither: the assertion is bound to the request's hash and the rules file's sha, a changed request, a replaced or changed proposal or a failed write refuses it with nothing connected and the file as it was, and it can't be used to connect alone.",
 };

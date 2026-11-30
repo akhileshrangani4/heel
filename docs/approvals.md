@@ -85,7 +85,7 @@ heel pause --agent my-agent
 
 ## Rule changes
 
-Rules your agent proposes, and rules heel suggests from what you decide, wait under **Rule changes** and **Suggested rules** on **Approvals**. Nothing changes until you add them with your passkey. See [write rules](rules.md#your-agent-can-propose-rules).
+Rules your agent proposes, and rules heel suggests from what you decide, wait under **Rule changes** and **Suggested rules** on **Approvals**. Nothing changes until you add them with your passkey. A proposal that names an account your agent asked to connect can be added from that connection's page, with the same passkey. See [write rules](rules.md#your-agent-can-propose-rules).
 
 ## Hints
 

@@ -90,6 +90,7 @@ describe("ids from another org", () => {
       after: "",
       sha: "signed",
       existing: 0,
+      positions: [],
       workRoots: ["/srv/org-a"],
       added: ["/srv/org-a"],
     };

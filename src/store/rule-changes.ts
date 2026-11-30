@@ -174,6 +174,8 @@ export interface RuleChangeView {
   agent: string | null;
   origin: "agent" | "heel" | null;
   proposalId: string | null;
+  /** The connection request added with the proposal under one passkey, if any. */
+  requestId: string | null;
   decidedBy: string | null;
   diff: string;
 }
@@ -205,6 +207,7 @@ export function listRuleChanges(
       decidedBy: users.name,
       agent: agents.name,
       origin: ruleProposals.origin,
+      requestId: ruleProposals.requestId,
       diff: ruleChanges.diff,
     })
     .from(ruleChanges)
@@ -219,6 +222,7 @@ export function listRuleChanges(
     ...row,
     agent: row.agent ?? null,
     origin: row.origin ?? null,
+    requestId: row.requestId ?? null,
     decidedBy: row.decidedBy ?? null,
   }));
 }

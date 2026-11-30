@@ -137,6 +137,7 @@ export const RULES_EDGE_STORIES: readonly Story[] = [
             agent: LONG_AGENT,
             origin: "heel",
             proposalId: "prp_1",
+            requestId: null,
             decidedBy: LONG_PERSON,
             diff: lineDiff("rules: []\n", LONG_DIFF),
           },

@@ -16,13 +16,14 @@ import { RENAME_STORIES } from "./rename-stories.ts";
 import { RULES_EDGE_STORIES } from "./rules-edge-stories.ts";
 import { SETTINGS_STORIES } from "./settings-stories.ts";
 import type { Story } from "./story.ts";
+import { WITH_RULES_STORIES } from "./with-rules-stories.ts";
 
 export const PREVIEW_CEREMONY_SCRIPT = `
 (() => {
   const announce = ({ intent, binding, options, status }) => {
     if (status) status.textContent = "Preview: the " + intent + " passkey ceremony would start here, bound to " + JSON.stringify(binding) + (Object.keys(options).length ? " with " + JSON.stringify(options) : "") + ". Nothing was decided.";
   };
-  const names = ["decide", "resume", "signIn", "addDevice", "applyRules", "approveConnection", "connect", "enroll", "grant", "manageAccount", "manageAgent", "managePeople", "mode", "saveRules"];
+  const names = ["decide", "resume", "signIn", "addDevice", "applyRules", "approveConnection", "approveConnectionWithRules", "connect", "enroll", "grant", "manageAccount", "manageAgent", "managePeople", "mode", "saveRules"];
   window.heelCeremony = Object.fromEntries(names.map((name) => [name, announce]));
   ${MENU_RESET_SCRIPT}
 })();
@@ -43,6 +44,7 @@ export const ALL_STORIES: readonly Story[] = [
   ...HIDDEN_STORIES,
   ...APPROVAL_STORIES,
   ...RENAME_STORIES,
+  ...WITH_RULES_STORIES,
   ...DELIVERY_STORIES,
 ];
 

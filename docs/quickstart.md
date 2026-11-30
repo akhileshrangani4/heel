@@ -18,7 +18,7 @@ You do this:
 
 1. **Make your passkey.** Open the link the agent gives you and choose **Create a passkey** (Touch ID, Windows Hello or a security key).
 2. **Load heel in your agent.** In Claude Code, run `/mcp` or restart. With heel on a server, pick heel in `/mcp`, choose **Authenticate** (or run `claude mcp login heel` in a terminal) and confirm with your passkey. If you restart, give it the same line again; it picks up where it left off.
-3. **Approve what it asks for** on heel's approval page: the rules it proposes first, then each connection (sign in, or paste the service's key on heel's page).
+3. **Approve what it asks for** on heel's approval page. A connection whose account your agent's proposed rules name shows those rules too, and one passkey can connect it and add them; then each other connection (sign in, or paste the service's key on heel's page).
 4. **Remove the old keys** with it, one change at a time.
 
 Already connected to heel? In Claude Code run `/mcp__heel__setup` (other agents: heel's `setup` prompt) to start at finding your services.
@@ -95,7 +95,7 @@ heel run (a CLI such as gh, through heel) needs heel on Linux, macOS or in Docke
    For one that takes a key, the answer's keyHelp says where to make it (url), the least it needs (permissions) and what a broader key gives away (tradeoff). Tell me those, then that I can paste the key on heel's page (approveAt), or pipe it into keyHelp.command from my own terminal, such as pbpaste | heel connect github --as github --credential-stdin after I copy it (through ssh, as you ran heel, if heel is on a server). Either way settles the request. Never ask me for the key.
    For GitHub, gh auth token works too: nothing to make, but heel then holds all my gh login can do, and it's revoked only along with every gh login. heel's rules gate your calls either way, so let me choose.
 
-5. Tell me what's waiting for me and where to approve it, the rules first: each connection's page then shows what they let you do. Then call heel_accounts with {"wait": true}: it answers once I've decided something. Keep calling it that way until nothing is waiting, telling me as each account connects. Don't ask me to tell you when I've approved.
+5. Tell me what's waiting for me and where to approve it. If a connection's answer has withRules, send me only its approveAt: when heel can add your rules there, one passkey connects the account and adds them. Then call heel_accounts with {"wait": true}: it answers once I've decided something. Keep calling it that way until nothing is waiting, telling me as each account connects. Don't ask me to tell you when I've approved.
 
 6. Once an account works through heel (a read on it runs), walk me through removing the old key or login it replaces, so you can't go around heel: which variable, file, MCP config entry or gh login to change. Show me each change first; make it only if I say yes. You can't see which key I gave heel, so suggest revoking an old one with the service only after I say heel doesn't hold it. If heel holds my gh login's token, gh auth logout is fine (it doesn't revoke the token), but revoking GitHub CLI on GitHub would cut heel off.
 
