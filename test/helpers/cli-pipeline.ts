@@ -40,9 +40,10 @@ const FAKE_HOST: BwrapHost = {
 function sandboxHost(
   sandbox: boolean | undefined,
   real: { host: SandboxHost } | undefined,
+  host: SandboxHost | undefined,
 ): SandboxHost | null {
   if (sandbox === false) return null;
-  return real?.host ?? FAKE_HOST;
+  return real?.host ?? host ?? FAKE_HOST;
 }
 
 /**
@@ -55,6 +56,8 @@ export function cliPipeline(options: {
   outcome?: SandboxOutcome;
   stdout?: string;
   sandbox?: boolean;
+  /** The fake sandbox's host facts; bwrap's by default. */
+  host?: SandboxHost;
   /** A real sandbox host and runner, for the e2e suite; the fake one otherwise. */
   real?: { host: SandboxHost; start: StartSandboxed };
   /** The account's settings and credential, in place of `gh`'s. */
@@ -128,7 +131,7 @@ export function cliPipeline(options: {
       gmail: null,
       cli: {
         vault,
-        sandbox: sandboxHost(options.sandbox, options.real),
+        sandbox: sandboxHost(options.sandbox, options.real, options.host),
         start: startWith(options.real),
         workRoots: (orgId, agentId) => workRootsOf(t.db, orgId, agentId),
         fetch: options.fetch ?? (async () => new Response("{}", { status: 500 })),

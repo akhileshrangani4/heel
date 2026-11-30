@@ -5,7 +5,9 @@
  * It denies everything, then allows:
  * - reading the system (`/usr`, `/bin`, `/sbin`, `/System`, the TLS roots
  *   and time zones), the program's binary at its path and its real path,
- *   shared-library roots, and the extra read-only paths the spec names;
+ *   shared-library roots, and the extra read-only paths the spec names. Of
+ *   the Homebrew prefixes (`/usr/local`, `/opt/homebrew`) only programs and
+ *   libraries are read, never `etc` or `var`;
  * - reading and writing the work root and the run's own HOME and TMPDIR,
  *   and reading the run's files (credential files, the CA bundle);
  * - stat on the directories leading to each grant, so a program can resolve
@@ -13,8 +15,10 @@
  * - running programs and signalling or inspecting only its own processes;
  * - with egress, one TCP connection target: heel's proxy on a loopback port.
  *   Nothing else on the network, no listening, no Unix sockets;
- * - the system services for user lookup and certificate trust. No keychain,
- *   no launchd jobs, no AppleEvents, so nothing can start outside the sandbox.
+ * - one system service: user lookup. No certificate trust (trustd fetches a
+ *   certificate's issuer URL for whoever asks, from outside the sandbox), no
+ *   keychain, no launchd jobs, no AppleEvents, so nothing can start or fetch
+ *   outside the sandbox. Programs verify TLS from the CA bundle heel writes.
  *
  * Any other path reads as missing (ENOENT), as it would under bwrap where it
  * isn't mounted, rather than as forbidden: programs probing for a config file
@@ -26,6 +30,7 @@
  * root sits inside heel's home; the plan refuses a work root that contains
  * protected state.
  */
+import { HOMEBREW_READ_TREES, homebrewRules } from "./seatbelt-libraries.ts";
 import { SandboxSpecError } from "./spec.ts";
 
 export interface SeatbeltProfileInput {
@@ -71,15 +76,16 @@ export const SYSTEM_READ_FILES: readonly string[] = [
   "/dev/random",
   "/dev/urandom",
 ];
-/** Mach services a program may look up: user lookup (getpwuid) and certificate trust (Go, Security.framework). */
-export const MACH_SERVICES: readonly string[] = [
-  "com.apple.system.opendirectoryd.libinfo",
-  "com.apple.trustd",
-  "com.apple.trustd.agent",
-];
+/**
+ * Mach services a program may look up: user lookup (getpwuid), nothing else.
+ * Never `com.apple.trustd` or `com.apple.trustd.agent`: a certificate check
+ * through them downloads the issuer named in the certificate, from outside
+ * the sandbox, to any URL, even with no network.
+ */
+export const MACH_SERVICES: readonly string[] = ["com.apple.system.opendirectoryd.libinfo"];
 
 export function seatbeltProfile(input: SeatbeltProfileInput): string {
-  const readTrees = [...SYSTEM_READ_TREES, ...input.readTrees];
+  const readTrees = [...SYSTEM_READ_TREES, ...HOMEBREW_READ_TREES, ...input.readTrees];
   const readFiles = [...SYSTEM_READ_FILES, ...input.readFiles];
   const granted = [...readTrees, ...readFiles, ...input.writeTrees];
   const lines = [
@@ -91,10 +97,13 @@ export function seatbeltProfile(input: SeatbeltProfileInput): string {
     "(allow signal (target same-sandbox))",
     "(allow process-info* (target same-sandbox))",
     "(allow sysctl-read)",
-    `(allow file-read-metadata ${filters([], granted.flatMap(ancestors))})`,
     `(allow mach-lookup ${MACH_SERVICES.map((name) => `(global-name ${sbplString(name)})`).join(" ")})`,
     '(allow ipc-posix-shm-read-data (ipc-posix-name "apple.shm.notification_center"))',
-    `(allow file-read* ${filters(readTrees, readFiles)})`,
+    `(allow file-read* ${filters(SYSTEM_READ_TREES, SYSTEM_READ_FILES)})`,
+    // `/usr` covers `/usr/local`: hide Homebrew's etc and var, keep its programs and libraries.
+    ...homebrewRules(),
+    ...allow("file-read*", filters(input.readTrees, input.readFiles)),
+    `(allow file-read-metadata ${filters([], granted.flatMap(ancestors))})`,
     `(allow file-read* file-write* ${filters(input.writeTrees, [])})`,
     // Pipes heel gave the program, reached by name.
     '(allow file-write* (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (regex #"^/dev/fd/[0-9]+$"))',
@@ -114,6 +123,12 @@ export function seatbeltProfile(input: SeatbeltProfileInput): string {
   lines.push(`(allow file-read-metadata ${filters([], ancestors(input.workRoot))})`);
   lines.push(`(allow file-read* file-write* ${filters([input.workRoot], [])})`);
   return `${lines.join("\n")}\n`;
+}
+
+/** An allow rule, or none when it has no filters: Seatbelt reads `(allow op)` as everything. */
+function allow(operations: string, filtered: string): string[] {
+  if (filtered === "") return [];
+  return [`(allow ${operations} ${filtered})`];
 }
 
 function filters(trees: readonly string[], files: readonly string[]): string {

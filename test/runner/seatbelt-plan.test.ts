@@ -28,6 +28,8 @@ const INPUT: SeatbeltPlanInput = {
   realPath: (path) => path.replace("/opt/homebrew/bin/gh", "/opt/homebrew/Cellar/gh/2.1/bin/gh"),
 };
 
+const EGRESS = { network: { kind: "egress", allow: ["api.github.com"] } } as const;
+
 function plan(spec: Partial<SandboxSpec> = {}, input: Partial<SeatbeltPlanInput> = {}) {
   return planSeatbelt(HOST, { ...SPEC, ...spec }, { ...INPUT, ...input });
 }
@@ -58,8 +60,11 @@ describe("planSeatbelt", () => {
       "(deny default)",
       "(deny file-read* (with errno 2))",
     ]);
-    const reads = lines.find((line) => line.startsWith('(allow file-read* (subpath "/usr")'));
-    expect(reads).toContain('(literal "/opt/homebrew/bin/gh")');
+    expect(lines.find((line) => line.startsWith("(allow file-read*"))).toContain(
+      '(subpath "/usr")',
+    );
+    const reads = lines.find((line) => line.includes('(literal "/opt/homebrew/bin/gh")'));
+    expect(reads).toMatch(/^\(allow file-read\* /);
     expect(reads).toContain('(literal "/opt/homebrew/Cellar/gh/2.1/bin/gh")');
     expect(reads).toContain(`(subpath "${DIRS.run}")`);
   });
@@ -88,7 +93,7 @@ describe("planSeatbelt", () => {
   it("I-77: with egress, allows exactly one TCP target: the proxy's loopback port", () => {
     const egress = plan(
       { network: { kind: "egress", allow: ["api.github.com"] } },
-      { proxyPort: 61234 },
+      { proxyPort: 61234, trust: "PEM" },
     );
     const network = rules(egress.profile).filter((line) => line.includes("network"));
     expect(network).toEqual(['(allow network-outbound (remote ip "localhost:61234"))']);
@@ -97,17 +102,61 @@ describe("planSeatbelt", () => {
     expect(rules(plan().profile).filter((line) => line.includes("network"))).toEqual([]);
   });
 
-  it("needs a proxy port exactly when the network is egress, and a CA exactly with credential hosts", () => {
+  it("I-79: needs a proxy port and a CA bundle exactly when the network is egress, credential hosts or not", () => {
+    const egress = { network: { kind: "egress", allow: ["api.github.com"] } } as const;
     expect(() => plan({}, { proxyPort: 1 })).toThrow(SandboxSpecError);
-    expect(() => plan({ network: { kind: "egress", allow: ["api.github.com"] } })).toThrow(
-      SandboxSpecError,
+    expect(() => plan({}, { trust: "PEM" })).toThrow(/CA bundle/);
+    expect(() => plan(egress, { trust: "PEM" })).toThrow(SandboxSpecError);
+    expect(() => plan(egress, { proxyPort: 1 })).toThrow(/CA bundle/);
+    // Without trustd, Go and the rest verify from this file.
+    const p = plan(egress, { proxyPort: 1, trust: "PEM" });
+    expect(p.env["SSL_CERT_FILE"]).toBe(`${DIRS.run}/ca.pem`);
+    expect(p.files).toEqual([{ path: `${DIRS.run}/ca.pem`, data: Buffer.from("PEM") }]);
+  });
+
+  it("I-79: looks up no system service but user lookup: never trustd, which fetches for the program", () => {
+    for (const profile of [plan().profile, plan(EGRESS, { proxyPort: 1, trust: "PEM" }).profile]) {
+      const lookups = rules(profile).filter((line) => line.includes("mach-"));
+      expect(lookups).toEqual([
+        '(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo"))',
+      ]);
+      expect(profile).not.toContain("trustd");
+    }
+  });
+
+  it("I-77: of the Homebrew prefixes reads only programs and libraries, never etc or var", () => {
+    const lines = rules(plan().profile);
+    const system = lines.findIndex((line) => line.includes('(subpath "/usr")'));
+    const hidden = lines.indexOf(
+      '(deny file-read* (subpath "/usr/local") (subpath "/opt/homebrew") (with errno 2))',
+    );
+    expect(hidden).toBeGreaterThan(system);
+    const shown = lines[hidden + 1] ?? "";
+    for (const prefix of ["/usr/local", "/opt/homebrew"]) {
+      for (const dir of ["bin", "lib", "opt", "Cellar", "share"]) {
+        expect(shown).toContain(`(subpath "${prefix}/${dir}")`);
+      }
+    }
+    const granted = lines.slice(hidden + 1).filter((line) => line.startsWith("(allow"));
+    for (const line of granted)
+      expect(line).not.toMatch(/"(\/usr\/local|\/opt\/homebrew)\/(etc|var)/);
+  });
+
+  it("I-77: denies every protected path, and refuses a grant covering any of them", () => {
+    const host = {
+      ...HOST,
+      protect: ["/Users/me/.heel", "/srv/heel/heel.db", "/srv/keys/master.key"],
+    };
+    const p = planSeatbelt(host, SPEC, INPUT);
+    expect(rules(p.profile)).toContain(
+      '(deny file-read* file-write* (subpath "/Users/me/.heel") (subpath "/srv/heel/heel.db") (subpath "/srv/keys/master.key") (with errno 2))',
     );
     expect(() =>
-      plan(
-        { network: { kind: "egress", allow: ["api.github.com"] } },
-        { proxyPort: 1, trust: "x" },
-      ),
-    ).toThrow(/CA bundle/);
+      planSeatbelt(host, { ...SPEC, workRoot: "/srv/heel", cwd: "/srv/heel" }, INPUT),
+    ).toThrow(/heel\.db/);
+    expect(() => planSeatbelt(host, { ...SPEC, readOnlyPaths: ["/srv/keys"] }, INPUT)).toThrow(
+      /master\.key/,
+    );
   });
 
   it("gives the program a private HOME and TMPDIR, and points the CA variables at the run's bundle", () => {

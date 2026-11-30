@@ -14,21 +14,44 @@ export function realPath(path: string): string {
 }
 
 /**
- * Where a Node build keeps the libraries it loads: its own prefix, and
- * Homebrew's, since a Homebrew Node links ICU and OpenSSL from there. Only
- * read, and only shared libraries and the like live there.
+ * The Homebrew prefixes: `/usr/local` on an Intel Mac (inside the system's
+ * `/usr`), `/opt/homebrew` on Apple silicon. Only their programs and
+ * libraries are read, never `etc` or `var`, where Homebrew keeps services'
+ * configs (with their passwords) and data.
+ */
+export const HOMEBREW_PREFIXES: readonly string[] = ["/usr/local", "/opt/homebrew"];
+const HOMEBREW_READABLE = ["bin", "lib", "opt", "Cellar", "share"];
+
+/** What a sandbox may read under the Homebrew prefixes. */
+export const HOMEBREW_READ_TREES: readonly string[] = HOMEBREW_PREFIXES.flatMap((prefix) =>
+  HOMEBREW_READABLE.map((dir) => `${prefix}/${dir}`),
+);
+
+/**
+ * Pure: profile rules that hide the Homebrew prefixes but for their programs
+ * and libraries. They must come after the rule that grants `/usr`, which
+ * covers `/usr/local`; Seatbelt applies the last rule that matches.
+ */
+export function homebrewRules(): string[] {
+  const subpaths = (paths: readonly string[]) =>
+    paths.map((path) => `(subpath ${JSON.stringify(path)})`).join(" ");
+  return [
+    `(deny file-read* ${subpaths(HOMEBREW_PREFIXES)} (with errno 2))`,
+    `(allow file-read* ${subpaths(HOMEBREW_READ_TREES)})`,
+  ];
+}
+
+/**
+ * What a Node install beyond its binary holds that Node and its tools read:
+ * the `bin` beside it (npm, npx) and `lib/node_modules`. Only when the binary
+ * sits in a `bin` directory, as in every Node install; never the prefix
+ * itself, which can hold `etc/npmrc` and its tokens. A Homebrew Node's
+ * libraries are under the Homebrew trees every profile grants.
  */
 export function nodeLibraries(node: string): string[] {
-  const prefix = dirname(dirname(realpathSync(node)));
-  return [
-    prefix,
-    "/opt/homebrew/opt",
-    "/opt/homebrew/Cellar",
-    "/opt/homebrew/lib",
-    "/usr/local/opt",
-    "/usr/local/Cellar",
-    "/usr/local/lib",
-  ].filter((p) => existsSync(p));
+  const bin = dirname(realpathSync(node));
+  if (basename(bin) !== "bin") return [];
+  return [bin, join(dirname(bin), "lib", "node_modules")].filter((p) => existsSync(p));
 }
 
 /** What an OpenSSL library says its config directory is, as `openssl version -d` prints it. */

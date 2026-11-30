@@ -1,7 +1,11 @@
 import type { Call } from "../../core/call.ts";
 import type { Definition, Normalized } from "../../gateway/pipeline/ports.ts";
 import type { AccountRecord } from "../../store/directory.ts";
-import { deliveryRefusedMessage } from "../credential-delivery.ts";
+import {
+  deliveryRefusedMessage,
+  envDeliveryOnMacosMessage,
+  envDeliveryRefusedOn,
+} from "../credential-delivery.ts";
 import { credentialDelivery, upstreamSettings } from "./settings.ts";
 import type { UpstreamPool } from "./upstream.ts";
 
@@ -49,15 +53,25 @@ function argumentsOf(call: Call): Record<string, unknown> {
   return {};
 }
 
-function refusedMessage(account: AccountRecord): string | null {
+function refusedMessage(account: AccountRecord, platform: NodeJS.Platform): string | null {
   const settings = upstreamSettings(account.settings);
   if (settings?.transport !== "stdio") return null;
-  if (credentialDelivery(settings) !== "refused") return null;
+  const delivery = credentialDelivery(settings);
+  // On macOS a credential in the server's environment is readable by any program of heel's user.
+  if (delivery === "env" && envDeliveryRefusedOn(platform)) {
+    return envDeliveryOnMacosMessage(account.alias, "mcp");
+  }
+  if (delivery !== "refused") return null;
   return deliveryRefusedMessage(account.alias, "mcp");
 }
 
-export function mcpPassthrough(account: AccountRecord, upstream: UpstreamPool): Definition {
-  const refused = refusedMessage(account);
+/** `platform` is heel's own; a test can ask for another. */
+export function mcpPassthrough(
+  account: AccountRecord,
+  upstream: UpstreamPool,
+  platform: NodeJS.Platform = process.platform,
+): Definition {
+  const refused = refusedMessage(account, platform);
   return {
     // Never started, so nothing to list; a call naming one of its tools is refused in normalize, with the fix.
     tools: (signal) => {

@@ -2,6 +2,7 @@ import type { BackgroundRunner } from "../codemode/background.ts";
 import type { CodeModeCheck } from "../codemode/self-test.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { RulesHolder } from "../config/rules-reload.ts";
+import { heelStatePaths } from "../config/state-paths.ts";
 import { sandboxLauncher } from "../definitions/mcp/launch.ts";
 import { UpstreamPool } from "../definitions/mcp/upstream.ts";
 import { definitionRegistry } from "../definitions/registry.ts";
@@ -55,6 +56,8 @@ export interface AgentPlaneInput {
   approvalAdapters: ApprovalAdapter[];
   notifier: Notifier;
   installDir: string;
+  /** heel's own environment: on macOS a secret in it keeps the sandbox off. */
+  env: Readonly<Record<string, string | undefined>>;
   handles: AgentPlaneHandles;
   closers: Closer[];
 }
@@ -77,8 +80,11 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
   const { config, db, orgId, log, version, now, vault, rules, watch, handles, closers } = input;
   const { approvalAdapters, notifier } = input;
   // Local (stdio) MCP servers run in the sandbox; without it their calls are denied.
-  // On macOS every sandbox profile denies heel's home, whatever else it grants.
-  const sandbox = await probeSandbox({ protect: [config.home] });
+  // On macOS every sandbox profile denies heel's home and every other file of its state.
+  const sandbox = await probeSandbox({
+    protect: heelStatePaths(config),
+    environment: input.env,
+  });
   handles.sandbox = sandbox;
   if (!sandbox.ok) {
     log.warn({ reason: sandbox.code }, `sandbox unavailable: ${sandbox.message}`);

@@ -12,10 +12,14 @@
  *
  * On macOS there is no network namespace and Seatbelt can only scope a TCP
  * target, so the proxy listens on a fresh port on `127.0.0.1` instead, the
- * one destination that sandbox's profile allows. Any local process can reach
- * that port, but it gets nothing it couldn't do itself: tunnels to the
- * allowlist (never to private addresses), and a credential only for a
- * request that carries the sandbox's own random placeholder.
+ * one destination that sandbox's profile allows. Other sandboxes can't reach
+ * it, but any process outside a sandbox can. Without the sandbox's random
+ * placeholder it gets tunnels to the allowlist (never to private addresses),
+ * nothing it couldn't do itself. With it, it gets the credential added to its
+ * requests to the credential hosts while the sandbox runs, and the
+ * placeholder is in the program's environment, which any process of heel's
+ * user can read on macOS. So heel should run as its own user there, where
+ * only heel and its sandboxes can read it (docs/security.md).
  */
 import { lookup as dnsLookup } from "node:dns/promises";
 import { STATUS_CODES } from "node:http";

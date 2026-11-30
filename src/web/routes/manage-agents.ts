@@ -70,8 +70,9 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   // In memory only: a token is never stored or put in a URL, and a restart drops it.
   const tokens = new Map<string, PendingToken>();
   const protectedPaths = (): string[] => {
-    if (deps.ruleFiles === undefined) return [];
-    return [deps.ruleFiles.paths.home];
+    const paths = [...(deps.statePaths ?? [])];
+    if (deps.ruleFiles !== undefined) paths.push(deps.ruleFiles.paths.home);
+    return paths;
   };
 
   /**

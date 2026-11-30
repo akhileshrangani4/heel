@@ -183,4 +183,57 @@ describe("admin socket requests", () => {
     });
     expect(missing).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
+
+  it("I-78: on macOS, connecting or setting an account to put its credential in the environment is refused", async () => {
+    const { path } = await serve({ vault: false, platform: "darwin" });
+    const stdio = {
+      command: "/usr/bin/node",
+      args: ["server.js"],
+      egress: ["api.notes.example"],
+      credentialEnv: "NOTES_TOKEN",
+      mounts: [],
+    };
+    const refused = {
+      ok: false,
+      error: { code: "invalid", message: expect.stringContaining("isn't available on macOS") },
+    };
+    expect(
+      await call(path, {
+        method: "account.connect",
+        params: { provider: "mcp", alias: "notes", stdio: { ...stdio, credentialDelivery: "env" } },
+      }),
+    ).toMatchObject(refused);
+    const cli = {
+      command: "stripe",
+      bin: "/usr/local/bin/stripe",
+      egress: ["api.stripe.com"],
+      credentialEnv: "STRIPE_API_KEY",
+      credentialDelivery: "env" as const,
+    };
+    expect(
+      await call(path, { method: "account.connect", params: { provider: "cli", alias: "s", cli } }),
+    ).toMatchObject(refused);
+    // With credential hosts the credential goes to heel's proxy, which macOS allows.
+    resultOf(
+      await call(path, {
+        method: "account.connect",
+        params: {
+          provider: "mcp",
+          alias: "notes",
+          stdio: { ...stdio, credentialHosts: ["api.notes.example"], credentialAuth: "bearer" },
+        },
+      }),
+    );
+    expect(
+      await call(path, {
+        method: "account.configure",
+        params: {
+          alias: "notes",
+          credentialHosts: [],
+          credentialAuth: null,
+          credentialDelivery: "env",
+        },
+      }),
+    ).toMatchObject(refused);
+  });
 });

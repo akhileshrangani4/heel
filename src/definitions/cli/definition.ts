@@ -21,7 +21,7 @@ import type { AccountRecord } from "../../store/directory.ts";
 import type { PauseTarget } from "../../store/pauses.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { accountToken } from "../api-deps.ts";
-import { deliveryRefusedMessage } from "../credential-delivery.ts";
+import { deliveryRefusedMessage, envDeliveryOnMacosMessage } from "../credential-delivery.ts";
 import { isMergeAction } from "../github/writes.ts";
 import type { FetchFn } from "../sign-in.ts";
 import { credentialSpec } from "./credential-spec.ts";
@@ -185,6 +185,14 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
           detail: deliveryRefusedMessage(account.alias, "cli"),
         };
       }
+      // Before approval: under Seatbelt (macOS) the credential would be readable in the program's environment.
+      if (delivery === "env" && deps.sandbox?.kind === "seatbelt") {
+        return {
+          ok: false,
+          reason: "credential_delivery",
+          detail: envDeliveryOnMacosMessage(account.alias, "cli"),
+        };
+      }
       const parsed = CliArgsSchema.safeParse(base.args);
       if (!parsed.success) return { ok: false, reason: "unsupported" };
       const { argv, cwd } = parsed.data;
@@ -276,10 +284,6 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
         call.repo,
         account.alias,
       );
-      // On macOS any program of heel's user could read it there (runner/seatbelt-plan.ts).
-      if (sandbox.kind === "seatbelt" && Object.keys(spec.secretEnv ?? {}).length > 0) {
-        return notRun("sandbox_error", ENV_REFUSED_ON_MACOS);
-      }
       const process = await deps.start(
         sandbox,
         {
@@ -312,9 +316,6 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
     },
   };
 }
-
-const ENV_REFUSED_ON_MACOS =
-  "on macOS heel doesn't put a credential in a program's environment; reconnect this CLI with --credential-host";
 
 function notRun(stopped: "workdir_moved" | "sandbox_error", detail: string): CliResult {
   return { exitCode: 70, stdout: "", stderr: `heel: ${detail}\n`, stopped };

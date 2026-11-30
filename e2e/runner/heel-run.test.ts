@@ -27,7 +27,7 @@ const bwrap = probe.ok && probe.host.kind === "bwrap";
 const seatbelt = probe.ok && probe.host.kind === "seatbelt";
 
 describe.skipIf(!seatbelt)("heel run under Seatbelt", () => {
-  it("I-34: refuses an account that would put the credential in the environment, and says why", async () => {
+  it("I-78: refuses an account that would put the credential in the environment, before approval, and says why", async () => {
     if (!probe.ok) throw new Error("no sandbox");
     const h = cliPipeline({
       owner: "rules:\n  - match: { command: fake }\n    then: allow\n",
@@ -43,9 +43,9 @@ describe.skipIf(!seatbelt)("heel run under Seatbelt", () => {
       credential: TOKEN,
     });
     const answer = await h.run({ argv: ["fake", "-e", "1"], cwd: h.repo });
-    expect(answer.body["status"]).toBe("error");
-    expect(answer.body["stopped"]).toBe("sandbox_error");
-    expect(String(answer.body["stderr"])).toMatch(/reconnect this CLI with --credential-host/);
+    expect(answer.status).toBe(403);
+    expect(answer.body).toMatchObject({ status: "denied", reason: "credential_delivery" });
+    expect(String(answer.body["message"])).toMatch(/--credential-host/);
     expect(JSON.stringify(answer.body)).not.toContain(TOKEN);
   });
 });

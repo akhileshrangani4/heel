@@ -48,7 +48,11 @@ export interface SeatbeltPlanInput {
   readonly dirs: SeatbeltDirs;
   /** The egress proxy's loopback port, exactly when the spec asks for egress. */
   readonly proxyPort?: number;
-  /** The CA bundle (PEM) the program trusts, exactly when the spec names credential hosts. */
+  /**
+   * The CA bundle (PEM) the program trusts, exactly when the spec asks for
+   * egress: the profile grants no trust service, so Go and others verify
+   * from this file.
+   */
   readonly trust?: string;
   /** Where a path really is; Seatbelt checks real paths, not the links to them. */
   readonly realPath: (path: string) => string;
@@ -97,11 +101,8 @@ export function planSeatbelt(
   if (egress !== (input.proxyPort !== undefined)) {
     throw new SandboxSpecError("an egress proxy port is needed exactly when the network is egress");
   }
-  const injects = spec.network?.kind === "egress" && spec.network.inject !== undefined;
-  if (injects !== (input.trust !== undefined)) {
-    throw new SandboxSpecError(
-      "a CA bundle is needed exactly when the sandbox has credential hosts",
-    );
+  if (egress !== (input.trust !== undefined)) {
+    throw new SandboxSpecError("a CA bundle is needed exactly when the network is egress");
   }
   if (Object.keys(spec.secretEnv ?? {}).length > 0) {
     throw new SandboxSpecError(

@@ -12,13 +12,19 @@ import { type TestStore, tempDir, testStore } from "../helpers/store.ts";
 
 export const silent = createLogger("silent");
 
-export function handlerFor(t: TestStore, vault: Vault | null = null): AdminHandler {
+/** Linux unless a test asks for macOS, so the same tests pass on either host. */
+export function handlerFor(
+  t: TestStore,
+  vault: Vault | null = null,
+  platform: NodeJS.Platform = "linux",
+): AdminHandler {
   return createAdminHandler({
     db: t.db,
     orgId: t.orgId,
     vault,
     version: "test",
     publicUrl: new URL("https://heel.example.com"),
+    platform,
   });
 }
 
@@ -28,7 +34,7 @@ function vaultFor(t: TestStore, wanted: boolean | undefined): Vault | null {
 }
 
 export async function serve(
-  options: { dir?: string; log?: Logger; vault?: boolean } = {},
+  options: { dir?: string; log?: Logger; vault?: boolean; platform?: NodeJS.Platform } = {},
 ): Promise<{ t: TestStore; path: string; close: () => Promise<void> }> {
   const t = testStore();
   const dir = options.dir ?? tempDir("heel-sock-");
@@ -36,7 +42,7 @@ export async function serve(
   const vault = vaultFor(t, options.vault);
   const server = await startAdminServer({
     path,
-    handle: handlerFor(t, vault),
+    handle: handlerFor(t, vault, options.platform),
     log: options.log ?? silent,
   });
   let closed = false;

@@ -18,17 +18,6 @@ import type { SandboxSpec, SeatbeltHost } from "./spec.ts";
 import { type SandboxProcess, type SandboxRunOptions, stdinMode, supervise } from "./supervise.ts";
 import { isUnder } from "./validate-spec.ts";
 
-/** Where Homebrew keeps its tools and the libraries they link against. Read-only. */
-const LIBRARY_ROOTS = [
-  "/opt/homebrew/bin",
-  "/opt/homebrew/opt",
-  "/opt/homebrew/Cellar",
-  "/opt/homebrew/lib",
-  "/usr/local/opt",
-  "/usr/local/Cellar",
-  "/usr/local/lib",
-];
-
 export async function startSeatbelt(
   host: SeatbeltHost,
   spec: SandboxSpec,
@@ -105,17 +94,19 @@ function killProcessGroup(pid: number | undefined): void {
 }
 
 /**
- * What the binary loads beyond the system: Homebrew's libraries and, for a
- * Node, its own prefix and OpenSSL config. A prefix that is the user's home
- * (a binary in `~/bin`) or above it is never granted.
+ * What the binary loads beyond the system and Homebrew's programs and
+ * libraries (which every profile grants): the developer tools behind Apple's
+ * git and, for a Node, its install's `bin` and `lib/node_modules` and its
+ * OpenSSL config. A directory that is the user's home or above it is never
+ * granted.
  */
 function libraries(binary: string): { libraryTrees: string[]; libraryFiles: string[] } {
   const real = realPath(binary);
-  const roots = [...LIBRARY_ROOTS, ...developerDir()].filter((path) => existsSync(path));
+  const roots = developerDir();
   if (basename(real) !== "node") return { libraryTrees: roots, libraryFiles: [] };
   const home = realPath(homedir());
-  const prefix = nodeLibraries(real).filter((path) => !isUnder(home, realPath(path)));
-  const trees = [...new Set([...roots, ...prefix])];
+  const install = nodeLibraries(real).filter((path) => !isUnder(home, realPath(path)));
+  const trees = [...new Set([...roots, ...install])];
   const config = opensslConfig(real);
   const files: string[] = [];
   if (config !== null) files.push(config);

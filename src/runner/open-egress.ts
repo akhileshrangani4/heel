@@ -78,7 +78,11 @@ async function openSocketEgress(
   }
 }
 
-/** A fresh port on 127.0.0.1, the one destination the sandbox's profile allows. */
+/**
+ * A fresh port on 127.0.0.1, the one destination the sandbox's profile
+ * allows. The sandbox always gets a CA bundle: its profile grants no trust
+ * service, so programs must verify from a file.
+ */
 async function openLoopbackEgress(
   network: EgressNetwork,
   options: SandboxRunOptions,
@@ -88,7 +92,7 @@ async function openLoopbackEgress(
   return {
     kind: "loopback",
     port: proxy.port,
-    ...(ca !== undefined && { trust: trustBundle(ca.certificate) }),
+    trust: trustBundle(ca?.certificate),
     close: () => proxy.close(),
   };
 }

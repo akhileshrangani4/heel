@@ -8,10 +8,14 @@
  * than by reading sysctls: a host can have the AppArmor restriction on and
  * still allow bwrap through a profile. The sysctls only explain a failure.
  *
- * On macOS it runs the same trials under Seatbelt, plus one that must fail:
- * reading a file beside the work root. A `sandbox-exec` that runs programs
- * but no longer enforces its profile fails the probe, rather than running
- * every program unconfined.
+ * On macOS it runs the same trials under Seatbelt, plus three that must
+ * fail: reading a file beside the work root, a direct connection to a local
+ * listener, and a certificate check that would make trustd fetch from that
+ * listener (seatbelt-escape.ts). A `sandbox-exec` that runs programs but no
+ * longer enforces its profile fails the probe, rather than running every
+ * program unconfined. Before any trial, it fails when heel's own environment
+ * holds one of its secrets, which any program of heel's user could read
+ * there (secret-env.ts).
  */
 import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
@@ -21,6 +25,8 @@ import type { Failure } from "../util/result.ts";
 import { type DetectHostOptions, detectSandboxHost, type HostUnavailableReason } from "./host.ts";
 import { runSandboxed } from "./run.ts";
 import type { SandboxOutcome } from "./run-state.ts";
+import { escapeTrials } from "./seatbelt-escape.ts";
+import { secretEnvFailure } from "./secret-env.ts";
 import type { SandboxHost, SandboxSpec } from "./spec.ts";
 
 export type SandboxUnavailableReason =
@@ -29,8 +35,10 @@ export type SandboxUnavailableReason =
   | "userns_unavailable"
   /** The sandbox failed for another reason; `message` says what bwrap or the relay reported. */
   | "sandbox_failed"
-  /** The sandbox ran a program but let it read a file outside its grants. */
-  | "sandbox_not_enforced";
+  /** The sandbox ran a program but let it read a file outside its grants, or reach a local listener. */
+  | "sandbox_not_enforced"
+  /** macOS: heel's own environment holds a secret any program of its user could read. */
+  | "secret_in_environment";
 
 export type SandboxProbe =
   | { readonly ok: true; readonly host: SandboxHost }
@@ -41,6 +49,11 @@ export interface ProbeOptions extends DetectHostOptions {
   readonly scratchDir?: string;
   /** Per trial; a sandbox that takes longer to start than this is treated as broken. */
   readonly timeoutMs?: number;
+  /**
+   * heel's own environment, checked for its secrets on macOS. `heel serve`
+   * passes the one it started with; left out, there is nothing to check.
+   */
+  readonly environment?: Readonly<Record<string, string | undefined>>;
 }
 
 /** Sysctls that explain why unprivileged user namespaces fail. Absent ones are `undefined`. */
@@ -67,6 +80,10 @@ export async function probeSandbox(options: ProbeOptions = {}): Promise<SandboxP
   const detection = detectSandboxHost(options);
   if (!detection.ok) return detection;
   const { host } = detection;
+  if (host.kind === "seatbelt") {
+    const secret = secretEnvFailure(options.environment ?? {});
+    if (secret !== undefined) return secret;
+  }
   const root = await realpath(await mkdtemp(join(options.scratchDir ?? tmpdir(), "heel-probe-")));
   const workRoot = join(root, "work");
   await mkdir(workRoot);
@@ -97,6 +114,8 @@ export async function probeSandbox(options: ProbeOptions = {}): Promise<SandboxP
       const read = await runSandboxed(host, { ...base, binary: HEAD, args: [canary] });
       const leaked = enforcementFailure(read.outcome, read.stdout.toString("utf8"));
       if (leaked !== undefined) return leaked;
+      const escaped = await escapeTrials(host, base);
+      if (escaped !== undefined) return escaped;
     }
     return { ok: true, host };
   } finally {

@@ -139,10 +139,15 @@ async function makeLeaf(ca: Authority, host: string, validity: Validity): Promis
 
 /**
  * What the sandbox trusts: the host's own roots (so hosts heel tunnels
- * without looking inside still verify) plus this sandbox's CA.
+ * without looking inside still verify) plus this sandbox's CA, when it has
+ * credential hosts. On macOS every sandbox on the egress network gets one,
+ * so Go verifies from the file rather than asking the trust daemon, which
+ * the sandbox may not reach.
  */
-export function trustBundle(caCertificate: string): string {
-  return `${[...hostRoots(), caCertificate].map((cert) => cert.trim()).join("\n")}\n`;
+export function trustBundle(caCertificate?: string): string {
+  const certs = [...hostRoots()];
+  if (caCertificate !== undefined) certs.push(caCertificate);
+  return `${certs.map((cert) => cert.trim()).join("\n")}\n`;
 }
 
 /**

@@ -85,6 +85,21 @@ describe("--credential-delivery env, the escape hatch", () => {
     expect(spec?.secretEnv).toEqual({ TF_TOKEN: TOKEN });
     expect(spec?.network).toEqual({ kind: "egress", allow: ["app.terraform.io"] });
   });
+
+  it("I-78: is refused before any rule under Seatbelt (macOS), and nothing starts", async () => {
+    const h = cliPipeline({
+      owner: allowAll("terraform"),
+      settings: { ...LEGACY_CLI, credentialDelivery: "env" },
+      credential: TOKEN,
+      host: { kind: "seatbelt", sandboxExec: "/usr/bin/sandbox-exec", node: "/n", protect: [] },
+    });
+    const answer = await h.run({ argv: ["terraform", "plan"], cwd: h.repo });
+    expect(answer.status).toBe(403);
+    expect(answer.body).toMatchObject({ status: "denied", reason: "credential_delivery" });
+    expect(String(answer.body["message"])).toContain("on macOS any program of heel's user");
+    expect(h.started).toEqual([]);
+    expect(JSON.stringify(answer.body)).not.toContain(TOKEN);
+  });
 });
 
 describe("a CLI with credential hosts", () => {

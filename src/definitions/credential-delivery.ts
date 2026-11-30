@@ -69,7 +69,31 @@ export function deliveryRefusedMessage(alias: string, kind: SandboxedKind): stri
 /** A sandbox spec was asked for an account whose delivery is refused; normalization should have caught it. */
 export class CredentialDeliveryRefused extends Error {
   override readonly name = "CredentialDeliveryRefused";
-  constructor(alias: string, kind: SandboxedKind) {
-    super(deliveryRefusedMessage(alias, kind));
+  constructor(alias: string, kind: SandboxedKind, message = deliveryRefusedMessage(alias, kind)) {
+    super(message);
   }
 }
+
+/**
+ * On macOS any process of heel's user can read a running program's
+ * environment (`sysctl` KERN_PROCARGS2, which Seatbelt doesn't mediate), so
+ * heel never puts a credential there, chosen or not. Pure: whether `env`
+ * delivery is refused on `platform`.
+ */
+export function envDeliveryRefusedOn(platform: NodeJS.Platform): boolean {
+  return platform === "darwin";
+}
+
+/** Why an account set to `env` delivery doesn't run on macOS, and the fix. */
+export function envDeliveryOnMacosMessage(alias: string, kind: SandboxedKind): string {
+  return (
+    `account "${alias}" puts its credential in ${programOf(kind)}'s environment, ` +
+    `which on macOS any program of heel's user can read, so heel refuses its calls here. ` +
+    `heel's operator can fix it: name the hosts it authenticates to, and heel adds the credential on the wire: ` +
+    `heel account set ${alias} --credential-host <host> --credential-auth bearer|basic|header:<Name>`
+  );
+}
+
+/** What `heel connect` and `heel account set` say when asked for `env` delivery on macOS. */
+export const ENV_DELIVERY_ON_MACOS =
+  "--credential-delivery env isn't available on macOS: any program of heel's user can read a running program's environment there. Name the hosts the credential goes to with --credential-host, and heel's proxy adds it on the wire.";
