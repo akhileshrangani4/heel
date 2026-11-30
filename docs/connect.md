@@ -88,7 +88,7 @@ heel connect mcp --as notes --url https://mcp.example.com/mcp --oauth
 
 With `--oauth`, sign in from **Connections**. For a server that takes a token, use `--credential-stdin` instead.
 
-**A local server** (a command heel starts) runs in heel's sandbox, on Linux; elsewhere `heel connect` refuses it. Name the hosts it talks to, and it gets a placeholder instead of the credential:
+**A local server** (a command heel starts) runs in heel's sandbox, on Linux; elsewhere `heel connect` refuses it, unless you add `--no-sandbox` (see [Outside the sandbox](#outside-the-sandbox)). Name the hosts it talks to, and it gets a placeholder instead of the credential:
 
 ```sh
 heel connect mcp --as notes --command /usr/bin/node --arg /opt/notes/server.js \
@@ -121,7 +121,7 @@ Paths the file doesn't describe still go through heel, matched on `method` and `
 
 `heel run` lets an agent use a CLI such as `gh` or `npm` without holding its credential. heel checks the command against your rules and runs it itself, in a sandbox on heel's machine, then sends back the output and exit code.
 
-You need heel on **Linux with bubblewrap**, or in Docker with the options below (on a Mac, run heel in Docker), and the `heel` command where the agent runs.
+You need heel on **Linux with bubblewrap**, or in Docker with the options below (on a Mac, run heel in Docker, or see [Outside the sandbox](#outside-the-sandbox)), and the `heel` command where the agent runs.
 
 1. **Connect the CLI.** `--bin` is its path on heel's machine, a real file outside every workdir:
    ```sh
@@ -174,6 +174,23 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 - `unknown_host`: `HEEL_URL` uses a name heel doesn't serve. Use `127.0.0.1`, or set `listen.agent` to that name in heel.yaml.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
 - `sandbox_unavailable`: heel's machine can't run the sandbox (macOS, or Docker without the options above). `heel status` says why, and `heel connect cli` refuses there.
+
+### Outside the sandbox
+
+On a Mac without Docker, you can run one CLI outside the sandbox by connecting it with `--no-sandbox`:
+
+```sh
+gh auth token | heel connect cli gh --as gh --bin /opt/homebrew/bin/gh --credential-stdin --no-sandbox
+```
+
+heel answers:
+
+```
+gh runs outside the sandbox. It can read heel's files, including the vault, and it gets its credential itself.
+Connected cli:gh as "gh" (active).
+```
+
+That is the cost. The program runs as heel's own user, so a command that misbehaves could read every credential heel holds. It also reaches any host (`--egress` isn't enforced), and it holds the token, so a pause stops its next command rather than one already running. Your rules, approvals and the audit log work as for any account. `heel account list`, `heel status` and **Connections** mark the account as running outside the sandbox, and heel logs a warning about it at every start. Only you choose this, per account, and heel never does it by itself when the sandbox can't run. To go back, remove the account and connect it again without the flag. `--no-sandbox` works the same for a local MCP server (`heel connect mcp --command …`). [ADR 0011](https://github.com/akhileshrangani4/heel/blob/main/docs/adr/0011-a-cli-runs-outside-the-sandbox-only-when-its-owner-chooses.md) has why.
 
 ## From the web app
 

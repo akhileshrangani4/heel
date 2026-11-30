@@ -67,6 +67,11 @@ export const CONNECTION_STORIES: readonly Story[] = [
     conn("tickets", "http", { holdsKey: true, unhideable: ["GET /tickets/{id}/messages"] }),
     conn("github", "github"),
   ]),
+  connections("outside-sandbox", "A CLI and a local server connected with --no-sandbox", [
+    conn("gh", "cli:gh", { holdsKey: true, outsideSandbox: true }),
+    conn("notes", "mcp", { outsideSandbox: true }),
+    conn("github", "github"),
+  ]),
   connections("connected", "Just signed in", CONNECTIONS.slice(0, 1), {
     kind: "connected",
     alias: "gmail-work",

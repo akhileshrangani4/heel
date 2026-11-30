@@ -68,7 +68,7 @@ Rules for the whole task:
 - Don't edit, move or delete any file or setting without asking me first.
 - Everything you ask heel for waits for me. I approve each request on heel's approval page with my passkey.
 
-heel run (a CLI such as gh, through heel) needs heel on Linux or in Docker, with this project at the same path on heel's machine. Otherwise, don't offer it.
+heel run (a CLI such as gh, through heel) needs this project at the same path on heel's machine, and heel on Linux or in Docker unless I connected that CLI with --no-sandbox. Otherwise, don't offer it. Never add --no-sandbox yourself: it runs the CLI outside heel's sandbox, where it can read heel's files, including the vault. If heel suggests it, tell me that and let me decide.
 
 1. Call heel_accounts to see what's already behind heel and what's still waiting.
    You may also ask me once, with heel_request_rename, for a name that says which machine and app you are. Keep it short, such as mbp16-claude-code: approval pages cut long names.

@@ -53,7 +53,7 @@ heel 0.2.0 is running.
 
 As it starts, heel runs a one-line script to check that code mode works. If it doesn't, the first line says `code mode can't run`, **Code mode** gives the reason, and every `run_code` call fails until you fix it. `heel logs` has the rest.
 
-**heel run** says whether `heel run` and local MCP servers can work on this host. They need heel on Linux or in Docker; on a Mac it says why not, and `heel connect cli` and `heel connect --command` are refused.
+**heel run** says whether `heel run` and local MCP servers can work on this host. They need heel on Linux or in Docker; on a Mac it says why not, and `heel connect cli` and `heel connect --command` are refused unless you add `--no-sandbox`. An account you connected that way gets its own line under **Accounts**, such as `gh runs outside the sandbox`, and `heel account list` says the same in its **sandbox** column. [Outside the sandbox](connect.md#outside-the-sandbox) has what that costs.
 
 ## heel tui
 
