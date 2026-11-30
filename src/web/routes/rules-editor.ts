@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, relative } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { type Context, Hono } from "hono";
+import { normalizeAddress } from "../../core/rules/address.ts";
 import { lineDiff } from "../../drafting/draft.ts";
 import {
   applyEdit,
@@ -10,11 +11,8 @@ import {
   textHash,
   viewRules,
 } from "../../proposals/edit.ts";
-import { ownerRulesFile } from "../../proposals/preview.ts";
-import { hiddenCount } from "../../store/hidden-messages.ts";
-import { findPerson } from "../../store/people.ts";
+import { hiddenCountsByEntry } from "../../store/hidden-messages.ts";
 import { noticeRuleFiles, recordWebChange } from "../../store/rule-changes.ts";
-import { hasErrnoCode } from "../../util/errno.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
@@ -33,6 +31,7 @@ import {
 import type { SessionView } from "../sessions.ts";
 import { clientScript } from "../ui/client.ts";
 import { type RulesPreview, rulesEditorPage } from "../ui/rules-editor.ts";
+import { orgRulesFile, ownRulesFile } from "./own-rules-file.ts";
 
 /**
  * Your rules file in the web app, words first: each rule as a
@@ -58,6 +57,10 @@ function editFromQuery(query: Record<string, string>): RulesEdit | null {
   }
   if (query["op"] === "remove-rule") return { kind: "remove-rule", index };
   if (query["op"] === "remove-hide") return { kind: "remove-hide", index };
+  if (query["op"] === "unhide") {
+    const from = normalizeAddress(query["from"] ?? "");
+    if (from !== null) return { kind: "unhide", index, from };
+  }
   return null;
 }
 
@@ -77,22 +80,7 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
 
-  /** This person's own rules file: where it is, how the history names it, and its text. */
-  function fileOf(session: SessionView) {
-    const files = deps.ruleFiles;
-    if (files === undefined) return null;
-    const name = findPerson(deps.db, deps.orgId, session.userId)?.name;
-    if (name === undefined) return null;
-    const path = ownerRulesFile(files.paths, name);
-    if (path === null) return null;
-    let text = "";
-    try {
-      text = readFileSync(path, "utf8");
-    } catch (error) {
-      if (!hasErrnoCode(error, "ENOENT")) throw error;
-    }
-    return { path, display: relative(files.paths.home, path), text };
-  }
+  const fileOf = (session: SessionView) => ownRulesFile(deps, session.userId);
 
   function page(
     c: Context<SignedInEnv>,
@@ -111,7 +99,11 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         problem,
         saved: savedState(c.req.query()),
         csrfToken: session.csrfToken,
-        hidden: hiddenCount(deps.db, session.userId, deps.now()),
+        hidden: {
+          file: file?.display ?? "",
+          orgFile: orgRulesFile(deps)?.display ?? "",
+          byEntry: hiddenCountsByEntry(deps.db, session.userId, deps.now()),
+        },
       }),
       script: clientScript(session.csrfToken),
     });
