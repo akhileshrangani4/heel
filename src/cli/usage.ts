@@ -1,7 +1,9 @@
 export const USAGE = `usage:
-  heel init [--home <dir>] [--yes]        set heel up: its home, master key, heel.yaml
+  heel init [--home <dir>] [--yes] [--approve-from this-computer|tailscale|cloudflare]
+           [--hostname <host>]            set heel up: its home, master key, heel.yaml
                                           and starter rules; changes nothing that's
-                                          already there
+                                          already there. --approve-from: where you
+                                          approve; cloudflare needs --hostname
   heel serve [--watch]                    start the agent, human and admin planes,
                                           in this terminal (Ctrl-C stops it)
   heel start [--watch]                    the same, in the background: returns once

@@ -130,7 +130,8 @@ export function initSummary(
   if (addresses === null) {
     lines.push(
       "       and open the link it prints.",
-      `  ${n++}. Add an agent and copy its token:   heel agent add my-agent`,
+      `  ${n++}. Add heel to Claude Code:           heel agent add claude-code --client claude-code`,
+      "       (it puts the token in Claude Code's config; for other apps, leave out --client)",
     );
   } else {
     lines.push(
@@ -139,7 +140,8 @@ export function initSummary(
     );
   }
   lines.push(
-    `  ${n++}. Connect an account, for example:   heel connect github --as github --credential-stdin < token.txt`,
+    `  ${n++}. Connect an account, or let your agent ask for one:`,
+    "       gh auth token | heel connect github --as github --credential-stdin",
     "",
     "Watch it all live with heel tui. Your rules are in rules/owner.yaml: reads run, everything else asks you.",
     "",
