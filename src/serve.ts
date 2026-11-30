@@ -28,6 +28,7 @@ import { logBootWarnings, publicUrlPortProblem } from "./serve/warnings.ts";
 import { openStore } from "./store/db.ts";
 import { ensureInstall, ensureLocalOwner } from "./store/install.ts";
 import { noticeRuleFiles } from "./store/rule-changes.ts";
+import { listAccounts } from "./vault/connect.ts";
 import type { Vault } from "./vault/vault.ts";
 
 export interface RunningHeel {
@@ -107,13 +108,18 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
 
     logBootWarnings(log, store.db, orgId, exposureFacts(config), now);
 
-    const rules = startRules(options, closers, () => {
-      try {
-        noticeRuleFiles(store.db, orgId, rulesPaths(config.home), now());
-      } catch (err) {
-        log.warn({ err }, "couldn't record a rules file change in the history");
-      }
-    });
+    const rules = startRules(
+      options,
+      closers,
+      () => {
+        try {
+          noticeRuleFiles(store.db, orgId, rulesPaths(config.home), now());
+        } catch (err) {
+          log.warn({ err }, "couldn't record a rules file change in the history");
+        }
+      },
+      () => listAccounts(store.db, orgId),
+    );
     const watch = options.watch ?? false;
     if (watch) log.warn("watch mode: owner-rule and default-deny outcomes are logged, then run");
 

@@ -59,6 +59,14 @@ export const CONNECTION_STORIES: readonly Story[] = [
   ]),
 
   connections("mixed", "Ready, needs sign-in, set up first, needs a new key", CONNECTIONS),
+  connections("hide-gap", "Hide entries can't reach into some of an HTTP account's responses", [
+    conn("my-api", "http", {
+      holdsKey: true,
+      unhideable: ["GET /threads", "GET /threads/{id}", "GET /contacts", "GET /drafts"],
+    }),
+    conn("tickets", "http", { holdsKey: true, unhideable: ["GET /tickets/{id}/messages"] }),
+    conn("github", "github"),
+  ]),
   connections("connected", "Just signed in", CONNECTIONS.slice(0, 1), {
     kind: "connected",
     alias: "gmail-work",

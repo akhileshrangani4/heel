@@ -3,6 +3,7 @@ import { type LoadedRules, loadRuleFiles, rulesPaths } from "../config/rules.ts"
 import { formatYamlIssue, parseYamlStrict, type YamlIssue } from "../config/yaml.ts";
 import { type CaseResult, type RulesCase, RulesCasesFile } from "../core/rules/cases.ts";
 import type { RuleSet } from "../core/rules/evaluate.ts";
+import { type HideGapAccount, hideGapMessage, hideGaps } from "../core/rules/hide-gaps.ts";
 import { BUILT_IN_ACTIONS } from "../drafting/draft.ts";
 import { hasErrnoCode } from "../util/errno.ts";
 import type { CliIo } from "./common.ts";
@@ -80,9 +81,13 @@ export function unknownNames(set: RuleSet, accounts: ReadonlySet<string> | null)
   return lines;
 }
 
+/**
+ * `accounts` are the running heel's, by alias, with the operations each
+ * can't hide in; null when heel isn't running.
+ */
 export function formatCheckReport(
   loaded: LoadedRules,
-  accounts: ReadonlySet<string> | null = null,
+  accounts: readonly HideGapAccount[] | null = null,
 ): string {
   const lines: string[] = [];
   if (loaded.files.length === 0) {
@@ -95,7 +100,11 @@ export function formatCheckReport(
     );
   }
   for (const warning of loaded.warnings) lines.push(`warn  ${formatYamlIssue(warning)}`);
-  for (const line of unknownNames(loaded.set, accounts)) lines.push(`warn  ${line}`);
+  const aliases = accounts && new Set(accounts.map((a) => a.alias));
+  for (const line of unknownNames(loaded.set, aliases)) lines.push(`warn  ${line}`);
+  for (const gap of hideGaps(loaded.set, accounts ?? [])) {
+    lines.push(`warning: ${hideGapMessage(gap)}`);
+  }
   const namesAccounts = [loaded.set.org, ...loaded.set.owners.values()]
     .filter((file) => file !== null)
     .some((file) => file.rules.some((rule) => rule.names.accounts.size > 0));
