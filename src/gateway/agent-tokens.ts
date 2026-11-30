@@ -121,13 +121,14 @@ function expiryToActOn(tokenKind: string, expiresAt: Date | null): Date | null {
 
 /**
  * Issues a new token for an agent inside `tx`; returns the plaintext once.
- * Static by default; OAuth tokens pass their kind and expiry.
+ * Static by default; OAuth tokens pass their kind and expiry, and a refreshed
+ * pair the client name the agent last connected with.
  */
 export function issueAgentToken(
   tx: HeelTx,
   agent: { orgId: string; agentId: string },
   now: Date,
-  options: { kind?: AgentTokenKind; expiresAt?: Date } = {},
+  options: { kind?: AgentTokenKind; expiresAt?: Date; clientName?: string | null } = {},
 ): string {
   const token = generateAgentToken();
   insertAgentToken(
@@ -138,6 +139,7 @@ export function issueAgentToken(
       tokenHash: hashAgentToken(token),
       kind: options.kind ?? "static",
       expiresAt: options.expiresAt ?? null,
+      clientName: options.clientName ?? null,
     },
     now,
   );

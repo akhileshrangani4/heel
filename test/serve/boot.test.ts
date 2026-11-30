@@ -70,8 +70,9 @@ describe("heel serve", () => {
         background: false,
         passkeys: 0,
         notifiedDevices: 0,
-        // No agent plane, so no code mode to check.
+        // No agent plane, so no code mode or sandbox to check.
         codeMode: null,
+        sandbox: null,
       },
     });
     expect(output()).toContain("agent plane refused");

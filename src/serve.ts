@@ -139,6 +139,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
       evictLocalServer: () => {},
       backgroundRunner: null,
       codeModeCheck: null,
+      sandbox: null,
     };
     const admin = await startAdminServer({
       path: config.adminSocketPath,
@@ -159,6 +160,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
           stopAgent: (agentId) => agentPlane.backgroundRunner?.stopAgent(orgId, agentId),
         },
         codeMode: () => agentPlane.codeModeCheck?.health() ?? null,
+        sandbox: () => agentPlane.sandbox,
         signIns: {
           google: providerClients.google !== null || builtInGoogle !== null,
           microsoft: providerClients.microsoft !== null,

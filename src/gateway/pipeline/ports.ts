@@ -84,6 +84,8 @@ export const HARD_DENY_REASONS = [
   "unsupported",
   /** A `heel run` directory outside the agent's work roots. */
   "workdir_not_allowed",
+  /** A `heel run` directory that doesn't exist on heel's machine. */
+  "workdir_missing",
   /**
    * The account would put its credential in a sandboxed program's
    * environment, and its operator never chose that.
