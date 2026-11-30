@@ -1,9 +1,14 @@
 import { readFileSync } from "node:fs";
-import { relative } from "node:path";
+import { relative, sep } from "node:path";
 import { ownerRulesFile } from "../../proposals/preview.ts";
 import { findPerson } from "../../store/people.ts";
 import { hasErrnoCode } from "../../util/errno.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
+
+/** A path as rules files are named in the log of what heel hid: relative to home, with `/`. */
+function displayName(home: string, path: string): string {
+  return relative(home, path).split(sep).join("/");
+}
 
 /** Reads a rules file; empty when it doesn't exist yet. */
 function readRules(path: string): string {
@@ -26,7 +31,7 @@ export function ownRulesFile(
   if (name === undefined) return null;
   const path = ownerRulesFile(files.paths, name);
   if (path === null) return null;
-  return { path, display: relative(files.paths.home, path), text: readRules(path) };
+  return { path, display: displayName(files.paths.home, path), text: readRules(path) };
 }
 
 /** The org rules file, read only. */
@@ -36,7 +41,7 @@ export function orgRulesFile(
   const files = deps.ruleFiles;
   if (files === undefined) return null;
   return {
-    display: relative(files.paths.home, files.paths.orgFile),
+    display: displayName(files.paths.home, files.paths.orgFile),
     text: readRules(files.paths.orgFile),
   };
 }

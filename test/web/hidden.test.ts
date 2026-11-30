@@ -1,11 +1,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rulesPaths } from "../../src/config/rules.ts";
+import { loadRuleSet, rulesPaths } from "../../src/config/rules.ts";
+import { hidingFor, UNSURE_JUDGE } from "../../src/core/hide.ts";
+import { hideEntriesFor } from "../../src/core/rules/evaluate.ts";
 import { hideEntryKey } from "../../src/core/rules/hide-entry.ts";
-import { recordHidden } from "../../src/store/hidden-messages.ts";
+import { hiddenLog } from "../../src/gateway/pipeline/hidden-log.ts";
 import { FakeGmail, GMAIL_TEST_TOKEN } from "../helpers/fake-gmail.ts";
 import { type HumanPlaneHarness, humanPlaneHarness } from "../helpers/human-plane.ts";
+import { captureLogger } from "../helpers/log.ts";
 import { addAccount, tempDir } from "../helpers/store.ts";
 
 /**
@@ -46,22 +49,22 @@ function setUp() {
   const h = humanPlaneHarness({ rulesHome: home, hiddenFetch: gmail.fetch });
   const accountId = addAccount(h.t, "gmail-hidden", "gmail");
   h.vault.put(accountId, { type: "oauth", accessToken: GMAIL_TEST_TOKEN, refreshToken: "r" });
-  const hide = (messageId: string, entry: { file: string; key: string }) =>
-    recordHidden(
-      h.t.db,
-      {
-        orgId: h.t.orgId,
-        ownerId: h.t.ownerId,
-        accountId,
-        entry: { ...entry, line: 1 },
-        verdict: "uncertain",
-        messageId,
-      },
-      h.clock.now,
-    );
-  hide("m1", { file: "rules/owner.yaml", key: OWN_KEY });
-  hide("deleted", { file: "rules/owner.yaml", key: OWN_KEY });
-  hide("m2", { file: "org-rules.yaml", key: ORG_KEY });
+  // Rows written the way the pipeline writes them, from the rules as heel loads them.
+  const loaded = loadRuleSet(paths);
+  if (!loaded.ok) throw new Error("rules must load");
+  const { logger } = captureLogger();
+  const hiding = hidingFor(
+    hideEntriesFor(loaded.set, "owner"),
+    UNSURE_JUDGE,
+    hiddenLog(
+      { db: h.t.db, log: logger, now: () => h.clock.now },
+      { id: accountId, orgId: h.t.orgId, ownerId: h.t.ownerId, provider: "gmail" },
+    ),
+  );
+  const message = (id: string, from: string) => ({ id, from, to: [], subject: "", labels: [] });
+  hiding.isHidden(message("m1", "receipts@apple.example"));
+  hiding.isHidden(message("deleted", "someone@else.example"));
+  hiding.isHidden(message("m2", "sarah@family.example"));
   return { h, file };
 }
 
