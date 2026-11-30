@@ -108,6 +108,22 @@ describe("/run", () => {
     expect(h.started).toEqual([]);
   });
 
+  it("says when the directory doesn't exist on heel's machine, without the workdir hint", async () => {
+    const h = cliPipeline({ owner: ALLOW_GH });
+    const answer = await h.run({
+      argv: ["gh", "pr", "list", "-R", "acme/web"],
+      cwd: join(h.repo, "not-on-this-machine"),
+    });
+    expect(answer).toMatchObject({ status: 403, body: { reason: "workdir_missing" } });
+    expect(answer).toMatchObject({
+      body: { message: expect.stringContaining("doesn't exist on heel's machine") },
+    });
+    expect(answer).not.toMatchObject({
+      body: { message: expect.stringContaining("heel_propose_rules with workdirs") },
+    });
+    expect(h.started).toEqual([]);
+  });
+
   it("refuses a relative directory", async () => {
     const h = cliPipeline({ owner: ALLOW_GH });
     const answer = await h.run({ argv: ["gh", "pr", "list", "-R", "acme/web"], cwd: "repo" });

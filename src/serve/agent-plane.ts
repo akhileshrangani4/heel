@@ -38,6 +38,8 @@ export interface AgentPlaneHandles {
   backgroundRunner: BackgroundRunner | null;
   /** Whether code mode can run, checked once the agent plane starts; `heel status` shows it. */
   codeModeCheck: CodeModeCheck | null;
+  /** The boot probe's answer, once the agent plane has made it: `heel connect` and `heel status` read it. */
+  sandbox: SandboxProbe | null;
 }
 
 export interface AgentPlaneInput {
@@ -77,6 +79,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
   const { approvalAdapters, notifier, hideCounts } = input;
   // Local (stdio) MCP servers run in the sandbox; without it their calls are denied.
   const sandbox = await probeSandbox();
+  handles.sandbox = sandbox;
   if (!sandbox.ok) {
     log.warn({ reason: sandbox.code }, `sandbox unavailable: ${sandbox.message}`);
   }

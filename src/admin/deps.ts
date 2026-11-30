@@ -1,5 +1,6 @@
 import type { CodeModeHealth } from "../codemode/self-test.ts";
 import type { ConfiguredSignIns } from "../definitions/sign-in-setup.ts";
+import type { SandboxProbe } from "../runner/index.ts";
 import type { HeelDb } from "../store/db.ts";
 import { LOCAL_OWNER_NAME } from "../store/install.ts";
 import { findPersonNamed } from "../store/people.ts";
@@ -39,6 +40,13 @@ export interface AdminDeps {
    * out, when the agent plane isn't up.
    */
   codeMode?: () => CodeModeHealth | null;
+  /**
+   * Whether this host can run the sandbox, from the probe heel makes as the
+   * agent plane starts: `heel connect cli` and `--command` are refused
+   * without it, and `heel status` shows it. Null until the probe has run.
+   * Left out, connect doesn't check.
+   */
+  sandbox?: () => SandboxProbe | null;
   /** Started by `heel start` (it sets HEEL_BACKGROUND=1), so `heel update` may restart it. */
   background?: boolean;
   /** People sign in with an IdP: they join by signing in, so `heel user add` is refused. */

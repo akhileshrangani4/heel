@@ -37,6 +37,8 @@ Rules for the whole task:
 - Don't edit, move or delete any file or setting without asking me first.
 - Everything you ask heel for waits for me. I approve each request on ${page} with my passkey.
 
+heel run (a CLI such as gh, through heel) needs heel on Linux or in Docker, with this project at the same path on heel's machine. Otherwise, don't offer it.
+
 1. Call heel_accounts to see what's already behind heel and what's still waiting.
 
 2. Find the services I use, by name only:
