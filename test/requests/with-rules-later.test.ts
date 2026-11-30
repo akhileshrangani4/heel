@@ -14,15 +14,15 @@ describe("after a connection and its rules are approved together", () => {
     const owner = await h.signIn(await h.enroll());
     // Before: the Gmail request's page offers the same proposal with it.
     const before = await (await h.fetch(`/requests/${inbox}`, { as: owner })).text();
-    expect(before).toContain("With the rules it proposed");
+    expect(before).toContain("Proposed rules");
     const started = await challenge(h, owner, await bothBinding(h, owner, github));
     expect((await confirm(h, owner, started, { key: "ghp_test_key" })).status).toBe(200);
 
     const after = await (await h.fetch(`/requests/${inbox}`, { as: owner })).text();
     expect(after).toContain("Already added");
-    expect(after).toContain("active, not waiting");
+    expect(after).toContain("active now");
     expect(after).toContain(`/proposals/${proposalId}`);
-    expect(after).not.toContain("With the rules it proposed");
+    expect(after).not.toContain("Proposed rules");
     expect(after).not.toContain("data-sha");
     // Its coverage is the rules now loaded: sending mail asks, from the added rule.
     expect(after).toContain("mail-sends-ask");
@@ -45,7 +45,7 @@ describe("after a connection and its rules are approved together", () => {
     expect(findProposal(h.t.db, h.t.orgId, proposalId)?.status).toBe("applied");
     const page = await (await h.fetch(`/requests/${inbox}?approved`, { as: owner })).text();
     expect(page).toContain("Sign in to Gmail");
-    expect(page).toContain("the rules stay");
+    expect(page).toContain("They stay if inbox-new is removed");
 
     expect(removeAccount(h.t.db, h.t.orgId, "inbox-new", h.clock.now).ok).toBe(true);
     expect(readFileSync(file, "utf8")).toContain("mail-sends-ask");
@@ -57,7 +57,7 @@ describe("after a connection and its rules are approved together", () => {
     });
     const owner = await h.signIn(await h.enroll());
     const page = await (await h.fetch(`/requests/${github}`, { as: owner })).text();
-    expect(page).not.toContain("With the rules it proposed");
+    expect(page).not.toContain("Proposed rules");
     expect(page).not.toContain("data-sha");
     expect(page).toContain("Connect it");
     const refused = await challenge(h, owner, {
@@ -75,6 +75,6 @@ describe("after a connection and its rules are approved together", () => {
     const list = await (await h.fetch("/approvals", { as: owner })).text();
     expect(list).toContain("wants to connect");
     expect(list).not.toMatch(/<button[^>]*data-heel-ceremony/);
-    expect(list).not.toContain("Approve both");
+    expect(list).not.toContain("Connect + add rules");
   });
 });

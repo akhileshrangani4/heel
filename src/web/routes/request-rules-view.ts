@@ -1,7 +1,7 @@
 import { compileRulesText } from "../../config/rules.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import { lineDiff } from "../../drafting/draft.ts";
-import { rulesNaming } from "../../proposals/names-account.ts";
+import { ruleScopes, rulesNaming } from "../../proposals/names-account.ts";
 import { ruleYaml } from "../../proposals/preview.ts";
 import type { ConnectionRequestRow } from "../../store/agent-requests.ts";
 import {
@@ -55,30 +55,28 @@ export function withRulesView(
 ): WithRulesProps | null {
   const proposal = proposalFor(deps, row, now);
   if (proposal === null) return null;
-  const names = rulesNaming(proposal.rules, row.details) ?? [];
+  const scopes = ruleScopes(proposal.rules, row.details) ?? [];
   const { where, effect } = proposalEffect(deps, proposal);
   const owner = nameOf(deps, "user", row.ownerId);
+  // Where each rule lands; before the file can be read, the proposal's own order.
+  let positions = proposal.rules.map((_, i) => i + 1);
+  if (effect.ok) positions = effect.positions;
   const base = {
     proposalId: proposal.id,
-    reason: proposal.reason,
     file: where?.display ?? "your rules file",
     rules: proposal.rules.map((r, i) => ({
       yaml: ruleYaml(r.rule),
       words: ruleInWords(r.rule),
-      why: r.why,
-      namesThis: names[i] === true,
+      scope: scopes[i] ?? ("other" as const),
+      position: positions[i] ?? i + 1,
     })),
-    hide: proposal.hide.map((h) => ({
-      yaml: ruleYaml(h.entry),
-      words: hideInWords(h.entry),
-      why: h.why,
-    })),
+    hide: proposal.hide.map((h) => ({ yaml: ruleYaml(h.entry), words: hideInWords(h.entry) })),
     expiresAt: proposal.expiresAt,
   };
   if (!effect.ok) {
     return {
       ...base,
-      workdirs: proposal.workdirs.map((w) => ({ ...w, stored: null })),
+      workdirs: proposal.workdirs.map((w) => ({ path: w.path, stored: null })),
       effect: { ok: false, code: effect.code, message: effect.message },
     };
   }
@@ -86,11 +84,10 @@ export function withRulesView(
   const set = setWith(deps, owner, effect.after, where.file, where.display);
   return {
     ...base,
-    workdirs: proposal.workdirs.map((w, i) => ({ ...w, stored: effect.added[i] ?? null })),
+    workdirs: proposal.workdirs.map((w, i) => ({ path: w.path, stored: effect.added[i] ?? null })),
     effect: {
       ok: true,
       sha: effect.sha,
-      existing: effect.existing,
       diff: lineDiff(effect.before, effect.after),
       coverage: requestCoverage(deps, row, set, now),
     },

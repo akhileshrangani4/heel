@@ -25,18 +25,17 @@ describe("a connection request with the rules that name it", () => {
     const { h, github } = setUp();
     const owner = await h.signIn(await h.enroll());
     const page = await (await h.fetch(`/requests/${github}`, { as: owner })).text();
-    expect(page).toContain("With the rules it proposed");
-    expect(page).toContain("For gh-new");
-    expect(page).toContain("For other accounts");
+    expect(page).toContain("Proposed rules");
+    expect(page).toContain("This account");
+    expect(page).toContain("Other accounts");
     // Each rule's YAML, whole: the one for github and the one for an account not asked for yet.
     expect(page).toContain("name: no-merge");
     expect(page).toContain("tool: merge_pull_request");
     expect(page).toContain("name: mail-sends-ask");
     expect(page).toContain("account: inbox-new");
-    expect(page).toContain("so setup asks before it connects");
     // The coverage is what the account gets with the rules in.
     expect(page).toContain("With these rules:");
-    expect(page).toContain("Approve both");
+    expect(page).toContain("Connect + add rules");
     expect(page).toContain("Connect only");
   });
 
@@ -60,7 +59,7 @@ describe("a connection request with the rules that name it", () => {
     const history = await (await h.fetch("/rules/history", { as: owner })).text();
     expect(history).toContain(`/requests/${github}`);
     const after = await (await h.fetch(`/requests/${github}?approved`, { as: owner })).text();
-    expect(after).toContain("Added with this connection");
+    expect(after).toContain("Added with it");
   });
 
   it("I-56: refuses to sign a request or rules file that changed after the page was shown", async () => {
@@ -75,7 +74,7 @@ describe("a connection request with the rules that name it", () => {
     writeFileSync(file, `${OWNER_FILE}  - name: later\n    match: {}\n    then: deny\n`);
     const edited = await challenge(h, owner, binding);
     expect(edited.status).toBe(409);
-    expect(await edited.text()).toContain("changed since you opened this page");
+    expect(await edited.text()).toContain("Your rules file or the agent's workdirs changed");
   });
 
   it("I-81: a proposal the agent replaced after the challenge refuses the assertion, and nothing changes", async () => {
@@ -85,7 +84,7 @@ describe("a connection request with the rules that name it", () => {
     propose([ruleOf({ name: "newer", match: { account: "gh-new" } }, "allow")]);
     const done = await confirm(h, owner, started, KEY);
     expect(done.status).toBe(409);
-    expect(await done.text()).toContain("replaced these rules with newer ones");
+    expect(await done.text()).toContain("The agent replaced these rules");
     expect(accountNamed(h, "gh-new")).toBeUndefined();
     expect(findRequest(h.t.db, h.t.orgId, github)?.status).toBe("pending");
     expect(findProposal(h.t.db, h.t.orgId, proposalId)?.status).toBe("superseded");

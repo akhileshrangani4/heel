@@ -1,4 +1,4 @@
-import { namesAccount } from "../requests/coverage.ts";
+import { type AccountScope, accountScope } from "../requests/coverage.ts";
 import type { ConnectionRequestDetails } from "../store/agent-requests.ts";
 import type { ProposedRule } from "../store/proposals.ts";
 import { compileProposedRules } from "./rules.ts";
@@ -13,9 +13,19 @@ export function rulesNaming(
   rules: readonly ProposedRule[],
   details: ConnectionRequestDetails,
 ): boolean[] | null {
+  const scopes = ruleScopes(rules, details);
+  if (scopes === null) return null;
+  return scopes.map((scope) => scope === "this" || scope === "provider");
+}
+
+/** Each proposed rule's scope seen from this account; null when none names it. */
+export function ruleScopes(
+  rules: readonly ProposedRule[],
+  details: ConnectionRequestDetails,
+): AccountScope[] | null {
   const compiled = compileProposedRules(rules);
   if (compiled.length !== rules.length) return null;
-  const names = compiled.map((rule) => namesAccount(rule, details));
-  if (!names.includes(true)) return null;
-  return names;
+  const scopes = compiled.map((rule) => accountScope(rule, details));
+  if (!scopes.some((scope) => scope === "this" || scope === "provider")) return null;
+  return scopes;
 }

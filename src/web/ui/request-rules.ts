@@ -1,4 +1,4 @@
-import type { Coverage } from "../../requests/coverage.ts";
+import type { AccountScope, Coverage } from "../../requests/coverage.ts";
 import { pageFold } from "./approval-shell.ts";
 import { ceremonyButton } from "./ceremony.ts";
 import { diffLines } from "./diff-lines.ts";
@@ -16,19 +16,21 @@ import { coverageSummary } from "./request-coverage.ts";
 
 export interface WithRulesProps {
   proposalId: string;
-  /** The agent's own words on why, shown as its claim. */
-  reason: string | null;
   /** The file they go into, relative to heel's home: `rules/alice.yaml`. */
   file: string;
-  /** Each rule as heel writes it and in words; `namesThis` when it names the requested account. */
-  rules: readonly { yaml: string; words: string; why: string | null; namesThis: boolean }[];
-  hide: readonly { yaml: string; words: string; why: string | null }[];
+  /**
+   * Each rule as heel writes it and in words. `scope` is which accounts it
+   * can apply to, seen from the requested one; `position` is its place in the
+   * file after, from 1, since the first rule that matches decides.
+   */
+  rules: readonly { yaml: string; words: string; scope: AccountScope; position: number }[];
+  hide: readonly { yaml: string; words: string }[];
   /** `stored` as heel would store it (symlinks followed), or null when it can't be added. */
-  workdirs: readonly { path: string; stored: string | null; why: string | null }[];
+  workdirs: readonly { path: string; stored: string | null }[];
   expiresAt: Date;
   /** What adding them does now, with the account's coverage once they're in; or why it can't. */
   effect:
-    | { ok: true; sha: string; existing: number; diff: string; coverage: Coverage }
+    | { ok: true; sha: string; diff: string; coverage: Coverage }
     | { ok: false; code: string; message: string };
 }
 
@@ -44,78 +46,83 @@ export interface ActiveRulesProps {
   here: boolean;
 }
 
-function whyLine(why: string | null): Html | "" {
-  if (why === null) return "";
-  return html`<p class="req-reason"><span class="muted">The agent says:</span> ${why}</p>`;
+type ProposedRule = WithRulesProps["rules"][number];
+
+/** A rule's place in the file, then what it does; a provider-wide rule says so. */
+function ruleItem(rule: ProposedRule, service: string): Html {
+  const wide =
+    rule.scope === "provider" && html`<span class="badge" data-tone="warn">All your ${service} accounts</span>`;
+  return html`<li>
+    <p class="rule-words"><span class="rule-pos">#${String(rule.position)}</span> ${rule.words}</p>
+    ${wide}<pre class="mono">${rule.yaml}</pre>
+  </li>`;
 }
 
-function ruleList(label: string, items: WithRulesProps["rules"] | WithRulesProps["hide"]): Html {
-  return html`<ul class="ap-items" aria-label="${label}">
-    ${items.map((r) => html`<li><p class="rule-words">${r.words}</p>${whyLine(r.why)}<pre class="mono">${r.yaml}</pre></li>`)}
-  </ul>`;
-}
-
-/** Where the rules go, and what that means for the rules already in the file. */
-function placement(props: WithRulesProps): Html | "" {
-  if (!props.effect.ok || props.rules.length === 0) return "";
-  if (props.effect.existing === 0) {
-    return html`<p class="ap-note">${props.file} has no rules yet, so these become its first.</p>`;
-  }
-  return html`<p class="ap-note">
-    They go first in ${props.file}, before your ${plural(props.effect.existing, "rule")}. The first
-    rule that matches decides.
-  </p>`;
-}
-
-function theseRules(n: number): string {
-  if (n === 1) return "this rule";
-  return `these ${String(n)} rules`;
-}
-
-function otherAccounts(props: WithRulesProps, alias: string): Html | "" {
-  const others = props.rules.filter((r) => !r.namesThis);
-  if (others.length === 0) return "";
-  return html`<h3 class="ap-sub">For other accounts</h3>
-    <p class="ap-note">
-      The same passkey also adds ${theseRules(others.length)}, for accounts other than ${alias}.
-      When those accounts' requests come, their pages show the rules as already added.
-    </p>
-    ${ruleList("Rules for other accounts", others)}`;
+/** One group of rules under a short heading; nothing when it has none. */
+function ruleGroup(title: string, rules: readonly ProposedRule[], service: string): Html | "" {
+  if (rules.length === 0) return "";
+  return html`<h3 class="ap-sub">${title}</h3>
+    <ul class="ap-items" aria-label="${title}">
+      ${rules.map((r) => ruleItem(r, service))}
+    </ul>`;
 }
 
 function workdirList(props: WithRulesProps): Html | "" {
   if (props.workdirs.length === 0) return "";
   return html`<h3 class="ap-sub">Workdirs</h3>
-    <ul class="ap-items" aria-label="Proposed workdirs">
-      ${props.workdirs.map(
-        (dir) => html`<li>
-          <p>The agent may run commands with heel run in <code>${dir.stored ?? dir.path}</code></p>
-          ${whyLine(dir.why)}
-        </li>`,
-      )}
+    <ul class="ap-items" aria-label="Workdirs">
+      ${props.workdirs.map((dir) => html`<li><p>heel run in <code>${dir.stored ?? dir.path}</code></p></li>`)}
     </ul>`;
 }
 
 function hideList(props: WithRulesProps): Html | "" {
   if (props.hide.length === 0) return "";
   return html`<h3 class="ap-sub">Hide entries</h3>
-    <p class="ap-note">They go at the end of ${props.file}'s hide list.</p>
-    ${ruleList("Proposed hide entries", props.hide)}`;
+    <ul class="ap-items" aria-label="Hide entries">
+      ${props.hide.map((h) => html`<li><p class="rule-words">${h.words}</p><pre class="mono">${h.yaml}</pre></li>`)}
+    </ul>`;
 }
 
-/** The proposal in full: rules for this account, rules for others, hide entries, workdirs. */
-export function withRulesSection(props: WithRulesProps, alias: string): Html {
-  const here = props.rules.filter((r) => r.namesThis);
-  return html`<section class="ap-with-rules" aria-label="Rules it proposed">
-    <h2 class="ap-main-title">With the rules it proposed</h2>
-    ${whyLine(props.reason)}
-    ${!props.effect.ok && notice("error", html`<p><strong>These rules can't be added as they are.</strong></p><p>${props.effect.message}</p>`)}
-    <h3 class="ap-sub">For ${alias}</h3>
-    ${ruleList("Rules for this account", here)}
-    ${otherAccounts(props, alias)}${hideList(props)}${workdirList(props)}
-    ${placement(props)}
-    ${props.effect.ok && pageFold(`${props.file} after the change`, diffLines(props.effect.diff))}
+/** The rules that name this account, then those for every account, then the others. */
+function grouped(rules: WithRulesProps["rules"]) {
+  return {
+    here: rules.filter((r) => r.scope === "this" || r.scope === "provider"),
+    every: rules.filter((r) => r.scope === "every"),
+    others: rules.filter((r) => r.scope === "other"),
+  };
+}
+
+/**
+ * The proposal in full (I-57): rules for this account, for every account,
+ * for other accounts, each numbered by its place in the file; then hide
+ * entries, workdirs and the file's diff.
+ */
+export function withRulesSection(props: WithRulesProps, service: string): Html {
+  const { here, every, others } = grouped(props.rules);
+  return html`<section class="ap-with-rules" aria-label="Proposed rules">
+    <h2 class="ap-main-title">Proposed rules</h2>
+    ${!props.effect.ok && notice("error", html`<p>${props.effect.message}</p>`)}
+    <p class="ap-note">#n: place in ${props.file}. First match wins.</p>
+    ${ruleGroup("This account", here, service)}${ruleGroup("All accounts", every, service)}
+    ${ruleGroup("Other accounts", others, service)}${hideList(props)}${workdirList(props)}
+    ${props.effect.ok && pageFold(`${props.file} after`, diffLines(props.effect.diff))}
   </section>`;
+}
+
+function hideEntries(n: number): string {
+  if (n === 1) return "1 hide entry";
+  return `${String(n)} hide entries`;
+}
+
+/** "Adds 3 rules, 1 for all accounts, 1 for other accounts.": what the one passkey adds. */
+export function addsLine(props: WithRulesProps): string {
+  const { every, others } = grouped(props.rules);
+  const parts = [`Adds ${plural(props.rules.length, "rule")}`];
+  if (every.length > 0) parts.push(`${String(every.length)} for all accounts`);
+  if (others.length > 0) parts.push(`${String(others.length)} for other accounts`);
+  if (props.hide.length > 0) parts.push(hideEntries(props.hide.length));
+  if (props.workdirs.length > 0) parts.push(plural(props.workdirs.length, "workdir"));
+  return `${parts.join(", ")}.`;
 }
 
 /** The approve-both button: signs the request's hash and the proposal's sha together. */
@@ -128,7 +135,7 @@ function bothButton(
   return ceremonyButton({
     callback: { handler: "approveConnectionWithRules" },
     intent: "connect",
-    label: "Approve both",
+    label: "Connect + add rules",
     tone: "primary",
     binding: {
       requestId: request.id,
@@ -164,6 +171,7 @@ export function decideButtons(request: Decidable, helpId: string) {
     yes: connectButton(request, helpId, "Connect it", "primary"),
     alt: "" as const,
     help: "Your passkey confirms it. Nothing is connected or contacted until then.",
+    showHelp: false,
   };
   const rules = request.withRules;
   if (rules === null || !request.open) return plain;
@@ -173,7 +181,8 @@ export function decideButtons(request: Decidable, helpId: string) {
   return {
     yes: both,
     alt: connectOnly(rules, request.coverage, only),
-    help: "Your passkey confirms the connection and every rule shown, together. If either changed since you opened this page, nothing changes.",
+    help: addsLine(rules),
+    showHelp: true,
   };
 }
 
@@ -196,14 +205,13 @@ function connectButton(
   });
 }
 
-/** Connecting without the rules, labelled with what the account gets then. */
+/** Connecting without the rules, with what the account gets then. */
 function connectOnly(props: WithRulesProps, without: Coverage, button: Html | ""): Html | "" {
   if (button === "") return "";
   return html`<div class="ap-next-action">
     <p class="ap-note">
-      Or connect without the rules: ${coverageSummary(without)} The rules keep waiting on
-      <a href="/proposals/${encodeURIComponent(props.proposalId)}">their own page</a>. Reject turns
-      down the connection only.
+      Without the rules: ${coverageSummary(without)} They wait on
+      <a href="/proposals/${encodeURIComponent(props.proposalId)}">their own page</a>.
     </p>
     ${button}
   </div>`;
@@ -216,14 +224,8 @@ export function activeRulesNote(props: ActiveRulesProps | null, alias: string): 
   if (props.here) {
     return notice(
       "info",
-      html`<p>Added with this connection: ${link} for ${alias}, active now. If the sign-in is
-        cancelled or you remove ${alias}, the rules stay; change them on
-        <a href="/rules">Rules</a>.</p>`,
+      html`<p>Added with it: ${link}, active now. They stay if ${alias} is removed.</p>`,
     );
   }
-  return notice(
-    "info",
-    html`<p>Already added: ${link} for ${alias} from this agent's proposal, ${time(props.at)}. They're
-      active, not waiting, and decide what it can do below.</p>`,
-  );
+  return notice("info", html`<p>Already added ${time(props.at)}: ${link}, active now.</p>`);
 }

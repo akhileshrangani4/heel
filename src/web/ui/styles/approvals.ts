@@ -192,6 +192,8 @@ export const APPROVALS_CSS = `
 .ap-items > li:first-child{border-top:0;padding-top:0}
 .ap-items pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .ap-items .rule-words{margin:0;font-weight:500}
+.ap-items .rule-pos{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.ap-items .badge{margin:.35rem 0 0}
 .ap-with-rules{margin:0 0 1.25rem}
 .ap-with-rules .ap-note + .ap-items{margin-top:.6rem}
 .ap-diff{margin-top:1rem;border-top:1px solid var(--line);padding-top:.5rem}

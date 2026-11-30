@@ -47,6 +47,8 @@ export type ProposalPreview =
       sha: string;
       /** The rules already in the file, which the proposed ones go before. */
       existing: number;
+      /** Each proposed rule's place in the file after, from 1, in proposal order: the first match decides. */
+      positions: number[];
       /** The agent's `heel run` directories after the change, as stored; null when none are proposed. */
       workRoots: string[] | null;
       /**
@@ -144,6 +146,7 @@ export function previewProposal(
       after: text,
       sha: proposalSha(text, workRoots),
       existing: 0,
+      positions: [],
       workRoots,
       added,
     };
@@ -236,14 +239,17 @@ export function previewProposal(
   // the one that was there with exactly the proposed entries after it.
   // Where the new rules land: first, or right before their `before` rule.
   const had = current?.rules.map((rule) => rule.hash) ?? [];
-  const layout: (string | null)[] = [...had];
-  for (const r of proposal.rules.slice().reverse()) {
-    if (r.before === undefined) layout.unshift(null);
-    else layout.splice(layout.indexOf(r.before), 0, null);
+  // A number stands for the proposed rule at that index in the proposal.
+  const layout: (string | number)[] = [...had];
+  for (let i = proposal.rules.length - 1; i >= 0; i--) {
+    const before = proposal.rules[i]?.before;
+    if (before === undefined) layout.unshift(i);
+    else layout.splice(layout.indexOf(before), 0, i);
   }
   const placedRight =
     merged.rules.length === layout.length &&
-    layout.every((hash, i) => hash === null || merged.rules[i]?.hash === hash);
+    layout.every((hash, i) => typeof hash === "number" || merged.rules[i]?.hash === hash);
+  const positions = proposal.rules.map((_, i) => layout.indexOf(i) + 1);
   const hideOf = (text: string | null): string[] => {
     if (text === null) return [];
     const parsed = parse(text) as { hide?: unknown } | null;
@@ -268,6 +274,7 @@ export function previewProposal(
     after,
     sha: proposalSha(after, workRoots),
     existing,
+    positions,
     workRoots,
     added,
   };

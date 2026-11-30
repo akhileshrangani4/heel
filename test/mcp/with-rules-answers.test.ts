@@ -36,7 +36,10 @@ describe("one link for a connection and the rules that name it", () => {
     const request = await agent.request();
     expect(request["approveAt"]).toBe(`https://heel.example.com/requests/${request["requestId"]}`);
     expect(request["withRules"]).toBe(proposal["proposalId"]);
-    expect(request["message"]).toContain("one passkey connects the account and adds every rule");
+    // The agent plane can't see whether heel can write the owner's rules file, so the
+    // answer promises the combined approval only where heel can add the rules.
+    expect(request["message"]).toContain("when heel can add them there");
+    expect(request["message"]).not.toContain("adds every rule");
   });
 
   it("connection first: the proposal's answer points at the request's page", async () => {
@@ -46,5 +49,6 @@ describe("one link for a connection and the rules that name it", () => {
     const proposal = await agent.propose();
     expect(proposal["approveAt"]).toBe(`https://heel.example.com/requests/${request["requestId"]}`);
     expect(proposal["withConnection"]).toBe(request["requestId"]);
+    expect(proposal["message"]).toContain("when heel can add these there");
   });
 });

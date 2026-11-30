@@ -59,11 +59,9 @@ const notWaiting = (message: string, status: 404 | 409 = 409): Checked => ({
 /** Why the proposal no longer waits, in words the owner can act on. */
 function goneProposal(proposal: ProposalRow | null): Checked {
   if (proposal?.status === "superseded") {
-    return notWaiting(
-      "The agent replaced these rules with newer ones since you opened this page. Reload it to see them.",
-    );
+    return notWaiting("The agent replaced these rules. Reload to see the new ones.");
   }
-  return notWaiting("These rules aren't waiting any more. Reload the page.");
+  return notWaiting("These rules aren't waiting any more.");
 }
 
 /**
@@ -110,8 +108,7 @@ function check(deps: HumanPlaneDeps, session: SessionView, bound: Bound, now: Da
     return {
       ok: false,
       code: "changed",
-      message:
-        "Your rules file or the agent's workdirs changed since you opened this page. Reload it.",
+      message: "Your rules file or the agent's workdirs changed. Reload the page.",
       status: 409,
     };
   }
@@ -128,18 +125,45 @@ function boundFrom(body: Record<string, unknown> | null): Bound {
   };
 }
 
-/** Puts the owner's rules file back as it was, if a write that didn't stick changed it. */
-function restore(file: string, before: string, existed: boolean): void {
-  const there = existsSync(file);
-  if (!existed) {
-    if (there) rmSync(file, { force: true });
-    return;
+/**
+ * Puts the owner's rules file back as it was after a write that didn't
+ * stick, only while it still holds exactly what heel wrote. If it changed
+ * in between (the owner edited it), it's left alone: theirs wins.
+ */
+export function restore(
+  file: string,
+  wrote: string,
+  before: string,
+  existed: boolean,
+): "restored" | "changed_since" {
+  if (!existsSync(file)) {
+    if (existed) return "changed_since";
+    return "restored";
   }
-  if (!there || readFileSync(file, "utf8") !== before) writeFileSync(file, before);
+  if (readFileSync(file, "utf8") !== wrote) return "changed_since";
+  if (existed) writeFileSync(file, before);
+  else rmSync(file, { force: true });
+  return "restored";
 }
 
 export function requestWithRulesRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
+
+  /** After a failed approve: put the file back, or say loudly why it was left. */
+  function undoWrite(
+    where: { file: string; display: string },
+    effect: { before: string; after: string },
+    existed: boolean,
+    request: string,
+    proposal: string,
+  ): void {
+    const undone = restore(where.file, effect.after, effect.before, existed);
+    if (undone === "restored") return;
+    deps.log.error(
+      { request, proposal, file: where.display },
+      "the rules file changed after heel wrote it and the approval failed; left as it is, check it",
+    );
+  }
   const signedIn = requireSession(deps);
 
   app.post("/requests/with-rules/challenge", signedIn, requireCsrfHeader(), async (c) => {
@@ -205,7 +229,7 @@ export function requestWithRulesRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> 
       });
       done = approved.ok;
     } finally {
-      if (wrote && !done) restore(where.file, effect.before, existed);
+      if (wrote && !done) undoWrite(where, effect, existed, row.id, proposal.id);
     }
     if (!approved.ok) return c.json({ ok: false, message: approved.message }, 409);
     // Load the rules now rather than waiting for the file watcher.

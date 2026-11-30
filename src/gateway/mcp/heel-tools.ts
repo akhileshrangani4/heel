@@ -268,7 +268,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
 
 /** With a waiting proposal that names the account, the request's page approves both. */
 const BOTH =
-  " Your waiting rule proposal (withRules) names this account, so approveAt shows it too: one passkey connects the account and adds every rule in the proposal. Send your owner that one link, not the proposal's.";
+  " approveAt also shows your waiting rules (withRules) and, when heel can add them there, adds them with the same passkey; send only that link.";
 
 function requestedMessage(key: boolean, withRules: boolean): string {
   let both = "";
@@ -284,9 +284,9 @@ function proposedMessage(alias: string | undefined): string {
     "Your owner will see this on heel's approval page and can add it with a passkey. " +
     "Nothing changes until then; calls it would allow are still decided as they are now.";
   if (alias === undefined) {
-    return `${base} If you request a connection these rules name next, its page shows them too, and one passkey approves both.`;
+    return `${base} A connection you request next that these rules name shows them too.`;
   }
-  return `${base} These rules name ${alias}, which you already asked to connect, so approveAt is that request's page: one passkey connects it and adds every rule here.`;
+  return `${base} approveAt is the page for ${alias}, which you asked to connect; when heel can add these there, one passkey does both.`;
 }
 
 function historyMessage(suggestions: number): string {

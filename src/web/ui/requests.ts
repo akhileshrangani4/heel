@@ -187,7 +187,7 @@ function withRulesLead(props: RequestPageProps): string {
 /** One line of what the agent could do, then the page's folds side by side. */
 function coverageView(props: RequestPageProps): Html {
   return html`${activeRulesNote(props.activeRules ?? null, props.alias)}${
-    props.withRules != null && withRulesSection(props.withRules, props.alias)
+    props.withRules != null && withRulesSection(props.withRules, props.service)
   }<section class="cov" aria-label="What it could do">
     ${coverageFold(props)}
     ${
@@ -242,6 +242,7 @@ function pendingPage(props: RequestPageProps): Html {
           ),
           helpId,
           help: buttons.help,
+          showHelp: buttons.showHelp,
         })}
         ${buttons.alt}
       </section>

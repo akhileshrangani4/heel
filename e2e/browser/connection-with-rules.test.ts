@@ -156,13 +156,16 @@ describe("a connection and its rules in a browser", () => {
     const { page, close } = await signedIn(browser, h, origin);
     await page.goto(`${origin}/requests/${requestId}`);
     // Every rule, whole, including the one for an account not asked for yet (I-57).
-    await page.getByLabel("Rules for this account").getByText("name: no-merge").waitFor();
-    await page.getByLabel("Rules for other accounts").getByText("name: mail-sends-ask").waitFor();
-    await page.getByRole("heading", { name: "For other accounts" }).waitFor();
+    await page.getByLabel("This account", { exact: true }).getByText("name: no-merge").waitFor();
+    await page
+      .getByLabel("Other accounts", { exact: true })
+      .getByText("name: mail-sends-ask")
+      .waitFor();
+    await page.getByRole("heading", { name: "Other accounts" }).waitFor();
     await pasteKey(page);
-    await page.getByRole("button", { name: "Approve both" }).click();
+    await page.getByRole("button", { name: "Connect + add rules" }).click();
     await page.waitForURL(/\?approved/);
-    await page.getByText("Added with this connection").waitFor();
+    await page.getByText("Added with it").waitFor();
     expect(account("gh-new")).toMatchObject({ provider: "github" });
     expect(findProposal(h.t.db, h.t.orgId, proposalId)).toMatchObject({
       status: "applied",
@@ -178,17 +181,17 @@ describe("a connection and its rules in a browser", () => {
     const requestId = ask("gh-new");
     const { page, close } = await signedIn(browser, h, origin);
     await page.goto(`${origin}/requests/${requestId}`);
-    await page.getByLabel("Rules for this account").getByText("name: no-merge").waitFor();
+    await page.getByLabel("This account", { exact: true }).getByText("name: no-merge").waitFor();
     const newer = propose([ruleOf("newer", { account: "gh-new" }, "allow")]);
     await pasteKey(page);
-    await page.getByRole("button", { name: "Approve both" }).click();
-    await page.getByText("replaced these rules with newer ones").waitFor();
+    await page.getByRole("button", { name: "Connect + add rules" }).click();
+    await page.getByText("The agent replaced these rules").waitFor();
     expect(account("gh-new")).toBeUndefined();
     expect(readFileSync(file, "utf8")).toBe(OWNER_FILE);
 
     // After a reload the newer rules are shown; connecting alone leaves them waiting.
     await page.reload();
-    await page.getByLabel("Rules for this account").getByText("name: newer").waitFor();
+    await page.getByLabel("This account", { exact: true }).getByText("name: newer").waitFor();
     await pasteKey(page);
     await page.getByRole("button", { name: "Connect only" }).click();
     await page.waitForURL(/\?approved/);

@@ -1,5 +1,6 @@
 import { lineDiff } from "../../../drafting/draft.ts";
 import { ruleYaml } from "../../../proposals/preview.ts";
+import type { AccountScope } from "../../../requests/coverage.ts";
 import type { Viewer } from "../layout.ts";
 import type { WithRulesProps } from "../request-rules.ts";
 import { requestPage } from "../requests.ts";
@@ -51,31 +52,70 @@ const AFTER = `rules:
     then: ask
 ${STARTER.replace("rules:\n", "")}`;
 
-const rule = (r: Record<string, unknown>, why: string, namesThis: boolean) => ({
+const rule = (r: Record<string, unknown>, scope: AccountScope, position: number) => ({
   yaml: ruleYaml(r),
   words: ruleInWords(r),
-  why,
-  namesThis,
+  scope,
+  position,
 });
 
 const WITH_RULES: WithRulesProps = {
   proposalId: "rp_01JD8Q4W9ZK3M2N5P7R8S0T1V3",
-  reason: "These are the answers you gave in setup: what runs, what asks and what never runs.",
   file: "rules/michael.yaml",
-  rules: [
-    rule(NO_MERGE, "You merge PRs yourself.", true),
-    rule(PR_COMMENTS, "Comments on PRs are how I report what I found.", true),
-    rule(MAIL_SENDS, "Mail goes out in your name, so you see each one first.", false),
-  ],
+  rules: [rule(NO_MERGE, "this", 1), rule(PR_COMMENTS, "this", 2), rule(MAIL_SENDS, "other", 3)],
   hide: [],
   workdirs: [],
   expiresAt: new Date(NOW.getTime() + 7 * 24 * 3_600_000),
   effect: {
     ok: true,
     sha: "9c1e5a7f3b2d4e6a8c0b1d3f5e7a9c2b",
-    existing: 2,
     diff: lineDiff(STARTER, AFTER),
     coverage: covered(AFTER, "claude-code-heel", { provider: "github", alias: "github" }),
+  },
+};
+
+const ISSUES_ASK = {
+  name: "issues-ask",
+  match: { provider: "github", tool: "create_issue" },
+  // biome-ignore lint/suspicious/noThenProperty: `then` is the rules file's key.
+  then: "ask",
+};
+const EVERYTHING = {
+  name: "everything",
+  match: {},
+  // biome-ignore lint/suspicious/noThenProperty: `then` is the rules file's key.
+  then: "allow",
+};
+
+/** A proposal with a rule for every group: this account, all GitHub, all accounts, another. */
+const AFTER_GROUPS = `rules:
+  - name: no-merge
+    match: { account: github, tool: merge_pull_request }
+    then: deny
+  - name: issues-ask
+    match: { provider: github, tool: create_issue }
+    then: ask
+  - name: everything
+    match: {}
+    then: allow
+  - name: mail-sends-ask
+    match: { account: personal, action: email.send }
+    then: ask
+${STARTER.replace("rules:\n", "")}`;
+
+const WITH_GROUPS: WithRulesProps = {
+  ...WITH_RULES,
+  rules: [
+    rule(NO_MERGE, "this", 1),
+    rule(ISSUES_ASK, "provider", 2),
+    rule(EVERYTHING, "every", 3),
+    rule(MAIL_SENDS, "other", 4),
+  ],
+  effect: {
+    ok: true,
+    sha: "4b7d1e9a2c5f8e3b6a0d4c7f1e2b5a8d",
+    diff: lineDiff(STARTER, AFTER_GROUPS),
+    coverage: covered(AFTER_GROUPS, "claude-code-heel", { provider: "github", alias: "github" }),
   },
 };
 
@@ -102,15 +142,17 @@ const PENDING = { ...GITHUB_REQUEST, dock: "pinned" as const, withRules: WITH_RU
 
 export const WITH_RULES_STORIES: readonly Story[] = [
   story("with-rules", "With the rules it proposed: one passkey connects and adds them", PENDING),
+  story("with-rules-groups", "Rules for this account, every account and another account", {
+    ...PENDING,
+    withRules: WITH_GROUPS,
+  }),
   {
     ...story(
       "with-rules-replaced",
       "Refused: the agent replaced its rules after the page opened",
       PENDING,
     ),
-    script: barError(
-      "The agent replaced these rules with newer ones since you opened this page. Reload it to see them.",
-    ),
+    script: barError("The agent replaced these rules. Reload to see the new ones."),
   },
   {
     ...story("with-rules-changed", "Refused: the request changed after the page opened", PENDING),
