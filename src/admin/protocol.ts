@@ -67,6 +67,10 @@ export const AdminRequestSchema = z.discriminatedUnion("method", [
     method: z.literal("agent.revoke"),
     params: z.strictObject({ name: agentName }),
   }),
+  z.strictObject({
+    method: z.literal("agent.rename"),
+    params: z.strictObject({ name: agentName, to: agentName }),
+  }),
   z.strictObject({ method: z.literal("agent.list") }),
   z.strictObject({
     method: z.literal("account.connect"),

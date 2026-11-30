@@ -196,6 +196,19 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       io.stdout.write(`Revoked agent "${name}". Its next call is rejected.\n`);
       return EXIT.ok;
     }
+    case "rename": {
+      const [from, to, ...extra] = rest;
+      if (from === undefined || to === undefined) {
+        throw new UsageError("usage: heel agent rename <old> <new>");
+      }
+      if (extra.length > 0) throw new UsageError(`unexpected argument "${extra[0]}"`);
+      await admin(config, { method: "agent.rename", params: { name: from, to } });
+      io.stdout.write(
+        `Renamed "${from}" to "${to}". Its token, grants and history carry over.\n` +
+          `Rules that name "${from}" stop matching it. No other agent can take "${from}".\n`,
+      );
+      return EXIT.ok;
+    }
     case "list": {
       if (rest.length > 0) throw new UsageError(`unexpected argument "${rest[0]}"`);
       return printList(io, values.json, await admin(config, { method: "agent.list" }), {

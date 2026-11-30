@@ -21,6 +21,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Connect an account | `heel connect <service> --as <alias>` ([all of them](connect.md)) |
 | Add an agent | `heel agent add <name>` |
 | New token for an agent | `heel agent rotate <name>` |
+| Rename an agent | `heel agent rename <old> <new>` ([what changes](agents.md#rename-an-agent)) |
 | Stop calls at once | `heel pause --all`, `--agent <name>` or `--account <alias>` |
 | Check your rules | `heel rules check` |
 | Test your rules | `heel rules test cases.yaml` ([how](rules-reference.md#testing-rules)) |

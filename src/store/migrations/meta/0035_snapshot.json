@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3d2af1c7-ffee-4c7e-9a55-5a87157df744",
+  "id": "c80510a1-1d14-4925-9b76-695ed41d07b6",
   "prevId": "5f237372-f432-48cf-9452-b33d5826cb42",
   "tables": {
     "approval_hints": {
@@ -2341,6 +2341,80 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "retired_agent_names": {
+      "name": "retired_agent_names",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "retired_agent_names_org_name": {
+          "name": "retired_agent_names_org_name",
+          "columns": [
+            "org_id",
+            "name"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "retired_agent_names_org_id_orgs_id_fk": {
+          "name": "retired_agent_names_org_id_orgs_id_fk",
+          "tableFrom": "retired_agent_names",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "retired_agent_names_agent_id_agents_id_fk": {
+          "name": "retired_agent_names_agent_id_agents_id_fk",
+          "tableFrom": "retired_agent_names",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "users": {
       "name": "users",
       "columns": {
@@ -2672,7 +2746,7 @@
         },
         "agent_requests_status": {
           "name": "agent_requests_status",
-          "value": "\"status\" IN ('pending', 'approved', 'rejected', 'superseded', 'expired', 'connected')"
+          "value": "\"status\" IN ('pending', 'approved', 'rejected', 'superseded', 'expired')"
         }
       }
     },

@@ -8,6 +8,7 @@ import {
   setWorkRoots,
   workRootsByName,
 } from "../../gateway/agents.ts";
+import { agentNameTaken } from "../../store/agent-names.ts";
 import {
   AgentError,
   findAgentByName,
@@ -36,7 +37,8 @@ import { newTokenPage } from "../ui/manage-agents.ts";
  * Agents from the web app, as `heel agent` does them on the
  * host. What gives power asks for a passkey: adding an agent, a new token,
  * a new workdir. What only takes power away is a plain form: revoking an
- * agent, removing a workdir. Members manage their own agents; admins anyone's.
+ * agent, removing a workdir. Renaming is a plain form too
+ * (routes/rename-agent.ts). Members manage their own agents; admins anyone's.
  *
  * - `POST /agents/manage/challenge` then `POST /agents/manage/confirm`: add,
  *   new token, or add a workdir. What happens comes from the signed challenge.
@@ -137,7 +139,7 @@ export function manageAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
             "An agent's name is 1 to 64 letters, digits, '.', '_' or '-', starting with a letter or digit.",
         };
       }
-      if (findAgentByName(deps.db, deps.orgId, name) !== null)
+      if (agentNameTaken(deps.db, deps.orgId, name))
         return { problem: `An agent named ${name} already exists (or did).` };
       const days = stringField(body, "days") ?? "90";
       if (!TOKEN_DAYS.has(days)) return { problem: "Pick how long the token lasts." };
