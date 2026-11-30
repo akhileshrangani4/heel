@@ -3,6 +3,7 @@ import type { AdminMethod, AdminRequestOf, AdminResults } from "../admin/protoco
 import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
+import type { HiddenAnswer } from "./hidden-input.ts";
 
 /** Exit codes, from sysexits(3). */
 export const EXIT = {
@@ -34,6 +35,11 @@ export interface CliIo {
    */
   exec?: ExecFn;
   checkKey?: CheckKeyFn;
+  /**
+   * Asks for a key without echoing it. The `heel` binary passes one only when
+   * stdin is a terminal; when absent, `--credential-stdin` reads stdin to its end.
+   */
+  askSecret?: (prompt: string) => Promise<HiddenAnswer>;
 }
 
 /**
@@ -137,6 +143,24 @@ export function printList<T>(
   if (json === true) io.stdout.write(`${JSON.stringify(listed, null, 2)}\n`);
   else io.stdout.write(formatTable(table.headers, listed.map(table.row), table.empty));
   return EXIT.ok;
+}
+
+/**
+ * The key `--credential-stdin` takes: asked for with hidden input in a
+ * terminal, else read from the pipe. Never echoed, logged or put in an error.
+ */
+export async function readCredential(io: CliIo): Promise<string> {
+  let text: string;
+  if (io.askSecret === undefined) {
+    text = await readAll(io.stdin);
+  } else {
+    const answer = await io.askSecret("Paste the key (it won't show), then press Enter: ");
+    if (!answer.ok) throw new RefusedError(answer.message);
+    text = answer.value;
+  }
+  const value = text.replace(/\r?\n$/, "");
+  if (value === "") throw new UsageError("--credential-stdin read nothing from stdin");
+  return value;
 }
 
 export async function readAll(stdin: AsyncIterable<string | Buffer>): Promise<string> {

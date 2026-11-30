@@ -26,6 +26,7 @@ import { updateCommand } from "./commands/update.ts";
 import { userCommand } from "./commands/user.ts";
 import { vaultCommand } from "./commands/vault.ts";
 import { type CliIo, ConfigError, EXIT, RefusedError, UsageError } from "./common.ts";
+import { askHidden, type HiddenAnswer } from "./hidden-input.ts";
 import { nearestCommand, USAGE, usageFor } from "./usage.ts";
 
 /** The binary (bin/heel.js) takes the process runner from here, beside `main`. */
@@ -34,6 +35,11 @@ export { runProgram } from "./clients.ts";
 /** `CliIo.checkKey` for the `heel` binary: the service's own API, with the global fetch. */
 export function checkKeyOnline(provider: string, key: string): Promise<KeyCheck> {
   return checkKey(provider, key, fetch);
+}
+
+/** `CliIo.askSecret` for the `heel` binary when stdin is a terminal: hidden input on it. */
+export function askKeyInTerminal(prompt: string): Promise<HiddenAnswer> {
+  return askHidden(prompt, process.stdin, process.stderr);
 }
 
 /** `--help` or `-h` among a command's own arguments; for `heel run`, only before `--`. */

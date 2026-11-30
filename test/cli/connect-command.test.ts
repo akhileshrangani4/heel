@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { EXIT } from "../../src/cli/common.ts";
+import { type CliIo, EXIT } from "../../src/cli/common.ts";
+import type { HiddenAnswer } from "../../src/cli/hidden-input.ts";
+import { main } from "../../src/cli/main.ts";
 import { heelHome, run, serveIn } from "./run-cli.ts";
 
 describe("heel CLI", () => {
@@ -27,6 +29,45 @@ describe("heel CLI", () => {
 
     const listed = await run(["account", "list"], { HEEL_HOME: home });
     expect(listed.stdout).not.toContain(secret);
+  });
+
+  it("I-02: in a terminal, connect asks for the key with hidden input instead of reading to EOF", async () => {
+    const home = heelHome();
+    await serveIn(home);
+    const secret = `ghp_${randomBytes(12).toString("hex")}`;
+    const prompts: string[] = [];
+    let output = "";
+    const io = (answer: HiddenAnswer): CliIo => ({
+      env: { HEEL_HOME: home },
+      // Never read: a terminal's stdin has no end until Ctrl-D.
+      stdin: (async function* () {
+        yield* [];
+        throw new Error("read stdin to its end in a terminal");
+      })(),
+      stdout: { write: (text) => (output += text) },
+      stderr: { write: (text) => (output += text) },
+      askSecret: async (prompt) => {
+        prompts.push(prompt);
+        return answer;
+      },
+    });
+
+    const code = await main(
+      ["connect", "github", "--as", "gh-tty", "--credential-stdin"],
+      io({ ok: true, value: secret }),
+    );
+    expect(code).toBe(EXIT.ok);
+    expect(prompts).toEqual(["Paste the key (it won't show), then press Enter: "]);
+    expect(output).toContain('Connected github as "gh-tty"');
+    expect(output).not.toContain(secret);
+
+    const cancelled = await main(
+      ["connect", "github", "--as", "gh-cancel", "--credential-stdin"],
+      io({ ok: false, code: "cancelled", message: "cancelled; heel stored nothing" }),
+    );
+    expect(cancelled).toBe(EXIT.failed);
+    expect(output).toContain("heel: cancelled; heel stored nothing");
+    expect((await run(["account", "list"], { HEEL_HOME: home })).stdout).not.toContain("gh-cancel");
   });
 
   it("connect refuses a key the service rejects, and notes one it couldn't check", async () => {

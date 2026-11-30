@@ -10,7 +10,7 @@ import {
   JSON_OPTION,
   parseOrUsage,
   printList,
-  readAll,
+  readCredential,
   UsageError,
 } from "../common.ts";
 
@@ -88,8 +88,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         values["credential-stdin"]
       ) {
         // Only a new key or token: every setting stays as it is.
-        const value = (await readAll(io.stdin)).replace(/\r?\n$/, "");
-        if (value === "") throw new UsageError("--credential-stdin read nothing from stdin");
+        const value = await readCredential(io);
         print(
           await admin(config, {
             method: "account.credential",
@@ -108,8 +107,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       }
       let credential: { type: "static"; value: string } | undefined;
       if (values["credential-stdin"]) {
-        const value = (await readAll(io.stdin)).replace(/\r?\n$/, "");
-        if (value === "") throw new UsageError("--credential-stdin read nothing from stdin");
+        const value = await readCredential(io);
         credential = { type: "static", value };
       }
       const configured = ConfiguredAccountResult.parse(
