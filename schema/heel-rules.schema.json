@@ -791,6 +791,14 @@
               }
             }
           ]
+        },
+        "except": {
+          "description": "Senders this entry leaves out. A message from any of them isn't hidden by this entry.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HideExcept"
+          }
         }
       },
       "additionalProperties": false,
@@ -908,6 +916,18 @@
           "additionalProperties": false
         }
       ]
+    },
+    "HideExcept": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/AddressCondition"
+        }
+      },
+      "required": [
+        "from"
+      ],
+      "additionalProperties": false
     }
   }
 }

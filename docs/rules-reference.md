@@ -788,13 +788,16 @@ In the last rule, `one_of` lets through only command lines whose every word is i
 | `subject` | text | `equals`, `one_of`, `any_of`, `matches` |
 | `labels` | text list | `equals`, `one_of`, `any_of`, `matches`, `max` |
 | `looks_like` | `password_reset`, `login_code`, or a list of them | |
+| `except` | list of `{ from: ... }` | `from` takes the same operators as above |
 
-Keys in one entry must all hold; a message that matches any entry is hidden. An entry needs at least one key.
+Keys in one entry must all hold; a message that matches any entry is hidden. An entry needs at least one key besides `except`.
+
+`except` leaves senders out of one entry: a message from any of them isn't hidden by that entry, though another entry can still hide it. A sender heel can't parse is never left out.
 
 ```yaml title="rules/owner.yaml"
 hide:
   - email: { from: { any_domain_in: [family.example] } }
-  - email: { looks_like: [password_reset, login_code] }
+  - email: { looks_like: [password_reset, login_code], except: [{ from: receipts@apple.com }] }
   - email: { from: { any_of: [hr@company.com] }, subject: { matches: "(?i).*salary.*" } }
 ```
 

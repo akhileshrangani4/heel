@@ -14,6 +14,9 @@ import { allOf, evalCondition, type Outcome } from "./rules/match.ts";
  *   both satisfy it, because hiding fails closed (I-44): an unsure, slow,
  *   missing or failing classifier hides the message.
  * - It can only ever add to what is hidden (I-43): nothing here unhides.
+ *   `except` is the owner's own rule, not a verdict: an entry leaves out a
+ *   sender only when the sender plainly passes an `except` item. A sender
+ *   heel can't parse is never left out.
  * - A message with no body read, or one heel couldn't read (encrypted,
  *   image-only, undecodable), hides under any `looks_like` entry before the
  *   judge is asked.
@@ -94,6 +97,12 @@ function looksLikeOutcome(
   return { outcome: verdict !== "no_match", uncertain: verdict === "uncertain" };
 }
 
+/** Whether the sender passes one of the entry's `except` items. Only a plain `true` leaves it out. */
+function excepted(entry: CompiledHideEntry, candidate: HideCandidate): boolean {
+  const from = fieldValue(candidate, "from");
+  return entry.except.some((condition) => evalCondition(condition, from) === true);
+}
+
 export function hideVerdict(
   entries: readonly CompiledHideEntry[],
   candidate: HideCandidate,
@@ -106,6 +115,7 @@ export function hideVerdict(
       ),
     );
     if (plain === false) continue;
+    if (excepted(entry, candidate)) continue;
     const at = { file: entry.file, line: entry.line };
     if (plain === "unparseable") return { hidden: true, reason: "unparseable", entry: at };
     const looks = looksLikeOutcome(entry, candidate, judge);

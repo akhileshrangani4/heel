@@ -216,7 +216,7 @@ function capital(who: string): string {
 }
 
 /** A rule's `match` or a hide entry's `email`, or nothing to match when it isn't a mapping. */
-function mapping(value: unknown): Record<string, Condition> {
+export function mapping(value: unknown): Record<string, Condition> {
   if (isOps(value)) return value;
   return {};
 }
@@ -256,50 +256,4 @@ export function ruleInWords(rule: Record<string, unknown>): string {
     default:
       return `heel asks you before ${who} can ${body}.${watch}`;
   }
-}
-
-const LOOKS_LIKE_WORDS: Readonly<Record<string, string>> = {
-  password_reset: "a password reset",
-  login_code: "a login code",
-};
-
-function asList(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value;
-  return [value];
-}
-
-/** Pure: one hide entry as a sentence. Hiding only ever takes email away from agents. */
-export function hideInWords(entry: Record<string, unknown>): string {
-  const email = mapping(entry["email"]);
-  const parts = Object.entries(email).map(([key, condition]) => {
-    switch (key) {
-      case "from": {
-        const plain = listed(condition, (a) => a);
-        if (plain !== null) return `from ${plain}`;
-        if (isOps(condition) && Array.isArray(condition["any_domain_in"])) {
-          return `from anyone at ${either(condition["any_domain_in"].map(String))}`;
-        }
-        return `when the sender ${spelled(condition)}`;
-      }
-      case "to": {
-        const plain = listed(condition, (a) => a);
-        if (plain === null) return `when the recipients ${spelled(condition)}`;
-        return `sent to ${plain}`;
-      }
-      case "subject":
-        return `whose subject ${spelled(condition)}`;
-      case "labels": {
-        const plain = listed(condition, (l) => l);
-        if (plain === null) return `when labels ${spelled(condition)}`;
-        return `labelled ${plain}`;
-      }
-      case "looks_like": {
-        const kinds = asList(condition).map((k) => LOOKS_LIKE_WORDS[String(k)] ?? String(k));
-        return `that looks like ${either(kinds)}`;
-      }
-      default:
-        return `when ${key} ${spelled(condition)}`;
-    }
-  });
-  return `Hide email ${both(parts)} from every agent.`;
 }

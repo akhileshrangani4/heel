@@ -15,6 +15,8 @@ export interface CompiledHideEntry {
   line: number;
   conditions: readonly Condition<HideField>[];
   looksLike: readonly LooksLike[];
+  /** Senders left out: a message whose sender passes any of these isn't hidden by this entry. */
+  except: readonly Condition<"from">[];
 }
 
 export function compileHideEntry(
@@ -38,7 +40,18 @@ export function compileHideEntry(
   if (conditions.length === 0 && looksLike.length === 0) {
     report(at, "a hide entry needs at least one of from, to, subject, labels or looks_like");
   }
-  return { file: source.file, line: source.lineOf(at), conditions, looksLike };
+  const except = (entry.except ?? []).map(
+    (item, i) =>
+      compileCondition(
+        "from",
+        item.from,
+        "from" as const,
+        true,
+        [...at, "except", i, "from"],
+        report,
+      ).condition,
+  );
+  return { file: source.file, line: source.lineOf(at), conditions, looksLike, except };
 }
 
 /** `looks_like` takes one label or a list; repeats collapse. */
