@@ -12,7 +12,7 @@ import {
   EXIT,
   parseOrUsage,
   RefusedError,
-  readAll,
+  readCredential,
   UsageError,
 } from "../common.ts";
 
@@ -102,8 +102,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
   };
   let credential: { type: "static"; value: string } | undefined;
   if (values["credential-stdin"]) {
-    const value = (await readAll(io.stdin)).replace(/\r?\n$/, "");
-    if (value === "") throw new UsageError("--credential-stdin read nothing from stdin");
+    const value = await readCredential(io);
     credential = { type: "static", value };
   }
   // A key the service turns down is never stored; one heel couldn't check is, with a note.
