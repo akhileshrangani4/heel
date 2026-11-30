@@ -6,6 +6,7 @@ import {
   listApprovalsFor,
 } from "../../store/approvals.ts";
 import { type DecideResult, decideApproval } from "../../store/decide-approval.ts";
+import { deliveriesFor } from "../../store/deliveries.ts";
 import { pendingRecoveries } from "../../store/enrollments.ts";
 import { foldsFor, isFoldName, rememberFold } from "../../store/folds.ts";
 import { stopParked } from "../../store/parked-scripts.ts";
@@ -183,6 +184,12 @@ export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         onDecide: DECIDE_HANDLER,
         folds: foldsFor(deps.db, session.userId, foldKind(view)),
         background: deps.background?.waitsOn(record.row.id) === true,
+        deliveries: deliveriesFor(
+          deps.db,
+          deps.orgId,
+          { approvalId: record.row.id },
+          session.userId,
+        ),
       })}`,
       script: clientScript(session.csrfToken),
     });

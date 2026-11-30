@@ -18,6 +18,8 @@ export const pushSubscriptions = sqliteTable(
       .references(() => users.id),
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
+    /** A short device name from the browser at subscribe time, such as "iPhone Safari". */
+    label: text("label"),
     createdAt: createdAt(),
   },
   (t) => [index("push_subscriptions_user").on(t.userId)],
@@ -58,6 +60,8 @@ export const notificationDeliveries = sqliteTable(
     channel: text("channel", { enum: NOTIFY_CHANNELS }).notNull(),
     /** The push endpoint or email address. */
     target: text("target").notNull(),
+    /** The device's name for a web push, copied so it outlives the subscription. */
+    label: text("label"),
     status: text("status", { enum: DELIVERY_STATUSES }).notNull(),
     attempts: integer("attempts").notNull().default(0),
     nextAttemptAt: integer("next_attempt_at", { mode: "timestamp_ms" }).notNull(),

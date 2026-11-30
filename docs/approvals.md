@@ -69,7 +69,7 @@ public_url: https://heel.example.com
 
 Then run `heel user enroll owner` and open the link on your phone.
 
-**Notifications:** add the page to your Home Screen (an iPhone only notifies for pages added this way), then turn on the switch under **Settings**, **Devices**. Email and Slack can notify too: see `notify` in [configuration](configuration.md). If you change `public_url` later, create your passkey again.
+**Notifications:** add the page to your Home Screen (an iPhone only notifies for pages added this way), then turn on the switch under **Settings**, **Devices**. Email and Slack can notify too: see `notify` in [configuration](configuration.md). Each waiting request says under its buttons whether a notification reached you, and **Devices** lists each device with its last one, so you can remove one that stopped working. If you change `public_url` later, create your passkey again.
 
 ## Stop everything
 

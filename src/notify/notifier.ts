@@ -33,7 +33,7 @@ import { approvalUrl, type Notice, nextAttemptAfter, proposalUrl, requestUrl } f
  * - dropped, when there's nothing left to tell: the request was decided or
  *   expired, the push subscription is gone, or the channel was turned off.
  *
- * Each outcome is logged with the delivery's id, channel and subject, never
+ * Each outcome, the last failure included, is logged with the delivery's id, channel and subject, never
  * its target or what it said.
  *
  * Nothing here can change a request or a proposal. A notification that
@@ -281,6 +281,10 @@ export class Notifier {
     const next = nextAttemptAfter(attempts, this.#now());
     if (next === null) {
       updateDelivery(this.#deps.db, delivery.id, { status: "failed", attempts, reason });
+      this.#deps.log.warn(
+        { ...logFields(delivery), reason, attempts },
+        "notification not delivered; giving up",
+      );
       return;
     }
     updateDelivery(this.#deps.db, delivery.id, {

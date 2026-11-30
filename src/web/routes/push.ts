@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import {
+  pushSubscriptionsOf,
   removeAllPushSubscriptions,
   removePushSubscription,
   savePushSubscription,
 } from "../../store/notifications.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
+  formField,
   jsonBody,
   requireCsrfField,
   requireCsrfHeader,
@@ -14,6 +16,7 @@ import {
   type SignedInEnv,
   stringField,
 } from "../http.ts";
+import { deviceKey, deviceLabel } from "../push-devices.ts";
 
 /**
  * What makes the approval page an installable web app that can receive
@@ -22,6 +25,7 @@ import {
  *
  * - `GET /manifest.webmanifest`, `GET /sw.js`, `GET /icon-180.png`, `GET /icon-512.png`
  * - `POST /push/subscribe` and `POST /push/unsubscribe` (signed in, CSRF)
+ * - `POST /push/remove` and `POST /push/unsubscribe-all`: forms on Devices
  */
 
 const MANIFEST = {
@@ -170,6 +174,7 @@ export function pushRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       orgId: session.orgId,
       userId: session.userId,
       ...subscription,
+      label: deviceLabel(c.req.header("user-agent")),
       now: deps.now(),
     });
     if (!saved) return c.json({ ok: false, message: "That isn't a push subscription." }, 400);
@@ -181,6 +186,18 @@ export function pushRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     // Only the person's own devices; someone else's endpoint reads as already gone.
     removePushSubscription(deps.db, endpoint, c.get("session").userId);
     return c.json({ ok: true });
+  });
+
+  // One device from the Devices list, by its key: the page never carries an endpoint.
+  app.post("/push/remove", signedIn, requireCsrfField(), async (c) => {
+    const session = c.get("session");
+    const key = (await formField(c, "device")) ?? "";
+    const device = pushSubscriptionsOf(deps.db, deps.orgId, session.userId).find(
+      (s) => deviceKey(s.endpoint) === key,
+    );
+    if (device === undefined) return c.redirect("/devices?notifications-off=0", 303);
+    removePushSubscription(deps.db, device.endpoint, session.userId);
+    return c.redirect("/devices?notifications-off=1", 303);
   });
 
   app.post("/push/unsubscribe-all", signedIn, requireCsrfField(), (c) => {

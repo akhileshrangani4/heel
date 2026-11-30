@@ -1,6 +1,7 @@
 import { and, asc, count, eq, isNull, lte, type SQL } from "drizzle-orm";
 import { approverIds } from "./approvals.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
+import type { DeliverySubject } from "./deliveries.ts";
 import { newId } from "./ids.ts";
 import { approvals } from "./schema/approvals.ts";
 import {
@@ -21,9 +22,6 @@ export type { NotifyChannel };
 export type DeliveryRow = typeof notificationDeliveries.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 
-/** What a delivery tells someone about: a request, or a rule proposal. */
-type Subject = { approvalId: string } | { proposalId: string } | { requestId: string };
-
 /**
  * One delivery per channel and target for each person: web push to every
  * device they turned on, email and Slack to their address when they have
@@ -32,11 +30,16 @@ type Subject = { approvalId: string } | { proposalId: string } | { requestId: st
  */
 function enqueueFor(
   db: HeelDb,
-  input: { orgId: string; subject: Subject; channels: ReadonlySet<NotifyChannel>; now: Date },
+  input: {
+    orgId: string;
+    subject: DeliverySubject;
+    channels: ReadonlySet<NotifyChannel>;
+    now: Date;
+  },
   userIds: Iterable<string>,
 ): number {
   const rows: (typeof notificationDeliveries.$inferInsert)[] = [];
-  const queue = (userId: string, channel: NotifyChannel, target: string) =>
+  const queue = (userId: string, channel: NotifyChannel, target: string, label: string | null) =>
     rows.push({
       id: newId("delivery"),
       orgId: input.orgId,
@@ -44,6 +47,7 @@ function enqueueFor(
       userId,
       channel,
       target,
+      label,
       status: "pending",
       nextAttemptAt: input.now,
       createdAt: input.now,
@@ -58,11 +62,11 @@ function enqueueFor(
     if (person === undefined || person.disabledAt !== null) continue;
     if (input.channels.has("web_push")) {
       for (const device of pushSubscriptionsOf(db, input.orgId, userId))
-        queue(userId, "web_push", device.endpoint);
+        queue(userId, "web_push", device.endpoint, device.label);
     }
     if (person.email !== null) {
-      if (input.channels.has("email")) queue(userId, "email", person.email);
-      if (input.channels.has("slack")) queue(userId, "slack", person.email);
+      if (input.channels.has("email")) queue(userId, "email", person.email, null);
+      if (input.channels.has("slack")) queue(userId, "slack", person.email, null);
     }
   }
   if (rows.length === 0) return 0;
@@ -180,16 +184,6 @@ export function updateDelivery(db: HeelQuery, id: string, update: DeliveryUpdate
   db.update(notificationDeliveries).set(set).where(eq(notificationDeliveries.id, id)).run();
 }
 
-/** Any org's: only tests read a request's deliveries, by its id. */
-export function deliveriesFor(db: HeelQuery, approvalId: string): DeliveryRow[] {
-  return db
-    .select()
-    .from(notificationDeliveries)
-    .where(eq(notificationDeliveries.approvalId, approvalId))
-    .orderBy(asc(notificationDeliveries.createdAt), asc(notificationDeliveries.channel))
-    .all();
-}
-
 export function pushSubscriptionsOf(
   db: HeelQuery,
   orgId: string,
@@ -238,6 +232,8 @@ export function savePushSubscription(
     endpoint: string;
     p256dh: string;
     auth: string;
+    /** A short device name from the browser, such as "iPhone Safari". */
+    label?: string | null;
     now: Date;
   },
 ): boolean {
@@ -250,11 +246,17 @@ export function savePushSubscription(
       userId: input.userId,
       p256dh: input.p256dh,
       auth: input.auth,
+      label: input.label ?? null,
       createdAt: input.now,
     })
     .onConflictDoUpdate({
       target: pushSubscriptions.endpoint,
-      set: { p256dh: input.p256dh, auth: input.auth, createdAt: input.now },
+      set: {
+        p256dh: input.p256dh,
+        auth: input.auth,
+        label: input.label ?? null,
+        createdAt: input.now,
+      },
     })
     .run();
   const mine = pushSubscriptionsOf(db, input.orgId, input.userId).sort(
