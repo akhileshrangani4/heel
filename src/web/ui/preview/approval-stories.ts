@@ -1,7 +1,8 @@
 import { html } from "../html.ts";
 import type { Viewer } from "../layout.ts";
 import { pendingList } from "../pending-list.ts";
-import { proposalCards, proposalPage } from "../proposals.ts";
+import { proposalCards } from "../proposal-cards.ts";
+import { proposalPage } from "../proposals.ts";
 import { requestCards } from "../request-cards.ts";
 import { requestPage } from "../requests.ts";
 import {
@@ -127,6 +128,28 @@ export const APPROVAL_STORIES: readonly Story[] = [
   ruleChange("pending", "A: one rule, bar pinned on phones", { ...PROPOSAL, dock: "pinned" }),
   ruleChange("pending-b", "B: one rule, bar inline", { ...PROPOSAL, dock: "inline" }),
   ruleChange("stress", "Long agent, file and rule names", { ...STRESS_PROPOSAL, dock: "pinned" }),
+  ruleChange("setup", "Setup's rules: three rules, each with the agent's why beside it", {
+    ...PROPOSAL,
+    reason: null,
+    rules: [
+      {
+        yaml: "name: read-github\nmatch: { account: github, kind: read }\nthen: allow",
+        words: "inbox-bot may read anything on github without asking.",
+        why: "I read issues and PRs all day; asking for each would bury you.",
+      },
+      {
+        yaml: "name: no-merge\nmatch: { account: github, tool: merge_pull_request }\nthen: deny",
+        words: "inbox-bot may never merge a pull request on github.",
+        why: "You merge. I should never be able to.",
+      },
+      {
+        yaml: "name: ask-the-rest\nmatch: { account: github }\nthen: ask",
+        words: "inbox-bot must ask you before anything else on github.",
+        why: "Comments and new issues are public, so you see each one first.",
+      },
+    ],
+    dock: "pinned",
+  }),
   ruleChange("applied", "After adding", APPLIED_PROPOSAL),
   ruleChange("long-reason", "The agent's reason runs over 40 words: shown in full", {
     ...PROPOSAL,

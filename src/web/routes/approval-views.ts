@@ -9,7 +9,7 @@ import { pauseNoticeFor } from "../pause-targets.ts";
 import type { SessionView } from "../sessions.ts";
 import type { ApprovalRequestView } from "../ui/approval-request.ts";
 import type { PendingRow } from "../ui/pending-list.ts";
-import { type ProposalCard, proposalCards } from "../ui/proposals.ts";
+import { type ProposalCard, proposalCards } from "../ui/proposal-cards.ts";
 import { type RequestCard, requestCards } from "../ui/request-cards.ts";
 import {
   emailPreviewFrom,
