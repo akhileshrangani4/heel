@@ -5,8 +5,9 @@ import type { ProposalRow } from "../../store/proposals.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { nameOf } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
+import { hideInWords } from "../ui/hide-words.ts";
 import type { ProposalPageProps } from "../ui/proposals.ts";
-import { hideInWords, ruleInWords } from "../ui/rule-words.ts";
+import { ruleInWords } from "../ui/rule-words.ts";
 
 /**
  * What a proposal's page shows: the stored proposal, where its rules would

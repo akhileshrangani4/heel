@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hideInWords, ruleInWords } from "../../src/web/ui/rule-words.ts";
+import { hideInWords } from "../../src/web/ui/hide-words.ts";
+import { ruleInWords } from "../../src/web/ui/rule-words.ts";
 
 /** A rule as heel writes it; `then` is the rules file's own key. */
 function rule(match: Record<string, unknown>, decision: "allow" | "ask" | "deny") {

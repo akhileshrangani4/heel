@@ -1,10 +1,11 @@
 import type { RulesEdit, RulesFileView } from "../../proposals/edit.ts";
 import { ceremonyButton } from "./ceremony.ts";
 import { DIFF_SIGNS, diffLines } from "./diff-lines.ts";
+import { hideInWords } from "./hide-words.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { APPLY_ON_CHANGE, CHEVRON_DOWN } from "./icons.ts";
 import { notice } from "./layout.ts";
-import { hideInWords, ruleInWords } from "./rule-words.ts";
+import { ruleInWords } from "./rule-words.ts";
 import { btn } from "./shadcn/button.ts";
 
 /**
