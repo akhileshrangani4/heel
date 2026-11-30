@@ -12,13 +12,13 @@ Tell Claude Code, Codex or any coding agent:
 Set up heel for me: run curl -fsSL https://useheel.dev/setup.md and follow it
 ```
 
-It asks where heel should run: on a server you use (the safest place), on a server where heel already runs, or on this computer. It installs heel there (over SSH, if you let it), connects itself, finds the services you use and asks heel to connect each one. The agent never reads a key's value and never connects an account or writes a rule itself.
+It asks where heel should run: on a server you use (the safest place), on a server where heel already runs, or on this computer. It installs heel there (over SSH, if you let it), connects itself and finds the services you use. For each one it names the common writes (send mail, merge a PR) and asks which should run, ask you or never run, proposes those rules, then asks heel to connect each service. The agent never reads a key's value and never connects an account or writes a rule itself.
 
 You do this:
 
 1. **Make your passkey.** Open the link the agent gives you and choose **Create a passkey** (Touch ID, Windows Hello or a security key).
 2. **Load heel in your agent.** In Claude Code, run `/mcp` or restart. With heel on a server, pick heel in `/mcp`, choose **Authenticate** and confirm with your passkey. If you restart, give it the same line again; it picks up where it left off.
-3. **Approve what it asks for** on heel's approval page: each connection (sign in, or paste the service's key on heel's page) and each rule it proposes.
+3. **Approve what it asks for** on heel's approval page: the rules it proposes first, then each connection (sign in, or paste the service's key on heel's page).
 4. **Remove the old keys** with it, one change at a time.
 
 Already connected to heel? In Claude Code run `/mcp__heel__setup` (other agents: heel's `setup` prompt) to start at finding your services.
@@ -77,15 +77,24 @@ heel run (a CLI such as gh, through heel) needs heel on Linux or in Docker, with
    - the gh CLI's login (whether ~/.config/gh/hosts.yml exists);
    - the MCP servers in your own client's config, and which of them carry a token;
    - .env files in the project I'm working in (variable names only).
-   Tell me what you found as a short list: service, where its key lives now. Leave out anything already behind heel.
+   Tell me what you found as a short list: service, where its key lives now. Leave out anything already behind heel. heel takes Gmail, Google Calendar, Outlook, remote MCP servers on public https hosts, and GitHub, Slack, Linear, Notion and Stripe, which take a key I make. Anything else stays as it is: tell me so.
 
-3. For each one heel can hold, call heel_request_connection with a short alias and a one-line why. heel takes Gmail, Google Calendar, Outlook, remote MCP servers on public https hosts, and GitHub, Slack, Linear, Notion and Stripe, which take a key I make. For anything else, tell me it stays as it is.
+3. Tell me in plain words what heel's starter rules do: reads run on their own, everything else asks me first. Then, for each service heel takes, name its common writes in plain words (merge a PR, send mail) and ask which should run on their own, ask me, or never run. Their tool names:
+   - GitHub: create_issue, add_comment, create_pull_request, merge_pull_request, put_file
+   - Gmail, Outlook: send, create_draft, archive, trash, create_filter (Outlook: create_rule, delete, move)
+   - Google Calendar, Outlook: create_event, update_event, delete_event
+   - Slack: post_message, update_message, delete_message
+   - Linear: create_issue, update_issue, delete_issue, add_comment
+   - Notion: create_page, append_paragraphs, trash_page
+   - Stripe: refund, create_payment, update_customer, set_subscription_cancellation
+   - an MCP server: heel can't tell its reads from writes, so every call asks me. Ask which of its tools should run or never run.
+   Send every answer that differs from the starter rules in one heel_propose_rules call, with a short why each: a new proposal replaces the one before. Name each account by the alias you'll ask for in step 4, such as {"match": {"account": "github", "tool": "merge_pull_request"}, "then": "deny"}. If nothing differs, say which starter rule decides each service: reads for its reads, everything-else-asks for its writes and every MCP call.
+
+4. For each service heel takes, call heel_request_connection with that alias and a one-line why.
    For one that takes a key, the answer's keyHelp says where to make it (url), the least it needs (permissions) and what a broader key gives away (tradeoff). Tell me those, then that I can paste the key on heel's page (approveAt), or pipe it into keyHelp.command from my own terminal, such as pbpaste | heel connect github --as github --credential-stdin after I copy it (through ssh, as you ran heel, if heel is on a server). Either way settles the request. Never ask me for the key.
    For GitHub, gh auth token works too: nothing to make, but heel then holds all my gh login can do, and it's revoked only along with every gh login. heel's rules gate your calls either way, so let me choose.
 
-4. Rules. heel's starter rules (from heel init) already let reads run and ask me for everything else, so a new account is safe without new rules. Propose rules with heel_propose_rules only where I'd want something different, such as a routine write I'd otherwise approve every time, or something to block outright. One short why per rule, and keep it to the work I do with you. If none are needed, say so.
-
-5. Tell me what's waiting for me and where to approve it. Then call heel_accounts with {"wait": true}: it answers once I've decided something. Keep calling it that way until nothing is waiting, telling me as each account connects. Don't ask me to tell you when I've approved.
+5. Tell me what's waiting for me and where to approve it, the rules first: each connection's page then shows what they let you do. Then call heel_accounts with {"wait": true}: it answers once I've decided something. Keep calling it that way until nothing is waiting, telling me as each account connects. Don't ask me to tell you when I've approved.
 
 6. Once an account works through heel (a read on it runs), walk me through removing the old key or login it replaces, so you can't go around heel: which variable, file, MCP config entry or gh login to change. Show me each change first; make it only if I say yes. You can't see which key I gave heel, so suggest revoking an old one with the service only after I say heel doesn't hold it. If heel holds my gh login's token, gh auth logout is fine (it doesn't revoke the token), but revoking GitHub CLI on GitHub would cut heel off.
 
