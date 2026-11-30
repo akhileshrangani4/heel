@@ -23,7 +23,7 @@ If you can't fetch it, the outline is: Node 26.13 or later (if older, tell the u
 
 ## heel run
 
-`heel run` needs heel on Linux, macOS or in Docker, with the project at the same path on heel's machine: the command runs there. It reads your heel token from `HEEL_TOKEN` and heel's agent address (no `/mcp`) from `HEEL_URL`, which your user sets in your environment; `heel agent add --client claude-code` puts the token only in Claude Code's MCP config, so `HEEL_TOKEN isn't set` means they haven't yet. Tell them (https://useheel.dev/docs/connect#any-cli-with-heel-run) and don't go looking for the token in config files. The user connects the CLI themselves with `heel connect cli`; `heel_request_connection` can't ask for one.
+`heel run` needs heel on Linux, macOS or in Docker, with the project at the same path on heel's machine: the command runs there. It reads your heel token from `HEEL_TOKEN` and heel's agent address (no `/mcp`) from `HEEL_URL`. In Claude Code, `heel agent add` or `heel agent rotate` with `--client claude-code` sets both in Claude Code's settings, so they're already in your commands' environment; never print them. `HEEL_TOKEN isn't set` means the user hasn't done that yet, or heel runs on another machine (an agent that signed in with a passkey has no token for `heel run`). Tell them (https://useheel.dev/docs/connect#any-cli-with-heel-run) and don't go looking for the token in config files. The user connects the CLI themselves with `heel connect cli`; `heel_request_connection` can't ask for one.
 
 What a refusal means:
 
@@ -31,6 +31,7 @@ What a refusal means:
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
 - `persistence_unnamed`: the command could leave something behind after it ends (`gh api` among them), so only a rule that names it can allow it. Propose one if the user wants it.
 - `sandbox_unavailable` (exit 70): heel's machine can't run commands right now, such as heel on Linux without bubblewrap, or on macOS while heel's own environment holds one of its secrets (`HEEL_MASTER_KEY`). Ask the user to run `heel status` there, which says why and how to fix it; don't retry.
+- `binary_missing`: the CLI's binary moved on heel's machine (an upgrade such as `brew upgrade gh`). The message names the `heel account set <alias> --bin <path>` fix. Pass it to the user; retrying won't help.
 - `credential_delivery` (macOS): the account would put its credential in the program's environment, so it's denied before anyone approves it; the message names the `heel account set ... --credential-host` fix. Pass it to the user; retrying won't help.
 
 ## What a call's outcome means

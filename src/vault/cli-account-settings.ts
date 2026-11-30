@@ -1,7 +1,12 @@
 import { realpathSync } from "node:fs";
 import { GH_EGRESS } from "../definitions/cli/settings.ts";
 import type { ConnectInput } from "./connect-input.ts";
-import { checkCredentialEnv, deliverySettings, egressAllow } from "./delivery-settings.ts";
+import {
+  checkCredentialEnv,
+  deliverySettings,
+  egressAllow,
+  type SettingsFailure,
+} from "./delivery-settings.ts";
 import type { CheckedSettings } from "./passthrough-settings.ts";
 
 /** The binary a path names, or null when nothing is there. */
@@ -11,6 +16,36 @@ function realBinary(path: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * `--bin`, on connect and on `heel account set`: an absolute path to the
+ * binary itself, not a link someone could repoint later (I-34).
+ */
+export function checkCliBin(bin: string): { ok: true } | SettingsFailure {
+  if (!bin.startsWith("/")) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: "--bin must be an absolute path; heel never looks it up on PATH",
+    };
+  }
+  const real = realBinary(bin);
+  if (real === null) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: `--bin ${bin} doesn't exist on this host`,
+    };
+  }
+  if (real !== bin) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: `--bin must be the binary itself, not a link: use ${real}`,
+    };
+  }
+  return { ok: true };
 }
 
 /** The settings a CLI account stores; see `definitions/cli/settings.ts`. */
@@ -26,29 +61,8 @@ export function cliAccountSettings(input: ConnectInput): CheckedSettings {
       message: "the command name is letters, digits, '.', '_' or '-'",
     };
   }
-  if (!cli.bin.startsWith("/")) {
-    return {
-      ok: false,
-      code: "invalid_settings",
-      message: "--bin must be an absolute path; heel never looks it up on PATH",
-    };
-  }
-  // The path stored is the binary itself, not a link someone could repoint later (I-34).
-  const real = realBinary(cli.bin);
-  if (real === null) {
-    return {
-      ok: false,
-      code: "invalid_settings",
-      message: `--bin ${cli.bin} doesn't exist on this host`,
-    };
-  }
-  if (real !== cli.bin) {
-    return {
-      ok: false,
-      code: "invalid_settings",
-      message: `--bin must be the binary itself, not a link: use ${real}`,
-    };
-  }
+  const bin = checkCliBin(cli.bin);
+  if (!bin.ok) return bin;
   if (cli.command === "kubectl") {
     // kubectl reads its credential from a kubeconfig file in the sandbox, and a
     // command can be pointed at that file (a symlink the agent leaves in its

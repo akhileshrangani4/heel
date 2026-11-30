@@ -1,8 +1,17 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import type { AdminRequest, AdminResults } from "../../admin/protocol.ts";
-import { agentMcpUrl } from "../../gateway/mcp-url.ts";
-import { AGENT_CLIENTS, type ClientResult, connectClient, isAgentClient } from "../clients.ts";
+import type { HeelConfig } from "../../config/resolve.ts";
+import { hashAgentToken } from "../../gateway/agent-tokens.ts";
+import { agentMcpUrl, agentPlaneUrl } from "../../gateway/mcp-url.ts";
+import { clearHeelRunEnv, settingsToken } from "../claude-settings.ts";
+import {
+  AGENT_CLIENTS,
+  type ClientResult,
+  type ClientTarget,
+  connectClient,
+  isAgentClient,
+} from "../clients.ts";
 import {
   admin,
   type CliIo,
@@ -82,16 +91,77 @@ export function expiresLine(name: string, expiresAt: string | null): string {
 /** `--client` for add and rotate: adds heel to that app, or null without the flag. */
 async function clientStep(
   io: CliIo,
+  config: HeelConfig,
   client: string | undefined,
-  url: string,
   issued: { name: string; token: string },
   replace: boolean,
 ): Promise<ClientResult | null> {
   if (client === undefined || !isAgentClient(client)) return null;
-  return connectClient(client, url, issued.token, issued.name, {
+  const held = await heldToken(io, config);
+  return connectClient(client, targetOf(config), issued.token, issued.name, {
     exec: io.exec,
     replace,
+    settingsPath: io.claudeSettings,
+    heldBy: held?.owner ?? null,
   });
+}
+
+/** The HEEL_TOKEN in Claude Code's settings and the agent it belongs to (null: none heel knows). */
+async function heldToken(
+  io: CliIo,
+  config: HeelConfig,
+): Promise<{ path: string; owner: string | null } | null> {
+  const path = io.claudeSettings;
+  if (path === undefined) return null;
+  const token = settingsToken(path);
+  if (token === null) return null;
+  const { name } = await admin(config, {
+    method: "agent.tokenOwner",
+    params: { tokenHash: hashAgentToken(token) },
+  });
+  return { path, owner: name };
+}
+
+function targetOf(config: HeelConfig): ClientTarget {
+  return {
+    mcpUrl: agentMcpUrl(config.listen.agent, config.agentPublicUrl),
+    runUrl: agentPlaneUrl(config.listen.agent, config.agentPublicUrl),
+  };
+}
+
+/**
+ * After `rotate` (unless the new token went into Claude Code's settings) or
+ * `revoke`: when those settings hold this agent's old token, heel run's two
+ * variables come out, so they never point at a dead token. Another agent's
+ * token, or one heel doesn't know, stays.
+ */
+async function forgetOldToken(
+  io: CliIo,
+  config: HeelConfig,
+  name: string,
+  why: string,
+): Promise<string> {
+  const held = await heldToken(io, config);
+  if (held === null || held.owner !== name) return "";
+  const cleared = clearHeelRunEnv(held.path);
+  if (!cleared.ok) {
+    return `\nClaude Code's settings still hold ${why} as HEEL_TOKEN, and heel couldn't remove it (${cleared.message}).\n`;
+  }
+  return (
+    `\nRemoved HEEL_TOKEN and HEEL_URL from Claude Code's settings (${held.path}): they held ${why}.\n` +
+    `Restart Claude Code to drop them from its commands. To give it a new token for MCP and heel run:\n` +
+    `  heel agent rotate ${name} --client claude-code\n`
+  );
+}
+
+async function forgetOldTokenUnlessSet(
+  io: CliIo,
+  config: HeelConfig,
+  name: string,
+  client: ClientResult | null,
+): Promise<string> {
+  if (client?.runEnvSet === true) return "";
+  return forgetOldToken(io, config, name, "its old token");
 }
 
 /** Pure: the token line; when the token went straight into an app, it says so instead. */
@@ -101,7 +171,7 @@ export function tokenLine(
   label: string,
 ): string {
   if (client === null || client.tokenShown) return `${label}: ${token}\n`;
-  return "Token: in Claude Code's config only, not shown here (heel keeps only its hash)\n";
+  return "Token: in Claude Code's config, not shown here (heel keeps only its hash)\n";
 }
 
 export async function agentCommand(args: string[], io: CliIo): Promise<number> {
@@ -144,13 +214,13 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
         ...expiry,
       };
       const issued = IssuedAgentResult.parse(await admin(config, { method: "agent.add", params }));
-      const url = agentMcpUrl(config.listen.agent, config.agentPublicUrl);
-      const client = await clientStep(io, values.client, url, issued, false);
+      const target = targetOf(config);
+      const client = await clientStep(io, config, values.client, issued, false);
       io.stdout.write(
         `Added agent "${issued.name}".\n` +
           tokenLine(issued.token, client, "Token (shown once; heel keeps only its hash)") +
           `${expiresLine(issued.name, issued.expiresAt)}\n` +
-          `MCP URL: ${url}\n` +
+          `MCP URL: ${target.mcpUrl}\n` +
           clientText(client),
       );
       return EXIT.ok;
@@ -180,20 +250,22 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       const issued = IssuedAgentResult.parse(
         await admin(config, { method: "agent.rotate", params: { name, ...expiry } }),
       );
-      const url = agentMcpUrl(config.listen.agent, config.agentPublicUrl);
-      const client = await clientStep(io, values.client, url, issued, true);
+      const client = await clientStep(io, config, values.client, issued, true);
+      const forgot = await forgetOldTokenUnlessSet(io, config, issued.name, client);
       io.stdout.write(
         `Rotated the token for "${issued.name}". The old token no longer works.\n` +
           tokenLine(issued.token, client, "Token (shown once)") +
           `${expiresLine(issued.name, issued.expiresAt)}\n` +
-          clientText(client),
+          clientText(client) +
+          forgot,
       );
       return EXIT.ok;
     }
     case "revoke": {
       const name = onePositional(rest, "agent name");
       await admin(config, { method: "agent.revoke", params: { name } });
-      io.stdout.write(`Revoked agent "${name}". Its next call is rejected.\n`);
+      const forgot = await forgetOldToken(io, config, name, "its revoked token");
+      io.stdout.write(`Revoked agent "${name}". Its next call is rejected.\n${forgot}`);
       return EXIT.ok;
     }
     case "rename": {

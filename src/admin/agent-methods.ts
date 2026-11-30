@@ -5,6 +5,7 @@ import {
   setWorkRoots,
   workRootsByName,
 } from "../gateway/agents.ts";
+import { findTokenByHash } from "../store/agent-tokens.ts";
 import { type AgentErrorCode, findAgentByName, listAgents, revokeAgent } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
 import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";
@@ -78,6 +79,13 @@ export function agentMethods(deps: AdminDeps, now: Date) {
       // Scripts hold the agent as it was when they started, name included.
       deps.backgroundScripts?.stopAgent(renamed.agentId);
       return { name: renamed.from, to: renamed.to };
+    },
+    "agent.tokenOwner": (request) => {
+      const row = findTokenByHash(db, request.params.tokenHash);
+      if (row === undefined || row.orgId !== orgId || row.tokenKind !== "static") {
+        return { name: null };
+      }
+      return { name: row.agentName };
     },
     "scripts.list": () => deps.backgroundScripts?.list() ?? [],
     "agent.list": () =>

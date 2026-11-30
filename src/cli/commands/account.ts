@@ -24,6 +24,7 @@ const ConfiguredAccountResult = z.object({
 /**
  * `heel account list`, `heel account remove <alias>`,
  * `heel account set <alias> --credential-stdin` (a new key, settings kept),
+ * `heel account set <alias> --bin <path>` (a CLI's binary, after an upgrade moved it),
  * `heel account set <alias> --credential-host <host>...
  * [--credential-auth <auth>]`, and sharing:
  * `heel account share|unshare <alias> --user <name> | --group <group>`,
@@ -31,6 +32,20 @@ const ConfiguredAccountResult = z.object({
  * (no principals clears that scope), `heel account sharing <alias>`.
  */
 const SHARE_METHOD = { share: "account.share", unshare: "account.unshare" } as const;
+
+/** A CLI account whose binary is gone reads as that, whatever its sign-in. */
+function accountStatus(account: { status: string; binaryMissing?: string | null }): string {
+  if (typeof account.binaryMissing === "string") return "binary missing";
+  return statusWord(account.status);
+}
+
+/** The fix for each CLI account whose binary is gone; an older heel doesn't say. */
+export function binaryMissing(accounts: readonly { binaryMissing?: string | null }[]): string[] {
+  return accounts.flatMap((a) => {
+    if (typeof a.binaryMissing === "string") return [a.binaryMissing];
+    return [];
+  });
+}
 
 function statusWord(status: string): string {
   if (status === "active") return "ready";
@@ -51,6 +66,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         "credential-auth": { type: "string" },
         "credential-delivery": { type: "string" },
         "credential-stdin": { type: "boolean" },
+        bin: { type: "string" },
       },
       allowPositionals: true,
       strict: true,
@@ -67,19 +83,33 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
   switch (subcommand) {
     case "list":
       if (alias !== undefined) throw new UsageError(`unexpected argument "${alias}"`);
-      return printList(io, values.json, await admin(config, { method: "account.list" }), {
-        headers: ["alias", "provider", "owner", "status", "credential"],
-        row: (a) => [
-          a.alias,
-          a.provider,
-          a.owner,
-          statusWord(a.status),
-          a.credentialDelivery ?? "",
-        ],
-        empty: "No accounts yet. Connect one: heel connect <provider> --as <alias>",
-      });
+      {
+        const listed = await admin(config, { method: "account.list" });
+        printList(io, values.json, listed, {
+          headers: ["alias", "provider", "owner", "status", "credential"],
+          row: (a) => [a.alias, a.provider, a.owner, accountStatus(a), a.credentialDelivery ?? ""],
+          empty: "No accounts yet. Connect one: heel connect <provider> --as <alias>",
+        });
+        if (values.json !== true) {
+          for (const message of binaryMissing(listed)) io.stderr.write(`${message}\n`);
+        }
+        return EXIT.ok;
+      }
     case "set": {
       if (alias === undefined) throw new UsageError("missing account alias");
+      if (values.bin !== undefined) {
+        if (
+          values["credential-host"] !== undefined ||
+          values["credential-auth"] !== undefined ||
+          values["credential-delivery"] !== undefined ||
+          values["credential-stdin"] === true
+        ) {
+          throw new UsageError("give --bin on its own");
+        }
+        print(await admin(config, { method: "account.bin", params: { alias, bin: values.bin } }));
+        io.stderr.write(`"${alias}" now runs ${values.bin}.\n`);
+        return EXIT.ok;
+      }
       const credentialHosts = values["credential-host"] ?? [];
       const delivery = deliveryFlag(values["credential-delivery"]);
       if (

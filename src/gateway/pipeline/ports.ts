@@ -91,6 +91,11 @@ export const HARD_DENY_REASONS = [
    * environment, and its operator never chose that.
    */
   "credential_delivery",
+  /**
+   * A CLI account's binary is gone from heel's machine or is now a link
+   * (I-34), as after an upgrade; the owner points the account at the new one.
+   */
+  "binary_missing",
 ] as const;
 export type HardDenyReason = (typeof HARD_DENY_REASONS)[number];
 

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { setHeelRunEnv } from "./claude-settings.ts";
 import type { ExecFn } from "./common.ts";
 
 /**
@@ -6,6 +7,8 @@ import type { ExecFn } from "./common.ts";
  * Code heel runs `claude mcp add` itself, so the token goes straight into
  * Claude Code's config: an agent setting heel up never sees it, and a careful
  * one can't burn it by hiding it from its own output.
+ * The same token goes into Claude Code's user settings as `HEEL_TOKEN`, with
+ * `HEEL_URL`, for `heel run` (claude-settings.ts).
  * Codex reads its token from an environment variable heel can't set, so for
  * Codex, and whenever running the command fails, heel prints what to run.
  */
@@ -54,10 +57,14 @@ export function addToClient(client: AgentClient, url: string, token: string): st
   }
 }
 
-/** What `--client` did: the text to print, and whether that text shows the token. */
+/**
+ * What `--client` did: the text to print, whether that text shows the token,
+ * and whether the token went into Claude Code's settings for `heel run`.
+ */
 export interface ClientResult {
   text: string;
   tokenShown: boolean;
+  runEnvSet: boolean;
 }
 
 /** Pure: a program's output with any heel token in it masked, for an error line. */
@@ -65,37 +72,100 @@ export function maskTokens(text: string): string {
   return text.replace(/heel_[A-Za-z0-9_-]+/g, "heel_…");
 }
 
+/** Where heel is for this agent: its MCP URL, and the agent plane's address for heel run. */
+export interface ClientTarget {
+  mcpUrl: string;
+  runUrl: string;
+}
+
 /**
  * Adds heel to the app. Claude Code, with a program runner: runs `claude mcp
- * add` and says what it changed. `replace` (rotate) first removes the user-scope
- * entry the old token sits in. Anything else, or a failure: prints the command,
- * with the token, so the token isn't lost.
+ * add` and says what it changed, then (given Claude Code's settings file)
+ * sets heel run's HEEL_TOKEN and HEEL_URL there, only once the MCP entry
+ * holds the same token. `replace` (rotate) first removes the user-scope
+ * entry the old token sits in. Anything else, or a failure: prints the
+ * command, with the token, so the token isn't lost.
  */
 export async function connectClient(
   client: AgentClient,
-  url: string,
+  target: ClientTarget,
   token: string,
   agentName: string,
-  options: { exec: ExecFn | undefined; replace: boolean },
+  options: {
+    exec: ExecFn | undefined;
+    replace: boolean;
+    settingsPath: string | undefined;
+    /** The agent whose HEEL_TOKEN the settings hold now; null when none heel knows. */
+    heldBy: string | null;
+  },
 ): Promise<ClientResult> {
-  const manual = addToClient(client, url, token);
+  const manual = manualSteps(client, target, token);
   if (client !== "claude-code" || options.exec === undefined) {
-    return { text: manual, tokenShown: true };
+    return { text: manual, tokenShown: true, runEnvSet: false };
   }
   if (options.replace) await options.exec("claude", ["mcp", "remove", "heel", "--scope", "user"]);
-  const added = await options.exec("claude", claudeAddArgs(url, token));
-  if (added.code === 0) {
+  const added = await options.exec("claude", claudeAddArgs(target.mcpUrl, token));
+  if (added.code !== 0) {
     return {
-      text:
-        "Added heel to Claude Code for every project (claude mcp add --scope user, in your\n" +
-        "Claude Code config). Run /mcp, or restart Claude Code, to load it.",
-      tokenShown: false,
+      text: `heel couldn't add itself to Claude Code (${addFailure(added)}).${replaceHint(added, agentName)}\n\n${manual}`,
+      tokenShown: true,
+      runEnvSet: false,
     };
   }
+  const mcpText =
+    "Added heel to Claude Code for every project (claude mcp add --scope user, in your\n" +
+    "Claude Code config). Run /mcp, or restart Claude Code, to load it.";
+  if (options.settingsPath === undefined) {
+    return { text: mcpText, tokenShown: false, runEnvSet: false };
+  }
+  const run = runEnvStep(options.settingsPath, token, target.runUrl, agentName, options.heldBy);
+  return { text: `${mcpText}\n${run.text}`, tokenShown: false, runEnvSet: run.set };
+}
+
+/** Pure: everything to do by hand; for Claude Code that includes heel run's two variables. */
+function manualSteps(client: AgentClient, target: ClientTarget, token: string): string {
+  const add = addToClient(client, target.mcpUrl, token);
+  if (client !== "claude-code") return add;
+  return (
+    `${add}\n` +
+    'For heel run, add these to "env" in Claude Code\'s settings (~/.claude/settings.json):\n' +
+    `  "HEEL_TOKEN": "${token}",\n  "HEEL_URL": "${target.runUrl}"`
+  );
+}
+
+/** Sets heel run's variables in Claude Code's settings, and the lines that say so. */
+function runEnvStep(
+  settingsPath: string,
+  token: string,
+  runUrl: string,
+  agentName: string,
+  heldBy: string | null,
+): { text: string; set: boolean } {
+  const set = setHeelRunEnv(settingsPath, { token, url: runUrl });
+  if (!set.ok) {
+    return {
+      text:
+        `heel couldn't set HEEL_TOKEN and HEEL_URL for heel run (${set.message}).\n` +
+        `Fix that file, then run: heel agent rotate ${agentName} --client claude-code`,
+      set: false,
+    };
+  }
+  const replaced = replacedLine(set.replaced, heldBy, agentName);
   return {
-    text: `heel couldn't add itself to Claude Code (${addFailure(added)}).${replaceHint(added, agentName)}\n\n${manual}`,
-    tokenShown: true,
+    text:
+      `Set HEEL_TOKEN and HEEL_URL (${runUrl}) for heel run in Claude Code's settings\n` +
+      `(${settingsPath}, "env"), so the commands Claude Code runs reach heel as "${agentName}".${replaced}`,
+    set: true,
   };
+}
+
+/** Pure: a word when the settings held some other agent's token, or one heel doesn't know. */
+function replacedLine(replaced: boolean, heldBy: string | null, agentName: string): string {
+  if (!replaced || heldBy === agentName) return "";
+  if (heldBy === null) {
+    return "\nIt replaced a HEEL_TOKEN heel doesn't know (another heel's, or an old one).";
+  }
+  return `\nIt replaced the token of "${heldBy}", which Claude Code's commands ran as until now.`;
 }
 
 /** Why `claude mcp add` failed, in its own first line with any token masked. */

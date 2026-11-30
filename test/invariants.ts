@@ -107,4 +107,7 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
     "On macOS no credential sits in a process environment a sandboxed program could read: env delivery is refused before approval and before the credential is decrypted, and the sandbox stays off while heel's own environment holds one of its secrets.",
   "I-79":
     "On macOS a sandboxed program can't get the system to fetch or connect for it: its profile grants no trust service, and the boot probe fails if a direct connection (to 127.0.0.1 or [::1]) or a certificate check reaches a local listener from inside the sandbox, or if either trial didn't run as it does when refused.",
+  // heel run's token and address in Claude Code's settings (--client claude-code)
+  "I-80":
+    "An agent's heel token and address (`HEEL_TOKEN`, `HEEL_URL`) never reach a sandboxed program: the program gets only the environment its spec names, never heel's own, `heel run` sends heel no environment, `heel start` leaves both out of heel's, and on macOS the program can't read Claude Code's settings in the user's home.",
 };

@@ -49,6 +49,17 @@ describe("heel run", () => {
     expect(headers?.["authorization"]).toBe("Bearer heel_test");
   });
 
+  it("I-80: sends heel no environment: the token goes only in the Authorization header", async () => {
+    const h = io({ GH_TOKEN: "ghp_local", SECRET: "x" });
+    const f = answering({ status: "ran", exitCode: 0, stdout: "", stderr: "" });
+    await runCommand(["--", "gh", "pr", "list"], h.io, { fetch: f.fetch, cwd: () => "/w" });
+    const body = String(f.sent[0]?.init.body);
+    expect(Object.keys(JSON.parse(body))).toEqual(["argv", "cwd"]);
+    for (const value of ["heel_test", "http://127.0.0.1:7071", "ghp_local"]) {
+      expect(body).not.toContain(value);
+    }
+  });
+
   it("sends --reason for the approver", async () => {
     const h = io();
     const f = answering({ status: "pending", approvalId: "apr_1" });

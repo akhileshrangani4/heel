@@ -32,6 +32,7 @@ export async function run(
   stdin: string[] = [],
   exec?: CliIo["exec"],
   checkKey?: CliIo["checkKey"],
+  claudeSettings?: string,
 ): Promise<Run> {
   let stdout = "";
   let stderr = "";
@@ -44,6 +45,7 @@ export async function run(
     stderr: { write: (text) => (stderr += text) },
     ...(exec !== undefined && { exec }),
     ...(checkKey !== undefined && { checkKey }),
+    ...(claudeSettings !== undefined && { claudeSettings }),
   };
   const code = await main(argv, io);
   return { code, stdout, stderr };
