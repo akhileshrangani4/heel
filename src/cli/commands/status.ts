@@ -10,6 +10,7 @@ import {
   parseOrUsage,
   UsageError,
 } from "../common.ts";
+import { binaryMissing } from "./account.ts";
 
 /** What `heel status` says about code mode: ping's `codeMode`, from heel's startup check. */
 type CodeModeStatus = { state: string; reason?: string } | null | undefined;
@@ -149,6 +150,7 @@ export async function statusCommand(args: string[], io: CliIo): Promise<number> 
     `  Notified:  ${notifiedText(ping.notifiedDevices)}`,
     `  Agents:    ${agents.filter((a) => a.revokedAt === null).length}`,
     `  Accounts:  ${accounts.length}${signInNote(accounts)}`,
+    ...binaryMissing(accounts).map((m) => `    ${m}`),
     `  Paused:    ${pausedText(pauses)}`,
     `  Calls:     ${waitingText(waiting.length)}`,
     ...waiting.slice(0, 5).map((a) => `    ${a.summary}\n      ${a.url}`),

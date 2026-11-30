@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
+import type { BinaryState } from "../../src/definitions/cli/binary.ts";
 import type { StartSandboxed } from "../../src/definitions/cli/definition.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import { definitionRegistry } from "../../src/definitions/registry.ts";
@@ -71,6 +72,12 @@ export function cliPipeline(options: {
   done?: () => Promise<SandboxOutcome>;
   /** How many commands may run at once; unlimited without it. */
   slots?: SandboxSlots;
+  /**
+   * Whether the account's binary is still there. The settings name paths
+   * such as /usr/bin/gh that may not exist here, so it's always there
+   * without it; pass `binaryState` for the filesystem's answer.
+   */
+  binaryState?: (path: string) => BinaryState;
 }) {
   const t = testStore();
   const command = String(options.settings?.["command"] ?? "gh");
@@ -136,6 +143,7 @@ export function cliPipeline(options: {
         workRoots: (orgId, agentId) => workRootsOf(t.db, orgId, agentId),
         fetch: options.fetch ?? (async () => new Response("{}", { status: 500 })),
         ...(options.paused !== undefined && { paused: options.paused }),
+        binaryState: options.binaryState ?? (() => "ok"),
       },
     }),
     pauses: new SqlitePauseStore(),

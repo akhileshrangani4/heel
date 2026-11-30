@@ -24,9 +24,11 @@ import { accountToken } from "../api-deps.ts";
 import { deliveryRefusedMessage, envDeliveryOnMacosMessage } from "../credential-delivery.ts";
 import { isMergeAction } from "../github/writes.ts";
 import type { FetchFn } from "../sign-in.ts";
+import { type BinaryState, binaryMissingDetail, binaryState } from "./binary.ts";
 import { credentialSpec } from "./credential-spec.ts";
 import { mergeChecksPass, pinMerge } from "./gh-merge.ts";
 import { normalizeCliArgv } from "./index.ts";
+import { cliNetwork, collect, namesSandboxInternals, resolved, rootHolding } from "./run-parts.ts";
 import { cliCredentialDelivery, cliSettings } from "./settings.ts";
 import type { CliRefusal } from "./types.ts";
 import { resolveWorkdir, WORKDIR_HINT } from "./workdir.ts";
@@ -81,7 +83,7 @@ export interface CliResult {
   stdout: string;
   stderr: string;
   /** Set when heel stopped the program (a limit, an abort) or never started it. */
-  stopped?: "time" | "output" | "aborted" | "workdir_moved" | "sandbox_error";
+  stopped?: "time" | "output" | "aborted" | "workdir_moved" | "binary_missing" | "sandbox_error";
 }
 
 export type StartSandboxed = (
@@ -105,6 +107,8 @@ export interface CliDeps {
    * so a pause stops a command that is already running. Absent: never paused.
    */
   paused?: (target: PauseTarget) => boolean;
+  /** Whether the account's binary is still a regular file; the filesystem's answer without it. */
+  binaryState?: (path: string) => BinaryState;
 }
 
 function refusalReason(refusals: readonly CliRefusal[]): HardDenyReason | null {
@@ -119,33 +123,6 @@ function callAction(mergePersistence: boolean, action: string | undefined): stri
   return action;
 }
 
-/** The work root holding `dir`, both already resolved; null when none does. */
-export function rootHolding(roots: readonly string[], dir: string): string | null {
-  for (const root of roots) {
-    if (dir === root || dir.startsWith(asPrefix(root))) return root;
-  }
-  return null;
-}
-
-function asPrefix(root: string): string {
-  if (root.endsWith(sep)) return root;
-  return `${root}${sep}`;
-}
-
-async function resolved(path: string): Promise<string | null> {
-  try {
-    return await realpath(path);
-  } catch {
-    return null;
-  }
-}
-
-async function collect(stream: NodeJS.ReadableStream): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk as Uint8Array));
-  return Buffer.concat(chunks).toString("utf8");
-}
-
 export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition | null {
   const settings = cliSettings(account.settings);
   // Without the sandbox there's no definition, so every command is denied.
@@ -154,6 +131,7 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
   if (settings.command === "kubectl") return null;
   const sandbox = deps.sandbox;
   const credential = () => accountToken(deps, account);
+  const binaryGone = () => (deps.binaryState ?? binaryState)(settings.bin) !== "ok";
 
   /**
    * The agent's roots that are still what was configured. Roots are stored
@@ -191,6 +169,14 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
           ok: false,
           reason: "credential_delivery",
           detail: envDeliveryOnMacosMessage(account.alias, "cli"),
+        };
+      }
+      // Before any rule or approval: heel never follows a link or looks elsewhere for it (I-34).
+      if (binaryGone()) {
+        return {
+          ok: false,
+          reason: "binary_missing",
+          detail: binaryMissingDetail(account.alias, settings.command, settings.bin),
         };
       }
       const parsed = CliArgsSchema.safeParse(base.args);
@@ -265,6 +251,13 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
         // Nothing ran; the result says so rather than leaving the outcome unknown.
         return notRun("workdir_moved", "the working directory moved after the decision");
       }
+      // Removed (an upgrade) or swapped for a link while the call waited for approval.
+      if (binaryGone()) {
+        return notRun(
+          "binary_missing",
+          binaryMissingDetail(account.alias, settings.command, settings.bin),
+        );
+      }
       const target: PauseTarget = {
         orgId: call.orgId,
         agentId: call.agentId,
@@ -317,23 +310,9 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
   };
 }
 
-function notRun(stopped: "workdir_moved" | "sandbox_error", detail: string): CliResult {
+function notRun(
+  stopped: "workdir_moved" | "binary_missing" | "sandbox_error",
+  detail: string,
+): CliResult {
   return { exitCode: 70, stdout: "", stderr: `heel: ${detail}\n`, stopped };
-}
-
-/**
- * A path into the sandbox's own files: `/proc`, `/dev/fd`, `/heel` (credential
- * files and the egress socket), however it is written (`--from-file=x=/heel/…`,
- * `@/proc/…`, `../../proc/…`).
- */
-export function namesSandboxInternals(arg: string): boolean {
-  return /(^|[=@:,]|\/)(\.\.\/)*\/?(proc|heel|dev\/fd|dev\/std(in|out|err))(\/|$)/.test(arg);
-}
-
-function cliNetwork(
-  egress: readonly string[],
-  inject: CredentialInjection | undefined,
-): SandboxNetwork {
-  if (egress.length === 0) return { kind: "none" };
-  return { kind: "egress", allow: egress, ...(inject !== undefined && { inject }) };
 }
