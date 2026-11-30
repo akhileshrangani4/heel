@@ -115,7 +115,8 @@ describe("heel list commands: a table, or the admin result with --json", () => {
 
     const status = (await out("status"))
       .replace(", but code mode can't run, so every run_code call fails", "")
-      .replace(/^ {2}Code mode: .*$/m, "  Code mode: <state>");
+      .replace(/^ {2}Code mode: .*$/m, "  Code mode: <state>")
+      .replace(/^ {2}heel run: .*$/m, "  heel run:  <state>");
     expect(status).toBe(
       [
         "heel test is running.",
@@ -127,6 +128,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
         "  Waiting:   nothing",
         "  From agents: nothing",
         "  Code mode: <state>",
+        "  heel run:  <state>",
         "  Scripts:   none running",
         "",
       ].join("\n"),

@@ -6,6 +6,7 @@ import { agentMethods } from "./agent-methods.ts";
 import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
 import { oversightMethods } from "./oversight-methods.ts";
 import { type AdminErrorCode, type AdminRequest, adminError, adminOk } from "./protocol.ts";
+import { sandboxState } from "./sandbox-state.ts";
 import type { AdminHandler } from "./server.ts";
 import { userMethods } from "./user-methods.ts";
 
@@ -37,6 +38,8 @@ function handlersFor(deps: AdminDeps, now: Date) {
       notifiedDevices: countPushDevices(db, orgId),
       // For `heel status`: a heel whose code mode can't run says so, not just "running".
       codeMode: deps.codeMode?.() ?? null,
+      // For `heel status`: whether `heel run` and local MCP servers can work on this host.
+      sandbox: sandboxState(deps),
     }),
     ...agentMethods(deps, now),
     ...accountMethods(deps, now),
