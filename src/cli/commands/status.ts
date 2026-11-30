@@ -37,7 +37,7 @@ export function heelRunStatus(sandbox: SandboxStatus): string[] {
   if (sandbox === null || sandbox === undefined) return [];
   if (sandbox.state === "unavailable") {
     const reason = sandbox.reason ?? "no reason given";
-    return [`  heel run:  can't work on this host: ${reason}`];
+    return [`  heel run:  can't work on this host: ${reason}. Run heel on Linux or in Docker`];
   }
   return [`  heel run:  ${readyWord(sandbox.state)}`];
 }

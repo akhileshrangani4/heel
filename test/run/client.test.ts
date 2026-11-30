@@ -83,6 +83,13 @@ describe("heel run", () => {
     if (answer.status !== "ran") expect(h.err()).toBe(`heel: ${JSON.stringify(answer)}\n`);
   });
 
+  it("says in words when heel's machine can't run the sandbox, still exiting 70", async () => {
+    const h = io();
+    const f = answering({ status: "error", reason: "sandbox_unavailable" });
+    expect(await runCommand(["--", "gh"], h.io, { fetch: f.fetch, cwd: () => "/w" })).toBe(70);
+    expect(h.err()).toContain("sandbox_unavailable: heel run needs heel on Linux or in Docker");
+  });
+
   it("exits 70 when heel can't be reached", async () => {
     const h = io();
     const fetch = (async () => {
