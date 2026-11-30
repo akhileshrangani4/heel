@@ -11,7 +11,7 @@ heel only controls an agent that has to go through it. An agent that can read he
 | Where | Agents on the same machine | Good for |
 | --- | --- | --- |
 | **Another machine** (a VPS, a Mac mini). Recommended | See only the ports you share | Daily use: [one heel for every machine](#one-heel-for-every-machine) |
-| **Its own OS user, or Docker** | Can't read its files without `sudo` or `docker` | Daily use on one machine |
+| **Its own OS user, or Docker** | Can't read its files without `sudo` or `docker` | Daily use on one machine ([on a Mac](#run-heel-as-its-own-user-on-a-mac)) |
 | **Your own user** (`~/.heel`) | Can read and change everything | Trying heel out |
 
 heel warns at startup when its files are in your home folder or a port is open beyond this machine.
@@ -97,6 +97,146 @@ What to know:
 - **The `heel` CLI works on the server only.** From other machines, use the web app.
 - **Local MCP servers run on the server,** with its files and tools.
 - **If the server is down, every call fails.** Keep it on a machine that stays up.
+
+## Run heel as its own user on a Mac
+
+On a Mac you use every day, run heel as a hidden macOS user of its own, started at boot. Your agents run as you, so they can't read heel's files, and heel's sandbox can't see your programs' environments ([why](security.md#the-sandbox-on-macos)). You need an administrator account for `sudo`. The steps use the user `_heel`, heel's files in `/var/heel` and its install in `/opt/heel`.
+
+1. **Create the user.** Role accounts have names that start with `_` and IDs from 450 to 499, and don't show at the login window. Check that 451 is free (both commands print nothing), or pick another:
+   ```sh
+   dscl . -list /Users UniqueID | awk '$2 == 451'
+   dscl . -list /Groups PrimaryGroupID | awk '$2 == 451'
+   ```
+   Then create a group and the user, and heel's home. `sysadminctl` gives a role account the home `/var/empty` and the shell `/usr/bin/false`, so `dscl` sets the home afterwards:
+   ```sh
+   sudo dseditgroup -o create -i 451 -r heel _heel
+   sudo sysadminctl -addUser _heel -fullName heel -UID 451 -GID 451 -roleAccount
+   sudo dscl . -create /Users/_heel NFSHomeDirectory /var/heel
+   sudo mkdir -p /var/heel/logs
+   sudo chown -R _heel:_heel /var/heel
+   sudo chmod -R 700 /var/heel
+   ```
+   heel's home is the user's home, so heel doesn't warn that its files are in a user's home folder.
+2. **Install Node and heel in `/opt/heel`, owned by root.** Not Homebrew's Node or a version manager's: your account can change those, and so could your agents. This downloads Node 26 from nodejs.org and checks it:
+   ```sh
+   arch=$(uname -m | sed 's/x86_64/x64/')
+   base=https://nodejs.org/dist/latest-v26.x
+   file=$(curl -fsSL $base/SHASUMS256.txt | awk -v f="darwin-$arch.tar.gz" '$2 ~ f"$" {print $2}')
+   curl -fsSLO "$base/$file"
+   curl -fsSL $base/SHASUMS256.txt | grep " $file\$" | shasum -a 256 -c
+   sudo mkdir -p /opt/heel
+   sudo tar -xzf "$file" -C /opt/heel --strip-components 1
+   sudo /opt/heel/bin/node /opt/heel/bin/npm install -g --prefix /opt/heel useheel
+   sudo chown -R root:wheel /opt/heel
+   ```
+   The `chown` matters: `tar` keeps the archive's owner, which is your account, so without it your agents could replace the `node` heel runs.
+3. **Give yourself a `heel-admin` command.** heel's admin socket only answers its own user, so you run admin commands as `_heel`. Add this to `~/.zshrc` and open a new terminal. It starts in `/` because `_heel` may not be able to open the folder you're in:
+   ```sh
+   heel-admin() { (cd / && sudo -u _heel /usr/bin/env HEEL_HOME=/var/heel PATH=/opt/heel/bin:/usr/bin:/bin heel "$@") }
+   ```
+   Use another name than `heel`: your agents still need your own `heel` for `heel run`.
+4. **Set heel up:**
+   ```sh
+   heel-admin init --yes --approve-from this-computer
+   ```
+   Keep secrets in files that `_heel` owns with `chmod 600`, named by the `*_file` settings (`vault.key_file` for the master key, [configuration](configuration.md)), not in `HEEL_*` variables: on a Mac the sandbox stays off while one of those is set. Back up `/var/heel/master.key` off the machine (`sudo cat /var/heel/master.key`).
+5. **Start heel at boot.** Save this as `/Library/LaunchDaemons/dev.useheel.heel.plist`:
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+     <key>Label</key>
+     <string>dev.useheel.heel</string>
+     <key>UserName</key>
+     <string>_heel</string>
+     <key>GroupName</key>
+     <string>_heel</string>
+     <key>ProgramArguments</key>
+     <array>
+       <string>/opt/heel/bin/node</string>
+       <string>/opt/heel/bin/heel</string>
+       <string>serve</string>
+     </array>
+     <key>EnvironmentVariables</key>
+     <dict>
+       <key>HEEL_HOME</key>
+       <string>/var/heel</string>
+       <key>HOME</key>
+       <string>/var/heel</string>
+       <key>PATH</key>
+       <string>/opt/heel/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+     </dict>
+     <key>RunAtLoad</key>
+     <true/>
+     <key>KeepAlive</key>
+     <dict>
+       <key>SuccessfulExit</key>
+       <false/>
+     </dict>
+     <key>StandardOutPath</key>
+     <string>/var/heel/logs/heel.log</string>
+     <key>StandardErrorPath</key>
+     <string>/var/heel/logs/heel.log</string>
+   </dict>
+   </plist>
+   ```
+   Then check it and start it:
+   ```sh
+   sudo chown root:wheel /Library/LaunchDaemons/dev.useheel.heel.plist
+   sudo chmod 644 /Library/LaunchDaemons/dev.useheel.heel.plist
+   plutil -lint /Library/LaunchDaemons/dev.useheel.heel.plist
+   sudo launchctl bootstrap system /Library/LaunchDaemons/dev.useheel.heel.plist
+   ```
+   macOS may notify you that a background item was added. launchd restarts heel if it crashes. `heel-admin logs -f` follows the log, `heel-admin stop` stops heel until `sudo launchctl kickstart system/dev.useheel.heel`, and `sudo launchctl bootout system/dev.useheel.heel` stops it from starting at boot.
+6. **Check it:**
+   ```sh
+   heel-admin status
+   ```
+   ```text
+   heel 0.2.17 is running.
+     ...
+     Code mode: ready
+     heel run:  ready
+   ```
+   The line under `heel run:` about the user logged in at this Mac is gone.
+7. **Enroll your passkey and add your agents.** `heel-admin user enroll owner` prints a link to open in your browser. `heel-admin agent add my-agent` prints a token; add it as yourself, not with `--client`, which would set up Claude Code for `_heel`:
+   ```sh
+   claude mcp add --scope user --transport http heel http://127.0.0.1:7300/mcp --header "Authorization: Bearer heel_…"
+   ```
+   The approval page stays at `http://localhost:7301`. Connect accounts with `heel-admin connect …`; a `--bin` path must be one `_heel` can read, such as Homebrew's.
+
+**Moving an existing heel** from `~/.heel`: stop it with `heel stop`, do steps 1 to 3, and copy it over instead of step 4:
+```sh
+sudo cp -R ~/.heel/. /var/heel/
+sudo chown -R _heel:_heel /var/heel
+sudo chmod -R go-rwx /var/heel
+```
+Fix any absolute path into `~/.heel` in `heel.yaml`. Agents, accounts and passkeys carry over. Once `heel-admin status` works, delete `~/.heel`: your agents can still read that copy of the master key.
+
+### Let heel run work in a project
+
+`heel run` runs commands as `_heel`, in your project's folder at the same path. What `_heel` can do there depends on the folder's permissions:
+
+- **It can read most of your home folder.** macOS puts every local account, `_heel` included, in the group `staff`, and your home folder and most files in it are readable by that group. So `_heel` can read files such as `~/.zshrc`. A command you approve through `heel run` is sandboxed to its workdir and reads nothing else of your home, but heel itself and any program `_heel` runs outside the sandbox can read those files.
+- **It can't write there.** In a project in your home, read-only commands work and commands that write fail.
+- **It can't open `~/Documents`,** which only you can open, and usually not `~/Desktop` or `~/Downloads` either. `heel-admin agent workdir` then says the folder isn't usable because it doesn't exist; that means `_heel` can't open it.
+
+Keep projects for `heel run` outside those three folders, such as in `~/code`. To let `_heel` write in one, run this as yourself, with your project's path:
+```sh
+chmod -R +a "_heel allow read,write,append,delete,list,search,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,readsecurity,file_inherit,directory_inherit" ~/code/my-project
+chmod -R +a "$(id -un) allow read,write,append,delete,list,search,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,readsecurity,file_inherit,directory_inherit" ~/code/my-project
+```
+The first lets `_heel` change the files that are there and the ones added later. The second lets you edit and delete the files `_heel` creates, which it owns. `-R` matters: without it, `_heel` still can't write to the files already there.
+
+### Upgrade heel in /opt/heel
+
+Install the newest heel and restart it (`heel update` can't write to `/opt/heel`):
+```sh
+sudo /opt/heel/bin/node /opt/heel/bin/npm install -g --prefix /opt/heel useheel@latest
+sudo chown -R root:wheel /opt/heel
+sudo launchctl kickstart -k system/dev.useheel.heel
+```
 
 ## Upgrading
 

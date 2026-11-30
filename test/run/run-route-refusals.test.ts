@@ -1,4 +1,4 @@
-import { mkdtempSync, renameSync, symlinkSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, renameSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -123,6 +123,36 @@ describe("/run", () => {
     });
     expect(h.started).toEqual([]);
   });
+
+  // Root opens anything, so these only show something as another user.
+  it.skipIf(process.getuid?.() === 0).each([
+    ["it", (locked: string) => locked],
+    ["its parent", (locked: string) => join(locked, "src")],
+  ])(
+    "never runs in a workdir heel's user can't open (%s locked), and says so without the workdir hint",
+    async (_, pick) => {
+      const h = cliPipeline({ owner: ALLOW_GH });
+      const locked = join(h.repo, "locked");
+      mkdirSync(join(locked, "src"), { recursive: true });
+      chmodSync(locked, 0o000);
+      try {
+        const answer = await h.run({
+          argv: ["gh", "pr", "list", "-R", "acme/web"],
+          cwd: pick(locked),
+        });
+        expect(answer).toMatchObject({ status: 403, body: { reason: "workdir_unreadable" } });
+        expect(answer).toMatchObject({
+          body: { message: expect.stringContaining("heel's machine can't open this directory") },
+        });
+        expect(answer).not.toMatchObject({
+          body: { message: expect.stringContaining("heel_propose_rules with workdirs") },
+        });
+        expect(h.started).toEqual([]);
+      } finally {
+        chmodSync(locked, 0o700);
+      }
+    },
+  );
 
   it("refuses a relative directory", async () => {
     const h = cliPipeline({ owner: ALLOW_GH });

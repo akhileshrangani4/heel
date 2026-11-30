@@ -43,7 +43,8 @@ import { resolveWorkdir, WORKDIR_HINT } from "./workdir.ts";
  *   and heel runs the binary the operator configured, never one from PATH.
  * - The directory must sit inside one of the agent's work roots, after
  *   symlinks are resolved; only that root is writable in the sandbox. A
- *   directory heel's machine doesn't have is `workdir_missing`.
+ *   directory heel's machine doesn't have is `workdir_missing`, and one
+ *   heel's user can't open is `workdir_unreadable`.
  * - Refusals from normalization are hard denies, checked before any rule
  *   (I-31): printing a credential is `credential_exposure`; an unparseable
  *   command, an endpoint redirect, or running repo code is `unsupported`.

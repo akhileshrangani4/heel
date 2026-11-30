@@ -57,7 +57,7 @@ The agent's script runs in [Monty](https://github.com/pydantic/monty), a Python 
 
 On a Mac, heel uses Seatbelt, the sandbox built into macOS (`/usr/bin/sandbox-exec`), instead of bubblewrap.
 
-**Run heel as its own macOS user, not as you.** Seatbelt can't stop a sandboxed program from reading the command line and environment of every other program running as the same user. If heel runs as the person logged in at the Mac, that's your terminals and apps, with any API keys or tokens in their environment. heel warns about this at startup and in `heel status` when it runs as the logged-in user. The rest of this section holds either way.
+**Run heel as its own macOS user, not as you.** Seatbelt can't stop a sandboxed program from reading the command line and environment of every other program running as the same user. If heel runs as the person logged in at the Mac, that's your terminals and apps, with any API keys or tokens in their environment. heel warns about this at startup and in `heel status` when it runs as the logged-in user. [Run heel as its own user on a Mac](running.md#run-heel-as-its-own-user-on-a-mac) has the steps. The rest of this section holds either way.
 
 A sandboxed program:
 

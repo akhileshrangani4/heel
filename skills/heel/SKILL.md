@@ -27,7 +27,7 @@ If you can't fetch it, the outline is: Node 26.13 or later (if older, tell the u
 
 What a refusal means:
 
-- `workdir_not_allowed`: propose the directory with `heel_propose_rules` (`workdirs`). `workdir_missing`: heel's machine has no such directory; tell the user rather than proposing it.
+- `workdir_not_allowed`: propose the directory with `heel_propose_rules` (`workdirs`). `workdir_missing`: heel's machine has no such directory; tell the user rather than proposing it. `workdir_unreadable`: heel's own OS user can't open that directory; tell the user (the message has the fix) rather than proposing or retrying it.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
 - `persistence_unnamed`: the command could leave something behind after it ends (`gh api` among them), so only a rule that names it can allow it. Propose one if the user wants it.
 - `sandbox_unavailable` (exit 70): heel's machine can't run commands right now, such as heel on Linux without bubblewrap, or on macOS while heel's own environment holds one of its secrets (`HEEL_MASTER_KEY`). Ask the user to run `heel status` there, which says why and how to fix it; don't retry.
