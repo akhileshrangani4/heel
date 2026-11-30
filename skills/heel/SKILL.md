@@ -23,7 +23,7 @@ If you can't fetch it, the outline is: Node 26.13 or later (if older, tell the u
 
 ## heel run
 
-`heel run` needs heel on Linux or in Docker, with the project at the same path on heel's machine: the command runs there. `workdir_missing` means heel's machine has no such directory; tell the user rather than proposing it.
+`heel run` needs heel on Linux or in Docker, with the project at the same path on heel's machine: the command runs there. `workdir_missing` means heel's machine has no such directory; tell the user rather than proposing it. `sandbox_unavailable` (exit 70) means heel's machine can't run commands at all, such as heel on a Mac outside Docker: tell the user and don't retry.
 
 ## What a call's outcome means
 

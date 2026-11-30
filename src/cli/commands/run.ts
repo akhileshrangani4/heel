@@ -90,7 +90,7 @@ export async function runCommand(args: string[], io: CliIo, deps: RunDeps): Prom
     if (typeof code === "number" && Number.isInteger(code)) return code;
     return RUN_EXIT.error;
   }
-  if (values.json !== true) io.stderr.write(`heel: ${JSON.stringify(answer)}\n`);
+  if (values.json !== true) io.stderr.write(refusalLine(answer));
   // heel refused the request itself: the command line or the account choice, not a rule.
   const reason = answer["reason"];
   if (status === "denied" && (reason === "invalid_request" || reason === "account_ambiguous")) {
@@ -108,6 +108,14 @@ export async function runCommand(args: string[], io: CliIo, deps: RunDeps): Prom
     default:
       return RUN_EXIT.error;
   }
+}
+
+/** Pure: the stderr line for a command that didn't run. A host that can't run it at all says so in words. */
+function refusalLine(answer: Record<string, unknown>): string {
+  if (answer["reason"] === "sandbox_unavailable") {
+    return "heel: sandbox_unavailable: heel run needs heel on Linux or in Docker, and heel's machine can't run its sandbox. heel status there says why.\n";
+  }
+  return `heel: ${JSON.stringify(answer)}\n`;
 }
 
 /** heel's agent plane with a trailing slash, so `run` resolves under it. */

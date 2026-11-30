@@ -98,7 +98,7 @@ describe("ping and heel status", () => {
 
   it("prints a heel run line next to code mode", () => {
     expect(heelRunStatus({ state: "unavailable", reason: MAC.message })).toEqual([
-      `  heel run:  can't work on this host: ${MAC.message}`,
+      `  heel run:  can't work on this host: ${MAC.message}. Run heel on Linux or in Docker`,
     ]);
     expect(heelRunStatus({ state: "ready" })).toEqual(["  heel run:  ready"]);
     expect(heelRunStatus({ state: "checking" })).toEqual(["  heel run:  checking…"]);
