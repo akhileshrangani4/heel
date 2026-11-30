@@ -78,6 +78,7 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       const inEnv = envDeliveryRefusal(platform, cli) ?? envDeliveryRefusal(platform, stdio);
       if (inEnv !== null) return inEnv;
       const input = {
+        platform,
         orgId,
         ownerId: resolved.ownerId,
         provider,
@@ -98,13 +99,15 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       const { alias, credentialHosts, credentialAuth, credentialDelivery, credential } =
         request.params;
       // The account's own variable is checked when it runs; asking for env is enough to refuse here.
-      const inEnv = envDeliveryRefusal(deps.platform ?? process.platform, {
+      const platform = deps.platform ?? process.platform;
+      const inEnv = envDeliveryRefusal(platform, {
         credentialEnv: "",
         credentialHosts,
         credentialDelivery: credentialDelivery ?? null,
       });
       if (inEnv !== null) return inEnv;
       const configured = configureAccount(db, deps.vault, orgId, alias, {
+        platform,
         credentialHosts,
         credentialAuth,
         credentialDelivery,

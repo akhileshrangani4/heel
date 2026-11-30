@@ -17,7 +17,11 @@ import { allowAll, LEGACY_CLI, TOKEN } from "./credential-delivery-helpers.ts";
 const BIN = realpathSync(process.execPath);
 
 describe("heel connect cli and heel account set, for credential delivery", () => {
-  function connect(cli: Partial<NonNullable<ConnectInput["cli"]>>, alias = "tool") {
+  function connect(
+    cli: Partial<NonNullable<ConnectInput["cli"]>>,
+    alias = "tool",
+    platform: NodeJS.Platform = "linux",
+  ) {
     const t = testStore();
     const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
     const run = (more: Partial<NonNullable<ConnectInput["cli"]>>, as = alias) =>
@@ -25,6 +29,7 @@ describe("heel connect cli and heel account set, for credential delivery", () =>
         t.db,
         vault,
         {
+          platform,
           orgId: t.orgId,
           ownerId: t.ownerId,
           provider: "cli",
@@ -48,6 +53,12 @@ describe("heel connect cli and heel account set, for credential delivery", () =>
     const { run } = connect({});
     expect(() => run({})).toThrow("connect refused (invalid_settings)");
     expect(() => run({})).toThrow(/--credential-host <host>.*--credential-delivery env/);
+  });
+
+  it("on macOS, names only the credential hosts: env delivery is refused there", () => {
+    const { run } = connect({}, "tool", "darwin");
+    expect(() => run({})).toThrow(/Add --credential-host <host>.*on the wire instead\./);
+    expect(() => run({})).not.toThrow(/--credential-delivery env/);
   });
 
   it("stores credential hosts, bearer by default", () => {
@@ -175,13 +186,25 @@ describe("heel connect cli and heel account set, for credential delivery", () =>
       }),
     ).toMatchObject({ ok: true, configured: { credentialDelivery: "env", rotate: false } });
     expect(
-      configureAccount(t.db, vault, t.orgId, "tool", { credentialHosts: [], credentialAuth: null }),
+      configureAccount(t.db, vault, t.orgId, "tool", {
+        platform: "linux",
+        credentialHosts: [],
+        credentialAuth: null,
+      }),
     ).toMatchObject({
       ok: false,
       message: expect.stringMatching(
         /at least one --credential-host <host>, or --credential-delivery env/,
       ),
     });
+    // macOS refuses env delivery, so heel account set doesn't offer it there (I-78).
+    expect(
+      configureAccount(t.db, vault, t.orgId, "tool", {
+        platform: "darwin",
+        credentialHosts: [],
+        credentialAuth: null,
+      }),
+    ).toMatchObject({ ok: false, message: "give at least one --credential-host <host>" });
   });
 
   it("heel account set refuses an old account whose variable heel sets itself, at once rather than at run time", () => {

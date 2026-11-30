@@ -65,7 +65,13 @@ describe("heel CLI", () => {
 
     const neither = await run(["account", "set", "notes"], { HEEL_HOME: heelHome() });
     expect(neither.code).toBe(EXIT.usage);
-    expect(neither.stderr).toContain("--credential-host <host>, or --credential-delivery env");
+    // The CLI runs on heel's host, and macOS refuses env delivery, so it offers it only elsewhere.
+    if (process.platform === "darwin") {
+      expect(neither.stderr).toContain("or at least one --credential-host <host>\n");
+      expect(neither.stderr).not.toContain("--credential-delivery env\n");
+    } else {
+      expect(neither.stderr).toContain("--credential-host <host>, or --credential-delivery env");
+    }
   });
 
   it("exits 78 on an invalid or missing config file", async () => {

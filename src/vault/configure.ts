@@ -1,7 +1,8 @@
 import { type CliSettings, cliSettings } from "../definitions/cli/settings.ts";
-import type {
-  CredentialDeliveryChoice,
-  SandboxCredentialDelivery,
+import {
+  type CredentialDeliveryChoice,
+  envDeliveryRefusedOn,
+  type SandboxCredentialDelivery,
 } from "../definitions/credential-delivery.ts";
 import {
   type StdioUpstream,
@@ -21,6 +22,8 @@ import type { Vault } from "./vault.ts";
 
 /** What `heel account set` may change. */
 export interface ConfigureInput {
+  /** The platform heel runs on, for advice that differs there; defaults to this process's. */
+  platform?: NodeJS.Platform | undefined;
   /** Empty only with `credentialDelivery: env`. */
   credentialHosts: string[];
   /** Null keeps the account's current auth (`bearer` if it had none). */
@@ -112,12 +115,11 @@ export function configureAccount(
     if (!env.ok) return env;
   }
   const delivery = input.credentialDelivery ?? null;
+  const platform = input.platform ?? process.platform;
   if (input.credentialHosts.length === 0 && delivery !== "env") {
-    return {
-      ok: false,
-      code: "invalid_settings",
-      message: "give at least one --credential-host <host>, or --credential-delivery env",
-    };
+    let message = "give at least one --credential-host <host>, or --credential-delivery env";
+    if (envDeliveryRefusedOn(platform)) message = "give at least one --credential-host <host>";
+    return { ok: false, code: "invalid_settings", message };
   }
   const checked = deliverySettings(
     {
@@ -127,7 +129,7 @@ export function configureAccount(
       credentialAuth: nextCredentialAuth(delivery, input.credentialAuth, current.credentialAuth),
       credentialDelivery: delivery,
     },
-    { npm: cli?.command === "npm" },
+    { npm: cli?.command === "npm", platform },
   );
   if (!checked.ok) return checked;
   const settings = { ...current, ...checked.delivery };

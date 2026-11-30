@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { envDeliveryRefusedOn } from "../../definitions/credential-delivery.ts";
 import {
   admin,
   type CliIo,
@@ -101,9 +102,11 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         return EXIT.ok;
       }
       if (credentialHosts.length === 0 && delivery !== "env") {
-        throw new UsageError(
-          "give --credential-stdin (a new key or token), at least one --credential-host <host>, or --credential-delivery env",
-        );
+        // The CLI runs on heel's host; macOS refuses env delivery, so don't offer it there.
+        let choices = "at least one --credential-host <host>, or --credential-delivery env";
+        if (envDeliveryRefusedOn(process.platform))
+          choices = "or at least one --credential-host <host>";
+        throw new UsageError(`give --credential-stdin (a new key or token), ${choices}`);
       }
       let credential: { type: "static"; value: string } | undefined;
       if (values["credential-stdin"]) {

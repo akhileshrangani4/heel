@@ -123,7 +123,7 @@ export function mcpSettings(input: ConnectInput): CheckedSettings {
       credentialAuth: stdio.credentialAuth ?? null,
       credentialDelivery: stdio.credentialDelivery ?? null,
     },
-    { npm: false },
+    { npm: false, platform: input.platform ?? process.platform },
   );
   if (!delivery.ok) return delivery;
   return {
