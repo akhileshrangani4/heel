@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5c7342d5-b6d1-485e-8b98-da845803846c",
+  "id": "34a17924-60aa-4b0a-9e2f-b6cbd2f2c834",
   "prevId": "0a8ebeb3-1daa-4ffd-9605-744650aa2716",
   "tables": {
     "approval_hints": {
@@ -1355,164 +1355,6 @@
         "pauses_target": {
           "name": "pauses_target",
           "value": "(\"scope\" = 'global') = (\"target\" = '')"
-        }
-      }
-    },
-    "hidden_messages": {
-      "name": "hidden_messages",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "entry_file": {
-          "name": "entry_file",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "entry_key": {
-          "name": "entry_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "entry_line": {
-          "name": "entry_line",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "sealed": {
-          "name": "sealed",
-          "type": "blob",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "hidden_at": {
-          "name": "hidden_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "hidden_messages_once": {
-          "name": "hidden_messages_once",
-          "columns": [
-            "account_id",
-            "message_id",
-            "entry_file",
-            "entry_key"
-          ],
-          "isUnique": true
-        },
-        "hidden_messages_owner_at": {
-          "name": "hidden_messages_owner_at",
-          "columns": [
-            "owner_id",
-            "hidden_at"
-          ],
-          "isUnique": false
-        },
-        "hidden_messages_at": {
-          "name": "hidden_messages_at",
-          "columns": [
-            "hidden_at"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "hidden_messages_org_id_orgs_id_fk": {
-          "name": "hidden_messages_org_id_orgs_id_fk",
-          "tableFrom": "hidden_messages",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "hidden_messages_owner_id_users_id_fk": {
-          "name": "hidden_messages_owner_id_users_id_fk",
-          "tableFrom": "hidden_messages",
-          "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "hidden_messages_account_id_accounts_id_fk": {
-          "name": "hidden_messages_account_id_accounts_id_fk",
-          "tableFrom": "hidden_messages",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "hidden_messages_verdict": {
-          "name": "hidden_messages_verdict",
-          "value": "\"verdict\" IN ('matched', 'uncertain')"
         }
       }
     },
@@ -2914,7 +2756,7 @@
       "checkConstraints": {
         "agent_requests_kind": {
           "name": "agent_requests_kind",
-          "value": "\"kind\" IN ('connection')"
+          "value": "\"kind\" IN ('connection', 'rename')"
         },
         "agent_requests_status": {
           "name": "agent_requests_status",

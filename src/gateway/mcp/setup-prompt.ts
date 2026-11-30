@@ -40,6 +40,7 @@ Rules for the whole task:
 heel run (a CLI such as gh, through heel) needs heel on Linux or in Docker, with this project at the same path on heel's machine. Otherwise, don't offer it.
 
 1. Call heel_accounts to see what's already behind heel and what's still waiting.
+   You may also ask me once, with heel_request_rename, to name you <hostname>-<client>, such as mbp16-claude-code.
 
 2. Find the services I use, by name only:
    - environment variables such as GH_TOKEN, GITHUB_TOKEN, SLACK_BOT_TOKEN, LINEAR_API_KEY, NOTION_TOKEN, STRIPE_API_KEY (names only, never values);

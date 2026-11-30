@@ -4,7 +4,7 @@ import { agentIdByName } from "../gateway/agents.ts";
 import { describeProposal } from "../proposals/describe.ts";
 import { serviceLabel } from "../requests/connection.ts";
 import { readActivity } from "../store/activity.ts";
-import { orgPendingRequests } from "../store/agent-requests.ts";
+import { orgPendingRequests, type RequestRow } from "../store/agent-requests.ts";
 import { listAgents } from "../store/agents.ts";
 import { listOrgApprovals } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
@@ -122,7 +122,7 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
         owner: ownerName,
         rules: 0,
         hide: 0,
-        summary: `${agentName} asks ${ownerName} to connect ${serviceLabel(row.details)} as ${row.details.alias}`,
+        summary: requestSummary(row, agentName, ownerName),
         reason: row.why,
         createdAt: row.createdAt.toISOString(),
         expiresAt: row.expiresAt.toISOString(),
@@ -194,4 +194,12 @@ export function oversightMethods(deps: AdminDeps, now: Date) {
       });
     },
   } satisfies Partial<AdminMethodHandlers>;
+}
+
+/** One line on what a waiting request asks for. */
+function requestSummary(row: RequestRow, agentName: string, ownerName: string): string {
+  if (row.kind === "rename") {
+    return `${agentName} asks ${ownerName} to rename it to ${row.details.to}`;
+  }
+  return `${agentName} asks ${ownerName} to connect ${serviceLabel(row.details)} as ${row.details.alias}`;
 }

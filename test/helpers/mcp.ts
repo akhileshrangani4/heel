@@ -11,7 +11,7 @@ import type { ApprovalWait } from "../../src/gateway/mcp/wait.ts";
 import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import type { SandboxSlots } from "../../src/gateway/sandbox-slots.ts";
 import { needsKey } from "../../src/requests/connection.ts";
-import { approveRequest } from "../../src/store/agent-requests.ts";
+import { approveRequest, type ConnectionRequestDetails } from "../../src/store/agent-requests.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
 import { agentRequests } from "../../src/store/schema/proposals.ts";
@@ -236,9 +236,14 @@ export function connectRequested(h: McpHarness, alias: string, decidedAt = new D
     .select()
     .from(agentRequests)
     .all()
-    .find((r) => r.status === "pending" && r.details.alias === alias);
+    .find(
+      (r) =>
+        r.status === "pending" &&
+        r.kind === "connection" &&
+        (r.details as ConnectionRequestDetails).alias === alias,
+    );
   if (row === undefined) throw new Error(`no request waits for ${alias}`);
-  const { provider, url, oauth } = row.details;
+  const { provider, url, oauth } = row.details as ConnectionRequestDetails;
   const approved = approveRequest(h.t.db, row, h.t.ownerId, decidedAt, () => {
     const connected = connectAccount(
       h.t.db,
