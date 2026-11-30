@@ -1,6 +1,7 @@
 import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { overlaps } from "../gateway/work-root-paths.ts";
 import type { Failure } from "../util/result.ts";
+import { agentNameTaken, nameTakenMessage } from "./agent-names.ts";
 import { insertAgentToken, type NewAgentToken, revokeAgentTokens } from "./agent-tokens.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
@@ -57,7 +58,8 @@ type CreatedAgent = { ok: true; agentId: string } | Failure<"name_taken">;
 
 /**
  * Adds an agent with its first token and returns its id. A name already
- * used, even by a revoked agent, is refused before anything is written.
+ * used, even by a revoked agent or one renamed since, is refused before
+ * anything is written.
  */
 export function createAgent(
   db: HeelDb,
@@ -67,9 +69,8 @@ export function createAgent(
 ): CreatedAgent {
   return db.transaction((tx): CreatedAgent => {
     // Names stay reserved after revocation so audit history keeps one meaning.
-    if (findAgentByName(tx, agent.orgId, agent.name)) {
-      const message = `an agent named "${agent.name}" already exists`;
-      return { ok: false, code: "name_taken", message };
+    if (agentNameTaken(tx, agent.orgId, agent.name)) {
+      return { ok: false, code: "name_taken", message: nameTakenMessage(agent.name) };
     }
     const agentId = newId("agent");
     tx.insert(agents)

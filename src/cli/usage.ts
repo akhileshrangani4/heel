@@ -34,6 +34,8 @@ export const USAGE = `usage:
                                           replace an agent's token (renews it; no
                                           passkey needed); --client puts the new one
                                           in that app, as for heel agent add
+  heel agent rename <old> <new>           rename an agent; it keeps its token, grants
+                                          and history, and the old name stays taken
   heel agent revoke <name>                revoke an agent's token
   heel agent list
   heel connect <provider> --as <alias> [--owner <user>] [--credential-stdin]

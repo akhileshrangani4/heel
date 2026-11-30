@@ -11,6 +11,7 @@ import {
   saveWorkRoots,
 } from "../store/agents.ts";
 import type { HeelDb, HeelQuery } from "../store/db.ts";
+import { type RenamedAgent, renameAgentRow } from "../store/rename-agent.ts";
 import { generateAgentToken, hashAgentToken } from "./agent-tokens.ts";
 import {
   EXACT_SYSTEM_DIRS,
@@ -21,7 +22,7 @@ import {
 } from "./work-root-paths.ts";
 
 /**
- * Agent lifecycle behind `heel agent add|rotate|workdir`: the checks on names
+ * Agent lifecycle behind `heel agent add|rotate|rename|workdir`: the checks on names
  * and paths, and the tokens. src/store/agents.ts stores them, and revokes and
  * lists agents. Every change takes effect on the next call, because
  * authentication reads the store on every request.
@@ -66,17 +67,15 @@ export function tokenExpiry(now: Date, days: number | null | undefined): Date | 
   return new Date(now.getTime() + length * DAY_MS);
 }
 
+const NAME_FORM =
+  "agent names are 1–64 characters of letters, digits, '.', '_' or '-', starting with a letter or digit";
+
 export function addAgent(
   db: HeelDb,
   input: { orgId: string; ownerId: string; name: string; expiresInDays?: number | null },
   now: Date,
 ): IssuedAgent {
-  if (!isValidAgentName(input.name)) {
-    throw new AgentError(
-      "invalid_name",
-      "agent names are 1–64 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
-    );
-  }
+  if (!isValidAgentName(input.name)) throw new AgentError("invalid_name", NAME_FORM);
   const expiresAt = tokenExpiry(now, input.expiresInDays);
   const token = generateAgentToken();
   const created = createAgent(
@@ -114,6 +113,20 @@ export function rotateAgentToken(
     token,
     expiresAt: expiresAt?.toISOString() ?? null,
   };
+}
+
+/**
+ * `heel agent rename`: the agent keeps its id, so its tokens, grants,
+ * workdirs and history carry over. The new name gets the same check as
+ * `heel agent add`, and the old one stays reserved for this agent.
+ */
+export function renameAgent(
+  db: HeelDb,
+  input: { orgId: string; from: string; to: string },
+  now: Date,
+): RenamedAgent {
+  if (!isValidAgentName(input.to)) return { ok: false, code: "invalid_name", message: NAME_FORM };
+  return renameAgentRow(db, input, now);
 }
 
 /**

@@ -1,21 +1,14 @@
-import { AgentError, type AgentErrorCode } from "../store/agents.ts";
+import { AgentError } from "../store/agents.ts";
 import { countPushDevices } from "../store/notifications.ts";
 import { countPasskeys } from "../store/people.ts";
 import { accountMethods } from "./account-methods.ts";
-import { agentMethods } from "./agent-methods.ts";
+import { AGENT_ERROR_CODES, agentMethods } from "./agent-methods.ts";
 import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
 import { oversightMethods } from "./oversight-methods.ts";
-import { type AdminErrorCode, type AdminRequest, adminError, adminOk } from "./protocol.ts";
+import { type AdminRequest, adminError, adminOk } from "./protocol.ts";
 import { sandboxState } from "./sandbox-state.ts";
 import type { AdminHandler } from "./server.ts";
 import { userMethods } from "./user-methods.ts";
-
-const AGENT_ERROR_CODES: Record<AgentErrorCode, AdminErrorCode> = {
-  invalid_name: "invalid",
-  name_taken: "conflict",
-  not_found: "not_found",
-  revoked: "conflict",
-};
 
 function vaultState(deps: AdminDeps): "open" | "unavailable" {
   if (deps.vault) return "open";

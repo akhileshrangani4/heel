@@ -1,6 +1,7 @@
 import type { AgentActivity } from "../../../store/activity.ts";
 import { type GrantView, grantsPage } from "../grants-page.ts";
 import { agentsPage } from "../manage-agents.ts";
+import { renameConfirmPage, renameRefusedPage } from "../rename-agent.ts";
 import { AGENT_NAMES } from "./activity-stories.ts";
 import { NOW } from "./fixtures.ts";
 
@@ -70,6 +71,7 @@ const agents = (
         viewerId: "usr_dana",
         admin: true,
         workRoots: new Map([["agt_inbox", ["/home/dana/projects/inbox"]]]),
+        naming: new Map([["agt_inbox", 1]]),
         done: null,
       },
       tokens: new Map<string, Date | "never" | null>([
@@ -141,6 +143,27 @@ export const AGENT_STORIES: readonly Story[] = [
     ],
   }),
   agents("empty", "No agents yet", []),
+  pageStory(
+    "agents",
+    "rename-confirm",
+    "Rename to a name rules use",
+    "Rename agent",
+    "agents",
+    () =>
+      renameConfirmPage({
+        from: "claude-code-heel",
+        to: "mbp16",
+        warning:
+          "1 rule names claude-code-heel and will stop applying. 2 rules name mbp16 and will start applying.",
+        csrfToken: "preview",
+      }),
+  ),
+  pageStory("agents", "rename-refused", "Rename to a taken name", "Rename agent", "agents", () =>
+    renameRefusedPage(
+      "claude-code-heel",
+      'the name "ci-bot" is taken: another agent has it or had it',
+    ),
+  ),
 
   grants("busy", "Live, expired and revoked grants", [
     grant("grt_1", "inbox-bot", "Send the Q3 numbers to the vendor", "live", 20),

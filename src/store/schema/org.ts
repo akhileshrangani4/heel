@@ -67,6 +67,26 @@ export const agents = sqliteTable(
 );
 
 /**
+ * Names an agent had before it was renamed. They stay reserved for good, as a
+ * revoked agent's name does, so no other agent can take one and pick up the
+ * rules that still name it. Only the agent that had it may take it back.
+ */
+export const retiredAgentNames = sqliteTable(
+  "retired_agent_names",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => orgs.id),
+    name: text("name").notNull(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id),
+    retiredAt: integer("retired_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [uniqueIndex("retired_agent_names_org_name").on(t.orgId, t.name)],
+);
+
+/**
  * How an agent token was issued. A static token (`heel agent add`) never
  * expires. OAuth access tokens are short-lived; refresh tokens only ever buy
  * a new pair at the token endpoint and never authenticate a call.
