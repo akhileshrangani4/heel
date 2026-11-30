@@ -89,7 +89,7 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   "I-74": "Two accounts of one provider are separate namespaces; a call names exactly one account.",
   // D7: HTTP proxy
   "I-46":
-    "A hide rule on a response whose shape heel doesn't know (an OpenAPI operation with no `x-heel-hide` mapping) hides nothing; the response passes through as it is.",
+    "A hide rule on a response whose shape heel doesn't know (an OpenAPI operation with no `x-heel-hide` mapping) hides nothing; the response passes through as it is. When the hide entries that apply to an HTTP account exist and some of its operations (other than `x-heel-kind: write`) have no mapping, `heel rules check` and the rules-load log warn with that account and count, and its row on the connections page says so and lists them; rules still load and decide as before.",
   // D8a: CLI sandbox core (D8b adds the `heel run` enforcement proofs)
   "I-30": "No shell runs a command: `sh -c …` is matched as `sh`, never as its inner command.",
   "I-31": "Every command form that prints a credential is classified as such, in any flag order.",
