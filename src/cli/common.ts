@@ -34,6 +34,12 @@ export interface CliIo {
    * command instead, so no test can ever change a real app's config.
    */
   exec?: ExecFn;
+  /**
+   * Claude Code's user settings file, where `--client claude-code` puts heel
+   * run's HEEL_TOKEN and HEEL_URL. Only the `heel` binary passes one, so no
+   * test can change the real file; when absent, heel leaves the settings alone.
+   */
+  claudeSettings?: string;
   checkKey?: CheckKeyFn;
   /**
    * Asks for a key without echoing it. The `heel` binary passes one only when

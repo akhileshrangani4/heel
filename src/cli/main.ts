@@ -29,7 +29,8 @@ import { type CliIo, ConfigError, EXIT, RefusedError, UsageError } from "./commo
 import { askHidden, type HiddenAnswer } from "./hidden-input.ts";
 import { nearestCommand, USAGE, usageFor } from "./usage.ts";
 
-/** The binary (bin/heel.js) takes the process runner from here, beside `main`. */
+/** The binary (bin/heel.js) takes the process runner and Claude Code's settings path from here, beside `main`. */
+export { claudeSettingsPath } from "./claude-settings.ts";
 export { runProgram } from "./clients.ts";
 
 /** `CliIo.checkKey` for the `heel` binary: the service's own API, with the global fetch. */

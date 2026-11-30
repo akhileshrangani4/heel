@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { adminCall } from "../admin/client.ts";
 import type { AdminResults } from "../admin/protocol.ts";
 import type { HeelConfig } from "../config/resolve.ts";
+import { HEEL_RUN_ENV } from "./claude-settings.ts";
 
 /**
  * heel in one terminal: `heel start` runs `heel serve` in the background,
@@ -52,6 +53,20 @@ export type StartOutcome =
   | { kind: "failed"; reason: string };
 
 /**
+ * Pure: the environment a background heel starts with, without an agent's
+ * HEEL_TOKEN and HEEL_URL. Claude Code's commands carry them, so `heel start`
+ * run by an agent would otherwise hand heel an agent token, and on macOS any
+ * sandboxed program can read heel's starting environment (I-80).
+ */
+export function serveEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined> {
+  const kept = { ...env };
+  for (const name of HEEL_RUN_ENV) delete kept[name];
+  return kept;
+}
+
+/**
  * Starts `heel serve` detached from this terminal, its output appended to
  * the log, and waits until it answers on the admin socket. `serveArgs` are
  * passed through (`--watch`, `--config`). The child gets HEEL_HOME set to
@@ -78,7 +93,7 @@ export async function startInBackground(
   const child = spawn(process.execPath, [...process.execArgv, entry, "serve", ...serveArgs], {
     detached: true,
     stdio: ["ignore", out, out],
-    env: { ...env, HEEL_HOME: config.home, HEEL_BACKGROUND: "1" },
+    env: { ...serveEnv(env), HEEL_HOME: config.home, HEEL_BACKGROUND: "1" },
   });
   closeSync(out);
   let exited: number | null = null;

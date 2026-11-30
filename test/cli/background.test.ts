@@ -1,7 +1,7 @@
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { formatLogLine, lastLines, logFileOf } from "../../src/cli/background.ts";
+import { formatLogLine, lastLines, logFileOf, serveEnv } from "../../src/cli/background.ts";
 import { tempDir } from "../helpers/store.ts";
 
 /** `heel logs`: heel's JSON log as lines a person reads. */
@@ -41,5 +41,13 @@ describe("heel logs", () => {
     for (let i = 1; i <= 100; i++) appendFileSync(plain, `line ${i}\n`);
     expect(lastLines(plain, 3)).toEqual(["line 98", "line 99", "line 100"]);
     expect(lastLines(plain, 0)).toEqual([]);
+  });
+});
+
+describe("heel start", () => {
+  it("I-80: starts heel without an agent's HEEL_TOKEN and HEEL_URL, keeping the rest", () => {
+    const env = { PATH: "/usr/bin", HEEL_HOME: "/h", HEEL_TOKEN: "heel_x", HEEL_URL: "http://a" };
+    expect(serveEnv(env)).toEqual({ PATH: "/usr/bin", HEEL_HOME: "/h" });
+    expect(env.HEEL_TOKEN).toBe("heel_x");
   });
 });

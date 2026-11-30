@@ -25,7 +25,7 @@ Give each agent and machine its own token, so you can see which one made a call 
 heel agent add my-agent --client claude-code
 ```
 
-`heel agent rotate my-agent --client claude-code` swaps in a new token the same way.
+It also sets `HEEL_TOKEN` and `HEEL_URL` in Claude Code's settings (`~/.claude/settings.json`, under `env`), so [`heel run`](connect.md#any-cli-with-heel-run) works in the commands Claude Code runs. `heel agent rotate my-agent --client claude-code` swaps in a new token in both places the same way; rotating or revoking without `--client claude-code` takes the old token back out of the settings.
 
 **Codex:**
 

@@ -87,6 +87,24 @@ describe("runSandboxed", () => {
     expect(result.stderr.toString()).toBe("err [redacted by heel]\n");
   });
 
+  it("I-80: bwrap starts with none of heel's environment, and passes the program none of an agent's", async () => {
+    process.env["HEEL_TOKEN"] = "heel_agentTokenInHeelsEnvironment";
+    process.env["HEEL_URL"] = "http://127.0.0.1:7300";
+    try {
+      // The script prints its own environment, then its options (each --setenv the program gets).
+      const host = await fakeBwrap(`${STARTED}\n/usr/bin/env\n/usr/bin/tr '\\000' '\\n' <&3`);
+      const result = await runSandboxed(host, { ...SPEC, env: { GH_PROMPT_DISABLED: "1" } });
+      const out = result.stdout.toString();
+      expect(out).toContain("GH_PROMPT_DISABLED");
+      expect(out).not.toContain("HEEL_TOKEN");
+      expect(out).not.toContain("HEEL_URL");
+      expect(out).not.toContain("heel_agentTokenInHeelsEnvironment");
+    } finally {
+      delete process.env["HEEL_TOKEN"];
+      delete process.env["HEEL_URL"];
+    }
+  });
+
   it("reports a bwrap that can't be started as a sandbox error", async () => {
     const result = await runSandboxed(
       { ...(await fakeBwrap("")), bwrap: join(dir, "missing") },
