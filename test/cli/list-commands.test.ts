@@ -81,6 +81,8 @@ describe("heel list commands: a table, or the admin result with --json", () => {
       status,
       credentialDelivery: null,
       unhideable: [],
+      cli: null,
+      binaryMissing: null,
     });
     expect(await out("account", "list", "--json")).toBe(
       asJson([

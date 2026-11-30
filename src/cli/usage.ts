@@ -99,6 +99,9 @@ export const USAGE = `usage:
                                           credential out of its sandbox, to heel's
                                           egress proxy (or, knowingly, into its
                                           environment)
+  heel account set <alias> --bin <path>   point a CLI account at its binary again,
+                                          after an upgrade moved it; the file
+                                          itself, not a link
   heel account remove <alias>             delete an account and its stored
                                           credential; ends its pending approvals,
                                           and the standing approvals and grants

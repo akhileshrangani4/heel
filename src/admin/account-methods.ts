@@ -1,3 +1,4 @@
+import { binaryMissingMessage, binaryState } from "../definitions/cli/binary.ts";
 import { missingSignInSetup, signInSetupFor } from "../definitions/sign-in-setup.ts";
 import type { HeelDb } from "../store/db.ts";
 import {
@@ -8,8 +9,9 @@ import {
   sharingOf,
   unshareAccount,
 } from "../store/sharing.ts";
+import { setCliBinary } from "../vault/cli-binary.ts";
 import { configureAccount } from "../vault/configure.ts";
-import { connectAccount, listAccounts } from "../vault/connect.ts";
+import { type AccountSummary, connectAccount, listAccounts } from "../vault/connect.ts";
 import type { ConnectErrorCode, ConnectFailure } from "../vault/connect-error.ts";
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
 import { type AdminDeps, type AdminMethodHandlers, type Refusal, resolveOwner } from "./deps.ts";
@@ -64,6 +66,19 @@ function afterChange(db: HeelDb, orgId: string, alias: string, result: SharingCh
   return sharingNamed(db, orgId, alias);
 }
 
+/**
+ * An account as `heel account list` and `heel status` show it: a CLI account
+ * whose binary is gone (an upgrade removed it) carries the fix, so the owner
+ * sees it before an agent's call is refused for it.
+ */
+function withBinaryState(account: AccountSummary) {
+  let binaryMissing: string | null = null;
+  if (account.cli !== null && binaryState(account.cli.bin) !== "ok") {
+    binaryMissing = binaryMissingMessage(account.alias, account.cli.command, account.cli.bin);
+  }
+  return { ...account, binaryMissing };
+}
+
 /** `heel connect` and `heel account`. */
 export function accountMethods(deps: AdminDeps, now: Date) {
   const { db, orgId } = deps;
@@ -94,7 +109,7 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       if (!connected.ok) return refusalOf(connected);
       return { ...connected.account, signIn: signInState(deps, provider) };
     },
-    "account.list": () => listAccounts(db, orgId),
+    "account.list": () => listAccounts(db, orgId).map(withBinaryState),
     "account.configure": (request) => {
       const { alias, credentialHosts, credentialAuth, credentialDelivery, credential } =
         request.params;
@@ -123,6 +138,13 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       const set = setAccountCredential(db, deps.vault, orgId, alias, credential);
       if (!set.ok) return refusalOf(set);
       // A local server holds the credential it started with; it starts again on its next call.
+      deps.onAccountConfigured?.(set.account.accountId);
+      return set.account;
+    },
+    "account.bin": (request) => {
+      const { alias, bin } = request.params;
+      const set = setCliBinary(db, orgId, alias, bin);
+      if (!set.ok) return refusalOf(set);
       deps.onAccountConfigured?.(set.account.accountId);
       return set.account;
     },

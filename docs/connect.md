@@ -127,7 +127,7 @@ You need heel on **Linux with bubblewrap**, on **macOS**, or in Docker with the 
    ```sh
    gh auth token | heel connect cli gh --as gh --bin /usr/bin/gh --credential-stdin
    ```
-   On a Mac with Homebrew, `/opt/homebrew/bin/gh` is a link, and heel refuses a link (an agent could repoint it). Give the file it points to, `--bin "$(realpath /opt/homebrew/bin/gh)"`. That path names gh's version, so after `brew upgrade gh` connect it again: `heel account remove gh`, then the same command.
+   On a Mac with Homebrew, `/opt/homebrew/bin/gh` is a link, and heel refuses a link (an agent could repoint it). Give the file it points to, `--bin "$(realpath /opt/homebrew/bin/gh)"`. That path names gh's version, so after `brew upgrade gh` heel refuses its commands (`binary_missing`) until you point the account at the new file. `heel status` and `heel account list` show the exact command, such as `heel account set gh --bin /opt/homebrew/Cellar/gh/2.103.0/bin/gh`.
 2. **Allow it in your rules.** A command no rule matches is denied. gh commands on a repo need `-R <owner>/<repo>`:
    ```yaml
    rules:
@@ -175,6 +175,7 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 - `unknown_endpoint`: no CLI account for that command, or `HEEL_URL` ends in a path such as `/mcp`.
 - `unknown_host`: `HEEL_URL` uses a name heel doesn't serve. Use `127.0.0.1`, or set `listen.agent` to that name in heel.yaml.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
+- `binary_missing`: the CLI's binary is gone from heel's machine, as after an upgrade, or is now a link. The message has the `heel account set <alias> --bin <path>` that fixes it.
 - `sandbox_unavailable`: heel's machine can't run the sandbox (Linux without bubblewrap, Windows, or Docker without the options above). `heel status` says why, and `heel connect cli` refuses there.
 
 ## From the web app
