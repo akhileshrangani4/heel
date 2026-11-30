@@ -803,7 +803,7 @@ $ heel rules check
 ok    rules/owner.yaml (user owner): 0 rules, 3 hide entries
 ```
 
-Hiding needs a response shape heel knows. On an HTTP account, that means an `x-heel-hide` mapping on each operation; while heel is running, `heel rules check` names any account where some operations have none, and agents see those responses in full:
+Hiding needs a response shape heel knows. On an HTTP account, that means an `x-heel-hide` mapping on each operation. Operations without one, and accounts connected without an OpenAPI file, pass through in full. While heel is running, `heel rules check` names the accounts whose OpenAPI file has read operations without a mapping:
 
 ```text
 warning: your hide: section can't hide anything from "my-api". 4 of its operations have no x-heel-hide mapping, so agents see those responses in full.
