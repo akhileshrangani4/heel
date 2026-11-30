@@ -37,10 +37,10 @@ heel 0.2.0 is running.
   Agents:    1
   Accounts:  2
   Paused:    nothing
-  Waiting:   1 request
+  Calls:     1 waiting for approval
     my-agent wants to call DELETE /tickets/42 on tickets
       http://localhost:7301/approvals/apr_…
-  From agents: 2 waiting for you to decide
+  From agents: 2 requests to decide
     my-agent proposes a new rule for owner's rules
       http://localhost:7301/proposals/rpr_…
     my-agent asks owner to connect Gmail as gmail-work

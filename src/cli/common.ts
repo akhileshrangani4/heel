@@ -123,13 +123,16 @@ export function shortTime(iso: string | null | undefined): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 }
 
-/** Sends one admin request; a refusal becomes a RefusedError carrying heel's message. */
+/**
+ * Sends one admin request; a refusal becomes a RefusedError carrying heel's
+ * message. Its code stays out: scripts branch on the exit code.
+ */
 export async function admin<M extends AdminMethod>(
   config: HeelConfig,
   request: AdminRequestOf<M>,
 ): Promise<AdminResults[M]> {
   const response = await adminCall(config.adminSocketPath, request);
-  if (!response.ok) throw new RefusedError(`${response.error.message} (${response.error.code})`);
+  if (!response.ok) throw new RefusedError(response.error.message);
   return response.result;
 }
 
