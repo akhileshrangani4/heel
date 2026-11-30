@@ -138,12 +138,12 @@ export const APPROVAL_STORIES: readonly Story[] = [
   pageStory(
     "approvals-inbox",
     "cards",
-    "Calls, agent requests and rule changes; each row is one click target",
+    "Calls, rule changes and agent requests; each row is one click target",
     "Approvals",
     "approvals",
     () =>
       html`${pendingList({ now: NOW, load: { ok: true, rows: PENDING_ROWS } })}
-      ${requestCards([...REQUEST_CARDS, RENAME_CARD], NOW)} ${proposalCards(PROPOSAL_CARDS, NOW)}`,
+      ${proposalCards(PROPOSAL_CARDS, NOW)} ${requestCards([...REQUEST_CARDS, RENAME_CARD], NOW)}`,
     OWNER,
   ),
 ];
