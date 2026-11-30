@@ -1,3 +1,4 @@
+import { canonicalHash } from "../canonical.ts";
 import { type ConditionInput, compileCondition, type IssuePath, type Report } from "./condition.ts";
 import type { Condition } from "./match.ts";
 import type { HideEmailInput, LOOKS_LIKE } from "./schema.ts";
@@ -13,6 +14,12 @@ export type LooksLike = (typeof LOOKS_LIKE)[number];
 export interface CompiledHideEntry {
   file: string;
   line: number;
+  /**
+   * The entry as written, less `except`, hashed: how heel's 30-day log of
+   * what it hid names an entry, so the name holds when other entries move
+   * and when the owner leaves a sender out of this one.
+   */
+  key: string;
   conditions: readonly Condition<HideField>[];
   looksLike: readonly LooksLike[];
   /** Senders left out: a message whose sender passes any of these isn't hidden by this entry. */
@@ -51,7 +58,15 @@ export function compileHideEntry(
         report,
       ).condition,
   );
-  return { file: source.file, line: source.lineOf(at), conditions, looksLike, except };
+  const { except: _, ...rest } = entry;
+  return {
+    file: source.file,
+    line: source.lineOf(at),
+    key: canonicalHash(rest),
+    conditions,
+    looksLike,
+    except,
+  };
 }
 
 /** `looks_like` takes one label or a list; repeats collapse. */

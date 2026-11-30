@@ -154,6 +154,7 @@ export function hideCandidate(
   const names = labelNames(message, labels);
   if (names === null) return null;
   return {
+    id: message.id,
     from: header(message, "From"),
     to: [...addresses(message, "To"), ...addresses(message, "Cc"), ...addresses(message, "Bcc")],
     subject: header(message, "Subject"),

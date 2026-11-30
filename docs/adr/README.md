@@ -20,3 +20,4 @@ Decisions made before this folder existed are in the project's decision log, kep
 | [0007](0007-the-result-shape.md) | A result is `{ ok: true, ...fields }` or `{ ok: false, code, message }` |
 | [0008](0008-http-response-bodies-keep-their-shape.md) | HTTP response bodies keep their shape |
 | [0009](0009-renaming-an-agent-needs-no-passkey-and-old-names-stay-reserved.md) | Renaming an agent needs no passkey, and old names stay reserved |
+| [0010](0010-heel-keeps-no-mail-content-for-what-it-hid.md) | heel keeps no mail content for what it hid |

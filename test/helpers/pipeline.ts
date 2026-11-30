@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { compileRulesText } from "../../src/config/rules.ts";
-import type { HideReason, LooksLikeJudge } from "../../src/core/hide.ts";
+import type { LooksLikeJudge } from "../../src/core/hide.ts";
 import type { CompiledRulesFile, Layer } from "../../src/core/rules/compile.ts";
 import type { RuleSet } from "../../src/core/rules/evaluate.ts";
 import type { AuthenticatedAgent } from "../../src/gateway/agent-tokens.ts";
@@ -15,6 +15,7 @@ import type {
 } from "../../src/gateway/pipeline/ports.ts";
 import type { PipelineResult } from "../../src/gateway/pipeline/result.ts";
 import type { AdminAlert } from "../../src/notify/admin-alerts.ts";
+import { hiddenFor } from "../../src/store/hidden-messages.ts";
 import { newId } from "../../src/store/ids.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
 import type { PauseStore } from "../../src/store/pauses.ts";
@@ -132,8 +133,8 @@ export interface PipelineHarness {
   stages: PipelineStage[];
   /** Approval ids the pipeline asked to notify about. */
   notified: string[];
-  /** Why each hidden message was hidden, in order. */
-  hidden: HideReason[];
+  /** The verdict of each row in the owner's log of hidden messages, sorted. */
+  readonly hidden: string[];
   /** Admin alerts the pipeline raised. */
   alerts: AdminAlert[];
   /** Every log line written so far, as JSON lines. */
@@ -187,7 +188,6 @@ export function pipelineHarness(options: HarnessOptions = {}): PipelineHarness {
   };
   const stages: PipelineStage[] = [];
   const notified: string[] = [];
-  const hidden: HideReason[] = [];
   const alerts: AdminAlert[] = [];
   const undefinedProviders = new Set<string>(["notion"]);
   const { logger, output } = captureLogger();
@@ -213,7 +213,6 @@ export function pipelineHarness(options: HarnessOptions = {}): PipelineHarness {
     ...(options.adapters !== undefined && { adapters: options.adapters }),
     ...(options.responseAdapters !== undefined && { responseAdapters: options.responseAdapters }),
     ...(options.looksLike !== undefined && { looksLike: options.looksLike }),
-    onHidden: (reason) => hidden.push(reason),
   });
 
   return {
@@ -226,7 +225,11 @@ export function pipelineHarness(options: HarnessOptions = {}): PipelineHarness {
     clock,
     stages,
     notified,
-    hidden,
+    get hidden() {
+      return hiddenFor(t.db, t.ownerId, clock.now)
+        .map((row) => row.verdict)
+        .sort();
+    },
     alerts,
     logs: output,
     pipeline,

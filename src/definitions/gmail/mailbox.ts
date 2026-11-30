@@ -49,7 +49,8 @@ export class Mailbox {
     let body: MessageBody | undefined;
     if (hiding.needsBody) body = messageBody(await this.#full(message, format, signal));
     const candidate = hideCandidate(message, await this.labelTable(signal), body);
-    return candidate === null || hiding.isHidden(candidate);
+    if (candidate === null) return hiding.unjudged(message.id);
+    return hiding.isHidden(candidate);
   }
 
   async #full(

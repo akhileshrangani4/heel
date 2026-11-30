@@ -198,12 +198,7 @@ export function httpDefinition(account: AccountRecord, deps: ApiDeps): Definitio
       }
       const read = parseJson(Buffer.from(response.body, "base64").toString("utf8"));
       if (!read.ok) throw new ResponseUnparseableError();
-      const filtered = filterResponse(
-        read.parsed,
-        mapping,
-        (c) => hiding.isHidden(c),
-        hiding.needsBody,
-      );
+      const filtered = filterResponse(read.parsed, mapping, hiding);
       if (filtered.kind === "unreadable") throw new ResponseUnparseableError();
       if (filtered.kind === "hidden_item") {
         return jsonBody(

@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { parse } from "yaml";
 import type { HeelDb, HeelTx } from "./db.ts";
 import { approvals, grants, standingApprovals } from "./schema/approvals.ts";
+import { hiddenMessages } from "./schema/hidden.ts";
 import { accounts, credentials } from "./schema/org.ts";
 import { agentRequests } from "./schema/proposals.ts";
 import { accountApprovers, accountShares } from "./schema/sharing.ts";
@@ -105,6 +106,7 @@ export function deleteAccount(
     }
 
     tx.delete(credentials).where(eq(credentials.accountId, account.id)).run();
+    tx.delete(hiddenMessages).where(eq(hiddenMessages.accountId, account.id)).run();
     tx.delete(accountShares).where(eq(accountShares.accountId, account.id)).run();
     tx.delete(accountApprovers).where(eq(accountApprovers.accountId, account.id)).run();
     // A request that made this account keeps its history; it just no longer points at it.

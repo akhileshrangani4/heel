@@ -104,7 +104,5 @@ export interface HumanPlaneDeps {
   watchFallback: boolean;
   /** Resolves a host name to its addresses; tests pass a fake. Defaults to DNS. */
   resolveHost?: (host: string) => Promise<readonly string[]>;
-  /** Messages hidden from agents since heel started, by reason (I-44); absent in tests. */
-  hiddenCounts?: () => Readonly<Record<string, number>>;
   now: () => Date;
 }

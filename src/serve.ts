@@ -12,7 +12,6 @@ import { builtInGoogleClient } from "./definitions/google/builtin.ts";
 import { UpstreamSignIns } from "./definitions/mcp/upstream-oauth.ts";
 import { superviseTunnel } from "./gateway/tunnel.ts";
 import type { Logger } from "./log.ts";
-import { HideCounts } from "./lookslike/judge.ts";
 import { logAdminAlerts } from "./notify/admin-alerts.ts";
 import { Notifier } from "./notify/notifier.ts";
 import { notifySetup } from "./notify/setup.ts";
@@ -26,6 +25,7 @@ import { openVault, refresherLookup, type VaultOpening } from "./serve/open-vaul
 import { startRules } from "./serve/rules.ts";
 import { logBootWarnings, publicUrlPortProblem } from "./serve/warnings.ts";
 import { openStore } from "./store/db.ts";
+import { pruneHidden } from "./store/hidden-messages.ts";
 import { ensureInstall, ensureLocalOwner } from "./store/install.ts";
 import { noticeRuleFiles } from "./store/rule-changes.ts";
 import { listAccounts } from "./vault/connect.ts";
@@ -189,9 +189,9 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
     closers.push(() => notifier.stop());
     log.info({ channels: [...notifier.channels] }, "notifications ready");
 
-    // Messages hidden from agents, by reason; `uncertain` is the fail-closed
-    // count (I-44). Shown on the Activity page.
-    const hideCounts = new HideCounts();
+    // The owner's log of hidden messages keeps 30 days; heel may have been
+    // down past some rows' time.
+    pruneHidden(store.db, now());
 
     const portProblem = publicUrlPortProblem(config);
     if (portProblem !== null) log.warn({ code: "public_url_port" }, portProblem);
@@ -206,7 +206,6 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
       builtInGoogle,
       upstreamSignIns,
       vapidPublicKey: notify.vapidPublicKey,
-      hideCounts,
       agentPlane,
     });
 
@@ -221,7 +220,6 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
         version,
         approvalAdapters,
         notifier,
-        hideCounts,
         installDir: INSTALL_DIR,
         handles: agentPlane,
       });

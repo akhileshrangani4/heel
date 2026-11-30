@@ -111,7 +111,7 @@ const activity = (
       now: NOW,
       filter,
       nextBefore: olderPage(rows),
-      hidden: null,
+      hidden: 0,
       suggestions: [],
       canExport: true,
       ...extra,
@@ -202,7 +202,7 @@ export const ACTIVITY_STORIES: readonly Story[] = [
       agents: [...AGENT_NAMES, LONG_AGENT],
       accounts: ["gmail-work", "github", "calendar", LONG_ACCOUNT],
       nextBefore: 1,
-      hidden: { matched: 12, uncertain: 3, unparseable: 1 },
+      hidden: 8,
     },
   ),
   activity(
@@ -217,7 +217,7 @@ export const ACTIVITY_STORIES: readonly Story[] = [
   ),
   activity("member", "A member: no audit log download", ACTIVITY_ROWS, {}, { canExport: false }),
 
-  rulesEditor("loaded", "Rules load: three rules and a hide entry", {}),
+  rulesEditor("loaded", "Rules load: three rules and a hide entry", { hidden: 8 }),
   rulesEditor("problems", "The file has problems: last good rules still decide", {
     file: rulesFile(BROKEN_RULES_TEXT),
   }),

@@ -11,6 +11,7 @@ import {
   viewRules,
 } from "../../proposals/edit.ts";
 import { ownerRulesFile } from "../../proposals/preview.ts";
+import { hiddenCount } from "../../store/hidden-messages.ts";
 import { findPerson } from "../../store/people.ts";
 import { noticeRuleFiles, recordWebChange } from "../../store/rule-changes.ts";
 import { hasErrnoCode } from "../../util/errno.ts";
@@ -110,6 +111,7 @@ export function rulesEditorRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         problem,
         saved: savedState(c.req.query()),
         csrfToken: session.csrfToken,
+        hidden: hiddenCount(deps.db, session.userId, deps.now()),
       }),
       script: clientScript(session.csrfToken),
     });

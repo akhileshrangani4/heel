@@ -812,6 +812,8 @@ Hiding needs a response shape heel knows. On an HTTP account, that means an `x-h
 warning: your hide: section can't hide anything from "my-api". 4 of its operations have no x-heel-hide mapping, so agents see those responses in full.
 ```
 
+An `x-heel-hide` mapping may also give `id`, the path to each item's id, which heel's 30-day log of what it hid uses to count an item once however often it's hidden. Without it, heel tells items apart by sender and subject. On HTTP accounts heel can't look a message up later, so that log keeps the hidden item's sender and subject sealed with the vault key.
+
 The same warning is logged when rules load, and the account's row on the Connections page lists those operations. It never stops the rules loading.
 
 ## Testing rules
