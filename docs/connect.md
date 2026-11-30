@@ -113,7 +113,7 @@ To give your rules the same `action` and `kind` built-ins have, add these keys t
 | --- | --- | --- |
 | `x-heel-action` | A name like `tickets.close` | `action: tickets.close` |
 | `x-heel-kind` | `read` or `write` | `kind: read` (only an explicit `read` counts) |
-| `x-heel-hide` | Where email-shaped items sit in a response | Your `hide` entries apply here too |
+| `x-heel-hide` | Where email-shaped items sit in a response | Your `hide` entries apply here too; without it they can't, and `heel rules check` warns |
 
 Paths the file doesn't describe still go through heel, matched on `method` and `path`. The [rules reference](rules-reference.md) has every key an HTTP account can match.
 
