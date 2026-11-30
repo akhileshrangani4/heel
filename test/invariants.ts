@@ -100,4 +100,7 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
     "A sandboxed program whose credential heel adds at its egress proxy never receives the token's bytes: not in its environment, files, arguments, bwrap options or any fd.",
   // Renaming an agent: rules name agents, so a name keeps one meaning
   "I-76": "A rename never frees a name for another agent.",
+  // Running outside the sandbox (ADR 0011): only by the owner's choice, never hidden
+  "I-77":
+    "A CLI account or local MCP server runs outside the sandbox only when its owner connected it with `--no-sandbox`; without that choice, a host that can't run the sandbox refuses it as before. Such an account is marked as running outside the sandbox in `heel account list`, `heel status` and on the Connections page.",
 };

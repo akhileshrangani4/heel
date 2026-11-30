@@ -68,7 +68,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
     );
 
     expect(await out("account", "list")).toBe(
-      "ALIAS       PROVIDER  OWNER  STATUS              CREDENTIAL\n" +
+      "ALIAS       PROVIDER  OWNER  STATUS              CREDENTIAL  SANDBOX\n" +
         "gh-work     github    owner  ready\n" +
         "slack-work  slack     owner  reconnect required\n",
     );
@@ -81,6 +81,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
       status,
       credentialDelivery: null,
       unhideable: [],
+      outsideSandbox: false,
     });
     expect(await out("account", "list", "--json")).toBe(
       asJson([

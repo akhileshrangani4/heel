@@ -87,8 +87,13 @@ export function cliPipeline(options: {
   const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
   vault.put(accountId, { type: "static", value: options.credential ?? GH_TEST_TOKEN });
   const started: SandboxSpec[] = [];
+  /** Specs started outside the sandbox, for an account its owner connected with --no-sandbox. */
+  const outside: SandboxSpec[] = [];
   const fakeStart: StartSandboxed = async (_host, spec) => {
     started.push(spec);
+    return fakeProcess();
+  };
+  const fakeProcess = () => {
     const stdout = new PassThrough();
     const stderr = new PassThrough();
     stdout.end(options.stdout ?? "");
@@ -129,6 +134,10 @@ export function cliPipeline(options: {
         vault,
         sandbox: sandboxHost(options.sandbox, options.real),
         start: startWith(options.real),
+        startUnsandboxed: async (spec) => {
+          outside.push(spec);
+          return fakeProcess();
+        },
         workRoots: (orgId, agentId) => workRootsOf(t.db, orgId, agentId),
         fetch: options.fetch ?? (async () => new Response("{}", { status: 500 })),
         ...(options.paused !== undefined && { paused: options.paused }),
@@ -185,5 +194,5 @@ export function cliPipeline(options: {
     });
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   };
-  return { t, agent, pipeline, started, root, repo, run };
+  return { t, agent, pipeline, started, outside, root, repo, run };
 }
