@@ -67,7 +67,7 @@ export function tokenExpiry(now: Date, days: number | null | undefined): Date | 
   return new Date(now.getTime() + length * DAY_MS);
 }
 
-const NAME_FORM =
+export const NAME_FORM =
   "agent names are 1–64 characters of letters, digits, '.', '_' or '-', starting with a letter or digit";
 
 export function addAgent(

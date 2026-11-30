@@ -16,55 +16,9 @@ import { ceremonyButton } from "./ceremony.ts";
 import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
 import { formatRelative } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
-import { CHEVRON_RIGHT } from "./icons.ts";
 import { type FormTarget, notice, postForm, time } from "./layout.ts";
-import { serviceLogo } from "./logos.ts";
 import { coverageSummary, decidingRules, groupsView, listView } from "./request-coverage.ts";
 import { btn } from "./shadcn/button.ts";
-
-/** One waiting connection request, as the Approvals list shows it. */
-export interface RequestCard {
-  id: string;
-  agent: string;
-  /** heel's words: "Gmail", "the MCP server at mcp.example.com". */
-  service: string;
-  /** For the service's mark. */
-  provider: string;
-  alias: string;
-  why: string | null;
-  createdAt: Date;
-  expiresAt: Date;
-}
-
-/**
- * Connection requests waiting for this person, on the Approvals page. The
- * whole row opens the request: its title link stretches over the row
- * (`.req-card`), and anything else clickable in it sits above that.
- */
-export function requestCards(cards: readonly RequestCard[], now: Date): Html | "" {
-  if (cards.length === 0) return "";
-  return html`<section class="req-section" aria-labelledby="req-connections">
-    <h2 id="req-connections" class="req-section-title">
-      Connection requests <span class="req-section-count">${String(cards.length)}</span>
-    </h2>
-    <ul class="req-group" aria-label="Connection requests">
-      ${cards.map(
-        (card) => html`<li class="req req-card" data-status="pending">
-          <span class="req-icon">${serviceLogo(card.provider, card.alias)}</span>
-          <span class="req-body">
-            <span class="ap-meta"><span class="muted">${formatRelative(card.createdAt, now)}</span></span>
-            <a class="req-title req-link" href="/requests/${encodeURIComponent(card.id)}"
-              >${shorten(card.agent, 12, 8)} wants to connect <mark>${shorten(card.service, 24, 12)}</mark></a
-            >
-            ${card.why !== null && cardReason(card.why)}
-            ${soonFoot(card.expiresAt, now)}
-          </span>
-          <span class="req-go" aria-hidden="true">${trusted(CHEVRON_RIGHT)}</span>
-        </li>`,
-      )}
-    </ul>
-  </section>`;
-}
 
 /** A card's expiry, only when it's close (under a day). */
 export function soonFoot(expiresAt: Date, now: Date): Html | "" {
@@ -353,7 +307,7 @@ const CLOSED: Record<Exclude<AgentRequestStatus, "pending" | "approved">, string
 };
 
 /** A pending request past its expiry reads as expired. */
-function closedTitle(status: Exclude<AgentRequestStatus, "approved">): string {
+export function closedTitle(status: Exclude<AgentRequestStatus, "approved">): string {
   if (status === "pending") return CLOSED.expired;
   return CLOSED[status];
 }

@@ -84,8 +84,10 @@ describe("renaming an agent", () => {
     const client = registered.client;
     const who = { orgId: t.orgId, ownerId: t.ownerId, client };
     expect(plannedAgentForClient(t.db, who)).toEqual({ name: "claude-2", existing: false });
-    const made = t.db.transaction((tx) => agentForClient(tx, { ...who, now: NOW }));
-    expect(made.name).toBe("claude-2");
+    const made = t.db.transaction((tx) =>
+      agentForClient(tx, { ...who, name: "claude-2", now: NOW }),
+    );
+    expect(made).toMatchObject({ ok: true, name: "claude-2" });
     // The client's own agent, renamed, is still the one it reconnects as.
     expect(rename("claude-2", "laptop")).toMatchObject({ ok: true });
     expect(plannedAgentForClient(t.db, who)).toEqual({ name: "laptop", existing: true });

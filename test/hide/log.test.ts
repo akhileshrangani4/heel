@@ -124,7 +124,7 @@ describe("hiddenLog", () => {
     const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
     const { logger } = captureLogger();
     const log = hiddenLog(
-      { db: t.db, log: logger, now: () => new Date(), seal: (c, p) => vault.sealBytes(c, p) },
+      { db: t.db, log: logger, now: () => new Date(), sealHidden: (c, p) => vault.sealBytes(c, p) },
       { id: accountId, orgId: t.orgId, ownerId: t.ownerId, provider: "http" },
     );
     hidingFor(entries, UNSURE_JUDGE, log).isHidden(candidate);

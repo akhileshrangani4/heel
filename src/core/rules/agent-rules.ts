@@ -1,3 +1,4 @@
+import { describeRule } from "./cases.ts";
 import type { CompiledRule, CompiledRulesFile } from "./compile.ts";
 import type { RuleSet } from "./evaluate.ts";
 import { evalCondition } from "./match.ts";
@@ -32,6 +33,30 @@ function rulesFor(set: RuleSet, owner: string): readonly CompiledRule[] {
   return files.flatMap((file) => file.rules);
 }
 
+/** The rules a rename moves the agent out of and into, as `describeRule` names them. */
+export interface RenameRules {
+  stop: string[];
+  start: string[];
+}
+
+/** Which of its owner's rules stop and start naming the agent when `from` becomes `to`. */
+export function renameRules(
+  set: RuleSet | null,
+  owner: string,
+  from: string,
+  to: string,
+): RenameRules {
+  const rules: RenameRules = { stop: [], start: [] };
+  if (set === null) return rules;
+  for (const rule of rulesFor(set, owner)) {
+    const before = namesAgent(rule, from);
+    const after = namesAgent(rule, to);
+    if (before && !after) rules.stop.push(describeRule(rule));
+    if (after && !before) rules.start.push(describeRule(rule));
+  }
+  return rules;
+}
+
 /** How renaming `from` to `to` changes which of its owner's rules name the agent. */
 export function renameEffect(
   set: RuleSet | null,
@@ -39,15 +64,8 @@ export function renameEffect(
   from: string,
   to: string,
 ): RenameEffect {
-  const effect = { stop: 0, start: 0 };
-  if (set === null) return effect;
-  for (const rule of rulesFor(set, owner)) {
-    const before = namesAgent(rule, from);
-    const after = namesAgent(rule, to);
-    if (before && !after) effect.stop += 1;
-    if (after && !before) effect.start += 1;
-  }
-  return effect;
+  const { stop, start } = renameRules(set, owner, from, to);
+  return { stop: stop.length, start: start.length };
 }
 
 /** How many of its owner's rules name the agent now: what a rename would move it out of. */

@@ -5,7 +5,8 @@ import { coverage } from "../../../requests/coverage.ts";
 import type { ConnectionRequestDetails } from "../../../store/agent-requests.ts";
 import type { FormTarget } from "../layout.ts";
 import type { ProposalCard, ProposalPageProps } from "../proposals.ts";
-import type { RequestCard, RequestPageProps } from "../requests.ts";
+import type { RequestCard } from "../request-cards.ts";
+import type { RequestPageProps } from "../requests.ts";
 import { NOW } from "./fixtures.ts";
 
 /**
@@ -181,6 +182,7 @@ export const LONG_REASON_CONNECTION: RequestPageProps = {
 
 export const REQUEST_CARDS: readonly RequestCard[] = [
   {
+    kind: "connection",
     id: GITHUB_REQUEST.id,
     agent: "claude-code-heel",
     service: "GitHub",
@@ -191,6 +193,7 @@ export const REQUEST_CARDS: readonly RequestCard[] = [
     expiresAt: days(7),
   },
   {
+    kind: "connection",
     id: STRESS_MCP_REQUEST.id,
     agent: LONG_AGENT,
     service: STRESS_MCP_REQUEST.service,

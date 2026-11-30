@@ -4,7 +4,12 @@ import {
   ProtocolErrorCode,
 } from "@modelcontextprotocol/server";
 import { accountsUsableBy } from "../../store/account-access.ts";
-import { connectedAccountIds, pendingRequests, waitingAskIds } from "../../store/agent-requests.ts";
+import {
+  connectedAccountIds,
+  pendingRequests,
+  type RequestRow,
+  waitingAskIds,
+} from "../../store/agent-requests.ts";
 import { pendingProposals } from "../../store/proposals.ts";
 import { isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
@@ -95,6 +100,9 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
   function heelAccounts(agent: AuthenticatedAgent, wait?: AccountsWait): CallToolResult {
     const at = now();
     const asked = justConnected(agent, at);
+    const asks = pendingRequests(deps.db, agent.orgId, agent.ownerId, at).filter(
+      (r) => r.agentId === agent.agentId,
+    );
     const answer = {
       // First, so the agent reads how the wait ended before the lists.
       ...(wait !== undefined && { wait }),
@@ -107,17 +115,16 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
         return { ...entry, next };
       }),
       waiting: {
-        connections: pendingRequests(deps.db, agent.orgId, agent.ownerId, at)
-          .filter((r) => r.agentId === agent.agentId)
-          .map((r) => ({
-            alias: r.details.alias,
-            service: r.details.provider,
-            expiresAt: r.expiresAt.toISOString(),
-          })),
+        connections: asks.flatMap((r) => {
+          if (r.kind !== "connection") return [];
+          const { alias, provider } = r.details;
+          return [{ alias, service: provider, expiresAt: r.expiresAt.toISOString() }];
+        }),
         ruleProposals: pendingProposals(deps.db, agent.orgId, agent.ownerId, at)
           // Only its own: heel's suggestions about it aren't the agent's to see.
           .filter((p) => p.agentId === agent.agentId && p.origin === "agent")
           .map((p) => ({ proposalId: p.id, expiresAt: p.expiresAt.toISOString() })),
+        ...renameWaiting(asks),
       },
       ...(deps.approvalsUrl !== undefined && { approveAt: deps.approvalsUrl }),
     };
@@ -131,4 +138,13 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
 function serviceOf(provider: string): string {
   if (isMcpProvider(provider)) return "mcp";
   return provider;
+}
+
+/** The name the agent asked for that still waits, if any: only one waits at a time. */
+function renameWaiting(asks: readonly RequestRow[]): {
+  rename?: { name: string; expiresAt: string };
+} {
+  const row = asks.find((r) => r.kind === "rename");
+  if (row?.kind !== "rename") return {};
+  return { rename: { name: row.details.to, expiresAt: row.expiresAt.toISOString() } };
 }

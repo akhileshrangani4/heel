@@ -185,7 +185,7 @@ class DecisionPipeline implements Pipeline {
     const hide = hidingFor(
       hideEntriesFor(set, account.ownerName),
       this.#deps.looksLike ?? UNSURE_JUDGE,
-      hiddenLog({ db, log, now: this.#now, seal: this.#deps.sealHidden }, account),
+      hiddenLog({ ...this.#deps, now: this.#now }, account),
     );
 
     this.#trace("normalize");

@@ -28,6 +28,7 @@ describe("code mode over MCP", () => {
       "heel_history",
       "heel_propose_rules",
       "heel_request_connection",
+      "heel_request_rename",
     ]);
   });
 

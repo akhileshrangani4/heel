@@ -85,9 +85,9 @@ Run one heel on an always-on machine and point the agents on every computer at i
    ```sh
    claude mcp add --transport http --scope user heel https://heel-box.your-tailnet.ts.net:8443/mcp
    ```
-   Then in Claude Code run `/mcp`, pick heel and choose Authenticate. On heel's page choose **Connect with a passkey**. Only approve a sign-in you just started.
+   Then in Claude Code run `/mcp`, pick heel and choose Authenticate. On heel's page, change the agent name if you like (say, the computer's name), then choose **Connect with a passkey**. Only approve a sign-in you just started.
 
-Each app on each computer becomes its own agent, named after the app (a second one gets `-2`), so you can pause or revoke one alone. For an app that can't sign in, use a token: **Agents**, **+ Add agent**, or `heel agent add laptop-cursor` ([connect your agent](agents.md)).
+Each app on each computer becomes its own agent, named after the app unless you change it (a second one gets `-2`), so you can pause or revoke one alone. For an app that can't sign in, use a token: **Agents**, **+ Add agent**, or `heel agent add laptop-cursor` ([connect your agent](agents.md)).
 
 **Or let an agent do it:** the [quickstart](quickstart.md) prompt asks where heel should run and can set it up on a server over SSH, with your OK.
 

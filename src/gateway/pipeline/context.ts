@@ -7,7 +7,7 @@ import type { AdminAlerts } from "../../notify/admin-alerts.ts";
 import type { HeelDb } from "../../store/db.ts";
 import type { GrantRow } from "../../store/grants.ts";
 import type { PauseStore } from "../../store/pauses.ts";
-import type { SealBytes } from "./hidden-log.ts";
+import type { DigestBytes, SealBytes } from "./hidden-log.ts";
 import type {
   ApprovalStore,
   DecisionAdapter,
@@ -84,6 +84,8 @@ export interface PipelineDeps {
    * Without it, those rows keep only the message id.
    */
   sealHidden?: SealBytes;
+  /** Stands in for an item id heel couldn't read in that log: `Vault.digestBytes`. */
+  digestHidden?: DigestBytes;
 }
 
 /**

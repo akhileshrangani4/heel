@@ -5,7 +5,7 @@ import { compileGrant } from "../../grants/compile.ts";
 import { serviceActions } from "../../requests/actions.ts";
 import { KEY_HELP, type KeyService, needsKey, serviceLabel } from "../../requests/connection.ts";
 import { coverage } from "../../requests/coverage.ts";
-import type { RequestRow } from "../../store/agent-requests.ts";
+import type { ConnectionRequestRow, RequestRow } from "../../store/agent-requests.ts";
 import { agentIsLive } from "../../store/agents.ts";
 import { type DeliveryView, deliveriesFor } from "../../store/deliveries.ts";
 import { type AccountStatus, aliasTaken, ownedAccountById } from "../../store/directory.ts";
@@ -22,7 +22,7 @@ export function requestHash(row: RequestRow): string {
 }
 
 /** Why it can't be connected as asked; checked when the page loads and again on confirm. */
-export function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null {
+export function connectionProblem(deps: HumanPlaneDeps, row: ConnectionRequestRow): string | null {
   if (!agentIsLive(deps.db, deps.orgId, row.agentId)) {
     return "The agent that asked has been revoked. Reject this request.";
   }
@@ -31,7 +31,7 @@ export function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null 
 }
 
 /** The status of the account an approved request connected; null before there is one. */
-function statusOfConnected(deps: HumanPlaneDeps, row: RequestRow): AccountStatus | null {
+function statusOfConnected(deps: HumanPlaneDeps, row: ConnectionRequestRow): AccountStatus | null {
   if (row.accountId === null) return null;
   return ownedAccountById(deps.db, deps.orgId, row.ownerId, row.accountId)?.status ?? null;
 }
@@ -43,7 +43,7 @@ function statusOfConnected(deps: HumanPlaneDeps, row: RequestRow): AccountStatus
 export function requestView(
   deps: HumanPlaneDeps,
   session: SessionView,
-  row: RequestRow,
+  row: ConnectionRequestRow,
   query: Record<string, string>,
   now: Date,
 ): RequestPageProps {
@@ -81,7 +81,7 @@ export function requestView(
       }),
       mode: modeFor(deps.db, deps.orgId, row.ownerId, fallbackMode(deps)),
     }),
-    problem: problemOf(deps, row),
+    problem: connectionProblem(deps, row),
     setup: missingSignInSetup(details.provider, signIns),
     hash: requestHash(row),
     reject: {
@@ -108,7 +108,8 @@ function deliveriesOf(
   return deliveriesFor(deps.db, deps.orgId, { requestId: row.id }, session.userId);
 }
 
-function decisionOf(deps: HumanPlaneDeps, row: RequestRow): RequestPageProps["decision"] {
+/** Who decided a request and when; null while it waits. */
+export function decisionOf(deps: HumanPlaneDeps, row: RequestRow): { by: string; at: Date } | null {
   if (row.decidedBy === null || row.decidedAt === null) return null;
   return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
 }
@@ -132,7 +133,10 @@ function signInForm(
 }
 
 /** Only the outcome the request actually had, whatever the link says. */
-function outcomeOf(query: Record<string, string>, row: RequestRow): RequestPageProps["outcome"] {
+function outcomeOf(
+  query: Record<string, string>,
+  row: ConnectionRequestRow,
+): RequestPageProps["outcome"] {
   if ("approved" in query && row.status === "approved") return "approved";
   if ("rejected" in query && row.status === "rejected") return "rejected";
   return null;

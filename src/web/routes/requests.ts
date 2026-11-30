@@ -29,11 +29,14 @@ import {
 import type { SessionView } from "../sessions.ts";
 import { clientScript } from "../ui/client.ts";
 import { html } from "../ui/html.ts";
+import { renamePage } from "../ui/rename-request.ts";
 import { requestPage } from "../ui/requests.ts";
-import { problemOf, requestHash, requestView } from "./request-view.ts";
+import { confirmRename, renameProblem, renameView } from "./rename-request.ts";
+import { connectionProblem, requestHash, requestView } from "./request-view.ts";
 
 /**
- * Connection requests on the human plane.
+ * Connection and rename requests on the human plane. Renames are in
+ * rename-request.ts; the rest of this file is about connections.
  *
  * - `GET /requests/:id` shows what the agent asks for in heel's words, its
  *   own words labelled as its claim, and what the owner's rules would let it
@@ -77,6 +80,12 @@ function approvedHref(id: string, checked: KeyCheck | null): string {
   return `/requests/${encodeURIComponent(id)}?approved`;
 }
 
+/** Why it can't be done as asked; checked at the challenge and again on confirm. */
+function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null {
+  if (row.kind === "rename") return renameProblem(deps, row);
+  return connectionProblem(deps, row);
+}
+
 /** Longer than any real API key; a paste past it is a mistake. */
 const MAX_KEY_CHARS = 8_192;
 
@@ -93,6 +102,15 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     pendingRequests(deps.db, deps.orgId, session.userId, now); // expires old ones first
     const row = ownRequest(deps, session, c.req.param("id"));
     if (row === null) return notFound(c);
+    if (row.kind === "rename") {
+      return renderPage(c, {
+        title: "Rename request",
+        viewer: viewerOf(session),
+        current: "approvals",
+        body: renamePage(renameView(deps, session, row, c.req.query(), now)),
+        script: clientScript(session.csrfToken),
+      });
+    }
     return renderPage(c, {
       title: "Connection request",
       viewer: viewerOf(session),
@@ -107,7 +125,10 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const row = ownRequest(deps, session, c.req.param("id"));
     if (row === null) return notFound(c);
     rejectRequest(deps.db, row, session.userId, deps.now());
-    deps.log.info({ request: row.id, by: session.userId }, "connection request rejected");
+    deps.log.info(
+      { request: row.id, kind: row.kind, by: session.userId },
+      "agent request rejected",
+    );
     return c.redirect(`/requests/${encodeURIComponent(row.id)}?rejected`, 303);
   });
 
@@ -145,6 +166,7 @@ export function requestRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     ) {
       return c.json({ ok: false, message: "That request isn't waiting for you." }, 409);
     }
+    if (row.kind === "rename") return confirmRename(c, deps, session, row, now);
     const { details } = row;
     const problem = problemOf(deps, row);
     if (problem !== null) return c.json({ ok: false, message: problem }, 409);

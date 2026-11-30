@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MontyWorker } from "../../src/codemode/monty.ts";
 import { LEARNING_WINDOW_DAYS } from "../../src/core/learning.ts";
+import { HEEL_REQUEST_RENAME_TOOL } from "../../src/gateway/mcp/heel-rename.ts";
 import {
   HEEL_ACCOUNTS_TOOL,
   HEEL_HISTORY_TOOL,
@@ -28,6 +29,7 @@ const HEEL_OWN = [
   HEEL_HISTORY_TOOL,
   HEEL_PROPOSE_RULES_TOOL,
   HEEL_REQUEST_CONNECTION_TOOL,
+  HEEL_REQUEST_RENAME_TOOL,
 ];
 
 const SCOPES = ["/mcp/notes", "/mcp?tools=direct", "/mcp"];
@@ -63,6 +65,10 @@ describe("heel's own tools", () => {
       structuredContent: { status: "invalid" },
     });
     expect(await call("heel_request_connection")).toMatchObject({
+      isError: true,
+      structuredContent: { status: "invalid" },
+    });
+    expect(await call("heel_request_rename")).toMatchObject({
       isError: true,
       structuredContent: { status: "invalid" },
     });
