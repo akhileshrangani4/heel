@@ -97,10 +97,6 @@ export function requestView(
   };
 }
 
-<<<<<<< HEAD
-/** Who decided a request and when; null while it waits. */
-export function decisionOf(deps: HumanPlaneDeps, row: RequestRow): { by: string; at: Date } | null {
-=======
 /** The viewer's own notifications, while the request waits on them. */
 function deliveriesOf(
   deps: HumanPlaneDeps,
@@ -112,8 +108,8 @@ function deliveriesOf(
   return deliveriesFor(deps.db, deps.orgId, { requestId: row.id }, session.userId);
 }
 
-function decisionOf(deps: HumanPlaneDeps, row: RequestRow): RequestPageProps["decision"] {
->>>>>>> origin/main
+/** Who decided a request and when; null while it waits. */
+export function decisionOf(deps: HumanPlaneDeps, row: RequestRow): { by: string; at: Date } | null {
   if (row.decidedBy === null || row.decidedAt === null) return null;
   return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
 }
