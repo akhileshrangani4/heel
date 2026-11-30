@@ -107,11 +107,11 @@ On a Mac you use every day, run heel as a hidden macOS user of its own, started 
    dscl . -list /Users UniqueID | awk '$2 == 451'
    dscl . -list /Groups PrimaryGroupID | awk '$2 == 451'
    ```
-   Then create a group and the user, and heel's home:
+   Then create a group and the user, and heel's home. `sysadminctl` gives a role account the home `/var/empty` and the shell `/usr/bin/false`, so `dscl` sets the home afterwards:
    ```sh
    sudo dseditgroup -o create -i 451 -r heel _heel
-   sudo sysadminctl -addUser _heel -fullName heel -UID 451 -GID 451 \
-     -shell /usr/bin/false -home /var/heel -roleAccount
+   sudo sysadminctl -addUser _heel -fullName heel -UID 451 -GID 451 -roleAccount
+   sudo dscl . -create /Users/_heel NFSHomeDirectory /var/heel
    sudo mkdir -p /var/heel/logs
    sudo chown -R _heel:_heel /var/heel
    sudo chmod -R 700 /var/heel
@@ -127,8 +127,10 @@ On a Mac you use every day, run heel as a hidden macOS user of its own, started 
    sudo mkdir -p /opt/heel
    sudo tar -xzf "$file" -C /opt/heel --strip-components 1
    sudo /opt/heel/bin/node /opt/heel/bin/npm install -g --prefix /opt/heel useheel
+   sudo chown -R root:wheel /opt/heel
    ```
-3. **Give yourself a `heel-admin` command.** heel's admin socket only answers its own user, so you run admin commands as `_heel`. Add this to `~/.zshrc` and open a new terminal. It starts in `/` because `_heel` can't open your folders:
+   The `chown` matters: `tar` keeps the archive's owner, which is your account, so without it your agents could replace the `node` heel runs.
+3. **Give yourself a `heel-admin` command.** heel's admin socket only answers its own user, so you run admin commands as `_heel`. Add this to `~/.zshrc` and open a new terminal. It starts in `/` because `_heel` may not be able to open the folder you're in:
    ```sh
    heel-admin() { (cd / && sudo -u _heel /usr/bin/env HEEL_HOME=/var/heel PATH=/opt/heel/bin:/usr/bin:/bin heel "$@") }
    ```
@@ -212,11 +214,27 @@ sudo chmod -R go-rwx /var/heel
 ```
 Fix any absolute path into `~/.heel` in `heel.yaml`. Agents, accounts and passkeys carry over. Once `heel-admin status` works, delete `~/.heel`: your agents can still read that copy of the master key.
 
-**`heel run` runs commands as `_heel`,** in your project's folder at the same path. `_heel` must be able to open that folder, and write to it for commands that write. It can't open folders in your home by default, so the agent gets `workdir_not_allowed` there. Keep projects for `heel run` where `_heel` has access.
+### Let heel run work in a project
 
-To upgrade, install the newest heel and restart it (`heel update` can't write to `/opt/heel`):
+`heel run` runs commands as `_heel`, in your project's folder at the same path. What `_heel` can do there depends on the folder's permissions:
+
+- **It can read most of your home folder.** macOS puts every local account, `_heel` included, in the group `staff`, and your home folder and most files in it are readable by that group. So `_heel`, and any command you approve through `heel run`, can read files such as `~/.zshrc` and the projects in your home.
+- **It can't write there.** In a project in your home, read-only commands work and commands that write fail.
+- **It can't open `~/Documents`, `~/Desktop` or `~/Downloads`.** `heel-admin agent workdir` then says the folder isn't usable because it doesn't exist; that means `_heel` can't open it.
+
+Keep projects for `heel run` outside those three folders, such as in `~/code`. To let `_heel` write in one, run this as yourself, with your project's path:
+```sh
+chmod -R +a "_heel allow read,write,append,delete,list,search,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,readsecurity,file_inherit,directory_inherit" ~/code/my-project
+chmod -R +a "$(id -un) allow read,write,append,delete,list,search,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,readsecurity,file_inherit,directory_inherit" ~/code/my-project
+```
+The first lets `_heel` change the files that are there and the ones added later. The second lets you edit and delete the files `_heel` creates, which it owns. `-R` matters: without it, `_heel` still can't write to the files already there.
+
+### Upgrade heel in /opt/heel
+
+Install the newest heel and restart it (`heel update` can't write to `/opt/heel`):
 ```sh
 sudo /opt/heel/bin/node /opt/heel/bin/npm install -g --prefix /opt/heel useheel@latest
+sudo chown -R root:wheel /opt/heel
 sudo launchctl kickstart -k system/dev.useheel.heel
 ```
 
