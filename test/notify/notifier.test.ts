@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { noticeText, RETRY_DELAYS_MS } from "../../src/notify/message.ts";
+import { deliveriesFor } from "../../src/store/deliveries.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
-import { deliveriesFor, setUserEmail } from "../../src/store/notifications.ts";
+import { setUserEmail } from "../../src/store/notifications.ts";
 import { approvalHarness, pendingId, SEND } from "../helpers/approvals.ts";
 import { oneRule } from "../helpers/pipeline.ts";
 import {
@@ -42,16 +43,14 @@ describe("approval notifications", () => {
     expect(slack.sent.map((s) => s.target)).toEqual([
       { channel: "slack", email: "owner@example.com" },
     ]);
-    expect(deliveriesFor(h.t.db, approvalId).map((d) => d.status)).toEqual([
-      "sent",
-      "sent",
-      "sent",
-    ]);
+    expect(
+      deliveriesFor(h.t.db, h.t.orgId, { approvalId }, h.t.ownerId).map((d) => d.status),
+    ).toEqual(["sent", "sent", "sent"]);
 
     // Queuing the same request again adds nothing (I-51 already keeps the pipeline from asking).
     notifier.approvalRequested(approvalId);
     await notifier.drain();
-    expect(deliveriesFor(h.t.db, approvalId)).toHaveLength(3);
+    expect(deliveriesFor(h.t.db, h.t.orgId, { approvalId }, h.t.ownerId)).toHaveLength(3);
     expect(push.sent).toHaveLength(1);
   });
 
@@ -118,7 +117,7 @@ describe("approval notifications", () => {
 
     notifier.approvalRequested(approvalId);
     await notifier.drain();
-    expect(deliveriesFor(h.t.db, approvalId)[0]).toMatchObject({
+    expect(deliveriesFor(h.t.db, h.t.orgId, { approvalId }, h.t.ownerId)[0]).toMatchObject({
       status: "pending",
       attempts: 1,
       lastError: "responseCode 451",
@@ -134,7 +133,7 @@ describe("approval notifications", () => {
       await notifier.drain();
     }
     expect(email.sent).toHaveLength(RETRY_DELAYS_MS.length + 1);
-    expect(deliveriesFor(h.t.db, approvalId)[0]).toMatchObject({
+    expect(deliveriesFor(h.t.db, h.t.orgId, { approvalId }, h.t.ownerId)[0]).toMatchObject({
       status: "failed",
       attempts: RETRY_DELAYS_MS.length + 1,
     });
@@ -153,7 +152,7 @@ describe("approval notifications", () => {
     await notifier.drain();
 
     expect(email.sent).toHaveLength(1);
-    expect(deliveriesFor(h.t.db, approvalId)[0]).toMatchObject({
+    expect(deliveriesFor(h.t.db, h.t.orgId, { approvalId }, h.t.ownerId)[0]).toMatchObject({
       status: "dropped",
       lastError: "request_settled",
     });

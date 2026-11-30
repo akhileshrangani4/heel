@@ -1,6 +1,7 @@
 import { Hono } from "hono";
+import { lastPushDeliveries } from "../../store/deliveries.ts";
 import { cancelEnrollment, pendingRecoveries } from "../../store/enrollments.ts";
-import { pushSubscriptionsOf } from "../../store/notifications.ts";
+import { type PushSubscriptionRow, pushSubscriptionsOf } from "../../store/notifications.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { createEnrollment } from "../enrollments.ts";
 import {
@@ -15,16 +16,19 @@ import {
   verifiedBinding,
   viewerOf,
 } from "../http.ts";
+import { deviceKey } from "../push-devices.ts";
 import { clientScript } from "../ui/client.ts";
 import { addDeviceControl } from "../ui/devices.ts";
 import { html } from "../ui/html.ts";
 import { pushControl } from "../ui/push-control.ts";
+import { type PushDevice, pushDeviceList } from "../ui/push-devices.ts";
 
 /**
  * Passkeys on more devices, from the human plane:
  *
- * - `GET /devices`: Settings, Devices. Notifications on this device, how many
- *   of the person's devices get them, and adding a passkey on another device.
+ * - `GET /devices`: Settings, Devices. Notifications on this device, each of
+ *   the person's devices that get them with its last one, and adding a
+ *   passkey on another device.
  * - `POST /devices/challenge` then `POST /devices/confirm`: a signed-in person
  *   confirms with a passkey they have and gets a one-time enrollment link that
  *   works at once. This is how to add a phone without waiting a day.
@@ -37,6 +41,24 @@ function turnedOffCount(text: string): number | null {
   return null;
 }
 
+/** The person's devices, oldest first, each with its last notification. */
+function pushDevices(
+  deps: HumanPlaneDeps,
+  userId: string,
+  subscriptions: readonly PushSubscriptionRow[],
+): PushDevice[] {
+  const endpoints = subscriptions.map((s) => s.endpoint);
+  const last = lastPushDeliveries(deps.db, deps.orgId, userId, endpoints);
+  return [...subscriptions]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    .map((s) => ({
+      key: deviceKey(s.endpoint),
+      label: s.label,
+      addedAt: s.createdAt,
+      last: last.get(s.endpoint) ?? null,
+    }));
+}
+
 export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
@@ -44,6 +66,7 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   app.get("/devices", signedIn, (c) => {
     const session = c.get("session");
     const off = c.req.query("notifications-off") ?? "";
+    const subscriptions = pushSubscriptionsOf(deps.db, deps.orgId, session.userId);
     return renderPage(c, {
       title: "Devices",
       viewer: viewerOf(session),
@@ -52,10 +75,14 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         ${pushControl({
           vapidPublicKey: deps.vapidPublicKey,
           devices: {
-            count: pushSubscriptionsOf(deps.db, deps.orgId, session.userId).length,
+            count: subscriptions.length,
             turnOff: { action: "/push/unsubscribe-all", csrfToken: session.csrfToken },
             turnedOff: turnedOffCount(off),
           },
+        })}
+        ${pushDeviceList(pushDevices(deps, session.userId, subscriptions), deps.now(), {
+          action: "/push/remove",
+          csrfToken: session.csrfToken,
         })}
         ${addDeviceControl()}`,
       script: clientScript(session.csrfToken),

@@ -13,6 +13,7 @@ import {
   technical,
 } from "./approval-shell.ts";
 import { ceremonyButton } from "./ceremony.ts";
+import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
 import { formatRelative } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_RIGHT } from "./icons.ts";
@@ -110,6 +111,8 @@ export interface RequestPageProps {
   dock?: Dock;
   /** Design round: actions grouped by outcome (`groups`) or one list, outcome per row (`list`). */
   coverageLayout?: "groups" | "list";
+  /** The viewer's own notifications about this request; null or left out shows none. */
+  deliveries?: readonly DeliveryView[] | null;
 }
 
 // ── What the agent could do with it ─────────────────────────────────────────
@@ -278,7 +281,8 @@ function pendingPage(props: RequestPageProps): Html {
           helpId,
           help: "Your passkey confirms it. Nothing is connected or contacted until then.",
         })}
-      </section>`,
+      </section>
+      ${deliveryLines(props.deliveries ?? null, props.now)}`,
     main: coverageView(props),
   });
 }

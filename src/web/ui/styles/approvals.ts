@@ -91,6 +91,9 @@ export const APPROVALS_CSS = `
 .ap-next-action{margin:.8rem 0 0}
 .ap-next-action .btn{width:100%}
 .ap-next-action form{margin:0}
+.ap-sent{margin:.8rem 0 0;font-size:.82rem;line-height:1.5}
+.ap-sent p{margin:0}
+.ap-sent p + p{margin-top:.2rem}
 
 /* ── Shared action bar (.ap-bar), rendered by actionBar() in approval-shell.ts ──
    Every approval page uses it: no on the left, yes on the right, side by side at
