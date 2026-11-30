@@ -63,6 +63,14 @@ const ruleChange = (
     OWNER,
   );
 
+/** Writes an error into the action bar's status line, as a failed passkey decision does. */
+const barError = (message: string): string => `
+(() => {
+  const slot = document.querySelector(".ap-bar [data-heel-bar-status]");
+  if (slot) { slot.textContent = ${JSON.stringify(message)}; slot.dataset.tone = "error"; }
+})();
+`;
+
 export const APPROVAL_STORIES: readonly Story[] = [
   // A call in the installed app: the pinned bar clears the home indicator.
   {
@@ -101,6 +109,15 @@ export const APPROVAL_STORIES: readonly Story[] = [
     ...LONG_REASON_CONNECTION,
     dock: "pinned",
   }),
+  {
+    ...connection("key-rejected", "The service refused the key: the error under the bar, in full", {
+      ...GITHUB_REQUEST,
+      dock: "pinned",
+    }),
+    script: barError(
+      "GitHub rejected this key (wrong, expired or revoked), so heel didn't connect it. Check you copied all of it, or make a new one. Nothing changed.",
+    ),
+  },
   connection("connected", "After approving: the confirmation", CONNECTED_REQUEST),
   connection("connected-sign-in", "After approving a sign-in service", SIGN_IN_REQUEST),
   connection("rejected", "Rejected", REJECTED_REQUEST),
