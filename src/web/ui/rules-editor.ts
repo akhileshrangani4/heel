@@ -65,8 +65,6 @@ function describe(edit: RulesEdit, before: RulesFileView, after: RulesFileView):
   }
 }
 
-/** lucide's trash-2. */
-
 /** Lines kept around each change in the preview's diff. */
 const CONTEXT = 2;
 
