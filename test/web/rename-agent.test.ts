@@ -55,6 +55,8 @@ describe("renaming an agent in the web app", () => {
     const stale = await h.fetch(url, form(owner, { to: "mbp16", confirmed: "old words" }));
     expect(stale.status).toBe(200);
     expect(findAgentByName(h.t.db, h.t.orgId, "mbp16")).toBeNull();
+    // A name that would be refused gets no second look, even when a pattern matches it.
+    expect((await h.fetch(url, form(owner, { to: "mbp 16" }))).status).toBe(400);
     const confirmed = await h.fetch(url, form(owner, { to: "mbp16", confirmed: warning }));
     expect(confirmed.status).toBe(303);
     expect(findAgentByName(h.t.db, h.t.orgId, "mbp16")?.id).toBe(h.agent.agentId);

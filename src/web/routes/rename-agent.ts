@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { renameEffect } from "../../core/rules/agent-rules.ts";
-import { renameAgent } from "../../gateway/agents.ts";
+import { isValidAgentName, renameAgent } from "../../gateway/agents.ts";
+import { agentNameTaken } from "../../store/agent-names.ts";
 import { findAgentByName } from "../../store/agents.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
@@ -47,7 +48,9 @@ export function renameAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const owner = nameOf(deps, "user", agent.ownerId);
     const effect = renameEffect(deps.rules.set, owner, name, to);
     const warning = renameWarning(effect, name, to);
-    if (effect.start > 0 && (await formField(c, "confirmed")) !== warning) {
+    // A name that will be refused gets no second look: renameAgent says why.
+    const usable = isValidAgentName(to) && !agentNameTaken(deps.db, deps.orgId, to, agent.id);
+    if (usable && effect.start > 0 && (await formField(c, "confirmed")) !== warning) {
       const body = renameConfirmPage({ from: name, to, warning, csrfToken: session.csrfToken });
       return renderPage(c, page(session, body));
     }
