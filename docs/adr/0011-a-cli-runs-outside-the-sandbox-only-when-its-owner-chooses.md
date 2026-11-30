@@ -7,7 +7,7 @@
 Outside the sandbox the program runs as heel's own user. It can read heel's files, including the vault database and the master key, so a command that misbehaves, or one an agent shapes, could read every credential heel holds. That is the cost, and heel says it every time:
 
 - **When connecting**, heel prints `<alias> runs outside the sandbox. It can read heel's files, including the vault, and it gets its credential itself.` before it confirms. Where the sandbox can't run, the refusal for an account without the flag names `--no-sandbox` and the same cost.
-- **Wherever the account is listed**: `heel account list` (a `sandbox` column, and `outsideSandbox` in `--json`), `heel status` (a line per account) and the Connections page (a note under the account). heel also logs a warning for it at every start.
+- **Wherever the account is listed**: `heel account list` (a `sandbox` column, `env` in its `credential` column, and `outsideSandbox` in `--json`), `heel status` (a line per account), `heel tui` and the Connections page (a note under the account). heel also logs a warning for it at every start.
 
 What stays the same: rules decide every call, with the same arguments, approvals, counts, hard denies and audit rows. heel runs the binary the owner named, never one from PATH, without a shell, in the directory the agent's work roots allow, with an environment heel builds (nothing of heel's own), a private `HOME` and `TMPDIR`, the wall-time and output limits, and every credential value scrubbed from the output.
 
