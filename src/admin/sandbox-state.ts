@@ -6,15 +6,27 @@ import {
 } from "../definitions/credential-delivery.ts";
 import type { AdminDeps, Refusal } from "./deps.ts";
 
-/** Where to read how to run heel so the sandbox works. */
-const DOCKER_POINTER =
+/** Where to run heel instead, for a host whose platform has no sandbox at all. */
+const PLATFORM_POINTER =
   "Run heel on Linux with bubblewrap, on macOS, or in Docker: https://useheel.dev/docs/connect#any-cli-with-heel-run";
+
+/**
+ * Pure: why the sandbox is off, as one sentence, and where else to run heel
+ * only when this platform can't sandbox at all. Every other reason (bubblewrap
+ * missing, a secret in heel's environment on macOS) names its own fix, so
+ * pointing at "Linux or macOS" would send a Mac user to the Mac they're on.
+ */
+export function sandboxOffText(reason: string, code: string | undefined): string {
+  const sentence = `${reason.replace(/\.$/, "")}.`;
+  if (code !== "unsupported_platform") return sentence;
+  return `${sentence} ${PLATFORM_POINTER}`;
+}
 
 /** What `heel status` shows: whether `heel run` and local MCP servers can work on this host. */
 export type SandboxState =
   | { state: "checking" }
   | { state: "ready"; warning?: string }
-  | { state: "unavailable"; reason: string };
+  | { state: "unavailable"; reason: string; code: string };
 
 /**
  * The probe's answer for ping, without the host paths it carries. Null when
@@ -27,7 +39,7 @@ export function sandboxState(deps: AdminDeps): SandboxState | null {
   if (probe === null) return { state: "checking" };
   if (probe.ok && probe.warning !== undefined) return { state: "ready", warning: probe.warning };
   if (probe.ok) return { state: "ready" };
-  return { state: "unavailable", reason: probe.message };
+  return { state: "unavailable", reason: probe.message, code: probe.code };
 }
 
 /**
@@ -50,7 +62,7 @@ export function sandboxRefusal(deps: AdminDeps, sandboxed: boolean): Refusal | n
   return {
     ok: false,
     code: "invalid",
-    message: `this needs heel's sandbox, which can't run here: ${state.reason}. ${DOCKER_POINTER}`,
+    message: `this needs heel's sandbox, which can't run here: ${sandboxOffText(state.reason, state.code)}`,
   };
 }
 

@@ -87,9 +87,9 @@ describe("heel run", () => {
     const h = io();
     const f = answering({ status: "error", reason: "sandbox_unavailable" });
     expect(await runCommand(["--", "gh"], h.io, { fetch: f.fetch, cwd: () => "/w" })).toBe(70);
-    expect(h.err()).toContain(
-      "sandbox_unavailable: heel run needs heel on Linux, macOS or in Docker",
-    );
+    expect(h.err()).toContain("sandbox_unavailable: heel's machine can't run its sandbox");
+    // heel may be on a Mac whose sandbox is off for a fixable reason: never "run heel on macOS".
+    expect(h.err()).not.toContain("Linux, macOS or in Docker");
   });
 
   it("exits 70 when heel can't be reached", async () => {

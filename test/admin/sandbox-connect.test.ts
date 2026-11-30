@@ -28,10 +28,17 @@ const CONNECT_CLI: AdminRequest = {
     cli: { command: "gh", bin: "/usr/bin/true", egress: [], credentialEnv: null },
   },
 };
-const MAC: SandboxProbe = {
+const WINDOWS: SandboxProbe = {
   ok: false,
   code: "unsupported_platform",
-  message: "the sandbox needs Linux; this host is darwin",
+  message: "the sandbox needs Linux or macOS; this host is win32",
+};
+/** What the probe says on a Mac whose heel holds a secret in its environment. */
+const MAC_SECRET: SandboxProbe = {
+  ok: false,
+  code: "secret_in_environment",
+  message:
+    "on macOS any program of heel's user can read heel's environment, so the sandbox stays off while it holds a secret: HEEL_MASTER_KEY (use vault.key_file). Put each in the file setting named and unset the variable.",
 };
 
 function handler(sandbox: (() => SandboxProbe | null) | undefined, vault = true) {
@@ -53,14 +60,25 @@ describe("connecting what needs the sandbox", () => {
     ["a CLI", CONNECT_CLI],
     ["a local MCP server", CONNECT_STDIO],
   ])("refuses %s where the sandbox can't run, with why and where to go", (_, request) => {
-    const answer = handler(() => MAC)(request);
+    const answer = handler(() => WINDOWS)(request);
     expect(answer).toMatchObject({
       ok: false,
       error: {
         code: "invalid",
-        message: expect.stringMatching(/needs Linux; this host is darwin.*Docker/),
+        message: expect.stringMatching(
+          /needs Linux or macOS; this host is win32\. Run heel on .*Docker/,
+        ),
       },
     });
+  });
+
+  it("on a Mac with a secret in heel's environment, gives that fix and doesn't send the user to macOS", () => {
+    const message = `this needs heel's sandbox, which can't run here: ${MAC_SECRET.message}`;
+    expect(handler(() => MAC_SECRET)(CONNECT_CLI)).toEqual({
+      ok: false,
+      error: { code: "invalid", message },
+    });
+    expect(message).not.toMatch(/Run heel on|\.\./);
   });
 
   it("refuses until the probe has answered, and says to try again", () => {
@@ -76,7 +94,7 @@ describe("connecting what needs the sandbox", () => {
   });
 
   it("leaves accounts that don't need the sandbox alone", () => {
-    const answer = handler(() => MAC)({
+    const answer = handler(() => WINDOWS)({
       method: "account.connect",
       params: { provider: "mcp", alias: "remote", url: "https://mcp.example.com/mcp" },
     });
@@ -88,9 +106,11 @@ describe("ping and heel status", () => {
   it("says whether heel run can work on this host, without the host's paths", () => {
     const ping = (sandbox: () => SandboxProbe | null, vault = true) =>
       handler(sandbox, vault)({ method: "ping" });
-    expect(ping(() => MAC)).toMatchObject({
+    expect(ping(() => WINDOWS)).toMatchObject({
       ok: true,
-      result: { sandbox: { state: "unavailable", reason: MAC.message } },
+      result: {
+        sandbox: { state: "unavailable", reason: WINDOWS.message, code: "unsupported_platform" },
+      },
     });
     expect(ping(() => null)).toMatchObject({ result: { sandbox: { state: "checking" } } });
     // A closed vault keeps the agent plane down, so there's nothing to probe.
@@ -109,8 +129,18 @@ describe("ping and heel status", () => {
   });
 
   it("prints a heel run line next to code mode", () => {
-    expect(heelRunStatus({ state: "unavailable", reason: MAC.message })).toEqual([
-      `  heel run:  can't work on this host: ${MAC.message}. Run heel on Linux, macOS or in Docker`,
+    expect(
+      heelRunStatus({ state: "unavailable", reason: WINDOWS.message, code: WINDOWS.code }),
+    ).toEqual([
+      `  heel run:  can't work on this host: ${WINDOWS.message}. Run heel on Linux with bubblewrap, on macOS, or in Docker: https://useheel.dev/docs/connect#any-cli-with-heel-run`,
+    ]);
+    // A reason that names its own fix: no second period, and no "run heel on macOS" for a Mac.
+    expect(
+      heelRunStatus({ state: "unavailable", reason: MAC_SECRET.message, code: MAC_SECRET.code }),
+    ).toEqual([`  heel run:  can't work on this host: ${MAC_SECRET.message}`]);
+    // An older heel's ping has no code: just the reason.
+    expect(heelRunStatus({ state: "unavailable", reason: "bubblewrap not found" })).toEqual([
+      "  heel run:  can't work on this host: bubblewrap not found.",
     ]);
     expect(heelRunStatus({ state: "ready" })).toEqual(["  heel run:  ready"]);
     expect(heelRunStatus({ state: "checking" })).toEqual(["  heel run:  checking…"]);
