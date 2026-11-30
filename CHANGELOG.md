@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.2.17](https://github.com/akhileshrangani4/heel/compare/v0.2.16...v0.2.17) (2026-11-30)
+
+
+### Features
+
+* **agents:** an agent can ask its owner to rename it ([#342](https://github.com/akhileshrangani4/heel/issues/342)) ([8befebe](https://github.com/akhileshrangani4/heel/commit/8befebee0f3ac78efbc08e794f3d02be3a4e7652))
+* **agents:** rename an agent without a new token or sign-in ([#337](https://github.com/akhileshrangani4/heel/issues/337)) ([087cc60](https://github.com/akhileshrangani4/heel/commit/087cc606667263b4a4ec99a9674b8bcc88a1ccdb))
+* **hide:** an except key leaves a sender out of a hide entry ([#341](https://github.com/akhileshrangani4/heel/issues/341)) ([8276517](https://github.com/akhileshrangani4/heel/commit/8276517d6192341ea7b5f4812e7ee16168b0369c))
+* **hide:** remember what heel hid, for 30 days ([#343](https://github.com/akhileshrangani4/heel/issues/343)) ([ba96b1a](https://github.com/akhileshrangani4/heel/commit/ba96b1ae356a20834dd0424014de6114af15d274))
+* **hide:** see what a hide entry hid, and unhide a sender ([#345](https://github.com/akhileshrangani4/heel/issues/345)) ([68dc769](https://github.com/akhileshrangani4/heel/commit/68dc76956f26d8f7eb4859ee71c2704388265dc1))
+* **mcp:** heel_request_connection returns key help ([#338](https://github.com/akhileshrangani4/heel/issues/338)) ([e452a74](https://github.com/akhileshrangani4/heel/commit/e452a74c0f153368f661a2ce3af6c9da416ba5c8)), closes [#256](https://github.com/akhileshrangani4/heel/issues/256)
+* **notify:** show whether a notification reached you ([#340](https://github.com/akhileshrangani4/heel/issues/340)) ([6f37cd7](https://github.com/akhileshrangani4/heel/commit/6f37cd7632aec297143a155973514b5afde0e65a)), closes [#259](https://github.com/akhileshrangani4/heel/issues/259)
+* **oauth:** choose the agent's name on the consent page ([#344](https://github.com/akhileshrangani4/heel/issues/344)) ([9e5980f](https://github.com/akhileshrangani4/heel/commit/9e5980f13bdbb8bbad9d8fbceeadf95babaf5156)), closes [#254](https://github.com/akhileshrangani4/heel/issues/254)
+* **rules:** warn when hide: can't apply to an account's responses ([#332](https://github.com/akhileshrangani4/heel/issues/332)) ([21488a0](https://github.com/akhileshrangani4/heel/commit/21488a0995214aa8c4272632fbe2158836174b53))
+* **runner:** sandbox programs on macOS with Seatbelt ([#357](https://github.com/akhileshrangani4/heel/issues/357)) ([761cc71](https://github.com/akhileshrangani4/heel/commit/761cc7166b7a62b4d0dc201331d73abf66914e06))
+
+
+### Bug Fixes
+
+* **cli:** --credential-stdin asks for the key with hidden input in a terminal ([#351](https://github.com/akhileshrangani4/heel/issues/351)) ([4232dbb](https://github.com/akhileshrangani4/heel/commit/4232dbbe20d5f3af316ccc28276ce69144043b14))
+* **cli:** heel init's next steps match setup, and its help lists --approve-from ([#348](https://github.com/akhileshrangani4/heel/issues/348)) ([feb170d](https://github.com/akhileshrangani4/heel/commit/feb170d3dd92c099736909b5b0da91a29bd875be))
+* **cli:** heel status wording and refusal lines read plainly ([#352](https://github.com/akhileshrangani4/heel/issues/352)) ([f578257](https://github.com/akhileshrangani4/heel/commit/f5782574543a36670ad938a39371a0b70b725ed2))
+* **connect:** heel connect mcp closes the agent's request for that server ([#346](https://github.com/akhileshrangani4/heel/issues/346)) ([2ca28f4](https://github.com/akhileshrangani4/heel/commit/2ca28f4dc47eebdb7d0f6f31b9e812722fb5195f))
+* **mcp:** keep the client's name on new-revision requests and token refresh ([#335](https://github.com/akhileshrangani4/heel/issues/335)) ([32d7d6c](https://github.com/akhileshrangani4/heel/commit/32d7d6cf6df6e44953e2ffcb43fdcfe1fffefd9f)), closes [#260](https://github.com/akhileshrangani4/heel/issues/260)
+* **run:** heel run on a Mac says it needs Linux or Docker ([#349](https://github.com/akhileshrangani4/heel/issues/349)) ([8a0a345](https://github.com/akhileshrangani4/heel/commit/8a0a345afb7ff6f1d83d9b9aa8e44db52bd87c51))
+* **run:** say up front when heel run can't work on this host ([#336](https://github.com/akhileshrangani4/heel/issues/336)) ([2438024](https://github.com/akhileshrangani4/heel/commit/2438024f86c2c02b533f5959dcb51c1ea312eaa4)), closes [#253](https://github.com/akhileshrangani4/heel/issues/253)
+* **web:** a rename approval shows both names in full ([#353](https://github.com/akhileshrangani4/heel/issues/353)) ([03a1faf](https://github.com/akhileshrangani4/heel/commit/03a1fafba4bf91a12e7cc15aaf71257f3e8e2a7a))
+* **web:** errors under the approve bar wrap instead of being cut ([#350](https://github.com/akhileshrangani4/heel/issues/350)) ([648c228](https://github.com/akhileshrangani4/heel/commit/648c228ee4796ceda763e133a563fb9e249600c5))
+* **web:** rule changes come first on Approvals ([#354](https://github.com/akhileshrangani4/heel/issues/354)) ([751ab7c](https://github.com/akhileshrangani4/heel/commit/751ab7c2b6cdbc1f4d6fc413d0fe1f783cb7d651))
+* **web:** show each rule's why next to it ([#355](https://github.com/akhileshrangani4/heel/issues/355)) ([667be99](https://github.com/akhileshrangani4/heel/commit/667be99d80f07a315b9e85a4c1834b40d8541926))
+
+
+### Documentation
+
+* say which accounts the hide warning covers and which it doesn't ([#334](https://github.com/akhileshrangani4/heel/issues/334)) ([29886ae](https://github.com/akhileshrangani4/heel/commit/29886ae64f6dc2674c878c71d74c251b6f88d3f6))
+* **setup:** a short agent name, a piped key, and both ways to sign in ([#347](https://github.com/akhileshrangani4/heel/issues/347)) ([0bf3e58](https://github.com/akhileshrangani4/heel/commit/0bf3e58e5f8dfda10b0a27d840c054aa45650057))
+* **setup:** ask about rules before connections ([#339](https://github.com/akhileshrangani4/heel/issues/339)) ([1cf7bab](https://github.com/akhileshrangani4/heel/commit/1cf7bab9e83c754637107d70fdaed136a9e5c6dc))
+* **site:** heel run on a mac has shipped ([#358](https://github.com/akhileshrangani4/heel/issues/358)) ([e341bb7](https://github.com/akhileshrangani4/heel/commit/e341bb7630439001dbb4c6e9df4e58d4210c1b3b))
+
 ## [0.2.16](https://github.com/akhileshrangani4/heel/compare/v0.2.15...v0.2.16) (2026-11-29)
 
 
