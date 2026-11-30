@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addAgent, renameAgent } from "../../src/gateway/agents.ts";
+import { rejectRequest } from "../../src/store/agent-requests.ts";
 import { findAgentByName, revokeAgent } from "../../src/store/agents.ts";
 import { pause } from "../../src/store/pauses.ts";
 import { agentRequests } from "../../src/store/schema/proposals.ts";
@@ -124,9 +125,30 @@ describe("heel_request_rename", () => {
     const h = await mcpHarness({ owner: READS_ALLOWED });
     const client = await h.connect("/mcp/notes");
     revokeAgent(h.t.db, h.t.orgId, "inbox-bot", new Date());
-    await expect(
-      client.callTool({ name: "heel_request_rename", arguments: ask }),
-    ).rejects.toThrow();
+    await expect(client.callTool({ name: "heel_request_rename", arguments: ask })).rejects.toThrow(
+      /token_refused/,
+    );
     expect(rows(h)).toEqual([]);
+  });
+
+  it("heel_accounts lists the waiting rename, and a wait answers once the owner decides it", async () => {
+    const h = await mcpHarness({
+      owner: READS_ALLOWED,
+      approvalWait: { windowMs: () => 5_000, pollMs: 10, beatMs: 30 },
+    });
+    const client = await h.connect("/mcp/notes");
+    await client.callTool({ name: "heel_request_rename", arguments: ask });
+    const listed = await client.callTool({ name: "heel_accounts", arguments: {} });
+    expect(listed.structuredContent).toMatchObject({
+      waiting: { connections: [], rename: { name: "mbp16-claude-code" } },
+    });
+    const waiting = client.callTool({ name: "heel_accounts", arguments: { wait: true } });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const [row] = rows(h);
+    if (row === undefined) throw new Error("no request stored");
+    rejectRequest(h.t.db, row, h.t.ownerId, new Date());
+    const answer = (await waiting).structuredContent as Record<string, Record<string, unknown>>;
+    expect(answer["wait"]).toMatchObject({ outcome: "changed" });
+    expect(answer["waiting"]).not.toHaveProperty("rename");
   });
 });

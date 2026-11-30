@@ -184,6 +184,25 @@ describe("rename requests on the approval page", () => {
     expect(findAgentByName(h.t.db, h.t.orgId, "mbp16")).toBeNull();
   });
 
+  it("I-57: shows both names whole, however long", async () => {
+    const h = humanPlaneHarness({ owner: RULES });
+    const from = `${"a".repeat(60)}-old`;
+    const to = `${"b".repeat(60)}-new`;
+    addAgent(h.t.db, { orgId: h.t.orgId, ownerId: h.t.ownerId, name: from }, h.clock.now);
+    const agentId = findAgentByName(h.t.db, h.t.orgId, from)?.id ?? "";
+    const asked = requestRename(
+      h.t.db,
+      { orgId: h.t.orgId, ownerId: h.t.ownerId, agentId, agentName: from },
+      { name: to },
+      h.clock.now,
+    );
+    if (!asked.ok) throw new Error(asked.message);
+    const owner = await h.signIn(await h.enroll());
+    const page = await (await h.fetch(`/requests/${asked.requestId}`, { as: owner })).text();
+    expect(page).toContain(`<code id="from-${asked.requestId}">${from}</code>`);
+    expect(page).toContain(`<code id="to-${asked.requestId}">${to}</code>`);
+  });
+
   it("someone else can't see or approve it; rejecting renames nothing", async () => {
     const { h, id } = setUp();
     const owner = await h.signIn(await h.enroll());

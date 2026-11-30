@@ -95,7 +95,8 @@ export function requestView(
   };
 }
 
-function decisionOf(deps: HumanPlaneDeps, row: ConnectionRequestRow): RequestPageProps["decision"] {
+/** Who decided a request and when; null while it waits. */
+export function decisionOf(deps: HumanPlaneDeps, row: RequestRow): { by: string; at: Date } | null {
   if (row.decidedBy === null || row.decidedAt === null) return null;
   return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
 }

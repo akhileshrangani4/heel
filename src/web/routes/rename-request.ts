@@ -10,7 +10,7 @@ import { nameOf, type SignedInEnv } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
 import type { RenamePageProps } from "../ui/rename-request.ts";
 import { stopScriptsOf } from "./rename-agent.ts";
-import { requestHash } from "./request-view.ts";
+import { decisionOf, requestHash } from "./request-view.ts";
 
 /**
  * Rename requests on the human plane, beside connection requests: the same
@@ -70,11 +70,6 @@ export function renameView(
   };
 }
 
-function decisionOf(deps: HumanPlaneDeps, row: RenameRequestRow): RenamePageProps["decision"] {
-  if (row.decidedBy === null || row.decidedAt === null) return null;
-  return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
-}
-
 /**
  * Renames the agent, once the passkey checked out: the names come from the
  * stored request, never the confirm body. The same path as an owner's
@@ -95,7 +90,7 @@ export function confirmRename(
     if (!renamed.ok) return renamed;
     if (renamed.agentId !== row.agentId) {
       // Another agent took the old name between the check and now: never rename it.
-      return { ok: false, code: "not_found", message: `It's no longer called ${from}.` } as const;
+      return { ok: false, code: "not_found", message: `It's no longer called ${from}.` };
     }
     return { ok: true, accountId: null };
   });
