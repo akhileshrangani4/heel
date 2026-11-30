@@ -6,7 +6,6 @@ import type { UpstreamSignIns } from "../definitions/mcp/upstream-oauth.ts";
 import { agentMcpUrl } from "../gateway/mcp-url.ts";
 import type { ApprovalAdapter } from "../gateway/pipeline/ports.ts";
 import type { Logger } from "../log.ts";
-import type { HideCounts } from "../lookslike/judge.ts";
 import { SqliteApprovalStore } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import { SqlitePauseStore } from "../store/pauses.ts";
@@ -35,7 +34,6 @@ export interface HumanPlaneInput {
   builtInGoogle: BuiltInGoogleClient | null;
   upstreamSignIns: UpstreamSignIns;
   vapidPublicKey: string;
-  hideCounts: HideCounts;
   agentPlane: AgentPlaneHandles;
   closers: Closer[];
 }
@@ -52,7 +50,7 @@ function upstreamOAuth(
 /** The human plane: approvals, Connections and settings. Refused when the public URL isn't safe to serve. */
 export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneState> {
   const { config, env, db, orgId, log, now, vault, rules, watch, agentPlane, closers } = input;
-  const { approvalAdapters, providerClients, builtInGoogle, upstreamSignIns, hideCounts } = input;
+  const { approvalAdapters, providerClients, builtInGoogle, upstreamSignIns } = input;
   const urlProblem = humanPlaneUrlProblem(config.publicUrl);
   if (urlProblem) {
     log.error({ reason: urlProblem }, "human plane refused");
@@ -94,7 +92,6 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     providerClients,
     builtInGoogle,
     oidc: teamSignIn(config.oidc, env, now),
-    hiddenCounts: () => hideCounts.snapshot(),
     now,
   });
   const server = await listenHttp(humanApp.fetch, config.listen.human);

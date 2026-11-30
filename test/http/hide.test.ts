@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import type { HideCandidate } from "../../src/core/hide.ts";
 import { filterResponse, parseHideMapping } from "../../src/definitions/http/hide-map.ts";
 import { parseOpenApi } from "../../src/definitions/http/openapi.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
@@ -15,6 +16,11 @@ import { connected } from "../helpers/connect.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { compileRules } from "../helpers/pipeline.ts";
 import { testStore } from "../helpers/store.ts";
+
+/** A `Hiding` for filterResponse that hides what `hidden` says; unjudged items hide. */
+function hidingBy(hidden: (c: HideCandidate) => boolean, needsBody = false) {
+  return { isHidden: hidden, unjudged: () => true as const, needsBody };
+}
 
 /** Hiding on an OpenAPI account (D7b): `x-heel-hide` mappings on the operation. */
 
@@ -146,7 +152,11 @@ describe("x-heel-hide mappings", () => {
       "GET /messages",
     );
     const response = structuredClone(MESSAGES);
-    const filtered = filterResponse(response, mapping, (c) => c.from === "boss@example.com", false);
+    const filtered = filterResponse(
+      response,
+      mapping,
+      hidingBy((c) => c.from === "boss@example.com"),
+    );
     expect(filtered).toEqual({
       kind: "list",
       hidden: 1,
@@ -156,7 +166,13 @@ describe("x-heel-hide mappings", () => {
 
   it("call a response whose items path isn't a list unreadable", () => {
     const mapping = checkedMapping({ items: "$.messages[*]", from: "$.from" }, "GET /m");
-    expect(filterResponse({ messages: "nope" }, mapping, () => false, false)).toEqual({
+    expect(
+      filterResponse(
+        { messages: "nope" },
+        mapping,
+        hidingBy(() => false),
+      ),
+    ).toEqual({
       kind: "unreadable",
     });
   });
@@ -167,7 +183,7 @@ describe("hiding when a mapped field can't be read", () => {
     { items: "$.messages[*]", from: "$.from", to: "$.to", body: "$.parts[*].text" },
     "GET /messages",
   );
-  const bossHidden = (c: { from: string | null }) => c.from === "boss@example.com";
+  const bossHidden = hidingBy((c) => c.from === "boss@example.com");
 
   it.each([
     ["no from at all (a sparse fieldset)", { snippet: "secret from boss" }],
@@ -177,7 +193,7 @@ describe("hiding when a mapped field can't be read", () => {
     ["to as a list of objects", { from: "a@b.example", to: [{ email: "hr@x.example" }] }],
   ])("hides an item with %s", (_label, item) => {
     const response = { messages: [item] };
-    const filtered = filterResponse(response, mapping, bossHidden, false);
+    const filtered = filterResponse(response, mapping, bossHidden);
     expect(filtered).toMatchObject({ kind: "list", hidden: 1 });
   });
 
@@ -190,11 +206,10 @@ describe("hiding when a mapped field can't be read", () => {
         ],
       },
       mapping,
-      (c) => {
+      hidingBy((c) => {
         seen.push(c.body?.body ?? "");
         return false;
-      },
-      true,
+      }, true),
     );
     expect(seen).toEqual(["hi\nreset code 1"]);
   });

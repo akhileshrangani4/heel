@@ -1,4 +1,4 @@
-import type { HideCandidate } from "../../core/hide.ts";
+import type { HideCandidate, Hiding } from "../../core/hide.ts";
 import type { Failure } from "../../util/result.ts";
 
 /**
@@ -17,6 +17,8 @@ import type { Failure } from "../../util/result.ts";
 
 export interface HideMapping {
   items: string;
+  /** Each item's id, for the owner's log of what heel hid; optional. */
+  id?: string;
   from?: string;
   to?: string;
   subject?: string;
@@ -27,6 +29,8 @@ export interface HideMapping {
 type Step = { key: string } | { index: number } | { all: true };
 
 const FIELDS = ["from", "to", "subject", "labels", "body"] as const;
+/** Paths an `x-heel-hide` mapping may hold besides `items`. */
+const PATHS = ["id", ...FIELDS] as const;
 
 /** Parses a path into steps; anything outside the subset is a failure. */
 export function parsePath(path: string): { ok: true; steps: Step[] } | Failure<"invalid_path"> {
@@ -74,7 +78,7 @@ export function parseHideMapping(
   }
   const value = raw as Record<string, unknown>;
   for (const key of Object.keys(value)) {
-    if (key !== "items" && !(FIELDS as readonly string[]).includes(key)) {
+    if (key !== "items" && !(PATHS as readonly string[]).includes(key)) {
       return {
         ok: false,
         code: "invalid_hide_mapping",
@@ -83,7 +87,7 @@ export function parseHideMapping(
     }
   }
   const mapping: Record<string, string> = {};
-  for (const key of ["items", ...FIELDS]) {
+  for (const key of ["items", ...PATHS]) {
     const path = value[key];
     if (path === undefined) continue;
     if (typeof path !== "string") {
@@ -180,6 +184,17 @@ function strings(item: unknown, path: string): string[] | null {
   return out;
 }
 
+/** An item's id through the mapping's `id` path: one string or number, else null. */
+export function itemId(item: unknown, mapping: HideMapping): string | null {
+  if (mapping.id === undefined) return null;
+  const nodes = select(item, checkedSteps(mapping.id));
+  const [node] = nodes;
+  if (nodes.length !== 1) return null;
+  if (typeof node === "string") return node;
+  if (typeof node === "number") return String(node);
+  return null;
+}
+
 /** No body mapped: unreadable, so a looks_like entry hides it. */
 function mappedBody(mapping: HideMapping, body: string[]) {
   if (mapping.body === undefined) {
@@ -213,6 +228,7 @@ export function candidateOf(
   }
   if (from.length > 1 || subject.length > 1) return null;
   return {
+    id: itemId(item, mapping),
     from: from[0]?.toLowerCase() ?? null,
     to: to.map((a) => a.toLowerCase()),
     subject: subject[0] ?? null,
@@ -232,23 +248,23 @@ export type Filtered =
 export function filterResponse(
   response: unknown,
   mapping: HideMapping,
-  isHidden: (candidate: HideCandidate) => boolean,
-  withBody: boolean,
+  hiding: Pick<Hiding, "isHidden" | "unjudged" | "needsBody">,
 ): Filtered {
+  const hidden = (item: unknown): boolean => {
+    const candidate = candidateOf(item, mapping, hiding.needsBody);
+    if (candidate === null) return hiding.unjudged(itemId(item, mapping));
+    return hiding.isHidden(candidate);
+  };
   const steps = checkedSteps(mapping.items);
   if (steps.length === 0) {
-    const candidate = candidateOf(response, mapping, withBody);
-    if (candidate === null || isHidden(candidate)) return { kind: "hidden_item" };
+    if (hidden(response)) return { kind: "hidden_item" };
     return { kind: "list", value: response, hidden: 0 };
   }
   const parents = select(response, steps.slice(0, -1));
   if (parents.length !== 1 || !Array.isArray(parents[0])) return { kind: "unreadable" };
   const list = parents[0] as unknown[];
-  const kept = list.filter((item) => {
-    const candidate = candidateOf(item, mapping, withBody);
-    return candidate !== null && !isHidden(candidate);
-  });
-  const hidden = list.length - kept.length;
+  const kept = list.filter((item) => !hidden(item));
+  const count = list.length - kept.length;
   list.splice(0, list.length, ...kept);
-  return { kind: "list", value: response, hidden };
+  return { kind: "list", value: response, hidden: count };
 }

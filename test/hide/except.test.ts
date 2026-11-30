@@ -9,6 +9,7 @@ function entries(hideYaml: string) {
 
 function message(from: string): HideCandidate {
   return {
+    id: "m1",
     from,
     to: ["alice@company.com"],
     subject: "Your receipt",

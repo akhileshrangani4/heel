@@ -13,7 +13,7 @@ import { createPipeline } from "../gateway/pipeline/pipeline.ts";
 import type { ApprovalAdapter } from "../gateway/pipeline/ports.ts";
 import { defaultTotalSandboxes, SandboxSlots } from "../gateway/sandbox-slots.ts";
 import type { Logger } from "../log.ts";
-import { defaultLooksLikeJudge, type HideCounts } from "../lookslike/judge.ts";
+import { defaultLooksLikeJudge } from "../lookslike/judge.ts";
 import { logAdminAlerts } from "../notify/admin-alerts.ts";
 import type { Notifier } from "../notify/notifier.ts";
 import {
@@ -54,7 +54,6 @@ export interface AgentPlaneInput {
   watch: boolean;
   approvalAdapters: ApprovalAdapter[];
   notifier: Notifier;
-  hideCounts: HideCounts;
   installDir: string;
   handles: AgentPlaneHandles;
   closers: Closer[];
@@ -76,7 +75,7 @@ function connectorOAuth(
 
 export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneState> {
   const { config, db, orgId, log, version, now, vault, rules, watch, handles, closers } = input;
-  const { approvalAdapters, notifier, hideCounts } = input;
+  const { approvalAdapters, notifier } = input;
   // Local (stdio) MCP servers run in the sandbox; without it their calls are denied.
   const sandbox = await probeSandbox();
   handles.sandbox = sandbox;
@@ -163,7 +162,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
       notifier.approvalRequested(approvalId);
     },
     looksLike,
-    onHidden: (reason) => hideCounts.record(reason),
+    sealHidden: (context, plaintext) => vault.sealBytes(context, plaintext),
   });
   const { codeWorker, check, closeHelper } = codeModeWorkers(sandbox, input.installDir, log);
   handles.codeModeCheck = check;

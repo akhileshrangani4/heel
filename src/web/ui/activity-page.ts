@@ -2,6 +2,7 @@ import { AUDIT_KINDS, type AuditKind } from "../../core/audit.ts";
 import type { Suggestion } from "../../core/suggestions.ts";
 import type { ActivityRow } from "../../store/activity.ts";
 import { COLUMNS, dayKey, KIND_LABEL, rowsByDay } from "./activity-rows.ts";
+import { hiddenCountLine } from "./hidden-count.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { X_ICON } from "./icons.ts";
 import { scrollRegion } from "./layout.ts";
@@ -149,7 +150,8 @@ export interface ActivityPageProps {
   nextBefore: number | null;
   /** True on an older page (the URL carried `before`), so "Newer" goes back to the latest. */
   paged?: boolean;
-  hidden: Readonly<Record<string, number>> | null;
+  /** Messages heel hid from agents in the viewer's own accounts, last 30 days. */
+  hidden: number;
   suggestions: readonly Suggestion[];
   /** Rules suggested from what the viewer decided, as cards. */
   learned?: Html | "";
@@ -171,14 +173,7 @@ export function activityPage(props: ActivityPageProps): Html {
       props.filter.script !== undefined &&
       html`<p>One script's calls. <a href="/activity">All activity</a></p>`
     }
-    ${
-      props.hidden !== null &&
-      html`<p class="muted">
-            Hidden from agents since heel started: ${String(props.hidden["matched"] ?? 0)} by a hide
-            entry, ${String(props.hidden["uncertain"] ?? 0)} because looks_like wasn't sure,
-            ${String(props.hidden["unparseable"] ?? 0)} because an address didn't parse.
-          </p>`
-    }
+    ${hiddenCountLine(props.hidden)}
     <div class="act-toolbar">
       <div class="act-filter-bar">${filterMenu(props.filter, props.agents, accounts)} ${filterChips(props.filter, names)}</div>
       ${

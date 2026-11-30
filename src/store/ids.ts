@@ -21,6 +21,7 @@ export const ID_PREFIXES = {
   agentRequest: "req",
   parkedScript: "pks",
   script: "scr",
+  hiddenMessage: "hid",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

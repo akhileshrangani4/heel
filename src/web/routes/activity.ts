@@ -11,6 +11,7 @@ import {
   wouldHaveStopped,
 } from "../../store/activity.ts";
 import { agentNames } from "../../store/agents.ts";
+import { hiddenCount } from "../../store/hidden-messages.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   readSessionCookie,
@@ -189,7 +190,7 @@ export function activityRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         },
         nextBefore: nextBefore(rows),
         paged: Number.isFinite(before),
-        hidden: deps.hiddenCounts?.() ?? null,
+        hidden: hiddenCount(deps.db, session.userId, deps.now()),
         suggestions: suggestRules(stopped),
         canExport: session.role === "admin",
         learned: suggestionCards(

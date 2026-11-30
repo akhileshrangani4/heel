@@ -23,6 +23,7 @@ import {
 } from "./context.ts";
 import { decideWithState, pauseTarget } from "./decide.ts";
 import { type Attempt, denyUnrepresentable, failClosed, track } from "./fail-closed.ts";
+import { hiddenLog } from "./hidden-log.ts";
 import { NormalizationContractError, normalizationViolations, normalize } from "./normalize.ts";
 import {
   type CallRequest,
@@ -184,7 +185,7 @@ class DecisionPipeline implements Pipeline {
     const hide = hidingFor(
       hideEntriesFor(set, account.ownerName),
       this.#deps.looksLike ?? UNSURE_JUDGE,
-      this.#deps.onHidden,
+      hiddenLog({ db, log, now: this.#now, seal: this.#deps.sealHidden }, account),
     );
 
     this.#trace("normalize");
