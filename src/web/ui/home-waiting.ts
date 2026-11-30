@@ -1,6 +1,6 @@
 import { formatRelative, formatShort, middle } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
-import { CHEVRON_RIGHT } from "./icons.ts";
+import { CHEVRON_RIGHT, PENCIL_LINE } from "./icons.ts";
 import { serviceLogo } from "./logos.ts";
 import { EXPIRY_SHOWN_WITHIN_MS, serviceIcon } from "./pending-list.ts";
 import type { Headline } from "./summary.ts";
@@ -24,6 +24,7 @@ export type WaitingItem = {
       service: { action: string | null; tool: string; account: string };
     }
   | { kind: "connection"; agent: string; service: string; provider: string }
+  | { kind: "rename"; agent: string; to: string }
   | { kind: "rules"; agent: string; changes: number }
   | { kind: "recovery"; user: string }
 );
@@ -61,6 +62,8 @@ function waitingIcon(item: WaitingItem): Html {
       return serviceIcon(item.service);
     case "connection":
       return html`<span class="req-icon">${serviceLogo(item.provider, item.service)}</span>`;
+    case "rename":
+      return glyph(PENCIL_LINE);
     case "rules":
       return glyph(RULES_ICON);
     case "recovery":
@@ -80,6 +83,8 @@ function waitingText(item: WaitingItem): Html {
       return html`${sentenceCase(item.headline.action)}`;
     case "connection":
       return html`Connect ${middle(item.service)}`;
+    case "rename":
+      return html`Rename to ${middle(item.to)}`;
     case "rules":
       return html`${sentenceCase(changes(item.changes))}`;
     case "recovery":
@@ -93,6 +98,7 @@ function waitingWho(item: WaitingItem): string {
     case "call":
       return item.headline.agent;
     case "connection":
+    case "rename":
     case "rules":
       return item.agent;
     case "recovery":

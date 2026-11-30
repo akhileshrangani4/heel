@@ -24,13 +24,17 @@ export function closeConnectedRequests(db: HeelDb, account: ConnectedElsewhere, 
     .where(
       and(
         eq(agentRequests.orgId, account.orgId),
+        eq(agentRequests.kind, "connection"),
         eq(agentRequests.ownerId, account.ownerId),
         eq(agentRequests.status, "pending"),
         gt(agentRequests.expiresAt, now),
       ),
     )
     .all()
-    .filter((r) => r.details.alias === account.alias && r.details.provider === account.provider);
+    .filter((r) => {
+      const details = r.details as ConnectedElsewhere;
+      return details.alias === account.alias && details.provider === account.provider;
+    });
   for (const row of waiting) {
     db.update(agentRequests)
       .set({ status: "connected", decidedAt: now, accountId: account.accountId })

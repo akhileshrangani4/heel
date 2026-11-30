@@ -111,15 +111,22 @@ export function waitingItems(src: Source, session: SessionView, now: Date): Wait
     }),
   }));
   const requests: WaitingItem[] = pendingRequests(src.db, src.orgId, session.userId, now).map(
-    (row) => ({
-      kind: "connection",
-      href: `/requests/${encodeURIComponent(row.id)}`,
-      at: row.createdAt,
-      expiresAt: row.expiresAt,
-      agent: agentName(src, row.agentId),
-      service: serviceLabel(row.details),
-      provider: row.details.provider,
-    }),
+    (row): WaitingItem => {
+      const shared = {
+        href: `/requests/${encodeURIComponent(row.id)}`,
+        at: row.createdAt,
+        expiresAt: row.expiresAt,
+        agent: agentName(src, row.agentId),
+      };
+      if (row.kind === "rename") return { ...shared, kind: "rename", to: row.details.to };
+      const { details } = row;
+      return {
+        ...shared,
+        kind: "connection",
+        service: serviceLabel(details),
+        provider: details.provider,
+      };
+    },
   );
   const proposals: WaitingItem[] = pendingProposals(src.db, src.orgId, session.userId, now).map(
     (row) => ({

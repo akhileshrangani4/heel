@@ -24,6 +24,7 @@ describe("listing tools", () => {
       "heel_history",
       "heel_propose_rules",
       "heel_request_connection",
+      "heel_request_rename",
     ]);
     expect(tools.find((tool) => tool.name === "search_notes")).not.toHaveProperty("outputSchema");
     // The upstream's own heel_status is dropped; the one listed is heel's.
@@ -47,6 +48,7 @@ describe("listing tools", () => {
       "heel_history",
       "heel_propose_rules",
       "heel_request_connection",
+      "heel_request_rename",
     ]);
   });
 

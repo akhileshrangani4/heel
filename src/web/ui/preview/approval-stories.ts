@@ -2,7 +2,8 @@ import { html } from "../html.ts";
 import type { Viewer } from "../layout.ts";
 import { pendingList } from "../pending-list.ts";
 import { proposalCards, proposalPage } from "../proposals.ts";
-import { requestCards, requestPage } from "../requests.ts";
+import { requestCards } from "../request-cards.ts";
+import { requestPage } from "../requests.ts";
 import {
   APPLIED_PROPOSAL,
   CONNECTED_ELSEWHERE_REQUEST,
@@ -24,6 +25,7 @@ import {
 import { PENDING_REQUEST } from "./call-fixtures.ts";
 import { approval } from "./call-stories.ts";
 import { NOW, PENDING_ROWS } from "./fixtures.ts";
+import { RENAME_CARD } from "./rename-stories.ts";
 
 import { IPHONE_PORTRAIT, pageStory, type Story } from "./story.ts";
 
@@ -119,12 +121,12 @@ export const APPROVAL_STORIES: readonly Story[] = [
   pageStory(
     "approvals-inbox",
     "cards",
-    "Calls, connection requests and rule changes; each row is one click target",
+    "Calls, agent requests and rule changes; each row is one click target",
     "Approvals",
     "approvals",
     () =>
       html`${pendingList({ now: NOW, load: { ok: true, rows: PENDING_ROWS } })}
-      ${requestCards(REQUEST_CARDS, NOW)} ${proposalCards(PROPOSAL_CARDS, NOW)}`,
+      ${requestCards([...REQUEST_CARDS, RENAME_CARD], NOW)} ${proposalCards(PROPOSAL_CARDS, NOW)}`,
     OWNER,
   ),
 ];

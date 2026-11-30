@@ -323,6 +323,7 @@ body.focus main{max-width:30rem;padding:3rem 1.25rem}
 .consent-title{text-align:center;font-size:1.4rem;margin:0 0 .4rem}
 .consent-sub{text-align:center;margin:0 0 1.25rem;color:var(--muted);font-size:.92rem}
 .consent-sub strong{color:var(--text)}
+.consent-name{margin:0 0 1.25rem}
 .consent-actions{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.25rem}
 .consent-actions .btn{width:100%}
 @media (max-width:26rem){.consent-actions{grid-template-columns:1fr}.consent-actions [data-heel-ceremony]{order:-1}}
