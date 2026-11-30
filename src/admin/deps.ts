@@ -27,7 +27,7 @@ export interface AdminDeps {
   signIns?: ConfiguredSignIns;
   /**
    * Background code-mode scripts: listed by `heel status`, and stopped
-   * when their agent is revoked or its token rotated. Absent without code mode.
+   * when their agent is revoked, renamed or its token rotated. Absent without code mode.
    */
   backgroundScripts?: {
     list(): readonly { id: string; agentName: string; status: string; calls: number }[];
