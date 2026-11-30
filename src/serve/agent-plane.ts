@@ -163,6 +163,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
     },
     looksLike,
     sealHidden: (context, plaintext) => vault.sealBytes(context, plaintext),
+    digestHidden: (context, data) => vault.digestBytes(context, data),
   });
   const { codeWorker, check, closeHelper } = codeModeWorkers(sandbox, input.installDir, log);
   handles.codeModeCheck = check;
