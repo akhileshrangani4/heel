@@ -57,13 +57,17 @@ export function renameAgentRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const renamed = renameAgent(deps.db, { orgId: deps.orgId, from: name, to }, deps.now());
     if (!renamed.ok)
       return renderPage(c, page(session, renameRefusedPage(name, renamed.message)), 400);
-    // Scripts hold the agent as it was when they started, name included.
-    for (const script of deps.background?.list(null) ?? []) {
-      if (script.agentId === agent.id) deps.background?.stop(script.id);
-    }
+    stopScriptsOf(deps, agent.id);
     deps.log.info({ agent: to, from: name, by: session.userId }, "agent renamed from the web app");
     return c.redirect("/agents?renamed", 303);
   });
 
   return app;
+}
+
+/** Scripts hold the agent as it was when they started, name included, so a rename stops them. */
+export function stopScriptsOf(deps: HumanPlaneDeps, agentId: string): void {
+  for (const script of deps.background?.list(null) ?? []) {
+    if (script.agentId === agentId) deps.background?.stop(script.id);
+  }
 }

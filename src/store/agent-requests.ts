@@ -1,114 +1,36 @@
-import { and, count, desc, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt } from "drizzle-orm";
 import type { Failure } from "../util/result.ts";
 import type { HeelDb } from "./db.ts";
 import { agents, users } from "./schema/org.ts";
-import { agentRequests, type ConnectionRequestDetails, ruleProposals } from "./schema/proposals.ts";
+import {
+  agentRequests,
+  type ConnectionRequestDetails,
+  type RenameRequestDetails,
+  ruleProposals,
+} from "./schema/proposals.ts";
 
 /**
  * What agents ask their owners to set up, and what the owners decided.
- * src/requests/connection.ts says what an agent may ask for. Rows are never
+ * src/requests/connection.ts and src/requests/rename.ts say what an agent
+ * may ask for; agent-requests-add.ts stores it. Rows are never
  * changed once decided, so they are the history too.
  */
 
-export type { ConnectionRequestDetails };
-export type RequestRow = typeof agentRequests.$inferSelect;
+export type { ConnectionRequestDetails, RenameRequestDetails };
 
-/** A connection request to store, already checked and cleaned. */
-export interface NewConnectionRequest {
-  id: string;
-  orgId: string;
-  ownerId: string;
-  agentId: string;
+type StoredRow = typeof agentRequests.$inferSelect;
+type RowBase = Omit<StoredRow, "kind" | "details">;
+export type ConnectionRequestRow = RowBase & {
+  kind: "connection";
   details: ConnectionRequestDetails;
-  why: string | null;
-  expiresAt: Date;
-}
+};
+export type RenameRequestRow = RowBase & { kind: "rename"; details: RenameRequestDetails };
+/** A stored request; its `kind` says what `details` holds. */
+export type RequestRow = ConnectionRequestRow | RenameRequestRow;
 
-/** How many requests one agent may have waiting, and make in an hour. */
-export interface RequestLimits {
-  pending: number;
-  perHour: number;
-}
-
-/** A stored request, or why the agent can't ask now. */
-export type AddedRequest =
-  | { ok: true; requestId: string; expiresAt: Date }
-  | Failure<"too_many_requests" | "too_many_waiting">;
-
-/**
- * Stores a waiting request. An earlier waiting request from the same agent
- * for the same alias is replaced. Refused when the agent has already asked
- * `perHour` times in the last hour, replaced ones included, or has `pending`
- * other requests waiting.
- */
-export function addConnectionRequest(
-  db: HeelDb,
-  request: NewConnectionRequest,
-  limits: RequestLimits,
-  now: Date,
-): AddedRequest {
-  const { id, details, expiresAt } = request;
-  return db.transaction((tx): AddedRequest => {
-    const waiting = tx
-      .select({ id: agentRequests.id, details: agentRequests.details })
-      .from(agentRequests)
-      .where(
-        and(
-          eq(agentRequests.orgId, request.orgId),
-          eq(agentRequests.agentId, request.agentId),
-          eq(agentRequests.status, "pending"),
-        ),
-      )
-      .all();
-    const lastHour =
-      tx
-        .select({ n: count() })
-        .from(agentRequests)
-        .where(
-          and(
-            eq(agentRequests.orgId, request.orgId),
-            eq(agentRequests.agentId, request.agentId),
-            gt(agentRequests.createdAt, new Date(now.getTime() - 60 * 60 * 1000)),
-          ),
-        )
-        .get()?.n ?? 0;
-    if (lastHour >= limits.perHour) {
-      return {
-        ok: false,
-        code: "too_many_requests",
-        message: `you've asked ${limits.perHour} times in the last hour; wait for your owner`,
-      };
-    }
-    const replaced = waiting.filter((r) => r.details.alias === details.alias).map((r) => r.id);
-    if (waiting.length - replaced.length >= limits.pending) {
-      return {
-        ok: false,
-        code: "too_many_waiting",
-        message: `you already have ${limits.pending} requests waiting for your owner; wait for them to decide`,
-      };
-    }
-    for (const old of replaced) {
-      tx.update(agentRequests)
-        .set({ status: "superseded", decidedAt: now })
-        .where(and(eq(agentRequests.orgId, request.orgId), eq(agentRequests.id, old)))
-        .run();
-    }
-    tx.insert(agentRequests)
-      .values({
-        id,
-        orgId: request.orgId,
-        ownerId: request.ownerId,
-        agentId: request.agentId,
-        kind: "connection",
-        details,
-        why: request.why,
-        status: "pending",
-        createdAt: now,
-        expiresAt,
-      })
-      .run();
-    return { ok: true, requestId: id, expiresAt };
-  });
+/** The column holds what the kind says: requests are only stored through `addRequest`. */
+function typed(row: StoredRow): RequestRow {
+  return row as RequestRow;
 }
 
 /** Marks waiting requests past their time as expired, in every org. */
@@ -138,7 +60,8 @@ export function pendingRequests(
       ),
     )
     .orderBy(desc(agentRequests.createdAt))
-    .all();
+    .all()
+    .map(typed);
 }
 
 /** Every waiting request in the org with its agent's and owner's names, newest first. */
@@ -155,21 +78,27 @@ export function orgPendingRequests(
     .innerJoin(users, eq(users.id, agentRequests.ownerId))
     .where(and(eq(agentRequests.orgId, orgId), eq(agentRequests.status, "pending")))
     .orderBy(desc(agentRequests.createdAt))
-    .all();
+    .all()
+    .map(({ row, agentName, ownerName }) => ({ row: typed(row), agentName, ownerName }));
 }
 
 export function findRequest(db: HeelDb, orgId: string, id: string): RequestRow | null {
-  return (
-    db
-      .select()
-      .from(agentRequests)
-      .where(and(eq(agentRequests.orgId, orgId), eq(agentRequests.id, id)))
-      .get() ?? null
-  );
+  const row = db
+    .select()
+    .from(agentRequests)
+    .where(and(eq(agentRequests.orgId, orgId), eq(agentRequests.id, id)))
+    .get();
+  if (row === undefined) return null;
+  return typed(row);
 }
 
 /** Rejecting only keeps things as they are, so it needs no passkey. */
-export function rejectRequest(db: HeelDb, row: RequestRow, by: string, now: Date): boolean {
+export function rejectRequest(
+  db: HeelDb,
+  row: Pick<RequestRow, "id" | "orgId" | "status">,
+  by: string,
+  now: Date,
+): boolean {
   if (row.status !== "pending") return false;
   return (
     db
@@ -186,22 +115,24 @@ export function rejectRequest(db: HeelDb, row: RequestRow, by: string, now: Date
   );
 }
 
-type ApprovedRequest = { ok: true; accountId: string } | Failure<"not_waiting">;
+/** What approving made: a connection's account, or nothing for a rename. */
+type Applied = { ok: true; accountId: string | null };
+type ApprovedRequest = Applied | Failure<"not_waiting">;
 
 /**
- * Approves a waiting request and makes its account, all or nothing: one
+ * Approves a waiting request and does what it asks, all or nothing: one
  * transaction claims the request (only if it still waits and hasn't
  * expired, so one rejected, replaced or expired a moment ago can't be
- * approved), makes the account and records it. If making it fails or is
- * refused, nothing changed and the request still waits; a refusal is
- * returned as `connect` gave it.
+ * approved), makes the account or renames the agent, and records it. If
+ * that fails or is refused, nothing changed and the request still waits; a
+ * refusal is returned as `apply` gave it.
  */
 export function approveRequest<Refused extends Failure<string>>(
   db: HeelDb,
-  row: RequestRow,
+  row: Pick<RequestRow, "id" | "orgId">,
   by: string,
   now: Date,
-  connect: () => { ok: true; accountId: string } | Refused,
+  apply: () => Applied | Refused,
 ): ApprovedRequest | Refused {
   let refused: Refused | undefined;
   try {
@@ -222,14 +153,15 @@ export function approveRequest<Refused extends Failure<string>>(
       if (!claimed) {
         return { ok: false, code: "not_waiting", message: "That request isn't waiting for you." };
       }
-      // `connect` writes through heel's db; better-sqlite3 nests its transaction as a savepoint.
-      const connected = connect();
-      if (!connected.ok) {
-        refused = connected;
+      // `apply` writes through heel's db; better-sqlite3 nests its transaction as a savepoint.
+      const applied = apply();
+      if (!applied.ok) {
+        refused = applied;
         // better-sqlite3 rolls back only on a throw, and the claim must not outlive a refusal.
-        throw new Error("the connection was refused");
+        throw new Error("the request was refused");
       }
-      const { accountId } = connected;
+      const { accountId } = applied;
+      if (accountId === null) return { ok: true, accountId };
       tx.update(agentRequests)
         .set({ accountId })
         .where(and(eq(agentRequests.orgId, row.orgId), eq(agentRequests.id, row.id)))

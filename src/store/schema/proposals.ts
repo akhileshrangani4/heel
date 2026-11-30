@@ -87,7 +87,7 @@ export interface ProposedWorkdir {
   why: string | null;
 }
 
-export const AGENT_REQUEST_KINDS = ["connection"] as const;
+export const AGENT_REQUEST_KINDS = ["connection", "rename"] as const;
 export type AgentRequestKind = (typeof AGENT_REQUEST_KINDS)[number];
 
 /**
@@ -115,9 +115,18 @@ export interface ConnectionRequestDetails {
   oauth?: boolean;
 }
 
+/** What a rename request asks for: the agent's name when it asked, and the name it wants. */
+export interface RenameRequestDetails {
+  from: string;
+  to: string;
+}
+
+/** What a request asks for; its `kind` says which. */
+export type AgentRequestDetails = ConnectionRequestDetails | RenameRequestDetails;
+
 /**
- * Something an agent asks its owner to set up: a connection now, a new agent
- * later. It waits for the owner, who approves with a passkey. Nothing is
+ * Something an agent asks its owner to set up: a connection, or a new name
+ * for itself. It waits for the owner, who approves with a passkey. Nothing is
  * created and nothing the agent named is contacted before that. Rows are
  * never changed once decided, so they are the history too.
  */
@@ -136,7 +145,7 @@ export const agentRequests = sqliteTable(
       .notNull()
       .references(() => agents.id),
     kind: text("kind", { enum: AGENT_REQUEST_KINDS }).notNull(),
-    details: text("details", { mode: "json" }).$type<ConnectionRequestDetails>().notNull(),
+    details: text("details", { mode: "json" }).$type<AgentRequestDetails>().notNull(),
     /** The agent's own words on why, shown as its claim. */
     why: text("why"),
     status: text("status", { enum: AGENT_REQUEST_STATUSES }).notNull(),

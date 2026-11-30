@@ -8,6 +8,7 @@ import { historyFor, proposeSuggestion } from "../../store/learning.ts";
 import { SqlitePauseStore } from "../../store/pauses.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { heelAccountsTool } from "./heel-accounts.ts";
+import { heelRenameTool } from "./heel-rename.ts";
 import { jsonResult } from "./results.ts";
 import type { McpSurfaceDeps } from "./server.ts";
 import {
@@ -235,6 +236,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     { tool: HEEL_HISTORY_TOOL, call: heelHistory },
     { tool: HEEL_PROPOSE_RULES_TOOL, call: proposeRulesTool },
     { tool: HEEL_REQUEST_CONNECTION_TOOL, call: requestConnectionTool },
+    heelRenameTool(deps, now, agentPause),
   ];
   return new Map(tools.map((entry) => [entry.tool.name, entry]));
 }

@@ -11,6 +11,7 @@ import { DELIVERY_STORIES } from "./delivery-stories.ts";
 import { SETTINGS_EDGE_STORIES } from "./edge-stories.ts";
 import { HOME_STORIES } from "./home-stories.ts";
 import { OFF_MENU_STORIES } from "./off-menu-stories.ts";
+import { RENAME_STORIES } from "./rename-stories.ts";
 import { RULES_EDGE_STORIES } from "./rules-edge-stories.ts";
 import { SETTINGS_STORIES } from "./settings-stories.ts";
 import type { Story } from "./story.ts";
@@ -39,6 +40,7 @@ export const ALL_STORIES: readonly Story[] = [
   ...SETTINGS_EDGE_STORIES,
   ...RULES_EDGE_STORIES,
   ...APPROVAL_STORIES,
+  ...RENAME_STORIES,
   ...DELIVERY_STORIES,
 ];
 

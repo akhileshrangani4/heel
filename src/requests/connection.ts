@@ -1,11 +1,7 @@
 import { z } from "zod";
 import { publicHostProblem, publicUrlProblem } from "../definitions/mcp/public-only.ts";
-import {
-  type AddedRequest,
-  addConnectionRequest,
-  type ConnectionRequestDetails,
-  expireRequests,
-} from "../store/agent-requests.ts";
+import { type ConnectionRequestDetails, expireRequests } from "../store/agent-requests.ts";
+import { type AddedRequest, addRequest } from "../store/agent-requests-add.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
 
@@ -32,7 +28,8 @@ export const REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_PENDING_PER_AGENT = 5;
 /** Requests one agent can make in an hour, replaced ones included, so it can't flood its owner. */
 export const MAX_PER_HOUR = 10;
-const MAX_WHY_CHARS = 200;
+/** How much of the agent's why is kept: one line. */
+export const MAX_WHY_CHARS = 200;
 
 /** Built-in services people sign in to on heel's page. */
 export const SIGN_IN_SERVICES = ["gmail", "google-calendar", "outlook"] as const;
@@ -168,7 +165,7 @@ export const agentUrlProblem = publicUrlProblem;
 export { publicHostProblem };
 
 /** One line of the agent's text, with no line breaks or control characters, capped. */
-function oneLine(text: string | undefined, max: number): string | null {
+export function oneLine(text: string | undefined, max: number): string | null {
   if (text === undefined) return null;
   // Control characters, line breaks, and the bidi controls that could make the
   // agent's words read as something else on the page.
@@ -206,10 +203,11 @@ export function requestConnection(
 ): AddedRequest {
   expireRequests(db, now);
   const details = requestDetails(input);
-  return addConnectionRequest(
+  return addRequest(
     db,
     {
       id: newId("agentRequest"),
+      kind: "connection",
       orgId: who.orgId,
       ownerId: who.ownerId,
       agentId: who.agentId,

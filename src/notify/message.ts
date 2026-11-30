@@ -69,7 +69,14 @@ export interface ConnectionNotice extends NoticeBase {
   service: string;
 }
 
-export type Notice = ApprovalNotice | ProposalNotice | ConnectionNotice;
+/** An agent asking its owner for a new name. */
+export interface RenameNotice extends NoticeBase {
+  kind: "rename";
+  /** The name it wants. */
+  to: string;
+}
+
+export type Notice = ApprovalNotice | ProposalNotice | ConnectionNotice | RenameNotice;
 
 export interface NoticeText {
   title: string;
@@ -93,6 +100,8 @@ function titleOf(notice: Notice): string {
   switch (notice.kind) {
     case "connection":
       return `Connect ${notice.service}?`;
+    case "rename":
+      return `Rename ${notice.agent} to ${notice.to}?`;
     case "proposal": {
       const what = describeProposal(notice.rules, notice.hide, notice.workdirs);
       if (what === "") return "Add new rules?";
