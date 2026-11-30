@@ -167,7 +167,7 @@ export const PHASES: Phase[] = [
       [
         'heel run on a mac',
         'gh, npm and local mcp servers run in macos’s own sandbox, with the same placeholder-only credentials as on linux. no docker needed.',
-        'started',
+        'shipped',
       ],
       ['how heel was built', 'a write-up of the research, the decisions and what we learned.', 'started'],
       [
