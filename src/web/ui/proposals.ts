@@ -4,7 +4,6 @@ import type { RuleProposalStatus } from "../../store/proposals.ts";
 import {
   actionBar,
   approvalShell,
-  cardReason,
   codeChip,
   type Dock,
   pageFold,
@@ -15,72 +14,11 @@ import {
 import { ceremonyButton } from "./ceremony.ts";
 import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
 import { diffLines } from "./diff-lines.ts";
-import { formatRelative, plural } from "./format.ts";
-import { type Html, html, trusted } from "./html.ts";
-import { CHEVRON_RIGHT } from "./icons.ts";
+import { plural } from "./format.ts";
+import { type Html, html } from "./html.ts";
 import { type FormTarget, notice, postForm, time } from "./layout.ts";
-import { expiryBadge, soonFoot } from "./requests.ts";
+import { expiryBadge } from "./requests.ts";
 import { btn } from "./shadcn/button.ts";
-
-/** One pending proposal, as the Approvals list shows it. */
-export interface ProposalCard {
-  id: string;
-  agent: string;
-  rules: number;
-  hide: number;
-  workdirs: number;
-  reason: string | null;
-  /** `heel` when heel drafted it from your own decisions, not the agent. */
-  origin: "agent" | "heel";
-  createdAt: Date;
-  expiresAt: Date;
-}
-
-/** lucide's scroll-text: a rules file. */
-const RULES_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>`;
-
-/**
- * Rule changes waiting for this person, on the Approvals page. Like a
- * connection request, the whole row opens it (`.req-card`).
- */
-export function proposalCards(cards: readonly ProposalCard[], now: Date): Html | "" {
-  if (cards.length === 0) return "";
-  return html`<section class="req-section" aria-labelledby="req-rule-changes">
-    <h2 id="req-rule-changes" class="req-section-title">
-      Rule changes <span class="req-section-count">${String(cards.length)}</span>
-    </h2>
-    <ul class="req-group" aria-label="Proposed rule changes">
-      ${cards.map(
-        (card) => html`<li class="req req-card" data-status="pending">
-          <span class="req-icon req-icon-rules">${trusted(RULES_ICON)}</span>
-          <span class="req-body">
-            <span class="ap-meta"><span class="muted">${formatRelative(card.createdAt, now)}</span></span>
-            <a class="req-title req-link" href="/proposals/${encodeURIComponent(card.id)}"
-              >${cardTitle(card)}</a
-            >
-            ${card.reason !== null && card.origin !== "heel" && cardReason(card.reason)}
-            ${soonFoot(card.expiresAt, now)}
-          </span>
-          <span class="req-go" aria-hidden="true">${trusted(CHEVRON_RIGHT)}</span>
-        </li>`,
-      )}
-    </ul>
-  </section>`;
-}
-
-/** heel's own suggestion says so; an agent's says what it wants to add, and where. */
-function cardTitle(card: ProposalCard): Html {
-  const what = describeProposal(card.rules, card.hide, card.workdirs);
-  if (card.origin === "heel") {
-    return html`heel suggests <mark>${what}</mark> for ${shorten(card.agent, 12, 8)}, from your decisions`;
-  }
-  return html`${shorten(card.agent, 12, 8)} wants to add <mark>${what}</mark>${cardDestination(card)}`;
-}
-
-function cardDestination(card: ProposalCard): string {
-  if (card.rules + card.hide > 0) return " to your rules";
-  return " for its heel run";
-}
 
 export interface ProposalPageProps {
   id: string;
@@ -249,9 +187,9 @@ function said(props: ProposalPageProps): string | null {
 }
 
 /**
- * Details: at most four plain rows (where they go, the agent's full words,
- * its full name when the title cut it), then Technical: the file, the YAML,
- * the diff, ids and times.
+ * Details: at most four plain rows (where they go, the agent's full name
+ * when the title cut it), then Technical: the file, the YAML, the diff, ids
+ * and times. Each entry's why is next to it, not here.
  */
 function proposalDetails(props: ProposalPageProps): Html {
   const place = placement(props);
@@ -259,9 +197,6 @@ function proposalDetails(props: ProposalPageProps): Html {
   const pending = props.status === "pending" && props.expiresAt > props.now;
   const changesFile = props.rules.length + props.hide.length > 0;
   const effect = props.effect;
-  const reasons = [...props.rules, ...props.hide, ...props.workdirs].filter(
-    (r) => r.why !== null && r.why !== words,
-  );
   return pageFold(
     "Details",
     html`<dl class="facts ap-facts-list">
@@ -284,7 +219,6 @@ function proposalDetails(props: ProposalPageProps): Html {
           <dd>${time(props.createdAt)}</dd>
           ${decidedOrExpires(props)}
         </dl>
-        ${reasons.map((r) => html`<p><span class="muted">${props.agent} says: </span>${r.why}</p>`)}
         ${[...props.rules, ...props.hide].map((r) => html`<pre class="mono">${r.yaml}</pre>`)}
         ${pending && effectView(props)}
         ${pending && effect.ok && changesFile && diffLines(effect.diff)}`)}`,
@@ -296,13 +230,24 @@ function decidedOrExpires(props: ProposalPageProps): Html {
   return html`<dt>Decided</dt><dd>By ${props.decision.by}, ${time(props.decision.at)}</dd>`;
 }
 
-/** The content: each rule and hide entry in words, and each workdir. */
+/**
+ * Why one rule, hide entry or workdir is asked for, right under it. Left out
+ * when it is the one line of why already quoted under the title.
+ */
+function itemWhy(props: ProposalPageProps, why: string | null): Html | "" {
+  if (why === null || why === said(props)) return "";
+  if (props.origin === "heel")
+    return html`<p class="req-reason"><span class="muted">Why:</span> ${why}</p>`;
+  return html`<p class="req-reason"><span class="muted">The agent says:</span> ${why}</p>`;
+}
+
+/** The content: each rule and hide entry in words with its why, and each workdir. */
 function changesView(props: ProposalPageProps): Html {
   const items = [...props.rules, ...props.hide];
   const words =
     items.length !== 0 &&
     html`<ul class="ap-items" aria-label="Proposed rules">
-          ${items.map((r) => html`<li><p class="rule-words">${r.words}</p></li>`)}
+          ${items.map((r) => html`<li><p class="rule-words">${r.words}</p>${itemWhy(props, r.why)}</li>`)}
         </ul>`;
   const workdirs =
     props.workdirs.length !== 0 &&
@@ -318,6 +263,7 @@ function changesView(props: ProposalPageProps): Html {
                       folder. This is the one you're adding.
                     </p>`
               }
+              ${itemWhy(props, dir.why)}
             </li>`,
           )}
         </ul>`;
