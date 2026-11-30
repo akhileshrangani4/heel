@@ -13,8 +13,9 @@
  * - stat on the directories leading to each grant, so a program can resolve
  *   its own paths;
  * - running programs and signalling or inspecting only its own processes;
- * - with egress, one TCP connection target: heel's proxy on a loopback port.
- *   Nothing else on the network, no listening, no Unix sockets;
+ * - with egress, one TCP connection target: heel's proxy on its port on
+ *   127.0.0.1 (IPv4 only, so not `[::1]` on that port). Nothing else on the
+ *   network, no listening, no Unix sockets;
  * - one system service: user lookup. No certificate trust (trustd fetches a
  *   certificate's issuer URL for whoever asks, from outside the sandbox), no
  *   keychain, no launchd jobs, no AppleEvents, so nothing can start or fetch
@@ -24,14 +25,20 @@
  * isn't mounted, rather than as forbidden: programs probing for a config file
  * up the tree (Node's `package.json` lookup) carry on instead of failing.
  *
- * Last, heel's own state (`protect`) is denied outright, including stat,
- * whatever an earlier rule granted; Seatbelt applies the last matching rule.
- * The work root is granted after that, because a local MCP server's work
- * root sits inside heel's home; the plan refuses a work root that contains
- * protected state.
+ * heel's own state (`protect`) is denied outright, including stat, whatever
+ * an earlier rule granted; Seatbelt applies the last matching rule. A local
+ * MCP server's work root sits inside heel's home, so a protected directory
+ * that holds the work root is denied just before the work root is granted;
+ * every other protected path is denied after it, as the profile's last rule,
+ * so no grant can cover it even if the plan's check (which refuses a work
+ * root holding protected state) were to miss one. Seatbelt matches paths
+ * without case, and so do these checks (`folded`).
  */
+
+import { pathKey } from "../util/canonical-path.ts";
 import { HOMEBREW_READ_TREES, homebrewRules } from "./seatbelt-libraries.ts";
 import { SandboxSpecError } from "./spec.ts";
+import { isUnder } from "./validate-spec.ts";
 
 export interface SeatbeltProfileInput {
   /** Directory trees the program may read. Real paths. */
@@ -114,15 +121,44 @@ export function seatbeltProfile(input: SeatbeltProfileInput): string {
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       throw new SandboxSpecError(`bad egress proxy port: ${port}`);
     }
-    lines.push(`(allow network-outbound (remote ip "localhost:${port}"))`);
+    // `tcp4`: IPv4 only. `localhost` in `ip` also matches `[::1]`, where the proxy doesn't listen.
+    lines.push(`(allow network-outbound (remote tcp4 "localhost:${port}"))`);
   }
-  if (input.protect.length > 0) {
-    lines.push(`(deny file-read* file-write* ${filters(input.protect, [])} ${MISSING})`);
-  }
-  // A local MCP server's work root sits inside heel's home: the way to it, and nothing beside it.
+  // A local MCP server's work root sits inside heel's home: the home is denied before the work
+  // root is granted, with the way to it. Every other protected path is denied after, last.
+  const { around, rest } = splitProtect(input.protect, input.workRoot);
+  lines.push(...deny(around));
   lines.push(`(allow file-read-metadata ${filters([], ancestors(input.workRoot))})`);
   lines.push(`(allow file-read* file-write* ${filters([input.workRoot], [])})`);
+  lines.push(...deny(rest));
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * Pure: the protected paths that hold the work root (heel's home, for a
+ * local MCP server's), and the rest. Compared without case, as Seatbelt
+ * matches: a path that only differs in case is the same directory.
+ */
+export function splitProtect(
+  protect: readonly string[],
+  workRoot: string,
+): { around: string[]; rest: string[] } {
+  const holds = (path: string) =>
+    isUnder(folded(workRoot), folded(path)) && folded(path) !== folded(workRoot);
+  return { around: protect.filter(holds), rest: protect.filter((path) => !holds(path)) };
+}
+
+/**
+ * Pure: a path as Seatbelt compares it on a Mac's usual disk, without case.
+ * Folding refuses more, never less, on a disk that keeps case.
+ */
+export function folded(path: string): string {
+  return pathKey(path, "darwin");
+}
+
+function deny(paths: readonly string[]): string[] {
+  if (paths.length === 0) return [];
+  return [`(deny file-read* file-write* ${filters(paths, [])} ${MISSING})`];
 }
 
 /** An allow rule, or none when it has no filters: Seatbelt reads `(allow op)` as everything. */

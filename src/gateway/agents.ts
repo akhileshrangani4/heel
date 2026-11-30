@@ -12,6 +12,7 @@ import {
 } from "../store/agents.ts";
 import type { HeelDb, HeelQuery } from "../store/db.ts";
 import { type RenamedAgent, renameAgentRow } from "../store/rename-agent.ts";
+import { pathKey } from "../util/canonical-path.ts";
 import { generateAgentToken, hashAgentToken } from "./agent-tokens.ts";
 import {
   EXACT_SYSTEM_DIRS,
@@ -187,14 +188,19 @@ function usableWorkRoots(roots: readonly string[], protectedPaths: readonly stri
     }
     let real: string;
     try {
-      real = realpathSync(resolve(root));
+      // In the disk's own case: on a Mac `/Users/X` is `/Users/x`, and heel's checks compare strings.
+      real = realpathSync.native(resolve(root));
     } catch {
       throw refuse("it doesn't exist");
     }
     if (EXACT_SYSTEM_DIRS.has(real) || SYSTEM_TREES.some((dir) => within(real, dir))) {
       throw refuse("a system directory");
     }
-    if (guarded.some((p) => overlaps(real, p))) throw refuse("it overlaps heel's own files");
+    // Folded too on macOS, for state that doesn't exist yet and so kept the case heel.yaml gave it.
+    const key = pathKey(real, process.platform);
+    if (guarded.some((p) => overlaps(key, pathKey(p, process.platform)))) {
+      throw refuse("it overlaps heel's own files");
+    }
     return real;
   });
 }

@@ -10,6 +10,7 @@
 import { accessSync, constants, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { canonicalPath } from "../util/canonical-path.ts";
 import type { Failure } from "../util/result.ts";
 import { type SeccompArch, seccompArch } from "./seccomp.ts";
 import type { SandboxHost, SystemDir } from "./spec.ts";
@@ -120,11 +121,31 @@ function decideSeatbeltHost(facts: HostFacts, options: DetectHostOptions): HostD
       message: `${SANDBOX_EXEC} not found; it is part of macOS`,
     };
   }
-  const protect = [...new Set((options.protect ?? []).map((path) => facts.realPath(path)))];
+  const protect = protectedPaths(options.protect ?? [], facts.realPath);
   return {
     ok: true,
     host: { kind: "seatbelt", sandboxExec: SANDBOX_EXEC, node: facts.node, protect },
   };
+}
+
+/**
+ * Pure: the real paths of heel's state, for the profile's deny. A path named
+ * after another one plus a suffix (a database's `-wal`, `-shm` and
+ * `-journal`) is also taken beside that one's real path: SQLite puts them
+ * next to the file a linked database points at, not next to the link.
+ */
+export function protectedPaths(
+  paths: readonly string[],
+  realPath: (path: string) => string,
+): string[] {
+  const beside = paths.flatMap((path) =>
+    paths
+      .filter(
+        (base) => base !== path && path.startsWith(base) && !path.slice(base.length).includes("/"),
+      )
+      .map((base) => `${realPath(base)}${path.slice(base.length)}`),
+  );
+  return [...new Set([...paths.map(realPath), ...beside])];
 }
 
 function findExecutable(
@@ -153,9 +174,9 @@ function readHostFacts(): HostFacts {
     systemDir: readSystemDir,
     realPath: realPathOf,
     // Real paths, because bwrap binds a file at the path the plan names.
-    node: realpathSync(process.execPath),
+    node: realpathSync.native(process.execPath),
     // relay.ts from source, relay.js in the compiled npm package.
-    relay: realpathSync(
+    relay: realpathSync.native(
       fileURLToPath(new URL(`./relay${extname(fileURLToPath(import.meta.url))}`, import.meta.url)),
     ),
   };
@@ -171,13 +192,9 @@ function isExecutable(path: string): boolean {
   }
 }
 
+/** Where a path really is, in the disk's own case, as far as it exists yet. */
 function realPathOf(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    // Not there yet: the path as given is all there is to compare.
-    return path;
-  }
+  return canonicalPath(path);
 }
 
 function readSystemDir(path: string): SystemDir | undefined {

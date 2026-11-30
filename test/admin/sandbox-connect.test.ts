@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createAdminHandler } from "../../src/admin/handlers.ts";
 import type { AdminRequest } from "../../src/admin/protocol.ts";
 import { heelRunStatus } from "../../src/cli/commands/status.ts";
+import { SAME_USER_WARNING } from "../../src/runner/console-user.ts";
 import type { SandboxProbe } from "../../src/runner/index.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
@@ -94,6 +95,17 @@ describe("ping and heel status", () => {
     expect(ping(() => null)).toMatchObject({ result: { sandbox: { state: "checking" } } });
     // A closed vault keeps the agent plane down, so there's nothing to probe.
     expect(ping(() => null, false)).toMatchObject({ result: { sandbox: null } });
+  });
+
+  it("passes on the probe's warning when heel runs as the Mac's logged-in user", () => {
+    const warned: SandboxProbe = { ok: true, host: {} as never, warning: SAME_USER_WARNING };
+    expect(handler(() => warned)({ method: "ping" })).toMatchObject({
+      result: { sandbox: { state: "ready", warning: SAME_USER_WARNING } },
+    });
+    expect(heelRunStatus({ state: "ready", warning: SAME_USER_WARNING })).toEqual([
+      "  heel run:  ready",
+      `    ${SAME_USER_WARNING}`,
+    ]);
   });
 
   it("prints a heel run line next to code mode", () => {

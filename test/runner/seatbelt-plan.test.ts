@@ -7,7 +7,12 @@ import {
   type SeatbeltPlanInput,
   seatbeltDirs,
 } from "../../src/runner/seatbelt-plan.ts";
-import { ancestors, sbplString, seatbeltProfile } from "../../src/runner/seatbelt-profile.ts";
+import {
+  ancestors,
+  sbplString,
+  seatbeltProfile,
+  splitProtect,
+} from "../../src/runner/seatbelt-profile.ts";
 import { type SandboxSpec, SandboxSpecError, type SeatbeltHost } from "../../src/runner/spec.ts";
 
 const HOST: SeatbeltHost = {
@@ -69,16 +74,27 @@ describe("planSeatbelt", () => {
     expect(reads).toContain(`(subpath "${DIRS.run}")`);
   });
 
-  it("I-77: denies heel's home after every grant, and grants the work root after that", () => {
+  it("I-77: denies heel's state as the profile's last rule, after the work root is granted", () => {
     const lines = rules(plan().profile);
-    const deny = lines.findIndex((line) => line.startsWith("(deny file-read* file-write*"));
-    expect(lines[deny]).toBe(
+    expect(lines.at(-1)).toBe(
       '(deny file-read* file-write* (subpath "/Users/me/.heel") (with errno 2))',
     );
-    // Nothing but the work root (and the way to it) is granted after the deny.
-    expect(lines.slice(deny + 1)).toEqual([
+    expect(lines.slice(-3, -1)).toEqual([
       '(allow file-read-metadata (literal "/Users/me") (literal "/Users") (literal "/"))',
       '(allow file-read* file-write* (subpath "/Users/me/code"))',
+    ]);
+  });
+
+  it("I-77: a protected directory holding the work root is denied before it; the rest after", () => {
+    // A local MCP server's work root sits inside heel's home.
+    const host = { ...HOST, protect: ["/Users/me/.heel", "/Users/me/.heel/heel.db"] };
+    const work = "/Users/me/.heel/mcp/notes";
+    const lines = rules(planSeatbelt(host, { ...SPEC, workRoot: work, cwd: work }, INPUT).profile);
+    expect(lines.slice(-4)).toEqual([
+      '(deny file-read* file-write* (subpath "/Users/me/.heel") (with errno 2))',
+      '(allow file-read-metadata (literal "/Users/me/.heel/mcp") (literal "/Users/me/.heel") (literal "/Users/me") (literal "/Users") (literal "/"))',
+      '(allow file-read* file-write* (subpath "/Users/me/.heel/mcp/notes"))',
+      '(deny file-read* file-write* (subpath "/Users/me/.heel/heel.db") (with errno 2))',
     ]);
   });
 
@@ -90,13 +106,14 @@ describe("planSeatbelt", () => {
     expect(() => plan({}, { libraryTrees: ["/Users"] })).toThrow(SandboxSpecError);
   });
 
-  it("I-77: with egress, allows exactly one TCP target: the proxy's loopback port", () => {
+  it("I-77: with egress, allows exactly one TCP target: the proxy's port on IPv4 loopback", () => {
     const egress = plan(
       { network: { kind: "egress", allow: ["api.github.com"] } },
       { proxyPort: 61234, trust: "PEM" },
     );
     const network = rules(egress.profile).filter((line) => line.includes("network"));
-    expect(network).toEqual(['(allow network-outbound (remote ip "localhost:61234"))']);
+    // tcp4: `ip` with localhost also matches [::1], where the proxy doesn't listen.
+    expect(network).toEqual(['(allow network-outbound (remote tcp4 "localhost:61234"))']);
     expect(egress.env["HTTPS_PROXY"]).toBe("http://127.0.0.1:61234");
     expect(egress.env["NODE_USE_ENV_PROXY"]).toBe("1");
     expect(rules(plan().profile).filter((line) => line.includes("network"))).toEqual([]);
@@ -148,7 +165,7 @@ describe("planSeatbelt", () => {
       protect: ["/Users/me/.heel", "/srv/heel/heel.db", "/srv/keys/master.key"],
     };
     const p = planSeatbelt(host, SPEC, INPUT);
-    expect(rules(p.profile)).toContain(
+    expect(rules(p.profile).at(-1)).toBe(
       '(deny file-read* file-write* (subpath "/Users/me/.heel") (subpath "/srv/heel/heel.db") (subpath "/srv/keys/master.key") (with errno 2))',
     );
     expect(() =>

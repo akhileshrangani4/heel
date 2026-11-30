@@ -22,6 +22,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Failure } from "../util/result.ts";
+import { type MacUsers, macUsers, sameUserWarning } from "./console-user.ts";
 import { type DetectHostOptions, detectSandboxHost, type HostUnavailableReason } from "./host.ts";
 import { runSandboxed } from "./run.ts";
 import type { SandboxOutcome } from "./run-state.ts";
@@ -41,7 +42,12 @@ export type SandboxUnavailableReason =
   | "secret_in_environment";
 
 export type SandboxProbe =
-  | { readonly ok: true; readonly host: SandboxHost }
+  | {
+      readonly ok: true;
+      readonly host: SandboxHost;
+      /** macOS: what the sandbox can't hide on this Mac, said at startup and in `heel status`. */
+      readonly warning?: string;
+    }
   | Failure<SandboxUnavailableReason>;
 
 export interface ProbeOptions extends DetectHostOptions {
@@ -54,6 +60,8 @@ export interface ProbeOptions extends DetectHostOptions {
    * passes the one it started with; left out, there is nothing to check.
    */
   readonly environment?: Readonly<Record<string, string | undefined>>;
+  /** macOS: heel's uid and the console's owner; read from the system when left out. */
+  readonly macUsers?: MacUsers;
 }
 
 /** Sysctls that explain why unprivileged user namespaces fail. Absent ones are `undefined`. */
@@ -116,6 +124,8 @@ export async function probeSandbox(options: ProbeOptions = {}): Promise<SandboxP
       if (leaked !== undefined) return leaked;
       const escaped = await escapeTrials(host, base);
       if (escaped !== undefined) return escaped;
+      const warning = sameUserWarning(options.macUsers ?? macUsers());
+      if (warning !== undefined) return { ok: true, host, warning };
     }
     return { ok: true, host };
   } finally {

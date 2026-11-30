@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SAME_USER_WARNING, sameUserWarning } from "../../src/runner/console-user.ts";
 import { decideSandboxHost, type HostFacts } from "../../src/runner/host.ts";
 import { classifyTrial, usernsHint } from "../../src/runner/probe.ts";
 
@@ -93,6 +94,28 @@ describe("decideSandboxHost", () => {
     });
   });
 
+  it("I-77: protects a database's -wal and -shm beside the file a linked database points at", () => {
+    const detection = decideSandboxHost(
+      {
+        ...FACTS,
+        platform: "darwin",
+        isExecutable: (path) => path === "/usr/bin/sandbox-exec",
+        // heel.db is a link to /data/heel.db; its sidecars don't exist yet.
+        realPath: (path) => path.replace(/^\/srv\/heel\.db$/, "/data/heel.db"),
+      },
+      { protect: ["/srv/heel.db", "/srv/heel.db-wal", "/srv/heel.db-shm", "/srv/heelx/key"] },
+    );
+    if (!detection.ok || detection.host.kind !== "seatbelt") throw new Error("expected Seatbelt");
+    expect(detection.host.protect).toEqual([
+      "/data/heel.db",
+      "/srv/heel.db-wal",
+      "/srv/heel.db-shm",
+      "/srv/heelx/key",
+      "/data/heel.db-wal",
+      "/data/heel.db-shm",
+    ]);
+  });
+
   it("refuses a Mac without sandbox-exec", () => {
     expect(
       decideSandboxHost({ ...FACTS, platform: "darwin", isExecutable: () => false }),
@@ -106,6 +129,17 @@ describe("decideSandboxHost", () => {
     expect(decideSandboxHost({ ...FACTS, arch: "ia32" })).toMatchObject({
       code: "unsupported_platform",
     });
+  });
+});
+
+describe("sameUserWarning", () => {
+  it("warns when heel runs as the user logged in at the Mac, and only then", () => {
+    expect(sameUserWarning({ uid: 501, consoleUid: 501 })).toBe(SAME_USER_WARNING);
+    expect(SAME_USER_WARNING).toMatch(/its own macOS user/);
+    // heel's own user, nobody logged in (root owns the console), or unknown: nothing to say.
+    expect(sameUserWarning({ uid: 502, consoleUid: 501 })).toBeUndefined();
+    expect(sameUserWarning({ uid: 0, consoleUid: 0 })).toBeUndefined();
+    expect(sameUserWarning({ uid: 501, consoleUid: undefined })).toBeUndefined();
   });
 });
 

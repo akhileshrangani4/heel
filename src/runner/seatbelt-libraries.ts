@@ -4,13 +4,16 @@
  * OpenSSL config it reads at startup. Shared by the runner's profile
  * (seatbelt-plan.ts) and the code-mode helper's (codemode/seatbelt.ts).
  */
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
+import { canonicalPath } from "../util/canonical-path.ts";
 
-/** Where a path really is, when it exists: the kernel checks that, not the link to it. */
+/**
+ * Where a path really is, in the disk's own case: the kernel checks that,
+ * not the link to it, and heel's checks compare these strings.
+ */
 export function realPath(path: string): string {
-  if (existsSync(path)) return realpathSync(path);
-  return path;
+  return canonicalPath(path);
 }
 
 /**
@@ -49,7 +52,7 @@ export function homebrewRules(): string[] {
  * libraries are under the Homebrew trees every profile grants.
  */
 export function nodeLibraries(node: string): string[] {
-  const bin = dirname(realpathSync(node));
+  const bin = dirname(realPath(node));
   if (basename(bin) !== "bin") return [];
   return [bin, join(dirname(bin), "lib", "node_modules")].filter((p) => existsSync(p));
 }

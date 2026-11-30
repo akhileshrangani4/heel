@@ -22,7 +22,7 @@
 import { join } from "node:path";
 import { sandboxEnv, secretsOf } from "./env.ts";
 import { SANDBOX_CA_FILE, SANDBOX_RUN } from "./layout.ts";
-import { seatbeltProfile } from "./seatbelt-profile.ts";
+import { folded, seatbeltProfile } from "./seatbelt-profile.ts";
 import {
   DEFAULT_LIMITS,
   type SandboxLimits,
@@ -115,7 +115,8 @@ export function planSeatbelt(
   const readTrees = (spec.readOnlyPaths ?? []).map(real);
   const libraryTrees = (input.libraryTrees ?? []).map(real);
   for (const grant of [workRoot, ...readTrees, ...libraryTrees, dirs.root]) {
-    const covered = host.protect.find((path) => isUnder(path, grant));
+    // Without case, as Seatbelt and a Mac's disk compare: `/Users/X/.heel` is `/Users/x/.heel`.
+    const covered = host.protect.find((path) => isUnder(folded(path), folded(grant)));
     if (covered !== undefined) {
       throw new SandboxSpecError(`${grant} would expose heel's own files at ${covered}`);
     }

@@ -13,7 +13,7 @@ const DOCKER_POINTER =
 /** What `heel status` shows: whether `heel run` and local MCP servers can work on this host. */
 export type SandboxState =
   | { state: "checking" }
-  | { state: "ready" }
+  | { state: "ready"; warning?: string }
   | { state: "unavailable"; reason: string };
 
 /**
@@ -25,6 +25,7 @@ export function sandboxState(deps: AdminDeps): SandboxState | null {
   if (deps.sandbox === undefined || deps.vault === null) return null;
   const probe = deps.sandbox();
   if (probe === null) return { state: "checking" };
+  if (probe.ok && probe.warning !== undefined) return { state: "ready", warning: probe.warning };
   if (probe.ok) return { state: "ready" };
   return { state: "unavailable", reason: probe.message };
 }

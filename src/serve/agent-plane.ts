@@ -88,6 +88,8 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
   handles.sandbox = sandbox;
   if (!sandbox.ok) {
     log.warn({ reason: sandbox.code }, `sandbox unavailable: ${sandbox.message}`);
+  } else if (sandbox.warning !== undefined) {
+    log.warn(`sandbox: ${sandbox.warning}`);
   }
   const pauseStore = new SqlitePauseStore();
   // One count for code mode, `heel run` and local MCP servers: each is a sandbox.
