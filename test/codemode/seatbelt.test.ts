@@ -87,14 +87,18 @@ describe("the OpenSSL config Node reads at startup", () => {
     expect(opensslConfig("/somewhere/else/bin/node")).toBeNull();
   });
 
-  it("puts that one file in the profile, and nothing else of its directory", () => {
-    const input = { node: process.execPath, install: "/opt/heel", reads: ["/opt/heel/src"] };
-    const config = "/opt/homebrew/etc/openssl@4/openssl.cnf";
-    const profile = seatbeltProfile({ ...input, opensslConfig: config });
-    expect(profile).toContain(`(allow file-read* (literal "${config}"))`);
-    expect(profile).not.toContain('(subpath "/opt/homebrew/etc');
-    expect(seatbeltProfile({ ...input, opensslConfig: null })).not.toContain("openssl");
-  });
+  // A Seatbelt profile only exists on macOS; on Windows, resolving these POSIX paths adds a drive letter.
+  it.skipIf(process.platform === "win32")(
+    "puts that one file in the profile, and nothing else of its directory",
+    () => {
+      const input = { node: process.execPath, install: "/opt/heel", reads: ["/opt/heel/src"] };
+      const config = "/opt/homebrew/etc/openssl@4/openssl.cnf";
+      const profile = seatbeltProfile({ ...input, opensslConfig: config });
+      expect(profile).toContain(`(allow file-read* (literal "${config}"))`);
+      expect(profile).not.toContain('(subpath "/opt/homebrew/etc');
+      expect(seatbeltProfile({ ...input, opensslConfig: null })).not.toContain("openssl");
+    },
+  );
 });
 
 describe.runIf(seatbeltAvailable())("the helper's Node inside Seatbelt", () => {
