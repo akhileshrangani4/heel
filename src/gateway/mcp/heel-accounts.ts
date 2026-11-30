@@ -109,6 +109,7 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
       waiting: {
         connections: pendingRequests(deps.db, agent.orgId, agent.ownerId, at)
           .filter((r) => r.agentId === agent.agentId)
+          .filter((r) => r.kind === "connection")
           .map((r) => ({
             alias: r.details.alias,
             service: r.details.provider,

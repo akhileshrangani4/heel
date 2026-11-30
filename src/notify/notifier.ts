@@ -219,9 +219,21 @@ export class Notifier {
     if (delivery.requestId !== null) {
       const request = findRequest(db, delivery.orgId, delivery.requestId);
       if (request === null || request.status !== "pending" || request.expiresAt < now) return null;
+      const agent = agentNameOf(db, delivery.orgId, request.agentId) ?? "An agent";
+      if (request.kind === "rename") {
+        return {
+          kind: "rename",
+          agent,
+          to: request.details.to,
+          reason: request.why,
+          url: requestUrl(publicUrl, request.id),
+          // Asking again replaces the waiting rename, and its notification.
+          tag: `rename:${request.agentId}`,
+        };
+      }
       return {
         kind: "connection",
-        agent: agentNameOf(db, delivery.orgId, request.agentId) ?? "An agent",
+        agent,
         service: serviceLabel(request.details),
         reason: request.why,
         url: requestUrl(publicUrl, request.id),
