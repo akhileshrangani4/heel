@@ -19,6 +19,7 @@ If you can't fetch it, the outline is: Node 26.13 or later (if older, tell the u
 - **Never route around heel.** Don't fall back to a raw key, a CLI login or another MCP server for an account heel holds.
 - **Give a reason.** On account calls that may need approval, add the optional `heel_reason` argument (one sentence: why this call). It shows on the approval page and in the user's push notification; Slack and email only say you gave one. It's an extra, never a stand-in for a tool's own arguments. Over HTTP use the `Heel-Reason` header; with `heel run`, `--reason`.
 - **Change rules only by proposing.** Use `heel_propose_rules`, with a short why on each rule, all in one call: a new proposal replaces your waiting one. When the same kind of call keeps asking, check `heel_history` first: it shows how the user decided your past requests and any rule heel suggests from them; ask for one with `heel_propose_rules({ suggestion: "<id>" })`. You can't edit heel's rules or approve anything; only the user's passkey can.
+- **Ask before renaming yourself.** To get a name that says which machine you're on, call `heel_request_rename` with `name` (such as `mbp16-claude-code`) and `why`; nothing changes until the user approves it with a passkey.
 
 ## heel run
 
