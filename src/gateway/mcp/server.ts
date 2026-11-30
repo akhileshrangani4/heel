@@ -279,14 +279,15 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
     codeMode: deps.codeWorker !== undefined,
     background,
     serve: async (request, agent, scope) => {
-      await noteClient(deps.db, request, agent);
+      // This request goes by the name it carries, so its first call is held as long as later ones.
+      const current = { ...agent, clientName: await noteClient(deps.db, request, agent) };
       return handler.fetch(request, {
         // Pass-through to the factory; the SDK never reads it as a credential.
         authInfo: {
           token: agent.agentId,
           clientId: agent.agentId,
           scopes: [],
-          extra: { agent, scope },
+          extra: { agent: current, scope },
         },
       });
     },
