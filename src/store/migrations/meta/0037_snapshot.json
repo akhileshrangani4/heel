@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a5589184-fe59-4895-95a9-4ff854afb6cd",
+  "id": "0a8ebeb3-1daa-4ffd-9605-744650aa2716",
   "prevId": "b579e5f3-501d-4aab-9a42-874279dbe124",
   "tables": {
     "approval_hints": {
@@ -1417,6 +1417,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -1621,6 +1628,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "created_at": {
@@ -2742,7 +2756,7 @@
       "checkConstraints": {
         "agent_requests_kind": {
           "name": "agent_requests_kind",
-          "value": "\"kind\" IN ('connection', 'rename')"
+          "value": "\"kind\" IN ('connection')"
         },
         "agent_requests_status": {
           "name": "agent_requests_status",

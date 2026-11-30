@@ -7,6 +7,7 @@ import { KEY_HELP, type KeyService, needsKey, serviceLabel } from "../../request
 import { coverage } from "../../requests/coverage.ts";
 import type { ConnectionRequestRow, RequestRow } from "../../store/agent-requests.ts";
 import { agentIsLive } from "../../store/agents.ts";
+import { type DeliveryView, deliveriesFor } from "../../store/deliveries.ts";
 import { type AccountStatus, aliasTaken, ownedAccountById } from "../../store/directory.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
@@ -92,11 +93,27 @@ export function requestView(
     // Only a caution, so a crafted link can show it and do no harm.
     unchecked: "unchecked" in query,
     key: keyPrompt(details.provider),
+    deliveries: deliveriesOf(deps, session, row, now),
   };
 }
 
+<<<<<<< HEAD
 /** Who decided a request and when; null while it waits. */
 export function decisionOf(deps: HumanPlaneDeps, row: RequestRow): { by: string; at: Date } | null {
+=======
+/** The viewer's own notifications, while the request waits on them. */
+function deliveriesOf(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  row: RequestRow,
+  now: Date,
+): readonly DeliveryView[] | null {
+  if (row.status !== "pending" || row.expiresAt <= now) return null;
+  return deliveriesFor(deps.db, deps.orgId, { requestId: row.id }, session.userId);
+}
+
+function decisionOf(deps: HumanPlaneDeps, row: RequestRow): RequestPageProps["decision"] {
+>>>>>>> origin/main
   if (row.decidedBy === null || row.decidedAt === null) return null;
   return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
 }

@@ -13,6 +13,7 @@ import {
   technical,
 } from "./approval-shell.ts";
 import { ceremonyButton } from "./ceremony.ts";
+import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
 import { diffLines } from "./diff-lines.ts";
 import { formatRelative, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
@@ -122,6 +123,8 @@ export interface ProposalPageProps {
   outcome: "applied" | "rejected" | null;
   /** Phones: pin the action bar to the bottom, or keep it in the panel. */
   dock?: Dock;
+  /** The viewer's own notifications about this request; null or left out shows none. */
+  deliveries?: readonly DeliveryView[] | null;
 }
 
 function effectView(props: ProposalPageProps): Html {
@@ -340,7 +343,8 @@ export function proposalPage(props: ProposalPageProps): Html {
           helpId,
           help: "Your passkey confirms it. Nothing changes until then.",
         })}
-      </section>`;
+      </section>
+      ${deliveryLines(props.deliveries ?? null, props.now)}`;
   const done =
     props.status === "applied" &&
     changesFile &&

@@ -8,7 +8,8 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
 import { openStore } from "../../src/store/db.ts";
 import { decideApproval } from "../../src/store/decide-approval.ts";
-import { deliveriesFor, savePushSubscription } from "../../src/store/notifications.ts";
+import { deliveriesFor } from "../../src/store/deliveries.ts";
+import { savePushSubscription } from "../../src/store/notifications.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
 import { approvals } from "../../src/store/schema/approvals.ts";
 import { users } from "../../src/store/schema/org.ts";
@@ -92,9 +93,9 @@ describe("heel serve: the MCP agent plane", () => {
       request = store.db.select().from(approvals).get();
     }
     expect(request.status).toBe("pending");
-    expect(deliveriesFor(store.db, request.id)).toMatchObject([
-      { channel: "web_push", target: "https://push.example.com/send/phone-1" },
-    ]);
+    expect(
+      deliveriesFor(store.db, owner.orgId, { approvalId: request.id }, owner.id),
+    ).toMatchObject([{ channel: "web_push" }]);
     decideApproval(store.db, new SqliteApprovalStore(), new SqlitePauseStore(), {
       approver: { orgId: owner.orgId, userId: owner.id, role: "admin" },
       approvalId: request.id,
