@@ -101,7 +101,7 @@ heel rules test
 
 ## Your agent can propose rules
 
-When a call keeps asking or is denied, your agent can propose rules, hide entries, or folders for its own `heel run`, with heel's `heel_propose_rules` tool. Each line needs a `why`, one plain sentence you read next to it.
+During setup, or when a call keeps asking or is denied, your agent can propose rules, hide entries, or folders for its own `heel run`, with heel's `heel_propose_rules` tool. Each line needs a `why`, one plain sentence you read next to it.
 
 ![A proposed rule: vendor-mail, with the agent's why and where it goes](images/proposal.png)
 

@@ -66,12 +66,12 @@ export const HEEL_PROPOSE_RULES = "heel_propose_rules";
 export const HEEL_PROPOSE_RULES_TOOL: Tool = {
   name: HEEL_PROPOSE_RULES,
   description:
-    "Propose rules for your owner's heel rules file, for when a call you need is denied or asks every time; " +
+    "Propose rules for your owner's heel rules file, for when a call you need is denied or asks every time, or in setup before you ask for connections (name an account by the alias you'll request); " +
     "hide entries, for email your owner wants kept from agents (yourself included); " +
     "and workdirs, the directories your own heel run may work in. " +
     "Nothing changes until your owner reads them on heel's approval page and adds them with a passkey. " +
     "Rules go first in the file, so they decide the calls they match. Each rule, hide entry and workdir needs a short why, in one plain sentence. " +
-    "A newer proposal replaces your earlier one that is still waiting. Rules reference: https://useheel.dev/docs/rules-reference",
+    "A newer proposal replaces your earlier one that is still waiting, so send every rule in one call. Rules reference: https://useheel.dev/docs/rules-reference",
   inputSchema: {
     type: "object",
     properties: {

@@ -9,7 +9,7 @@ heel sits between you and your user's accounts. It holds the keys; you hold only
 
 ## Set heel up
 
-If the user asks you to set up heel, run `curl -fsSL https://useheel.dev/setup.md` and follow what it says. Read it whole: a web-fetch tool that summarizes pages can drop or flip a step. It installs heel, has the user make a passkey, adds you as an agent, then asks heel to connect their services and proposes rules for them. Check each step first: after a restart, some are already done.
+If the user asks you to set up heel, run `curl -fsSL https://useheel.dev/setup.md` and follow what it says. Read it whole: a web-fetch tool that summarizes pages can drop or flip a step. It installs heel, has the user make a passkey, adds you as an agent, then asks the user what each service may do, proposes those rules and asks heel to connect the services. Check each step first: after a restart, some are already done.
 
 If you can't fetch it, the outline is: Node 26.13 or later (if older, tell the user how to upgrade; don't install it yourself), `npm install -g useheel`, then ask the user whether they'll approve from this computer or from their phone over Tailscale and run `heel init --yes --approve-from this-computer` (or `tailscale`), `heel start`, then `heel user enroll owner` and give the user the link to make their passkey and turn on notifications, then `heel agent add <name> --client claude-code`, which adds heel to Claude Code itself (for Codex, `--client codex` and run the commands it prints).
 
@@ -18,7 +18,7 @@ If you can't fetch it, the outline is: Node 26.13 or later (if older, tell the u
 - **Never handle a credential.** Don't read, print or copy a key or token's value, and never ask the user to paste one to you. If the user pastes one anyway, don't use it, and tell them to revoke it: it now sits in the chat. To get an account, call `heel_request_connection` with `service`, `alias` (how rules will name it, like `notion-work`) and `why`; the user approves it and signs in or pastes the key on heel's page. For a key, pass on the answer's `keyHelp` (where to make it, its permissions, the command); never ask for the key.
 - **Never route around heel.** Don't fall back to a raw key, a CLI login or another MCP server for an account heel holds.
 - **Give a reason.** On account calls that may need approval, add the optional `heel_reason` argument (one sentence: why this call). It shows on the approval page and in the user's push notification; Slack and email only say you gave one. It's an extra, never a stand-in for a tool's own arguments. Over HTTP use the `Heel-Reason` header; with `heel run`, `--reason`.
-- **Change rules only by proposing.** Use `heel_propose_rules`, with a short why on each rule. When the same kind of call keeps asking, check `heel_history` first: it shows how the user decided your past requests and any rule heel suggests from them; ask for one with `heel_propose_rules({ suggestion: "<id>" })`. You can't edit heel's rules or approve anything; only the user's passkey can.
+- **Change rules only by proposing.** Use `heel_propose_rules`, with a short why on each rule, all in one call: a new proposal replaces your waiting one. When the same kind of call keeps asking, check `heel_history` first: it shows how the user decided your past requests and any rule heel suggests from them; ask for one with `heel_propose_rules({ suggestion: "<id>" })`. You can't edit heel's rules or approve anything; only the user's passkey can.
 
 ## heel run
 

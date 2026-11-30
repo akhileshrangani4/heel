@@ -132,12 +132,19 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     const answer = {
       status: "proposed",
       proposalId: outcome.proposalId,
+      ...approveAt(`/proposals/${encodeURIComponent(outcome.proposalId)}`),
       expiresAt: outcome.expiresAt.toISOString(),
       message:
         "Your owner will see heel's suggested rule on heel's approval page and can add it with a passkey. " +
         "Nothing changes until then.",
     };
     return jsonResult(answer);
+  }
+
+  /** The page where the owner decides, when heel knows its public address. */
+  function approveAt(path: string): { approveAt?: string } {
+    if (deps.approvalsUrl === undefined) return {};
+    return { approveAt: new URL(path, deps.approvalsUrl).href };
   }
 
   /** Stores a rule proposal for the agent's owner; the target file is never the agent's choice. */
@@ -167,6 +174,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     const answer = {
       status: "proposed",
       proposalId: outcome.proposalId,
+      ...approveAt(`/proposals/${encodeURIComponent(outcome.proposalId)}`),
       expiresAt: outcome.expiresAt.toISOString(),
       message:
         "Your owner will see this on heel's approval page and can add it with a passkey. " +
@@ -202,10 +210,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
     const answer = {
       status: "requested",
       requestId: outcome.requestId,
-      ...(deps.approvalsUrl !== undefined && {
-        approveAt: new URL(`/requests/${encodeURIComponent(outcome.requestId)}`, deps.approvalsUrl)
-          .href,
-      }),
+      ...approveAt(`/requests/${encodeURIComponent(outcome.requestId)}`),
       expiresAt: outcome.expiresAt.toISOString(),
       // heel's own fixed text and a command for the owner; never a credential (I-02).
       ...(help !== null && { keyHelp: help }),

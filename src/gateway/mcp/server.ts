@@ -201,7 +201,7 @@ export function createMcpSurface(deps: McpSurfaceDeps): McpSurface {
           name: SETUP_PROMPT_NAME,
           title: "Put my services behind heel",
           description:
-            "Find the services you use, ask heel to connect each and propose rules, then help replace the raw keys. Everything waits for your passkey.",
+            "Find the services you use, agree on rules for them, ask heel to connect each, then help replace the raw keys. Everything waits for your passkey.",
         },
       ],
     }));
