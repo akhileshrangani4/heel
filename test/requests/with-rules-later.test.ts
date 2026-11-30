@@ -75,6 +75,6 @@ describe("after a connection and its rules are approved together", () => {
     const list = await (await h.fetch("/approvals", { as: owner })).text();
     expect(list).toContain("wants to connect");
     expect(list).not.toMatch(/<button[^>]*data-heel-ceremony/);
-    expect(list).not.toContain("Connect and add rules");
+    expect(list).not.toContain("Approve both");
   });
 });

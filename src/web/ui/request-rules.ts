@@ -1,4 +1,5 @@
 import type { Coverage } from "../../requests/coverage.ts";
+import { pageFold } from "./approval-shell.ts";
 import { ceremonyButton } from "./ceremony.ts";
 import { diffLines } from "./diff-lines.ts";
 import { plural } from "./format.ts";
@@ -28,7 +29,7 @@ export interface WithRulesProps {
   /** What adding them does now, with the account's coverage once they're in; or why it can't. */
   effect:
     | { ok: true; sha: string; existing: number; diff: string; coverage: Coverage }
-    | { ok: false; message: string };
+    | { ok: false; code: string; message: string };
 }
 
 /** Rules from this agent's proposal that already decide calls on the account. */
@@ -66,13 +67,18 @@ function placement(props: WithRulesProps): Html | "" {
   </p>`;
 }
 
+function theseRules(n: number): string {
+  if (n === 1) return "this rule";
+  return `these ${String(n)} rules`;
+}
+
 function otherAccounts(props: WithRulesProps, alias: string): Html | "" {
   const others = props.rules.filter((r) => !r.namesThis);
   if (others.length === 0) return "";
   return html`<h3 class="ap-sub">For other accounts</h3>
     <p class="ap-note">
-      The same passkey adds ${plural(others.length, "rule")} that don't name ${alias}. When those
-      accounts' requests come, their pages show these rules as already added.
+      The same passkey also adds ${theseRules(others.length)}, for accounts other than ${alias}.
+      When those accounts' requests come, their pages show the rules as already added.
     </p>
     ${ruleList("Rules for other accounts", others)}`;
 }
@@ -108,7 +114,7 @@ export function withRulesSection(props: WithRulesProps, alias: string): Html {
     ${ruleList("Rules for this account", here)}
     ${otherAccounts(props, alias)}${hideList(props)}${workdirList(props)}
     ${placement(props)}
-    ${props.effect.ok && diffLines(props.effect.diff)}
+    ${props.effect.ok && pageFold(`${props.file} after the change`, diffLines(props.effect.diff))}
   </section>`;
 }
 
@@ -122,7 +128,7 @@ function bothButton(
   return ceremonyButton({
     callback: { handler: "approveConnectionWithRules" },
     intent: "connect",
-    label: "Connect and add rules",
+    label: "Approve both",
     tone: "primary",
     binding: {
       requestId: request.id,

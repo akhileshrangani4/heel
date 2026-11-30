@@ -36,7 +36,7 @@ describe("a connection request with the rules that name it", () => {
     expect(page).toContain("so setup asks before it connects");
     // The coverage is what the account gets with the rules in.
     expect(page).toContain("With these rules:");
-    expect(page).toContain("Connect and add rules");
+    expect(page).toContain("Approve both");
     expect(page).toContain("Connect only");
   });
 

@@ -79,7 +79,7 @@ export function withRulesView(
     return {
       ...base,
       workdirs: proposal.workdirs.map((w) => ({ ...w, stored: null })),
-      effect: { ok: false, message: effect.message },
+      effect: { ok: false, code: effect.code, message: effect.message },
     };
   }
   if (where === null) return null;
