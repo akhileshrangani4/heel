@@ -3,7 +3,7 @@
 // Written by hand, unlike /changelog: update an item's state (and this date)
 // in the same PR as the roadmap work it describes. The site deploys on
 // release, so it shows what that release ships.
-export const UPDATED = 'november 25, 2026';
+export const UPDATED = 'november 30, 2026';
 
 export type Status = 'done' | 'now' | 'next' | 'later';
 
@@ -164,6 +164,11 @@ export const PHASES: Phase[] = [
     items: [
       ['a walkthrough video', 'from install to an agent that sets heel up, with you approving each step.', 'started'],
       ['the email demo', 'an agent that reads and drafts your mail, but asks before anything is sent.'],
+      [
+        'heel run on a mac',
+        'gh, npm and local mcp servers run in macos’s own sandbox, with the same placeholder-only credentials as on linux. no docker needed.',
+        'started',
+      ],
       ['how heel was built', 'a write-up of the research, the decisions and what we learned.', 'started'],
       [
         'a heel skill',
