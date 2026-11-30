@@ -243,7 +243,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
 
 function requestedMessage(key: boolean): string {
   if (key) {
-    return "Tell your owner where to make the key (keyHelp.url) and what to give it (keyHelp.permissions). They paste it on heel's approval page (approveAt), or run keyHelp.command on heel's machine. Never ask for the key. Nothing is connected until then; once it is, the account's tools appear and your owner's rules decide what you can do.";
+    return "Tell your owner where to make the key (keyHelp.url) and what to give it (keyHelp.permissions). They paste it on heel's approval page (approveAt), or pipe it into keyHelp.command on heel's machine (pbpaste | heel connect ...), so it never shows on screen. Never ask for the key. Nothing is connected until then; once it is, the account's tools appear and your owner's rules decide what you can do.";
   }
   return "Your owner will see this on heel's approval page and can connect it with a passkey. Nothing is connected until then. Once it is, the account's tools appear and your owner's rules decide what you can do.";
 }
