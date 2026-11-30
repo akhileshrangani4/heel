@@ -1,4 +1,5 @@
 import type { SandboxCredentialDelivery } from "../definitions/credential-delivery.ts";
+import { unhideableOperations } from "../definitions/http/unhideable.ts";
 import {
   type AccountStatus,
   accountState,
@@ -201,11 +202,14 @@ export interface AccountSummary {
    * refused until the operator chooses.
    */
   credentialDelivery: SandboxCredentialDelivery | null;
+  /** Operations whose responses heel can't hide in (HTTP accounts only), as `<METHOD> <path>`. */
+  unhideable: string[];
 }
 
 export function listAccounts(db: HeelDb, orgId: string): AccountSummary[] {
   return accountsInOrg(db, orgId).map(({ settings, ...row }) => ({
     ...row,
     credentialDelivery: sandboxCredentialDelivery(settings),
+    unhideable: unhideableOperations(settings),
   }));
 }

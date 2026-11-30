@@ -6,6 +6,7 @@ import { compileRulesText } from "../../config/rules.ts";
 import { formatYamlIssue } from "../../config/yaml.ts";
 import { runCase } from "../../core/rules/cases.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
+import type { HideGapAccount } from "../../core/rules/hide-gaps.ts";
 import { renderRulesJsonSchema } from "../../core/rules/json-schema.ts";
 import { readCommand } from "../../definitions/cli/index.ts";
 import { actionsFor, lineDiff, requestDraft } from "../../drafting/draft.ts";
@@ -60,13 +61,11 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
       const config = configFrom(io, values.config);
       const loaded = loadOrReport(io, config.home);
       if (loaded === null) return EXIT.dataErr;
-      // Account names come from the running heel; with heel stopped, they aren't checked.
-      let accounts: ReadonlySet<string> | null = null;
+      // Accounts come from the running heel; with heel stopped, their names and hide gaps aren't checked.
+      let accounts: HideGapAccount[] | null = null;
       try {
         const response = await adminCall(config.adminSocketPath, { method: "account.list" });
-        if (response.ok) {
-          accounts = new Set(response.result.map((a) => a.alias));
-        }
+        if (response.ok) accounts = response.result;
       } catch {
         accounts = null;
       }

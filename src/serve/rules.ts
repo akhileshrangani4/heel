@@ -2,11 +2,20 @@ import type { HeelConfig } from "../config/resolve.ts";
 import { rulesPaths } from "../config/rules.ts";
 import { type ReloadOutcome, RulesHolder, watchRules } from "../config/rules-reload.ts";
 import { formatYamlIssue } from "../config/yaml.ts";
+import { type HideGapAccount, hideGapMessage, hideGaps } from "../core/rules/hide-gaps.ts";
 import type { Logger } from "../log.ts";
 import type { Closer } from "./closers.ts";
 
-/** Logs a rules load: what loaded and its warnings, or why the edit was refused. */
-export function logRulesOutcome(log: Logger, outcome: ReloadOutcome): void {
+/**
+ * Logs a rules load: what loaded and its warnings, or why the edit was
+ * refused. `accounts` are read after a good load, to warn about any the
+ * hide entries can't reach into.
+ */
+export function logRulesOutcome(
+  log: Logger,
+  outcome: ReloadOutcome,
+  accounts: () => readonly HideGapAccount[] = () => [],
+): void {
   if (outcome.ok) {
     const { files, warnings } = outcome.loaded;
     log.info({ files: files.map((file) => file.file) }, "rules loaded");
@@ -18,6 +27,9 @@ export function logRulesOutcome(log: Logger, outcome: ReloadOutcome): void {
     }
     for (const warning of warnings)
       log.warn({ warning: formatYamlIssue(warning) }, "rules warning");
+    for (const gap of hideGaps(outcome.loaded.set, accounts())) {
+      log.warn({ code: "hide_unenforceable", account: gap.alias }, hideGapMessage(gap));
+    }
     return;
   }
   const issues = outcome.issues.map(formatYamlIssue);
@@ -43,15 +55,17 @@ export function startRules(
   closers: Closer[],
   /** After every load: records rules-file changes made outside heel. */
   notice: () => void,
+  /** The connected accounts, for the warning about ones hiding can't reach into. */
+  accounts: () => readonly HideGapAccount[] = () => [],
 ): RulesHolder {
   const { config, log } = options;
   const rules = new RulesHolder(rulesPaths(config.home));
-  logRulesOutcome(log, rules.reload());
+  logRulesOutcome(log, rules.reload(), accounts);
   notice();
   try {
     const watcher = watchRules(rules, {
       onReload: (outcome) => {
-        logRulesOutcome(log, outcome);
+        logRulesOutcome(log, outcome, accounts);
         notice();
       },
       onError: (err) =>
