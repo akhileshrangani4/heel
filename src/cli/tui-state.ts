@@ -49,7 +49,8 @@ export type AgentItem = Pick<
 export type AccountItem = Pick<
   AdminResults["account.list"][number],
   "alias" | "provider" | "owner" | "status"
->;
+> &
+  Partial<Pick<AdminResults["account.list"][number], "outsideSandbox">>;
 
 export type PauseItem = Pick<AdminResults["pause.list"][number], "scope" | "targetName">;
 

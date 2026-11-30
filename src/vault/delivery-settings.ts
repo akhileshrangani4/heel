@@ -5,6 +5,7 @@ import type {
   SandboxCredentialDelivery,
 } from "../definitions/credential-delivery.ts";
 import { credentialDelivery, isEnvName, upstreamSettings } from "../definitions/mcp/settings.ts";
+import { runsOutsideSandbox } from "../definitions/sandbox-choice.ts";
 import { parseCredentialAuth } from "../runner/credential-auth.ts";
 import { type EgressTarget, isAllowlisted, parseEgressAllow } from "../runner/egress.ts";
 import { isReservedEnv } from "../runner/validate-spec.ts";
@@ -179,10 +180,18 @@ function deliveryWithoutHosts(
  * the wire), `env` (the sandboxed program holds it, as the operator chose),
  * `refused` (it would hold it, unchosen, so calls are refused), or null when
  * no sandbox gets it (built-in providers, HTTP accounts, remote MCP servers).
+ * Outside the sandbox (`--no-sandbox`) nothing adds it on the wire, so the
+ * program holds it: `env` (ADR 0011).
  */
 export function sandboxCredentialDelivery(
   settings: Record<string, unknown>,
 ): SandboxCredentialDelivery | null {
+  const delivery = storedDelivery(settings);
+  if (delivery === "proxy" && runsOutsideSandbox(settings)) return "env";
+  return delivery;
+}
+
+function storedDelivery(settings: Record<string, unknown>): SandboxCredentialDelivery | null {
   const upstream = upstreamSettings(settings);
   if (upstream?.transport === "stdio") return credentialDelivery(upstream);
   if (upstream !== null) return null;

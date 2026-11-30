@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -8,6 +8,7 @@ import { createAdminHandler } from "../../src/admin/handlers.ts";
 import type { AdminRequest } from "../../src/admin/protocol.ts";
 import { sandboxWord } from "../../src/cli/commands/account.ts";
 import { outsideSandboxLines } from "../../src/cli/commands/status.ts";
+import { outsideSandbox } from "../../src/cli/tui-tabs.ts";
 import { sandboxLauncher } from "../../src/definitions/mcp/launch.ts";
 import type { StdioUpstream } from "../../src/definitions/mcp/settings.ts";
 import type { SandboxProbe } from "../../src/runner/index.ts";
@@ -55,7 +56,7 @@ function connectGh(noSandbox: boolean): AdminRequest {
       alias: "gh-work",
       cli: {
         command: "gh",
-        bin: "/usr/bin/true",
+        bin: realpathSync("/usr/bin/true"),
         egress: [],
         credentialEnv: null,
         ...(noSandbox && { noSandbox: true }),
@@ -129,6 +130,37 @@ describe("an account runs outside the sandbox only by its owner's choice", () =>
     expect(answer).toMatchObject({ status: 503, body: { reason: "sandbox_unavailable" } });
     expect(h.started).toEqual([]);
     expect(h.outside).toEqual([]);
+  });
+
+  it("I-77: without the sandbox, a command with no account at all still gets sandbox_unavailable", async () => {
+    const h = cliPipeline({ owner: ALLOW_GH, sandbox: false });
+    const answer = await h.run({ argv: ["npm", "view", "left-pad"], cwd: h.repo });
+    expect(answer).toMatchObject({ status: 503, body: { reason: "sandbox_unavailable" } });
+  });
+
+  it("outside the sandbox the program holds its credential, and heel account list and set say env", () => {
+    const { handle, listed } = admin(MAC);
+    const server = connectServer(true);
+    if (server.method !== "account.connect" || server.params.stdio === undefined) throw new Error();
+    server.params.stdio = {
+      ...server.params.stdio,
+      egress: ["api.notes.example"],
+      credentialEnv: "NOTES_TOKEN",
+      credentialHosts: ["api.notes.example"],
+    };
+    server.params.credential = { type: "static", value: "notes-not-real" };
+    expect(handle(server)).toMatchObject({ ok: true });
+    expect(handle(connectGh(true))).toMatchObject({ ok: true });
+    expect(listed().result).toMatchObject([
+      { alias: "gh-work", credentialDelivery: "env" },
+      { alias: "notes", credentialDelivery: "env" },
+    ]);
+    expect(
+      handle({
+        method: "account.configure",
+        params: { alias: "notes", credentialHosts: ["api.notes.example"], credentialAuth: null },
+      }),
+    ).toMatchObject({ ok: true, result: { credentialDelivery: "env", rotate: false } });
   });
 
   it("I-77: where the sandbox runs, a sandboxed account's command runs in it", async () => {
@@ -224,8 +256,10 @@ describe("an account runs outside the sandbox only by its owner's choice", () =>
     expect(where).toEqual(["sandbox", "outside"]);
   });
 
-  it("I-77: heel account list, heel status and the Connections page all say it runs outside the sandbox", () => {
+  it("I-77: heel account list, heel status, heel tui and the Connections page all say it runs outside the sandbox", () => {
     expect(sandboxWord(true)).toBe("runs outside the sandbox");
+    const item = { alias: "gh-work", outsideSandbox: true } as never;
+    expect(outsideSandbox(item)).toEqual([["  runs outside the sandbox", "amber"]]);
     expect(sandboxWord(false)).toBe("");
     expect(
       outsideSandboxLines([

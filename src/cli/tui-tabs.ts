@@ -1,3 +1,4 @@
+import { OUTSIDE_SANDBOX } from "../definitions/sandbox-choice.ts";
 import type {
   AccountItem,
   ActivityItem,
@@ -92,6 +93,12 @@ function tokenText(agent: AgentItem, now: Date): string {
   return `token expires ${until(agent.tokenExpiresAt, now)}`;
 }
 
+/** An account its owner connected with `--no-sandbox` says so in the list (ADR 0011). */
+export function outsideSandbox(account: AccountItem): Segment[] {
+  if (account.outsideSandbox !== true) return [];
+  return [[`  ${OUTSIDE_SANDBOX}`, "amber"]];
+}
+
 function accountStatus(account: AccountItem): Segment {
   if (account.status === "active") return ["ready", "green"];
   return [account.status.replaceAll("_", " "), "amber"];
@@ -171,6 +178,7 @@ export function tabBody(data: TuiData, state: TuiState, now: Date, height: numbe
           [pad(a.alias, 22), emphasis(i)],
           [pad(a.provider, 18), "dim"],
           accountStatus(a),
+          ...outsideSandbox(a),
         ],
       );
       return scrolled(lines, state.selected, height);

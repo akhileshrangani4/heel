@@ -180,10 +180,11 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 On a Mac without Docker, you can run one CLI outside the sandbox by connecting it with `--no-sandbox`:
 
 ```sh
-gh auth token | heel connect cli gh --as gh --bin /opt/homebrew/bin/gh --credential-stdin --no-sandbox
+gh auth token | heel connect cli gh --as gh --bin "$(realpath /opt/homebrew/bin/gh)" \
+  --credential-stdin --no-sandbox
 ```
 
-heel answers:
+`--bin` is the binary itself, not Homebrew's link to it, so after `brew upgrade gh` remove the account and connect it again. heel answers:
 
 ```
 gh runs outside the sandbox. It can read heel's files, including the vault, and it gets its credential itself.

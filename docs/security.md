@@ -43,6 +43,7 @@ printf %s "$ACME_TOKEN" | heel connect cli acme --as acme --bin /usr/local/bin/a
 - **npm:** heel writes an npm config with the placeholder and its CA, so npm and Node must live under `/usr` (a distribution package or NodeSource, not nvm, volta or Homebrew).
 - **A program that must hold the credential** (a key in a URL, say) can have it with `--credential-delivery env` instead of `--credential-host`. Anything that program runs can read it; heel warns at every start, and `heel account list` shows `env`.
 - **Accounts from older versions** that put the credential in the environment are refused until you add `--credential-host` (better) or `--credential-delivery env` with `heel account set`. `heel account list` shows them as `refused`.
+- **An account you connected with `--no-sandbox`** runs outside the sandbox, so none of this holds for it: it holds the credential, reaches any host, and can read heel's own files, the vault too. `heel account list` shows `env` and `runs outside the sandbox`. [Outside the sandbox](connect.md#outside-the-sandbox) has more.
 
 ## How code mode runs
 

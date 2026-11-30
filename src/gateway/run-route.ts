@@ -127,13 +127,13 @@ export async function handleRun(
     if (named === undefined) return account.provider === cliProvider(command);
     return account.alias === named;
   });
+  // Without the sandbox, only an account its owner chose to run outside it can run (ADR 0011).
+  if (!deps.sandbox && !candidates.some((account) => runsOutsideSandbox(account.settings))) {
+    return c.json({ status: "error", reason: "sandbox_unavailable" }, 503);
+  }
   if (candidates.length === 0) return deny(c, "unknown_endpoint", 404);
   if (candidates.length > 1) return deny(c, "account_ambiguous", 409);
   const account = candidates[0] as (typeof candidates)[number];
-  // Without the sandbox, only an account its owner chose to run outside it can run (ADR 0011).
-  if (!deps.sandbox && !runsOutsideSandbox(account.settings)) {
-    return c.json({ status: "error", reason: "sandbox_unavailable" }, 503);
-  }
   const slot = deps.slots?.tryAcquire(agent.agentId) ?? UNLIMITED_SLOT;
   if (!slot.ok) {
     return c.json(

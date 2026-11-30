@@ -6,6 +6,8 @@ import { tempDir } from "../helpers/store.ts";
 import { heelHome, run, serveIn } from "./run-cli.ts";
 
 const TOKEN = "env-cli-token-not-real-4821";
+/** The binary itself: heel refuses a link as --bin. */
+const PRINTENV = realpathSync("/usr/bin/printenv");
 
 /**
  * The whole path through the real `heel` command, on any host: connected with
@@ -24,7 +26,7 @@ describe("heel connect cli --no-sandbox, then heel run", () => {
 
     const connected = await run(
       [
-        ...["connect", "cli", "printenv", "--as", "env-cli", "--bin", "/usr/bin/printenv"],
+        ...["connect", "cli", "printenv", "--as", "env-cli", "--bin", PRINTENV],
         ...["--credential-env", "MY_TOKEN", "--credential-delivery", "env"],
         ...["--credential-stdin", "--no-sandbox"],
       ],
@@ -66,7 +68,7 @@ describe("heel connect cli --no-sandbox, then heel run", () => {
       await serveIn(home);
       const refused = await run(
         [
-          ...["connect", "cli", "printenv", "--as", "env-cli", "--bin", "/usr/bin/printenv"],
+          ...["connect", "cli", "printenv", "--as", "env-cli", "--bin", PRINTENV],
           ...["--credential-env", "MY_TOKEN", "--credential-delivery", "env", "--credential-stdin"],
         ],
         { HEEL_HOME: home },
