@@ -100,10 +100,10 @@ function actionsView(
 
 // ── The page ────────────────────────────────────────────────────────────────
 
-/** The service as the title names it, with a long MCP host shortened (the full URL is in Details). */
+/** The service as the title names it: an MCP server by its whole host, never cut (I-57). */
 function serviceTitle(props: RequestPageProps): string {
   if (props.url === null || !URL.canParse(props.url)) return props.service;
-  return `the MCP server at ${shorten(new URL(props.url).host, 16, 12)}`;
+  return `the MCP server at ${new URL(props.url).host}`;
 }
 
 /** "as `alias`", shortened when long; left out when it's just the service's own name. */
