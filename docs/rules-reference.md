@@ -788,13 +788,16 @@ In the last rule, `one_of` lets through only command lines whose every word is i
 | `subject` | text | `equals`, `one_of`, `any_of`, `matches` |
 | `labels` | text list | `equals`, `one_of`, `any_of`, `matches`, `max` |
 | `looks_like` | `password_reset`, `login_code`, or a list of them | |
+| `except` | list of `{ from: ... }` | `from` takes the same operators as above |
 
-Keys in one entry must all hold; a message that matches any entry is hidden. An entry needs at least one key.
+Keys in one entry must all hold; a message that matches any entry is hidden. An entry needs at least one key besides `except`.
+
+`except` leaves senders out of one entry: a message from any of them isn't hidden by that entry, though another entry can still hide it. A sender heel can't parse is never left out. **Unhide this sender**, on the page that lists what an entry hid, writes it for you.
 
 ```yaml title="rules/owner.yaml"
 hide:
   - email: { from: { any_domain_in: [family.example] } }
-  - email: { looks_like: [password_reset, login_code] }
+  - email: { looks_like: [password_reset, login_code], except: [{ from: receipts@apple.com }] }
   - email: { from: { any_of: [hr@company.com] }, subject: { matches: "(?i).*salary.*" } }
 ```
 
@@ -808,6 +811,8 @@ Hiding needs a response shape heel knows. On an HTTP account, that means an `x-h
 ```text
 warning: your hide: section can't hide anything from "my-api". 4 of its operations have no x-heel-hide mapping, so agents see those responses in full.
 ```
+
+An `x-heel-hide` mapping may also give `id`, the path to each item's id, which heel's 30-day log of what it hid uses to count an item once however often it's hidden. Without it, heel tells items apart by sender and subject. On HTTP accounts heel can't look a message up later, so that log keeps the hidden item's sender and subject sealed with the vault key.
 
 The same warning is logged when rules load, and the account's row on the Connections page lists those operations. It never stops the rules loading.
 

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { HeelDb, HeelQuery, HeelTx } from "./db.ts";
 import { newId } from "./ids.ts";
 import { type AgentTokenKind, agents, agentTokens, users } from "./schema/org.ts";
@@ -18,6 +18,8 @@ export interface NewAgentToken {
   tokenHash: string;
   kind: AgentTokenKind;
   expiresAt: Date | null;
+  /** The MCP client the token starts out with; null until a request names one. */
+  clientName?: string | null;
 }
 
 export function insertAgentToken(db: HeelQuery, token: NewAgentToken, now: Date): void {
@@ -29,6 +31,7 @@ export function insertAgentToken(db: HeelQuery, token: NewAgentToken, now: Date)
       tokenHash: token.tokenHash,
       kind: token.kind,
       expiresAt: token.expiresAt,
+      clientName: token.clientName ?? null,
       createdAt: now,
       revokedAt: null,
     })
@@ -105,6 +108,30 @@ export function tokenRevocations(db: HeelDb, tokenId: string) {
  */
 export function setTokenClientName(db: HeelDb, tokenId: string, clientName: string): void {
   db.update(agentTokens).set({ clientName }).where(eq(agentTokens.id, tokenId)).run();
+}
+
+/**
+ * The MCP client an agent's newest named token last connected with, or null
+ * when none has named one.
+ */
+export function latestClientName(
+  db: HeelQuery,
+  agent: { orgId: string; agentId: string },
+): string | null {
+  const row = db
+    .select({ clientName: agentTokens.clientName })
+    .from(agentTokens)
+    .where(
+      and(
+        eq(agentTokens.orgId, agent.orgId),
+        eq(agentTokens.agentId, agent.agentId),
+        isNotNull(agentTokens.clientName),
+      ),
+    )
+    .orderBy(desc(agentTokens.createdAt))
+    .limit(1)
+    .get();
+  return row?.clientName ?? null;
 }
 
 /** The agent a stored token belongs to, as a request authenticated with it would see it. */

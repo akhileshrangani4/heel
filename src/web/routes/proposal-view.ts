@@ -1,11 +1,13 @@
 import { lineDiff } from "../../drafting/draft.ts";
 import { type ProposalPreview, ruleYaml } from "../../proposals/preview.ts";
+import { type DeliveryView, deliveriesFor } from "../../store/deliveries.ts";
 import type { ProposalRow } from "../../store/proposals.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { nameOf } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
+import { hideInWords } from "../ui/hide-words.ts";
 import type { ProposalPageProps } from "../ui/proposals.ts";
-import { hideInWords, ruleInWords } from "../ui/rule-words.ts";
+import { ruleInWords } from "../ui/rule-words.ts";
 
 /**
  * What a proposal's page shows: the stored proposal, where its rules would
@@ -54,7 +56,22 @@ export function proposalView(
       csrfToken: session.csrfToken,
     },
     outcome: outcomeOf(query, row),
+    deliveries: deliveriesOf(deps, session, row, now),
   };
+}
+
+/**
+ * The viewer's own notifications, while the proposal waits on them. heel's
+ * own drafted proposals send none, so they show none rather than "nothing reached you".
+ */
+function deliveriesOf(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  row: ProposalRow,
+  now: Date,
+): readonly DeliveryView[] | null {
+  if (row.origin !== "agent" || row.status !== "pending" || row.expiresAt <= now) return null;
+  return deliveriesFor(deps.db, deps.orgId, { proposalId: row.id }, session.userId);
 }
 
 /** The owner's rules as they are now, when the change could be previewed. */

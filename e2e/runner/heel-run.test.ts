@@ -22,7 +22,7 @@ if (!probe.ok && process.env["HEEL_REQUIRE_SANDBOX"] === "1") {
   throw new Error(`HEEL_REQUIRE_SANDBOX is set but the sandbox is unavailable: ${probe.message}`);
 }
 
-/** An account that hands the CLI its credential in the environment: bwrap only (ADR 0009). */
+/** An account that hands the CLI its credential in the environment: bwrap only (ADR 0011). */
 const bwrap = probe.ok && probe.host.kind === "bwrap";
 const seatbelt = probe.ok && probe.host.kind === "seatbelt";
 

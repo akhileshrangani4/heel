@@ -222,5 +222,10 @@ describe("heel CLI", () => {
     const revoked = await run(["agent", "workdir", "coder"], env);
     expect(revoked.code).toBe(EXIT.failed);
     expect(revoked.stderr).toContain('agent "coder" is revoked');
+
+    // A refusal is one plain line, without heel's code; scripts use the exit code.
+    const refused = await run(["agent", "revoke", "nobody"], env);
+    expect(refused.code).toBe(EXIT.failed);
+    expect(refused.stderr).toBe('heel: no agent named "nobody"\n');
   });
 });

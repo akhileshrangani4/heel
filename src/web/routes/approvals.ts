@@ -6,6 +6,7 @@ import {
   listApprovalsFor,
 } from "../../store/approvals.ts";
 import { type DecideResult, decideApproval } from "../../store/decide-approval.ts";
+import { deliveriesFor } from "../../store/deliveries.ts";
 import { pendingRecoveries } from "../../store/enrollments.ts";
 import { foldsFor, isFoldName, rememberFold } from "../../store/folds.ts";
 import { stopParked } from "../../store/parked-scripts.ts";
@@ -126,6 +127,7 @@ export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     );
   }
 
+  // Rule changes come before agent requests: setup asks the owner to add its rules first.
   app.get("/approvals", signedIn, (c) => {
     const session = c.get("session");
     const now = deps.now();
@@ -144,8 +146,8 @@ export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       body: html`${recoveriesFor(session, now)}
       ${suggested}
       ${pendingList({ now, load: { ok: true, rows }, ruleChangesWaiting: changes.count + asks.count })}
-      ${asks.cards}
       ${changes.cards}
+      ${asks.cards}
 `,
       script: clientScript(session.csrfToken),
     });
@@ -183,6 +185,12 @@ export function approvalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         onDecide: DECIDE_HANDLER,
         folds: foldsFor(deps.db, session.userId, foldKind(view)),
         background: deps.background?.waitsOn(record.row.id) === true,
+        deliveries: deliveriesFor(
+          deps.db,
+          deps.orgId,
+          { approvalId: record.row.id },
+          session.userId,
+        ),
       })}`,
       script: clientScript(session.csrfToken),
     });

@@ -15,7 +15,7 @@ Expires: 2027-02-17. Before then, get a new one with: heel agent rotate my-agent
 MCP URL: http://127.0.0.1:7300/mcp
 ```
 
-Give each agent and machine its own token, so you can see which one made a call and pause one without the others. In the web app, **Agents > + Add agent** does the same with your passkey and shows the token once, and each agent's **⋯** menu gives it a new token, manages its `heel run` folders, or revokes it.
+Give each agent and machine its own token, so you can see which one made a call and pause one without the others. In the web app, **Agents > + Add agent** does the same with your passkey and shows the token once, and each agent's **⋯** menu gives it a new token, renames it, manages its `heel run` folders, or revokes it.
 
 ## Add heel to your agent
 
@@ -47,7 +47,7 @@ codex mcp add heel --url "http://127.0.0.1:7300/mcp" --bearer-token-env-var HEEL
 }
 ```
 
-**heel on another machine: sign in instead of a token.** When heel's agent plane has an HTTPS address (`agent_public_url`, which `heel init --approve-from tailscale` or `cloudflare` sets), the agent signs in with OAuth and you confirm it with your passkey. No token is copied anywhere. Each sign-in is a new agent, named after the app, so revoke old ones on **Agents**. Only approve a sign-in you just started.
+**heel on another machine: sign in instead of a token.** When heel's agent plane has an HTTPS address (`agent_public_url`, which `heel init --approve-from tailscale` or `cloudflare` sets), the agent signs in with OAuth and you confirm it with your passkey. No token is copied anywhere. Each sign-in is a new agent. heel fills in a name from the app's own, and you can change it on the page before you connect (`mbp16` tells machines apart better than `claude-2`); the passkey signs that exact name. An app that signed in before keeps its agent and name, so revoke old ones on **Agents**. Only approve a sign-in you just started.
 
 ```sh
 claude mcp add --transport http --scope user heel https://heel-box.your-tailnet.ts.net:8443/mcp
@@ -75,6 +75,7 @@ heel's own tools:
 | `heel_history` | How you decided its requests, as counts, and rules heel would suggest. |
 | `heel_propose_rules` | Propose rules, hide entries and workdirs for you to add. |
 | `heel_request_connection` | Ask you to connect an account. |
+| `heel_request_rename` | Ask you to rename it. |
 
 heel also serves a `setup` prompt that has the agent put the rest of your services behind heel ([Quickstart](quickstart.md)).
 
@@ -104,3 +105,13 @@ Over HTTP these are status codes (202, 403, 423); `heel run` uses exit codes (75
 - From 14 days out, heel warns at startup, on **Agents**, and in every tool result.
 - `heel agent rotate my-agent` prints a new token; the old one stops working at once.
 - Choose the length with `--expires 30d`, `365d` or `never`. Agents that sign in with OAuth renew on their own.
+
+## Rename an agent
+
+```sh
+heel agent rename claude-code-heel mbp16
+```
+
+The agent keeps its token, grants, folders and history, and approvals show the new name. Rules match agents by name, so a rule that names the old name stops applying, and one that names the new name starts. On **Agents**, the **⋯** menu's **Rename** says which rules that affects before you rename. The old name stays taken: no other agent can use it.
+
+An agent can also ask you for a name, such as its machine's, with `heel_request_rename`. The request waits on **Approvals** and shows which rules name each name. Approve it with your passkey.

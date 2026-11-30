@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type HiddenMessage,
   type HideCandidate,
   hideVerdict,
   hidingFor,
@@ -8,7 +9,7 @@ import {
   UNSURE_JUDGE,
 } from "../../src/core/hide.ts";
 import type { LooksLikeVerdict } from "../../src/core/lookslike/types.ts";
-import { HideCounts, looksLikeJudge } from "../../src/lookslike/judge.ts";
+import { looksLikeJudge } from "../../src/lookslike/judge.ts";
 import { loadLooksLikeModel } from "../../src/lookslike/load.ts";
 import { compileFile } from "../rules/helpers.ts";
 
@@ -18,6 +19,7 @@ function entries(hideYaml: string) {
 
 function message(overrides: Partial<HideCandidate> = {}): HideCandidate {
   return {
+    id: "m1",
     from: "bob@company.com",
     to: ["alice@company.com"],
     subject: "Lunch on Friday?",
@@ -52,7 +54,7 @@ describe("hideVerdict: plain checks", () => {
     expect(verdict).toEqual({
       hidden: true,
       reason: "matched",
-      entry: { file: "rules/alice.yaml", line: 3 },
+      entry: { file: "rules/alice.yaml", line: 3, key: expect.any(String) },
     });
   });
 
@@ -184,24 +186,31 @@ describe("the looks_like judge", () => {
 });
 
 describe("hidingFor", () => {
-  it("I-44: counts each hidden message by reason, and the default judge hides every looks_like message", () => {
-    const counts = new HideCounts();
-    const hiding = hidingFor(entries(`${FAMILY}${RESETS}`), UNSURE_JUDGE, (reason) =>
-      counts.record(reason),
-    );
+  it("I-44: reports each hidden message with its entry and reason, and the default judge hides every looks_like message", () => {
+    const seen: HiddenMessage[] = [];
+    const hiding = hidingFor(entries(`${FAMILY}${RESETS}`), UNSURE_JUDGE, (h) => seen.push(h));
     expect(hiding.needsBody).toBe(true);
     expect(hiding.isHidden(message())).toBe(true);
-    expect(hiding.isHidden(message({ from: "sarah@example.com" }))).toBe(true);
-    expect(counts.snapshot()).toEqual({ matched: 1, uncertain: 1, unparseable: 0 });
+    expect(hiding.isHidden(message({ id: "m2", from: "sarah@example.com" }))).toBe(true);
+    expect(seen.map((h) => [h.id, h.reason, h.entry?.line])).toEqual([
+      ["m1", "uncertain", 4],
+      ["m2", "matched", 3],
+    ]);
   });
-});
 
-describe("HideCounts", () => {
-  it("counts hidden messages by reason", () => {
-    const counts = new HideCounts();
-    counts.record("uncertain");
-    counts.record("uncertain");
-    counts.record("matched");
-    expect(counts.snapshot()).toEqual({ matched: 1, uncertain: 2, unparseable: 0 });
+  it("I-44: a message heel can't judge is hidden, and reported under no entry", () => {
+    const seen: HiddenMessage[] = [];
+    const hiding = hidingFor(entries(FAMILY), UNSURE_JUDGE, (h) => seen.push(h));
+    expect(hiding.unjudged("m9")).toBe(true);
+    expect(seen).toEqual([{ id: "m9", reason: "uncertain", entry: null, candidate: null }]);
+  });
+
+  it("keys an entry by what it says, not where it is or who it leaves out", () => {
+    const [a] = entries(RESETS);
+    const [, b] = entries(
+      `${FAMILY}  - email: { looks_like: [password_reset, login_code], except: [{ from: a@b.com }] }\n`,
+    );
+    expect(a?.key).toBeDefined();
+    expect(b?.key).toBe(a?.key);
   });
 });

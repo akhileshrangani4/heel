@@ -29,6 +29,21 @@ export function codeModeStatus(codeMode: CodeModeStatus): { warning: string; lin
   };
 }
 
+/** What `heel status` says about the sandbox: ping's `sandbox`, from heel's boot probe. */
+type SandboxStatus = { state: string; reason?: string } | null | undefined;
+
+/** Pure: the `heel run:` line, which also covers local MCP servers; nothing from an older heel. */
+export function heelRunStatus(sandbox: SandboxStatus): string[] {
+  if (sandbox === null || sandbox === undefined) return [];
+  if (sandbox.state === "unavailable") {
+    const reason = sandbox.reason ?? "no reason given";
+    return [
+      `  heel run:  can't work on this host: ${reason}. Run heel on Linux, macOS or in Docker`,
+    ];
+  }
+  return [`  heel run:  ${readyWord(sandbox.state)}`];
+}
+
 function logsHint(reason: string): string {
   if (reason.includes("heel logs")) return "";
   return " (more in: heel logs)";
@@ -77,13 +92,14 @@ function pauseName(pause: AdminResults["pause.list"][number]): string {
 }
 
 function waitingText(waiting: number): string {
-  if (waiting === 0) return "nothing";
-  return count(waiting, "request");
+  if (waiting === 0) return "none waiting for approval";
+  return `${waiting} waiting for approval`;
 }
 
+/** Rule proposals and connection requests. */
 function proposalsText(proposals: number): string {
-  if (proposals === 0) return "nothing";
-  return `${proposals} waiting for you to decide`;
+  if (proposals === 0) return "nothing to decide";
+  return `${count(proposals, "request")} to decide`;
 }
 
 /** The status lists five; the rest are in heel tui. */
@@ -130,13 +146,14 @@ export async function statusCommand(args: string[], io: CliIo): Promise<number> 
     `  Agents:    ${agents.filter((a) => a.revokedAt === null).length}`,
     `  Accounts:  ${accounts.length}${signInNote(accounts)}`,
     `  Paused:    ${pausedText(pauses)}`,
-    `  Waiting:   ${waitingText(waiting.length)}`,
+    `  Calls:     ${waitingText(waiting.length)}`,
     ...waiting.slice(0, 5).map((a) => `    ${a.summary}\n      ${a.url}`),
     ...moreLine(waiting.length),
     `  From agents: ${proposalsText(proposals.length)}`,
     ...proposals.slice(0, 5).map((p) => `    ${p.summary}\n      ${p.url}`),
     ...moreLine(proposals.length),
     ...codeMode.line,
+    ...heelRunStatus(ping.sandbox),
     `  Scripts:   ${scriptsText(scripts.length)}`,
     ...scripts.map(scriptLine),
   ];

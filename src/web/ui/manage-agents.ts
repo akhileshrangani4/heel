@@ -6,12 +6,13 @@ import { formatRelative, formatUtc, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
 import { badge, type FormTarget, notice, postForm, scrollRegion, time } from "./layout.ts";
+import { renameAgentDialog } from "./rename-agent.ts";
 import { btn } from "./shadcn/button.ts";
 
 /**
  * The Agents page, and managing agents from it: adding one, a new token, a
- * revoke, workdirs. Adding and giving power ask for a passkey; taking it away
- * is a plain button.
+ * rename, a revoke, workdirs. Adding and giving power ask for a passkey;
+ * renaming and taking power away are plain buttons.
  */
 
 const DAYS = [
@@ -56,11 +57,13 @@ interface AgentControlsProps {
   name: string;
   workRoots: readonly string[];
   csrfToken: string;
-  /** The viewer's own agent: only then a new token or a new workdir (admins can only take away). */
+  /** The viewer's own agent: only then a new token, a rename or a new workdir (admins can only take away). */
   own: boolean;
+  /** How many rules name it now, for the rename dialog. */
+  naming: number;
 }
 
-/** One live agent's controls: a new token, workdirs, revoke. */
+/** One live agent's controls: a new token, a rename, workdirs, revoke. */
 export function agentControls(props: AgentControlsProps): Html {
   const key = props.name.replace(/[^A-Za-z0-9_-]/g, "-");
   return html`<details class="row-manage">
@@ -82,6 +85,7 @@ export function agentControls(props: AgentControlsProps): Html {
       <p class="muted">The old token stops working at once.</p>
     </form>`
     }
+    ${props.own && renameAgentDialog({ name: props.name, key, csrfToken: props.csrfToken, naming: props.naming })}
     <h3>Folders its heel run may work in</h3>
     ${workdirList(props)}
     ${
@@ -187,6 +191,8 @@ export interface AgentsPageProps {
     viewerId: string;
     admin: boolean;
     workRoots: ReadonlyMap<string, readonly string[]>;
+    /** How many rules name each agent now, for its rename dialog. */
+    naming: ReadonlyMap<string, number>;
     done: string | null;
   };
   /** Each agent's static token expiry: a date, "never", or null without one. */
@@ -359,6 +365,7 @@ function agentRow(
     viewerId: string;
     admin: boolean;
     workRoots: ReadonlyMap<string, readonly string[]>;
+    naming: ReadonlyMap<string, number>;
   },
 ): Html {
   const controls =
@@ -370,6 +377,7 @@ function agentRow(
       workRoots: manage.workRoots.get(a.agentId) ?? [],
       csrfToken: manage.csrfToken,
       own: a.ownerId === manage.viewerId,
+      naming: manage.naming.get(a.agentId) ?? 0,
     });
   return html`<tr data-agent="${a.name}"${a.revoked && html` data-revoked`}>
     <td>

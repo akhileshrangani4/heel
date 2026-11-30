@@ -9,8 +9,8 @@ import { pauseNoticeFor } from "../pause-targets.ts";
 import type { SessionView } from "../sessions.ts";
 import type { ApprovalRequestView } from "../ui/approval-request.ts";
 import type { PendingRow } from "../ui/pending-list.ts";
-import { type ProposalCard, proposalCards } from "../ui/proposals.ts";
-import { type RequestCard, requestCards } from "../ui/requests.ts";
+import { type ProposalCard, proposalCards } from "../ui/proposal-cards.ts";
+import { type RequestCard, requestCards } from "../ui/request-cards.ts";
 import {
   emailPreviewFrom,
   headline,
@@ -113,16 +113,24 @@ export function pendingRow(deps: HumanPlaneDeps, record: ApprovalRecord): Pendin
 /** Waiting requests for the Approvals page. */
 export function requestCardsFor(deps: HumanPlaneDeps, session: SessionView, now: Date) {
   const cards: RequestCard[] = pendingRequests(deps.db, deps.orgId, session.userId, now).map(
-    (row) => ({
-      id: row.id,
-      agent: nameOf(deps, "agent", row.agentId),
-      service: serviceLabel(row.details),
-      provider: row.details.provider,
-      alias: row.details.alias,
-      why: row.why,
-      createdAt: row.createdAt,
-      expiresAt: row.expiresAt,
-    }),
+    (row): RequestCard => {
+      const shared = {
+        id: row.id,
+        agent: nameOf(deps, "agent", row.agentId),
+        why: row.why,
+        createdAt: row.createdAt,
+        expiresAt: row.expiresAt,
+      };
+      if (row.kind === "rename") return { ...shared, kind: "rename", to: row.details.to };
+      const { details } = row;
+      return {
+        ...shared,
+        kind: "connection",
+        service: serviceLabel(details),
+        provider: details.provider,
+        alias: details.alias,
+      };
+    },
   );
   return { count: cards.length, cards: requestCards(cards, now) };
 }

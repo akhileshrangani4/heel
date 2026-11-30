@@ -1,10 +1,12 @@
 import type { RulesEdit, RulesFileView } from "../../proposals/edit.ts";
 import { ceremonyButton } from "./ceremony.ts";
 import { DIFF_SIGNS, diffLines } from "./diff-lines.ts";
+import { hideInWords } from "./hide-words.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
-import { APPLY_ON_CHANGE, CHEVRON_DOWN } from "./icons.ts";
+import { APPLY_ON_CHANGE, CHEVRON_DOWN, TRASH_ICON } from "./icons.ts";
 import { notice } from "./layout.ts";
-import { hideInWords, ruleInWords } from "./rule-words.ts";
+import { ruleInWords } from "./rule-words.ts";
+import { type HiddenHits, hideSection, NO_HITS } from "./rules-hide.ts";
 import { btn } from "./shadcn/button.ts";
 
 /**
@@ -58,13 +60,12 @@ function describe(edit: RulesEdit, before: RulesFileView, after: RulesFileView):
       return `This removes the rule "${ruleSaid(before.rules[edit.index])}". Calls it decided go on to the rules below it.`;
     case "remove-hide":
       return `This removes the hide entry "${hideSaid(before.hide[edit.index])}". Agents may see that email again.`;
+    case "unhide":
+      return `This hide entry will read: ${hideSaid(after.hide[edit.index])} Agents may see email from ${edit.from} again.`;
     case "replace":
       return "Your rules file as you edited it.";
   }
 }
-
-/** lucide's trash-2. */
-const TRASH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
 
 /** Lines kept around each change in the preview's diff. */
 const CONTEXT = 2;
@@ -244,6 +245,8 @@ export function rulesEditorPage(props: {
   problem: string | null;
   saved: "live" | "pending" | null;
   csrfToken: string;
+  /** What heel hid from agents in the viewer's accounts, last 30 days. */
+  hidden?: HiddenHits;
 }): Html {
   const heading = html`<h1>Rules</h1>`;
   if (props.file === null) {
@@ -279,21 +282,7 @@ export function rulesEditorPage(props: {
     }
     <h2>Your rules</h2>
     ${ruleList(view, props.csrfToken)}
-    ${
-      view.hide.length !== 0 &&
-      html`<h2>Hidden from agents</h2>
-          <ul class="rule-list">
-            ${view.hide.map(
-              (h, i) => html`<li class="rule-row">
-                <span class="rule-n" aria-hidden="true">${String(i + 1)}</span>
-                <div class="rule-text"><p class="rule-words">${hideInWords(h.entry)}</p></div>
-                <div class="rule-actions">
-                  <a class="${btn("ghost", "icon-sm", "rule-remove")}" href="/rules?op=remove-hide&amp;index=${String(h.index)}&amp;csrf=${encodeURIComponent(props.csrfToken)}" aria-label="Remove hide entry ${String(i + 1)}" title="Remove hide entry ${String(i + 1)}">${trusted(TRASH_ICON)}</a>
-                </div>
-              </li>`,
-            )}
-          </ul>`
-    }
+    ${hideSection(view, props.csrfToken, props.hidden ?? NO_HITS)}
     <details class="rules-yaml fold">
       <summary>Edit the file directly (YAML)${trusted(CHEVRON_DOWN)}</summary>
       <p class="muted">heel checks it before you save. <a href="https://useheel.dev/docs/rules-reference" target="_blank" rel="noopener">Every key</a>.</p>

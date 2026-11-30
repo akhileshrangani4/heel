@@ -14,6 +14,7 @@ import type { ConnectErrorCode, ConnectFailure } from "../vault/connect-error.ts
 import { removeAccount, setAccountCredential } from "../vault/manage.ts";
 import { type AdminDeps, type AdminMethodHandlers, type Refusal, resolveOwner } from "./deps.ts";
 import type { AdminErrorCode } from "./protocol.ts";
+import { sandboxRefusal } from "./sandbox-state.ts";
 
 const CONNECT_ERROR_CODES: Record<ConnectErrorCode, AdminErrorCode> = {
   invalid_alias: "invalid",
@@ -71,6 +72,8 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       const { provider, alias, owner, credential, url, stdio, oauth, http, cli } = request.params;
       const resolved = resolveOwner(db, orgId, owner);
       if (!resolved.ok) return resolved;
+      const unsandboxed = sandboxRefusal(deps, cli !== undefined || stdio !== undefined);
+      if (unsandboxed !== null) return unsandboxed;
       const input = {
         orgId,
         ownerId: resolved.ownerId,

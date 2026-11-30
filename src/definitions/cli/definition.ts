@@ -29,12 +29,7 @@ import { mergeChecksPass, pinMerge } from "./gh-merge.ts";
 import { normalizeCliArgv } from "./index.ts";
 import { cliCredentialDelivery, cliSettings } from "./settings.ts";
 import type { CliRefusal } from "./types.ts";
-
-/** What an agent is told when heel run's directory isn't one of its workdirs. */
-const WORKDIR_HINT =
-  "This directory isn't one of your workdirs for heel run. To ask for it, call heel_propose_rules " +
-  "with workdirs: [{ path, why }]; your owner adds it with a passkey. A new proposal replaces your " +
-  "earlier one that's still waiting, so include anything from it you still need.";
+import { resolveWorkdir, WORKDIR_HINT } from "./workdir.ts";
 
 /**
  * The definition for a CLI account: `heel run`
@@ -45,7 +40,8 @@ const WORKDIR_HINT =
  * - The command must be the account's own (`argv[0]` is its command name),
  *   and heel runs the binary the operator configured, never one from PATH.
  * - The directory must sit inside one of the agent's work roots, after
- *   symlinks are resolved; only that root is writable in the sandbox.
+ *   symlinks are resolved; only that root is writable in the sandbox. A
+ *   directory heel's machine doesn't have is `workdir_missing`.
  * - Refusals from normalization are hard denies, checked before any rule
  *   (I-31): printing a credential is `credential_exposure`; an unparseable
  *   command, an endpoint redirect, or running repo code is `unsupported`.
@@ -193,8 +189,10 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
       if (!parsed.success) return { ok: false, reason: "unsupported" };
       const { argv, cwd } = parsed.data;
       if (argv[0] !== settings.command) return { ok: false, reason: "unsupported" };
-      const dir = await resolved(cwd);
-      if (dir === null || rootHolding(await liveRoots(base.agentId), dir) === null) {
+      const where = await resolveWorkdir(cwd);
+      if (!where.ok) return { ok: false, reason: where.code, detail: where.message };
+      const dir = where.dir;
+      if (rootHolding(await liveRoots(base.agentId), dir) === null) {
         return { ok: false, reason: "workdir_not_allowed", detail: WORKDIR_HINT };
       }
       // Paths into the sandbox's own files (credential files, the egress socket, /proc).

@@ -4,7 +4,7 @@ import { pipelineHarness } from "../helpers/pipeline.ts";
 
 /**
  * The pipeline hands each definition one call's `Hiding`, built from the
- * account owner's entries, the `looks_like` judge and the metric hook.
+ * account owner's entries, the `looks_like` judge and the owner's log.
  */
 
 const RULES = `rules:
@@ -17,8 +17,8 @@ hide:
 const TEXT = { body: "Hello", bodyFormat: "text" } as const;
 
 const MESSAGES: HideCandidate[] = [
-  { from: "bob@company.com", to: [], subject: "Lunch?", labels: [], body: TEXT },
-  { from: "carol@company.com", to: [], subject: "Notes", labels: [], body: TEXT },
+  { id: "m1", from: "bob@company.com", to: [], subject: "Lunch?", labels: [], body: TEXT },
+  { id: "m2", from: "carol@company.com", to: [], subject: "Notes", labels: [], body: TEXT },
 ];
 
 function harness(options: Parameters<typeof pipelineHarness>[0] = {}) {

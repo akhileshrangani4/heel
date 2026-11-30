@@ -14,7 +14,7 @@ What the profile does (`src/runner/seatbelt-profile.ts`, planned by `planSeatbel
 - **No credential variables.** A spec with `secretEnv` is refused, and `heel run` answers an `env`-delivery account with "reconnect this CLI with --credential-host". See below for why. A placeholder with the credential added at the proxy (the default for gh, and any account with `--credential-host`) works as on Linux.
 - **Code mode** follows the probe as on Linux: a Mac whose probe passes runs each script in its own `heel codemode-worker` under this profile, instead of the WebAssembly helper. Its memory ceiling isn't enforced on macOS (below); Monty's own limits on the script still are.
 
-The probe runs the Linux trials (a bare run and one with egress) and one that must fail: reading a canary file beside the work root. A `sandbox-exec` that runs programs but stops enforcing its profile fails the probe (I-76).
+The probe runs the Linux trials (a bare run and one with egress) and one that must fail: reading a canary file beside the work root. A `sandbox-exec` that runs programs but stops enforcing its profile fails the probe (I-77).
 
 Allow-by-default with denies of the home folder and heel's state was turned down: it leaves the mach services open, and through launchd or AppleEvents a program can start something outside the sandbox.
 

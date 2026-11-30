@@ -118,6 +118,8 @@ export function humanPlaneHarness(
     resolveHost?: (host: string) => Promise<readonly string[]>;
     /** Rule suggestions from decisions (2.10); off when absent. */
     learning?: HumanPlaneDeps["learning"];
+    /** Where hidden messages' senders and subjects are read (ADR 0010), with the harness vault. */
+    hiddenFetch?: FetchLike;
   } = {},
 ): HumanPlaneHarness {
   const h = approvalHarness(options);
@@ -152,6 +154,9 @@ export function humanPlaneHarness(
     ...(options.checkKey !== undefined && { checkKey: options.checkKey }),
     ...(options.background !== undefined && { background: options.background }),
     ...(options.learning !== undefined && { learning: options.learning }),
+    ...(options.hiddenFetch !== undefined && {
+      hiddenLookup: { vault, fetch: options.hiddenFetch },
+    }),
     now: () => h.clock.now,
   });
 

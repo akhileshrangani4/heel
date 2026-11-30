@@ -131,7 +131,7 @@ export const CEREMONY_SCRIPT = `
   // Handlers may write the outcome later (after the passkey prompt). The page-wide
   // message is pinned to the viewport bottom, so bring the button that started it
   // to the middle of the screen, clear of the message. A button in an action bar
-  // writes to the bar's own one-line slot instead, and nothing scrolls.
+  // writes to the bar's own status line instead, and nothing scrolls.
   let lastButton = null;
   const region = status();
   if (region) {
@@ -139,13 +139,6 @@ export const CEREMONY_SCRIPT = `
       if (lastButton && region.textContent && !lastButton.closest("[data-heel-bar]")) lastButton.scrollIntoView({ block: "center" });
     }).observe(region, { childList: true, characterData: true, subtree: true });
   }
-  // A one-line slot: messages longer than the slot are cut, whole in the tooltip.
-  const oneLine = (slot) => {
-    const full = slot.textContent;
-    slot.title = full;
-    const fit = Math.max(12, Math.floor(slot.clientWidth / 6.5));
-    if (full.length > fit) slot.textContent = full.slice(0, fit - 1).trimEnd() + "…";
-  };
   // Each ceremony button is in one state: idle, waiting, success, error or
   // cancelled. Its label never changes, so it never changes size: waiting and
   // success draw an icon over the hidden label, in the same box.
@@ -193,12 +186,6 @@ export const CEREMONY_SCRIPT = `
     const own = button.dataset.heelStatus ? document.getElementById(button.dataset.heelStatus) : null;
     const bar = button.closest("[data-heel-bar]");
     const slot = own || (bar && bar.querySelector("[data-heel-bar-status]")) || status();
-    // The bar's slot holds one line: watch it and keep it to one line.
-    let watch = null;
-    if (slot && bar && slot !== region) {
-      watch = new MutationObserver(() => { watch.disconnect(); oneLine(slot); watch.observe(slot, { childList: true, characterData: true, subtree: true }); });
-      watch.observe(slot, { childList: true, characterData: true, subtree: true });
-    }
     const result = handler({ intent: button.dataset.heelCeremony, binding, options, status: slot });
     // Handlers resolve to "success", "error" or "cancelled" (client.ts, run).
     if (result && typeof result.then === "function") {

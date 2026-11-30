@@ -86,7 +86,7 @@ describe.skipIf(host === undefined)("the macOS sandbox, under real Seatbelt", ()
     };
   }
 
-  it("I-76: heel's home is unreadable, as are the user's home and anything beside the work root", async () => {
+  it("I-77: heel's home is unreadable, as are the user's home and anything beside the work root", async () => {
     const beside = join(dir, "beside.txt");
     writeFileSync(beside, "not for the sandbox");
     for (const path of [
@@ -105,7 +105,7 @@ describe.skipIf(host === undefined)("the macOS sandbox, under real Seatbelt", ()
     expect(listed.out).toBe("");
   });
 
-  it("I-76: a work root inside heel's home (a local MCP server's) sees its own files, not heel's", async () => {
+  it("I-77: a work root inside heel's home (a local MCP server's) sees its own files, not heel's", async () => {
     const mcpRoot = join(heelHome, "mcp", "server");
     mkdirSync(mcpRoot, { recursive: true });
     const result = await run({
@@ -117,14 +117,14 @@ describe.skipIf(host === undefined)("the macOS sandbox, under real Seatbelt", ()
     expect(leakedForms(result.out + result.err, TOKEN)).toEqual([]);
   });
 
-  it("I-76: refuses a grant that would cover heel's home", async () => {
+  it("I-77: refuses a grant that would cover heel's home", async () => {
     if (host === undefined) return;
     await expect(
       runSandboxed(host, spec("/usr/bin/true", [], { readOnlyPaths: [heelHome] })),
     ).rejects.toThrow(SandboxSpecError);
   });
 
-  it("I-76: writes land only in the work root and the run's own HOME and TMPDIR", async () => {
+  it("I-77: writes land only in the work root and the run's own HOME and TMPDIR", async () => {
     const outside = join(dir, "outside.txt");
     const result = await run(
       spec("/usr/bin/env", [
@@ -138,7 +138,7 @@ describe.skipIf(host === undefined)("the macOS sandbox, under real Seatbelt", ()
     expect(existsSync(outside)).toBe(false);
   });
 
-  it("I-76: a program that ignores the proxy has no route out, not even to loopback", async () => {
+  it("I-77: a program that ignores the proxy has no route out, not even to loopback", async () => {
     const target = `127.0.0.1:${upstream.port}`;
     for (const network of [undefined, { kind: "egress" as const, allow: [target] }]) {
       const before = upstream.seen.length;
@@ -153,7 +153,7 @@ describe.skipIf(host === undefined)("the macOS sandbox, under real Seatbelt", ()
     }
   });
 
-  it("I-76: can't connect to a Unix socket, even one in its own work root", async () => {
+  it("I-77: can't connect to a Unix socket, even one in its own work root", async () => {
     if (host === undefined) return;
     const socketPath = join(work, "admin.sock");
     const server = createServer((socket) => socket.end("reached\n"));
@@ -171,7 +171,7 @@ describe.skipIf(host === undefined)("the macOS sandbox, under real Seatbelt", ()
     }
   });
 
-  it("I-76: reaches an allowlisted host through heel's proxy, and nothing else", async () => {
+  it("I-77: reaches an allowlisted host through heel's proxy, and nothing else", async () => {
     const target = `127.0.0.1:${upstream.port}`;
     const decisions: string[] = [];
     const allowed = await run(

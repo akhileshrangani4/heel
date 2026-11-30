@@ -64,7 +64,7 @@ describe("planSeatbelt", () => {
     expect(reads).toContain(`(subpath "${DIRS.run}")`);
   });
 
-  it("I-76: denies heel's home after every grant, and grants the work root after that", () => {
+  it("I-77: denies heel's home after every grant, and grants the work root after that", () => {
     const lines = rules(plan().profile);
     const deny = lines.findIndex((line) => line.startsWith("(deny file-read* file-write*"));
     expect(lines[deny]).toBe(
@@ -77,7 +77,7 @@ describe("planSeatbelt", () => {
     ]);
   });
 
-  it("I-76: refuses a work root, read-only path or library that would cover heel's home", () => {
+  it("I-77: refuses a work root, read-only path or library that would cover heel's home", () => {
     expect(() => plan({ workRoot: "/Users/me", cwd: "/Users/me" })).toThrow(SandboxSpecError);
     expect(() => plan({ workRoot: "/srv/w", cwd: "/srv/w", readOnlyPaths: ["/Users/me"] })).toThrow(
       /expose heel's own files/,
@@ -85,7 +85,7 @@ describe("planSeatbelt", () => {
     expect(() => plan({}, { libraryTrees: ["/Users"] })).toThrow(SandboxSpecError);
   });
 
-  it("I-76: with egress, allows exactly one TCP target: the proxy's loopback port", () => {
+  it("I-77: with egress, allows exactly one TCP target: the proxy's loopback port", () => {
     const egress = plan(
       { network: { kind: "egress", allow: ["api.github.com"] } },
       { proxyPort: 61234 },
@@ -205,7 +205,7 @@ describe("rewriteRunPaths", () => {
 });
 
 describe("enforcementFailure", () => {
-  it("I-76: passes only when the canary read failed and printed nothing", () => {
+  it("I-77: passes only when the canary read failed and printed nothing", () => {
     expect(enforcementFailure({ kind: "exited", code: 1 }, "")).toBeUndefined();
     expect(enforcementFailure({ kind: "exited", code: 0 }, "heel probe\n")).toMatchObject({
       ok: false,

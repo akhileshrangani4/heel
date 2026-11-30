@@ -56,10 +56,16 @@ export function planes(h: HumanPlaneHarness) {
   };
 }
 
+/** The name the consent page's field starts with, or undefined when it shows none (a known client). */
+export function plannedName(page: string): string | undefined {
+  return /id="connect-agent-name" name="agentName" value="([^"]*)"/.exec(page)?.[1];
+}
+
 /** What the person does in the browser: open the authorize URL, connect with a passkey. */
 export async function consent(h: HumanPlaneHarness, owner: Browser, url: URL): Promise<URL> {
-  const page = await h.fetch(url.pathname + url.search, { as: owner });
-  expect(await page.text()).toContain("Connect Claude?");
+  const page = await (await h.fetch(url.pathname + url.search, { as: owner })).text();
+  expect(page).toContain("Connect Claude?");
+  const agentName = plannedName(page);
   const q = url.searchParams;
   const done = await h.ceremony(
     owner,
@@ -71,6 +77,7 @@ export async function consent(h: HumanPlaneHarness, owner: Browser, url: URL): P
         codeChallenge: q.get("code_challenge"),
         state: q.get("state") ?? "",
         resource: q.get("resource") ?? AGENT_URL.toString(),
+        ...(agentName !== undefined && { agentName }),
       },
     },
     "/oauth/authorize/confirm",

@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createAdminHandler } from "../../src/admin/handlers.ts";
 import { RETRY_DELAYS_MS } from "../../src/notify/message.ts";
+import { deliveriesFor } from "../../src/store/deliveries.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
-import {
-  deliveriesFor,
-  findPushSubscription,
-  removePushSubscription,
-} from "../../src/store/notifications.ts";
+import { findPushSubscription, removePushSubscription } from "../../src/store/notifications.ts";
 import { approvalHarness, pendingId, SEND } from "../helpers/approvals.ts";
 import { captureLogger } from "../helpers/log.ts";
 import {
@@ -45,7 +42,7 @@ describe("approval notifications", () => {
     await notifier.drain();
 
     expect(findPushSubscription(h.t.db, PHONE)).toBeNull();
-    expect(deliveriesFor(h.t.db, approvalId)[0]).toMatchObject({
+    expect(deliveriesFor(h.t.db, h.t.orgId, { approvalId }, h.t.ownerId)[0]).toMatchObject({
       status: "dropped",
       lastError: "statusCode 410",
     });
@@ -88,11 +85,9 @@ describe("approval notifications", () => {
       ]),
     );
     expect(dropped).toHaveLength(3);
-    expect(deliveriesFor(h.t.db, approvalId).map((d) => d.status)).toEqual([
-      "dropped",
-      "dropped",
-      "dropped",
-    ]);
+    expect(
+      deliveriesFor(h.t.db, h.t.orgId, { approvalId }, h.t.ownerId).map((d) => d.status),
+    ).toEqual(["dropped", "dropped", "dropped"]);
     expect(log.output()).not.toMatch(/push\.example\.com|owner@example\.com|p256dh|auth-secret/);
   });
 
@@ -131,7 +126,7 @@ describe("approval notifications", () => {
     await notifier.drain();
 
     // No email set and no device subscribed: the request waits on the page alone.
-    expect(deliveriesFor(h.t.db, approvalId)).toEqual([]);
+    expect(deliveriesFor(h.t.db, h.t.orgId, { approvalId }, h.t.ownerId)).toEqual([]);
   });
 
   it("are wired to the pipeline's new requests, and a repeat notifies no one again (I-51)", async () => {

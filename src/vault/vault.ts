@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { accountState, setAccountStatus } from "../store/accounts.ts";
 import {
   type SealedCredential,
@@ -104,6 +104,16 @@ export class Vault {
   /** Opens bytes from `sealBytes` with the same `context`; throws if they were changed or moved. */
   openBytes(context: string, sealed: Buffer): Buffer {
     return open(this.#key, sealed, `heel:blob:${context}`);
+  }
+
+  /**
+   * A stable keyed digest (HMAC-SHA256 under a key derived from the master
+   * key): the same bytes give the same digest, and without the master key it
+   * can't be checked against a guess.
+   */
+  digestBytes(context: string, data: Buffer): string {
+    const key = Buffer.from(hkdfSync("sha256", this.#key, "", `heel:digest:${context}`, 32));
+    return createHmac("sha256", key).update(data).digest("base64url");
   }
 
   /**

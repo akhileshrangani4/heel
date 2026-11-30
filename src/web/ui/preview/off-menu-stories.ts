@@ -88,6 +88,23 @@ export const OFF_MENU_STORIES: readonly Story[] = [
         declineHref: "https://claude.ai/api/mcp/auth_callback?error=access_denied",
       }),
   ),
+  focusStory(
+    "connect",
+    "reconnect",
+    "An AI app that connected before signs in again",
+    "Connect an app",
+    undefined,
+    () =>
+      connectPage({
+        kind: "ask",
+        clientName: "Claude",
+        redirectHost: "claude.ai",
+        agentName: "mbp16",
+        newAgent: false,
+        request: CONNECT_REQUEST,
+        declineHref: "https://claude.ai/api/mcp/auth_callback?error=access_denied",
+      }),
+  ),
   focusStory("connect", "invalid", "A broken connect link", "Connect an app", undefined, () =>
     connectPage({
       kind: "invalid",

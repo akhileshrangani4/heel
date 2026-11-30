@@ -1,7 +1,21 @@
-import { addAgent, rotateAgentToken, setWorkRoots, workRootsByName } from "../gateway/agents.ts";
-import { findAgentByName, listAgents, revokeAgent } from "../store/agents.ts";
+import {
+  addAgent,
+  renameAgent,
+  rotateAgentToken,
+  setWorkRoots,
+  workRootsByName,
+} from "../gateway/agents.ts";
+import { type AgentErrorCode, findAgentByName, listAgents, revokeAgent } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
 import { type AdminDeps, type AdminMethodHandlers, resolveOwner } from "./deps.ts";
+import type { AdminErrorCode } from "./protocol.ts";
+
+export const AGENT_ERROR_CODES: Record<AgentErrorCode, AdminErrorCode> = {
+  invalid_name: "invalid",
+  name_taken: "conflict",
+  not_found: "not_found",
+  revoked: "conflict",
+};
 
 /** Stops a revoked or rotated agent's background scripts. */
 function stopScriptsOf(deps: AdminDeps, db: HeelDb, orgId: string, name: string): void {
@@ -53,6 +67,16 @@ export function agentMethods(deps: AdminDeps, now: Date) {
       revokeAgent(db, orgId, request.params.name, now);
       stopScriptsOf(deps, db, orgId, request.params.name);
       return { name: request.params.name, revoked: true };
+    },
+    "agent.rename": (request) => {
+      const { name, to } = request.params;
+      const renamed = renameAgent(db, { orgId, from: name, to }, now);
+      if (!renamed.ok) {
+        return { ok: false, code: AGENT_ERROR_CODES[renamed.code], message: renamed.message };
+      }
+      // Scripts hold the agent as it was when they started, name included.
+      deps.backgroundScripts?.stopAgent(renamed.agentId);
+      return { name: renamed.from, to: renamed.to };
     },
     "scripts.list": () => deps.backgroundScripts?.list() ?? [],
     "agent.list": () =>

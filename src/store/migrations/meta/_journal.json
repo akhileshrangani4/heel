@@ -246,6 +246,41 @@
       "when": 1795334005695,
       "tag": "0034_rule_change_web",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1796003278964,
+      "tag": "0035_retired_agent_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796004524328,
+      "tag": "0036_request_connected",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1796005145285,
+      "tag": "0037_device_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796006297550,
+      "tag": "0038_request_rename",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1796007454108,
+      "tag": "0039_hidden_messages",
+      "breakpoints": true
     }
   ]
 }

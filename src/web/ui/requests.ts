@@ -13,57 +13,12 @@ import {
   technical,
 } from "./approval-shell.ts";
 import { ceremonyButton } from "./ceremony.ts";
+import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
 import { formatRelative } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
-import { CHEVRON_RIGHT } from "./icons.ts";
 import { type FormTarget, notice, postForm, time } from "./layout.ts";
-import { serviceLogo } from "./logos.ts";
 import { coverageSummary, decidingRules, groupsView, listView } from "./request-coverage.ts";
 import { btn } from "./shadcn/button.ts";
-
-/** One waiting connection request, as the Approvals list shows it. */
-export interface RequestCard {
-  id: string;
-  agent: string;
-  /** heel's words: "Gmail", "the MCP server at mcp.example.com". */
-  service: string;
-  /** For the service's mark. */
-  provider: string;
-  alias: string;
-  why: string | null;
-  createdAt: Date;
-  expiresAt: Date;
-}
-
-/**
- * Connection requests waiting for this person, on the Approvals page. The
- * whole row opens the request: its title link stretches over the row
- * (`.req-card`), and anything else clickable in it sits above that.
- */
-export function requestCards(cards: readonly RequestCard[], now: Date): Html | "" {
-  if (cards.length === 0) return "";
-  return html`<section class="req-section" aria-labelledby="req-connections">
-    <h2 id="req-connections" class="req-section-title">
-      Connection requests <span class="req-section-count">${String(cards.length)}</span>
-    </h2>
-    <ul class="req-group" aria-label="Connection requests">
-      ${cards.map(
-        (card) => html`<li class="req req-card" data-status="pending">
-          <span class="req-icon">${serviceLogo(card.provider, card.alias)}</span>
-          <span class="req-body">
-            <span class="ap-meta"><span class="muted">${formatRelative(card.createdAt, now)}</span></span>
-            <a class="req-title req-link" href="/requests/${encodeURIComponent(card.id)}"
-              >${shorten(card.agent, 12, 8)} wants to connect <mark>${shorten(card.service, 24, 12)}</mark></a
-            >
-            ${card.why !== null && cardReason(card.why)}
-            ${soonFoot(card.expiresAt, now)}
-          </span>
-          <span class="req-go" aria-hidden="true">${trusted(CHEVRON_RIGHT)}</span>
-        </li>`,
-      )}
-    </ul>
-  </section>`;
-}
 
 /** A card's expiry, only when it's close (under a day). */
 export function soonFoot(expiresAt: Date, now: Date): Html | "" {
@@ -104,12 +59,14 @@ export interface RequestPageProps {
   outcome: "approved" | "rejected" | null;
   /** heel couldn't check the pasted key with its service, so it was stored as it is. */
   unchecked?: boolean;
-  /** For a service that uses a key: what key it takes. The owner pastes it here, never the agent. */
-  key: { hint: string } | null;
+  /** For a service that uses a key: what key it takes and where to make it. The owner pastes it here, never the agent. */
+  key: { what: string; url: string; permissions: string; tradeoff: string } | null;
   /** Phones: pin the action bar to the bottom, or keep it in the panel. */
   dock?: Dock;
   /** Design round: actions grouped by outcome (`groups`) or one list, outcome per row (`list`). */
   coverageLayout?: "groups" | "list";
+  /** The viewer's own notifications about this request; null or left out shows none. */
+  deliveries?: readonly DeliveryView[] | null;
 }
 
 // ── What the agent could do with it ─────────────────────────────────────────
@@ -143,10 +100,10 @@ function actionsView(
 
 // ── The page ────────────────────────────────────────────────────────────────
 
-/** The service as the title names it, with a long MCP host shortened (the full URL is in Details). */
+/** The service as the title names it: an MCP server by its whole host, never cut (I-57). */
 function serviceTitle(props: RequestPageProps): string {
   if (props.url === null || !URL.canParse(props.url)) return props.service;
-  return `the MCP server at ${shorten(new URL(props.url).host, 16, 12)}`;
+  return `the MCP server at ${new URL(props.url).host}`;
 }
 
 /** "as `alias`", shortened when long; left out when it's just the service's own name. */
@@ -223,7 +180,9 @@ function keyField(props: RequestPageProps): Html | "" {
       <label for="request-key-input">${props.service} key</label>
       ${pageFold(
         "Where do I get this key?",
-        html`<p>${props.key.hint}</p>
+        html`<p>${props.key.what}. <a href="${props.key.url}" target="_blank" rel="noopener noreferrer">Make one</a>.</p>
+          <p>${props.key.permissions}</p>
+          <p>${props.key.tradeoff}</p>
           <p>Only heel keeps it. The agent never sees it.</p>`,
         "ap-hint",
       )}
@@ -276,7 +235,8 @@ function pendingPage(props: RequestPageProps): Html {
           helpId,
           help: "Your passkey confirms it. Nothing is connected or contacted until then.",
         })}
-      </section>`,
+      </section>
+      ${deliveryLines(props.deliveries ?? null, props.now)}`,
     main: coverageView(props),
   });
 }
@@ -343,10 +303,11 @@ const CLOSED: Record<Exclude<AgentRequestStatus, "pending" | "approved">, string
   rejected: "Rejected",
   expired: "Expired",
   superseded: "Replaced by a newer request",
+  connected: "Connected another way",
 };
 
 /** A pending request past its expiry reads as expired. */
-function closedTitle(status: Exclude<AgentRequestStatus, "approved">): string {
+export function closedTitle(status: Exclude<AgentRequestStatus, "approved">): string {
   if (status === "pending") return CLOSED.expired;
   return CLOSED[status];
 }

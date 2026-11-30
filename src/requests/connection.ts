@@ -1,11 +1,7 @@
 import { z } from "zod";
 import { publicHostProblem, publicUrlProblem } from "../definitions/mcp/public-only.ts";
-import {
-  type AddedRequest,
-  addConnectionRequest,
-  type ConnectionRequestDetails,
-  expireRequests,
-} from "../store/agent-requests.ts";
+import { type ConnectionRequestDetails, expireRequests } from "../store/agent-requests.ts";
+import { type AddedRequest, addRequest } from "../store/agent-requests-add.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
 
@@ -32,7 +28,8 @@ export const REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_PENDING_PER_AGENT = 5;
 /** Requests one agent can make in an hour, replaced ones included, so it can't flood its owner. */
 export const MAX_PER_HOUR = 10;
-const MAX_WHY_CHARS = 200;
+/** How much of the agent's why is kept: one line. */
+export const MAX_WHY_CHARS = 200;
 
 /** Built-in services people sign in to on heel's page. */
 export const SIGN_IN_SERVICES = ["gmail", "google-calendar", "outlook"] as const;
@@ -46,15 +43,68 @@ export function needsKey(provider: string): boolean {
   return (KEY_SERVICES as readonly string[]).includes(provider);
 }
 
-/** What key each service takes, as the owner reads it beside the field (same as docs/connect.md). */
-export const KEY_HINTS: Readonly<Record<(typeof KEY_SERVICES)[number], string>> = {
-  github:
-    "A fine-grained token with only the repositories and permissions the agent needs. (gh auth token works too, but gives everything your gh login can do.)",
-  slack: "A bot token (xoxb-…) from your Slack app.",
-  linear: "A personal API key (lin_api_…).",
-  notion: "An internal integration secret, shared with the pages the agent needs.",
-  stripe: "A restricted key (rk_…) with only what the agent needs.",
+export type KeyService = (typeof KEY_SERVICES)[number];
+
+/**
+ * Where the owner makes each service's key, the least it needs for heel's
+ * actions, and what a broader key gives away. The Connections dialog, the
+ * request page and `heel_request_connection` all read this, so they say the
+ * same thing. Fixed text only: never a credential (I-02).
+ */
+export const KEY_HELP: Readonly<
+  Record<KeyService, { key: string; url: string; permissions: string; tradeoff: string }>
+> = {
+  github: {
+    key: "A fine-grained personal access token",
+    url: "https://github.com/settings/personal-access-tokens/new",
+    permissions:
+      "Only the repositories it needs. Contents, Issues and Pull requests: read and write. Checks and Commit statuses: read. Workflows: write, only if it edits workflow files. Expiration: 30 days.",
+    tradeoff: "gh auth token works too, but it can do everything your gh login can.",
+  },
+  slack: {
+    key: "A bot token (xoxb-…) from your Slack app",
+    url: "https://api.slack.com/apps",
+    permissions:
+      "Bot token scopes: channels:read, channels:history and chat:write. Add groups:read and groups:history for private channels.",
+    tradeoff: "The bot sees only the channels you add it to.",
+  },
+  linear: {
+    key: "A personal API key (lin_api_…)",
+    url: "https://linear.app/settings/account/security",
+    permissions: "Read and Write, on only the teams it needs.",
+    tradeoff: "A full-access key can do everything you can in Linear.",
+  },
+  notion: {
+    key: "An internal connection's API token",
+    url: "https://app.notion.com/developers/connections",
+    permissions:
+      "Read content, Update content and Insert content. No user information. Then give it only the pages it needs.",
+    tradeoff: "It sees only the pages you give it, and their child pages.",
+  },
+  stripe: {
+    key: "A restricted key (rk_…)",
+    url: "https://dashboard.stripe.com/apikeys",
+    permissions:
+      "Write: Payment Intents, Customers, Refunds and Subscriptions. Read: Charges and Payment Methods. Everything else: None.",
+    tradeoff: "A secret key (sk_…) works too, but it can do everything in your account.",
+  },
 };
+
+/** The key help an agent passes to its owner: the key table plus the command to hand it over. */
+export function keyHelp(
+  service: string,
+  alias: string,
+): { url: string; permissions: string; command: string; tradeoff: string } | null {
+  if (!needsKey(service)) return null;
+  const help = KEY_HELP[service as KeyService];
+  return {
+    url: help.url,
+    permissions: help.permissions,
+    // Only the service name from heel's list and an alias the schema has checked.
+    command: `heel connect ${service} --as ${alias} --credential-stdin`,
+    tradeoff: help.tradeoff,
+  };
+}
 
 function keyServiceInAlias(service: string, alias: string): string | undefined {
   if (!needsKey(service)) return undefined;
@@ -115,7 +165,7 @@ export const agentUrlProblem = publicUrlProblem;
 export { publicHostProblem };
 
 /** One line of the agent's text, with no line breaks or control characters, capped. */
-function oneLine(text: string | undefined, max: number): string | null {
+export function oneLine(text: string | undefined, max: number): string | null {
   if (text === undefined) return null;
   // Control characters, line breaks, and the bidi controls that could make the
   // agent's words read as something else on the page.
@@ -153,10 +203,11 @@ export function requestConnection(
 ): AddedRequest {
   expireRequests(db, now);
   const details = requestDetails(input);
-  return addConnectionRequest(
+  return addRequest(
     db,
     {
       id: newId("agentRequest"),
+      kind: "connection",
       orgId: who.orgId,
       ownerId: who.ownerId,
       agentId: who.agentId,

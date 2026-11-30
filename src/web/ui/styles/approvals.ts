@@ -91,6 +91,9 @@ export const APPROVALS_CSS = `
 .ap-next-action{margin:.8rem 0 0}
 .ap-next-action .btn{width:100%}
 .ap-next-action form{margin:0}
+.ap-sent{margin:.8rem 0 0;font-size:.82rem;line-height:1.5}
+.ap-sent p{margin:0}
+.ap-sent p + p{margin-top:.2rem}
 
 /* ── Shared action bar (.ap-bar), rendered by actionBar() in approval-shell.ts ──
    Every approval page uses it: no on the left, yes on the right, side by side at
@@ -103,8 +106,9 @@ export const APPROVALS_CSS = `
 .ap-bar form{display:flex;flex:1;margin:0;min-width:0}
 /* min and max pin the height: shadcn's h-9 sits in a later layer and would win over height alone. */
 .ap-bar .btn{width:100%;flex:1;min-width:0;height:2.5rem;min-height:2.5rem;max-height:2.5rem;white-space:nowrap;overflow:hidden}
-/* The bar's one-line status: always holds its line (even empty), so the bar keeps one height. */
-.ap-bar .ap-bar-status,.ap-bar .ap-bar-status:empty{display:block;order:3;flex:1 0 100%;height:1.2rem;margin:-.25rem 0 0;font-size:.8rem;line-height:1.2rem;text-align:center;color:var(--muted);white-space:nowrap;overflow:hidden}
+/* The bar's status: always holds one line (even empty), so progress never moves the buttons.
+   An error wraps in full, never cut: the owner needs all of it to fix the problem. */
+.ap-bar .ap-bar-status,.ap-bar .ap-bar-status:empty{display:block;order:3;flex:1 0 100%;min-height:1.2rem;margin:-.25rem 0 0;font-size:.8rem;line-height:1.2rem;text-align:center;color:var(--muted);overflow-wrap:anywhere}
 .ap-bar .ap-bar-status[data-tone="error"]{color:var(--danger)}
 .ap-bar .ap-bar-status[data-tone="ok"]{color:var(--ok)}
 .ap-bar [data-heel-ceremony="deny"]{background:var(--bg)}

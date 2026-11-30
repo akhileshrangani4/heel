@@ -1,0 +1,108 @@
+import { randomBytes } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { createAdminHandler } from "../../src/admin/handlers.ts";
+import type { AdminRequest } from "../../src/admin/protocol.ts";
+import { heelRunStatus } from "../../src/cli/commands/status.ts";
+import type { SandboxProbe } from "../../src/runner/index.ts";
+import { KEY_BYTES } from "../../src/vault/crypto.ts";
+import { Vault } from "../../src/vault/vault.ts";
+import { testStore } from "../helpers/store.ts";
+
+const STDIO = {
+  command: "/usr/bin/node",
+  args: ["server.js"],
+  egress: [],
+  credentialEnv: null,
+  mounts: [],
+};
+const CONNECT_STDIO: AdminRequest = {
+  method: "account.connect",
+  params: { provider: "mcp", alias: "notes", stdio: STDIO },
+};
+const CONNECT_CLI: AdminRequest = {
+  method: "account.connect",
+  params: {
+    provider: "cli",
+    alias: "gh",
+    cli: { command: "gh", bin: "/usr/bin/true", egress: [], credentialEnv: null },
+  },
+};
+const MAC: SandboxProbe = {
+  ok: false,
+  code: "unsupported_platform",
+  message: "the sandbox needs Linux; this host is darwin",
+};
+
+function handler(sandbox: (() => SandboxProbe | null) | undefined, vault = true) {
+  const t = testStore();
+  let opened: Vault | null = null;
+  if (vault) opened = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
+  return createAdminHandler({
+    db: t.db,
+    orgId: t.orgId,
+    vault: opened,
+    version: "test",
+    publicUrl: new URL("https://heel.example.com"),
+    ...(sandbox !== undefined && { sandbox }),
+  });
+}
+
+describe("connecting what needs the sandbox", () => {
+  it.each([
+    ["a CLI", CONNECT_CLI],
+    ["a local MCP server", CONNECT_STDIO],
+  ])("refuses %s where the sandbox can't run, with why and where to go", (_, request) => {
+    const answer = handler(() => MAC)(request);
+    expect(answer).toMatchObject({
+      ok: false,
+      error: {
+        code: "invalid",
+        message: expect.stringMatching(/needs Linux; this host is darwin.*Docker/),
+      },
+    });
+  });
+
+  it("refuses until the probe has answered, and says to try again", () => {
+    expect(handler(() => null)(CONNECT_STDIO)).toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining("try again once heel has started") },
+    });
+  });
+
+  it("connects once the sandbox runs", () => {
+    const ready: SandboxProbe = { ok: true, host: {} as never };
+    expect(handler(() => ready)(CONNECT_STDIO)).toMatchObject({ ok: true });
+  });
+
+  it("leaves accounts that don't need the sandbox alone", () => {
+    const answer = handler(() => MAC)({
+      method: "account.connect",
+      params: { provider: "mcp", alias: "remote", url: "https://mcp.example.com/mcp" },
+    });
+    expect(answer).toMatchObject({ ok: true });
+  });
+});
+
+describe("ping and heel status", () => {
+  it("says whether heel run can work on this host, without the host's paths", () => {
+    const ping = (sandbox: () => SandboxProbe | null, vault = true) =>
+      handler(sandbox, vault)({ method: "ping" });
+    expect(ping(() => MAC)).toMatchObject({
+      ok: true,
+      result: { sandbox: { state: "unavailable", reason: MAC.message } },
+    });
+    expect(ping(() => null)).toMatchObject({ result: { sandbox: { state: "checking" } } });
+    // A closed vault keeps the agent plane down, so there's nothing to probe.
+    expect(ping(() => null, false)).toMatchObject({ result: { sandbox: null } });
+  });
+
+  it("prints a heel run line next to code mode", () => {
+    expect(heelRunStatus({ state: "unavailable", reason: MAC.message })).toEqual([
+      `  heel run:  can't work on this host: ${MAC.message}. Run heel on Linux, macOS or in Docker`,
+    ]);
+    expect(heelRunStatus({ state: "ready" })).toEqual(["  heel run:  ready"]);
+    expect(heelRunStatus({ state: "checking" })).toEqual(["  heel run:  checking…"]);
+    expect(heelRunStatus(null)).toEqual([]);
+    expect(heelRunStatus(undefined)).toEqual([]);
+  });
+});

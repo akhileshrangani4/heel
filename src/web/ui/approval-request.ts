@@ -19,6 +19,7 @@ import { approvalShell, type Dock } from "./approval-shell.ts";
 import { taskRow, taskView } from "./approval-task.ts";
 import { askSentence, biggestRisk } from "./approval-words.ts";
 import type { CeremonyCallback } from "./ceremony.ts";
+import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
 import { formatPauseScope, formatRelative } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { badge, notice, type PauseNotice, type Tone } from "./layout.ts";
@@ -92,6 +93,8 @@ export interface ApprovalRequestProps {
   emailLayout?: EmailLayout;
   /** Phones: pin the action bar to the bottom of the screen (the default), or keep it in the page. */
   dock?: Dock;
+  /** The viewer's own notifications about this request; null or left out shows none. */
+  deliveries?: readonly DeliveryView[] | null;
 }
 
 /**
@@ -298,6 +301,7 @@ export function approvalRequest(props: ApprovalRequestProps): Html {
     main: html`${lock} ${reasonView(request)} ${taskRow(request)} ${riskView(request)}
       ${content}
       ${decisionControls(request, props.pause, props.onDecide)}
+      ${deliveryLines(props.deliveries ?? null, props.now)}
       ${detailsView(request, folds, props.now)}`,
   });
 }

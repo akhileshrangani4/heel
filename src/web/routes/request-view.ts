@@ -3,10 +3,11 @@ import type { Mode } from "../../core/modes.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { compileGrant } from "../../grants/compile.ts";
 import { serviceActions } from "../../requests/actions.ts";
-import { KEY_HINTS, needsKey, serviceLabel } from "../../requests/connection.ts";
+import { KEY_HELP, type KeyService, needsKey, serviceLabel } from "../../requests/connection.ts";
 import { coverage } from "../../requests/coverage.ts";
-import type { RequestRow } from "../../store/agent-requests.ts";
+import type { ConnectionRequestRow, RequestRow } from "../../store/agent-requests.ts";
 import { agentIsLive } from "../../store/agents.ts";
+import { type DeliveryView, deliveriesFor } from "../../store/deliveries.ts";
 import { type AccountStatus, aliasTaken, ownedAccountById } from "../../store/directory.ts";
 import { liveGrants } from "../../store/grants.ts";
 import { modeFor } from "../../store/modes.ts";
@@ -21,7 +22,7 @@ export function requestHash(row: RequestRow): string {
 }
 
 /** Why it can't be connected as asked; checked when the page loads and again on confirm. */
-export function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null {
+export function connectionProblem(deps: HumanPlaneDeps, row: ConnectionRequestRow): string | null {
   if (!agentIsLive(deps.db, deps.orgId, row.agentId)) {
     return "The agent that asked has been revoked. Reject this request.";
   }
@@ -30,7 +31,7 @@ export function problemOf(deps: HumanPlaneDeps, row: RequestRow): string | null 
 }
 
 /** The status of the account an approved request connected; null before there is one. */
-function statusOfConnected(deps: HumanPlaneDeps, row: RequestRow): AccountStatus | null {
+function statusOfConnected(deps: HumanPlaneDeps, row: ConnectionRequestRow): AccountStatus | null {
   if (row.accountId === null) return null;
   return ownedAccountById(deps.db, deps.orgId, row.ownerId, row.accountId)?.status ?? null;
 }
@@ -42,7 +43,7 @@ function statusOfConnected(deps: HumanPlaneDeps, row: RequestRow): AccountStatus
 export function requestView(
   deps: HumanPlaneDeps,
   session: SessionView,
-  row: RequestRow,
+  row: ConnectionRequestRow,
   query: Record<string, string>,
   now: Date,
 ): RequestPageProps {
@@ -80,7 +81,7 @@ export function requestView(
       }),
       mode: modeFor(deps.db, deps.orgId, row.ownerId, fallbackMode(deps)),
     }),
-    problem: problemOf(deps, row),
+    problem: connectionProblem(deps, row),
     setup: missingSignInSetup(details.provider, signIns),
     hash: requestHash(row),
     reject: {
@@ -92,10 +93,23 @@ export function requestView(
     // Only a caution, so a crafted link can show it and do no harm.
     unchecked: "unchecked" in query,
     key: keyPrompt(details.provider),
+    deliveries: deliveriesOf(deps, session, row, now),
   };
 }
 
-function decisionOf(deps: HumanPlaneDeps, row: RequestRow): RequestPageProps["decision"] {
+/** The viewer's own notifications, while the request waits on them. */
+function deliveriesOf(
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  row: RequestRow,
+  now: Date,
+): readonly DeliveryView[] | null {
+  if (row.status !== "pending" || row.expiresAt <= now) return null;
+  return deliveriesFor(deps.db, deps.orgId, { requestId: row.id }, session.userId);
+}
+
+/** Who decided a request and when; null while it waits. */
+export function decisionOf(deps: HumanPlaneDeps, row: RequestRow): { by: string; at: Date } | null {
   if (row.decidedBy === null || row.decidedAt === null) return null;
   return { by: nameOf(deps, "user", row.decidedBy), at: row.decidedAt };
 }
@@ -119,13 +133,17 @@ function signInForm(
 }
 
 /** Only the outcome the request actually had, whatever the link says. */
-function outcomeOf(query: Record<string, string>, row: RequestRow): RequestPageProps["outcome"] {
+function outcomeOf(
+  query: Record<string, string>,
+  row: ConnectionRequestRow,
+): RequestPageProps["outcome"] {
   if ("approved" in query && row.status === "approved") return "approved";
   if ("rejected" in query && row.status === "rejected") return "rejected";
   return null;
 }
 
 function keyPrompt(provider: string): RequestPageProps["key"] {
-  if (needsKey(provider)) return { hint: KEY_HINTS[provider as keyof typeof KEY_HINTS] };
-  return null;
+  if (!needsKey(provider)) return null;
+  const { key, url, permissions, tradeoff } = KEY_HELP[provider as KeyService];
+  return { what: key, url, permissions, tradeoff };
 }

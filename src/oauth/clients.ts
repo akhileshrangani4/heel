@@ -1,5 +1,5 @@
-import { isValidAgentName } from "../gateway/agents.ts";
-import { findAgentByName } from "../store/agents.ts";
+import { isValidAgentName, NAME_FORM } from "../gateway/agents.ts";
+import { agentNameTaken, nameTakenMessage } from "../store/agent-names.ts";
 import type { HeelDb, HeelTx } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
 import {
@@ -73,8 +73,8 @@ function nthName(base: string, n: number): string {
 /**
  * The agent a connection will act as, without creating it: this client's
  * live agent for the person if there is one (`existing`), else the first
- * free name from what the client calls itself. The consent page shows this,
- * so what the person approves is the agent they get.
+ * free name from what the client calls itself. The consent page fills its
+ * name field with this, and the person may change it.
  */
 export function plannedAgentForClient(
   tx: HeelTx | HeelDb,
@@ -90,41 +90,60 @@ export function plannedAgentForClient(
   for (let n = 1; n < 100; n++) {
     const name = nthName(base, n);
     if (!isValidAgentName(name)) continue;
-    if (findAgentByName(tx, input.orgId, name) === null) return { name, existing: false };
+    if (!agentNameTaken(tx, input.orgId, name)) return { name, existing: false };
+  }
+  return null;
+}
+
+/** Why an agent can't take this name, the same checks as `heel agent add`; null when it can. */
+export function agentNameProblem(
+  db: HeelTx | HeelDb,
+  orgId: string,
+  name: string,
+): Failure<"invalid_name" | "name_taken"> | null {
+  if (!isValidAgentName(name)) return { ok: false, code: "invalid_name", message: NAME_FORM };
+  if (agentNameTaken(db, orgId, name)) {
+    return { ok: false, code: "name_taken", message: nameTakenMessage(name) };
   }
   return null;
 }
 
 /**
- * The agent a person's connection from this client acts as. Connecting the
- * same client again reuses its agent, so its history, counts and grants
- * carry over; otherwise a new agent is named after the client ("claude",
- * then "claude-2", …). It runs in the caller's transaction, so running out
- * of names throws: the consent page already found a free one.
+ * The agent a person's connection from this client acts as, named exactly
+ * as the person's passkey signed. Connecting the same client again reuses
+ * its agent, so its history, counts and grants carry over. Nothing is
+ * written when the name is refused, so the caller's transaction commits
+ * nothing.
  */
 export function agentForClient(
   tx: HeelTx,
-  input: { orgId: string; ownerId: string; client: ClientRow; now: Date },
-): { agentId: string; name: string } {
+  input: { orgId: string; ownerId: string; client: ClientRow; name: string; now: Date },
+):
+  | { ok: true; agentId: string; name: string }
+  | Failure<"invalid_name" | "name_taken" | "agent_changed"> {
   const existing = clientAgent(tx, {
     orgId: input.orgId,
     ownerId: input.ownerId,
     clientId: input.client.id,
   });
-  if (existing !== null) return { agentId: existing.id, name: existing.name };
-  const base = agentNameFor(input.client.name);
-  for (let n = 1; n < 100; n++) {
-    const name = nthName(base, n);
-    if (!isValidAgentName(name)) continue;
-    if (findAgentByName(tx, input.orgId, name) !== null) continue;
-    const agentId = addClientAgent(tx, {
-      orgId: input.orgId,
-      ownerId: input.ownerId,
-      name,
-      clientId: input.client.id,
-      now: input.now,
-    });
-    return { agentId, name };
+  if (existing !== null) {
+    if (existing.name === input.name) {
+      return { ok: true, agentId: existing.id, name: existing.name };
+    }
+    return {
+      ok: false,
+      code: "agent_changed",
+      message: `This app now connects as ${existing.name}. Reload the page and try again.`,
+    };
   }
-  throw new Error("no free agent name for this client");
+  const problem = agentNameProblem(tx, input.orgId, input.name);
+  if (problem !== null) return problem;
+  const agentId = addClientAgent(tx, {
+    orgId: input.orgId,
+    ownerId: input.ownerId,
+    name: input.name,
+    clientId: input.client.id,
+    now: input.now,
+  });
+  return { ok: true, agentId, name: input.name };
 }

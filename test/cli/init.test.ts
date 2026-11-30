@@ -61,7 +61,10 @@ describe("heel init", () => {
     );
     expect(summary).toContain("codex mcp add heel --url https://box.tail.ts.net:8443/mcp");
     expect(summary).not.toContain("copy its token");
-    expect(initSummary("/srv/heel", [], true)).toContain("copy its token");
+    const local = initSummary("/srv/heel", [], true);
+    // On this computer: the token goes into Claude Code's config, and no key goes in a file.
+    expect(local).toContain("heel agent add claude-code --client claude-code");
+    expect(local).not.toContain("token.txt");
   });
 
   it("puts heel in --home, then HEEL_HOME, then ~/.heel", () => {

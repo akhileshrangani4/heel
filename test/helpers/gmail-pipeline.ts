@@ -5,6 +5,7 @@ import { definitionRegistry } from "../../src/definitions/registry.ts";
 import { addAgent } from "../../src/gateway/agents.ts";
 import { createPipeline } from "../../src/gateway/pipeline/pipeline.ts";
 import { SqliteApprovalStore } from "../../src/store/approvals.ts";
+import { hiddenFor } from "../../src/store/hidden-messages.ts";
 import { SqlitePauseStore } from "../../src/store/pauses.ts";
 import { KEY_BYTES } from "../../src/vault/crypto.ts";
 import { Vault } from "../../src/vault/vault.ts";
@@ -25,7 +26,6 @@ export function gmailPipeline(options: { owner: string; org?: string; judge?: Lo
   const vault = Vault.open(t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
   vault.put(accountId, { type: "oauth", accessToken: GMAIL_TEST_TOKEN, refreshToken: "r" });
   const { logger } = captureLogger();
-  const hidden: string[] = [];
   const pipeline = createPipeline({
     db: t.db,
     rules: {
@@ -43,7 +43,7 @@ export function gmailPipeline(options: { owner: string; org?: string; judge?: Lo
     log: logger,
     alerts: { raise: () => {} },
     watch: false,
-    onHidden: (reason) => hidden.push(reason),
+    sealHidden: (context, plaintext) => vault.sealBytes(context, plaintext),
     ...(options.judge !== undefined && { looksLike: options.judge }),
   });
   const { agentId, token } = addAgent(
@@ -60,5 +60,9 @@ export function gmailPipeline(options: { owner: string; org?: string; judge?: Lo
   };
   const call = (tool: string, args: Record<string, unknown> = {}) =>
     pipeline.run({ agent, surface: "mcp", account: "gmail-work", tool, args });
-  return { t, gmail, call, hidden, pipeline, agent, token, logger };
+  const hidden = () =>
+    hiddenFor(t.db, t.ownerId, new Date())
+      .map((row) => row.verdict)
+      .sort();
+  return { t, gmail, call, hidden, pipeline, agent, token, logger, accountId };
 }

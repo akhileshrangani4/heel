@@ -15,13 +15,13 @@ heel knows these services' tools, so rules can name what a call does (`action: g
 | **GitHub** | `gh auth token \| heel connect github --as github --credential-stdin` | A token: `gh auth token`, or a fine-grained token |
 | **Slack** | `heel connect slack --as slack --credential-stdin` | A bot token (`xoxb-…`) |
 | **Linear** | `heel connect linear --as linear --credential-stdin` | A personal API key (`lin_api_…`) |
-| **Notion** | `heel connect notion --as notion --credential-stdin` | An internal integration secret |
+| **Notion** | `heel connect notion --as notion --credential-stdin` | An internal connection's API token |
 | **Stripe** | `heel connect stripe --as stripe --credential-stdin` | A restricted key (`rk_…`) with only what the agent needs |
 | **Gmail** | `heel connect gmail --as gmail-work` | Sign in with Google, no setup ([below](#google-sign-in)) |
 | **Google Calendar** | `heel connect google-calendar --as calendar` | Sign in with Google, no setup |
 | **Outlook** (mail and calendar) | `heel connect outlook --as outlook` | Sign in through your own Microsoft app (`providers.microsoft` in [Configuration](configuration.md)) |
 
-1. Run the command. `--credential-stdin` reads the key from standard input, so it never lands in your shell history: pipe it in, or paste it and press Ctrl-D.
+1. Run the command. `--credential-stdin` reads the key from standard input, so it never lands in your shell history: pipe it in, or run the command in a terminal and paste the key when heel asks (it won't show as you paste), then press Enter.
 2. For a service that signs in, open **Connections** and select **Sign in** next to the account.
 
 heel checks a pasted key with one read before storing it. A key the service turns down isn't connected, and heel says so. If heel can't settle it (no network, an outage, a restricted key that can't make that read), it connects the key and tells you it couldn't check.
@@ -88,7 +88,7 @@ heel connect mcp --as notes --url https://mcp.example.com/mcp --oauth
 
 With `--oauth`, sign in from **Connections**. For a server that takes a token, use `--credential-stdin` instead.
 
-**A local server** (a command heel starts) runs in heel's sandbox, on Linux or macOS. Name the hosts it talks to, and it gets a placeholder instead of the credential:
+**A local server** (a command heel starts) runs in heel's sandbox, on Linux or macOS; elsewhere `heel connect` refuses it. Name the hosts it talks to, and it gets a placeholder instead of the credential:
 
 ```sh
 heel connect mcp --as notes --command /usr/bin/node --arg /opt/notes/server.js \
@@ -151,7 +151,7 @@ You need heel on **Linux with bubblewrap**, on **macOS**, or in Docker with the 
 
 The agent can add `--reason "…"`, which shows on the approval page as its own words.
 
-**The directory has to be the same on both sides.** The command runs on heel's machine, in heel's copy of the directory, at the path the agent sent. heel and the agent on one machine works. heel in Docker works when the project is mounted at the identical path (`-v /home/me/code:/home/me/code`). Mounted at a different path, or not at all, the agent gets `workdir_not_allowed`.
+**The directory has to be the same on both sides.** The command runs on heel's machine, in heel's copy of the directory, at the path the agent sent. heel and the agent on one machine works. heel in Docker works when the project is mounted at the identical path (`-v /home/me/code:/home/me/code`). Mounted at a different path, or not at all, the agent gets `workdir_missing`.
 
 **heel in Docker** needs two options so bubblewrap can create its sandbox, plus a Linux build of the CLI:
 
@@ -168,11 +168,12 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 
 **When it doesn't run,** `heel run` prints a `heel:` line and exits with 75 (needs approval, or busy), 77 (denied), 69 (paused), 70 (couldn't run) or 64 (usage error):
 
-- `workdir_not_allowed`: the directory isn't inside a workdir, or heel can't find that path on its side.
+- `workdir_not_allowed`: the directory isn't inside a workdir.
+- `workdir_missing`: the directory doesn't exist on heel's machine.
 - `unknown_endpoint`: no CLI account for that command, or `HEEL_URL` ends in a path such as `/mcp`.
 - `unknown_host`: `HEEL_URL` uses a name heel doesn't serve. Use `127.0.0.1`, or set `listen.agent` to that name in heel.yaml.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
-- `sandbox_unavailable`: heel's machine can't run the sandbox (Linux without bubblewrap, Windows, or Docker without the options above). `heel logs` says why.
+- `sandbox_unavailable`: heel's machine can't run the sandbox (Linux without bubblewrap, Windows, or Docker without the options above). `heel status` says why, and `heel connect cli` refuses there.
 
 ## From the web app
 
@@ -181,6 +182,8 @@ On **Connections**, **Add connection** opens a grid of services. Pick one, give 
 ## Your agent can ask
 
 When your agent needs an account you haven't connected, it asks with `heel_request_connection` instead of asking you to run `heel connect`. You're notified, and the request waits on the Approvals page until you connect it with your passkey (signing in, or pasting the key on heel's page). The agent never handles a password or key, and learns nothing about which accounts you already have.
+
+For a service that takes a key, the agent's answer says where to make the key, the least permissions to give it, and the `heel connect` command for it. Paste the key on heel's page, or run that command on heel's machine: either one closes the request. The agent never sees the key.
 
 ## Change or remove an account
 

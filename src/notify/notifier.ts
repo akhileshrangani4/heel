@@ -33,7 +33,7 @@ import { approvalUrl, type Notice, nextAttemptAfter, proposalUrl, requestUrl } f
  * - dropped, when there's nothing left to tell: the request was decided or
  *   expired, the push subscription is gone, or the channel was turned off.
  *
- * Each outcome is logged with the delivery's id, channel and subject, never
+ * Each outcome, the last failure included, is logged with the delivery's id, channel and subject, never
  * its target or what it said.
  *
  * Nothing here can change a request or a proposal. A notification that
@@ -219,9 +219,21 @@ export class Notifier {
     if (delivery.requestId !== null) {
       const request = findRequest(db, delivery.orgId, delivery.requestId);
       if (request === null || request.status !== "pending" || request.expiresAt < now) return null;
+      const agent = agentNameOf(db, delivery.orgId, request.agentId) ?? "An agent";
+      if (request.kind === "rename") {
+        return {
+          kind: "rename",
+          agent,
+          to: request.details.to,
+          reason: request.why,
+          url: requestUrl(publicUrl, request.id),
+          // Asking again replaces the waiting rename, and its notification.
+          tag: `rename:${request.agentId}`,
+        };
+      }
       return {
         kind: "connection",
-        agent: agentNameOf(db, delivery.orgId, request.agentId) ?? "An agent",
+        agent,
         service: serviceLabel(request.details),
         reason: request.why,
         url: requestUrl(publicUrl, request.id),
@@ -281,6 +293,10 @@ export class Notifier {
     const next = nextAttemptAfter(attempts, this.#now());
     if (next === null) {
       updateDelivery(this.#deps.db, delivery.id, { status: "failed", attempts, reason });
+      this.#deps.log.warn(
+        { ...logFields(delivery), reason, attempts },
+        "notification not delivered; giving up",
+      );
       return;
     }
     updateDelivery(this.#deps.db, delivery.id, {

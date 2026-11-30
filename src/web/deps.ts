@@ -1,6 +1,7 @@
 import type { FetchLike } from "@modelcontextprotocol/client";
 import type { RulesPaths } from "../config/rules.ts";
 import type { LearningThreshold } from "../core/learning.ts";
+import type { ApiDeps } from "../definitions/api-deps.ts";
 import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
 import type { GoogleClient } from "../definitions/google/oauth.ts";
 import type { UpstreamSignIns } from "../definitions/mcp/upstream-oauth.ts";
@@ -104,7 +105,11 @@ export interface HumanPlaneDeps {
   watchFallback: boolean;
   /** Resolves a host name to its addresses; tests pass a fake. Defaults to DNS. */
   resolveHost?: (host: string) => Promise<readonly string[]>;
-  /** Messages hidden from agents since heel started, by reason (I-44); absent in tests. */
-  hiddenCounts?: () => Readonly<Record<string, number>>;
+  /**
+   * Reads a hidden message's sender and subject for its owner (ADR 0010):
+   * the vault and fetch the built-in services use. Absent when the vault
+   * isn't open.
+   */
+  hiddenLookup?: ApiDeps;
   now: () => Date;
 }

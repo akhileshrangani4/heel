@@ -1,12 +1,13 @@
 import type { Logger } from "pino";
 import type { Call } from "../../core/call.ts";
-import type { HideReason, LooksLikeJudge } from "../../core/hide.ts";
+import type { LooksLikeJudge } from "../../core/hide.ts";
 import type { CompiledRule } from "../../core/rules/compile.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import type { AdminAlerts } from "../../notify/admin-alerts.ts";
 import type { HeelDb } from "../../store/db.ts";
 import type { GrantRow } from "../../store/grants.ts";
 import type { PauseStore } from "../../store/pauses.ts";
+import type { DigestBytes, SealBytes } from "./hidden-log.ts";
 import type {
   ApprovalStore,
   DecisionAdapter,
@@ -77,8 +78,14 @@ export interface PipelineDeps {
    * entry covers is hidden (I-44).
    */
   looksLike?: LooksLikeJudge;
-  /** Called for each hidden message, with why: the fail-closed metric (I-44). */
-  onHidden?: (reason: HideReason) => void;
+  /**
+   * Seals a hidden message's sender and subject for the owner's log, on
+   * accounts heel can't look a message up in (ADR 0010): `Vault.sealBytes`.
+   * Without it, those rows keep only the message id.
+   */
+  sealHidden?: SealBytes;
+  /** Stands in for an item id heel couldn't read in that log: `Vault.digestBytes`. */
+  digestHidden?: DigestBytes;
 }
 
 /**

@@ -48,6 +48,7 @@ export const PAGES = [
   { id: "enroll", name: "Enroll" },
   { id: "connect", name: "Connect an app (OAuth)" },
   { id: "connection-request", name: "Connection request" },
+  { id: "rename-request", name: "Rename request" },
   { id: "rule-proposal", name: "Rule change" },
   { id: "approval-task", name: "Approval: part of a longer task" },
   { id: "approvals-inbox", name: "Approvals with requests and rule changes" },

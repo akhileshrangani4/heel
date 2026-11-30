@@ -115,7 +115,7 @@ describe("search", () => {
     expect(text).not.toContain("sarah@example.com");
     expect(text).not.toContain("m2");
     expect(text).not.toContain("Call me");
-    expect(hidden).toEqual(["matched"]);
+    expect(hidden()).toEqual(["matched"]);
   });
 
   it("reads no bodies when no entry uses looks_like", async () => {

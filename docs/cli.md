@@ -21,6 +21,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Connect an account | `heel connect <service> --as <alias>` ([all of them](connect.md)) |
 | Add an agent | `heel agent add <name>` |
 | New token for an agent | `heel agent rotate <name>` |
+| Rename an agent | `heel agent rename <old> <new>` ([what changes](agents.md#rename-an-agent)) |
 | Stop calls at once | `heel pause --all`, `--agent <name>` or `--account <alias>` |
 | Check your rules | `heel rules check` |
 | Test your rules | `heel rules test cases.yaml` ([how](rules-reference.md#testing-rules)) |
@@ -36,20 +37,23 @@ heel 0.2.0 is running.
   Agents:    1
   Accounts:  2
   Paused:    nothing
-  Waiting:   1 request
+  Calls:     1 waiting for approval
     my-agent wants to call DELETE /tickets/42 on tickets
       http://localhost:7301/approvals/apr_…
-  From agents: 2 waiting for you to decide
+  From agents: 2 requests to decide
     my-agent proposes a new rule for owner's rules
       http://localhost:7301/proposals/rpr_…
     my-agent asks owner to connect Gmail as gmail-work
       http://localhost:7301/requests/req_…
   Code mode: ready
+  heel run:  ready
 ```
 
 `heel tui` lists the same under **Requests**; Enter opens the page, where you decide with your passkey.
 
 As it starts, heel runs a one-line script to check that code mode works. If it doesn't, the first line says `code mode can't run`, **Code mode** gives the reason, and every `run_code` call fails until you fix it. `heel logs` has the rest.
+
+**heel run** says whether `heel run` and local MCP servers can work on this host. They need heel on Linux, macOS or in Docker; elsewhere it says why not, and `heel connect cli` and `heel connect --command` are refused.
 
 ## heel tui
 

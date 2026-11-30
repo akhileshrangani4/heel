@@ -7,9 +7,12 @@ import { AGENT_STORIES } from "./agent-stories.ts";
 import { APPROVAL_STORIES } from "./approval-stories.ts";
 import { PENDING_EDGE_STORIES, STORIES } from "./component-stories.ts";
 import { CONNECTION_STORIES } from "./connection-stories.ts";
+import { DELIVERY_STORIES } from "./delivery-stories.ts";
 import { SETTINGS_EDGE_STORIES } from "./edge-stories.ts";
+import { HIDDEN_STORIES } from "./hidden-stories.ts";
 import { HOME_STORIES } from "./home-stories.ts";
 import { OFF_MENU_STORIES } from "./off-menu-stories.ts";
+import { RENAME_STORIES } from "./rename-stories.ts";
 import { RULES_EDGE_STORIES } from "./rules-edge-stories.ts";
 import { SETTINGS_STORIES } from "./settings-stories.ts";
 import type { Story } from "./story.ts";
@@ -37,7 +40,10 @@ export const ALL_STORIES: readonly Story[] = [
   ...OFF_MENU_STORIES,
   ...SETTINGS_EDGE_STORIES,
   ...RULES_EDGE_STORIES,
+  ...HIDDEN_STORIES,
   ...APPROVAL_STORIES,
+  ...RENAME_STORIES,
+  ...DELIVERY_STORIES,
 ];
 
 export function findStory(component: string, state: string): Story | undefined {

@@ -221,6 +221,7 @@ export class OutlookMailbox {
     const folders = await this.folderNames(message, signal);
     if (folders === null) return null;
     return {
+      id: message.id,
       from: displayAddress(message.from),
       to: [
         ...recipientList(message.toRecipients),
@@ -237,7 +238,8 @@ export class OutlookMailbox {
   async isHidden(message: OutlookMessage, hiding: Hiding, signal: AbortSignal): Promise<boolean> {
     if (hiding.entries.length === 0) return false;
     const candidate = await this.candidate(message, hiding.needsBody, signal);
-    return candidate === null || hiding.isHidden(candidate);
+    if (candidate === null) return hiding.unjudged(message.id);
+    return hiding.isHidden(candidate);
   }
 
   /** Reads a message a call is aimed at, and whether it's hidden (I-42). */

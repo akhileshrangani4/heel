@@ -7,6 +7,7 @@ import { connectionRoutes } from "./routes/connections.ts";
 import { deviceRoutes } from "./routes/devices.ts";
 import { enrollRoutes } from "./routes/enroll.ts";
 import { grantRoutes } from "./routes/grants.ts";
+import { hiddenRoutes } from "./routes/hidden.ts";
 import { homeRoutes } from "./routes/home.ts";
 import { manageAccountRoutes } from "./routes/manage-accounts.ts";
 import { manageAgentRoutes } from "./routes/manage-agents.ts";
@@ -17,6 +18,7 @@ import { pauseRoutes } from "./routes/pause.ts";
 import { peopleRoutes } from "./routes/people.ts";
 import { proposalRoutes } from "./routes/proposals.ts";
 import { pushRoutes } from "./routes/push.ts";
+import { renameAgentRoutes } from "./routes/rename-agent.ts";
 import { requestRoutes } from "./routes/requests.ts";
 import { rulesEditorRoutes } from "./routes/rules-editor.ts";
 import { signInRoutes } from "./routes/sign-in.ts";
@@ -74,9 +76,11 @@ export function createHumanApp(deps: HumanPlaneDeps): Hono {
   app.route("/", modeRoutes(deps));
   app.route("/", grantRoutes(deps));
   app.route("/", manageAgentRoutes(deps));
+  app.route("/", renameAgentRoutes(deps));
   app.route("/", peopleRoutes(deps));
   app.route("/", manageAccountRoutes(deps));
   app.route("/", rulesEditorRoutes(deps));
+  app.route("/", hiddenRoutes(deps));
   app.route("/", activityRoutes(deps));
   app.route("/", waitingRoutes(deps));
   app.notFound((c) =>

@@ -96,7 +96,7 @@ function text(result: CallToolResult): string {
 }
 
 describe.skipIf(!probe.ok)("a local MCP server in the sandbox", () => {
-  // A credential in the environment: bwrap only, since macOS lets any program of heel's user read it (ADR 0009).
+  // A credential in the environment: bwrap only, since macOS lets any program of heel's user read it (ADR 0011).
   it.skipIf(!probe.ok || probe.host.kind !== "bwrap")(
     "I-02: lists and calls its tools over stdio, with the credential delivered and scrubbed",
     async () => {

@@ -125,6 +125,7 @@ export const SETTINGS_EDGE_STORIES: readonly Story[] = [
           viewerId: "usr_dana",
           admin: true,
           workRoots: new Map([["agt_long", [LONG_PATH, "/srv/inbox"]]]),
+          naming: new Map([["agt_long", 3]]),
           done: `Revoked ${LONG_AGENT}. Its tokens stopped working.`,
         },
         tokens: new Map<string, Date | "never" | null>([

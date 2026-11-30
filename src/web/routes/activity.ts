@@ -5,13 +5,13 @@ import { exportAuditPage } from "../../audit/export.ts";
 import { AUDIT_KINDS, type AuditKind } from "../../core/audit.ts";
 import { suggestRules } from "../../core/suggestions.ts";
 import {
-  type AgentActivity,
   accountsSeen,
   agentInventory,
   readActivity,
   wouldHaveStopped,
 } from "../../store/activity.ts";
-import { type AgentSummary, agentNames, listAgents, workRootsOf } from "../../store/agents.ts";
+import { agentNames } from "../../store/agents.ts";
+import { hiddenCount } from "../../store/hidden-messages.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   readSessionCookie,
@@ -28,6 +28,7 @@ import { clientScript } from "../ui/client.ts";
 import { toHtmlString } from "../ui/html.ts";
 import { agentsPage } from "../ui/manage-agents.ts";
 import { suggestionCards } from "../ui/suggestions.ts";
+import { manageProps, tokenExpiries } from "./agents-manage.ts";
 import { suggestionsOf } from "./suggestions.ts";
 
 /**
@@ -83,18 +84,6 @@ function kindOf(value: string | undefined): AuditKind | undefined {
   return undefined;
 }
 
-/** The folders an agent may work in; none once it's revoked. */
-function liveWorkRoots(deps: HumanPlaneDeps, agent: AgentActivity): string[] {
-  if (agent.revoked) return [];
-  return workRootsOf(deps.db, deps.orgId, agent.agentId);
-}
-
-/** When an agent's token expires, `never`, or null without one. */
-function tokenExpiry(agent: AgentSummary): Date | "never" | null {
-  if (agent.hasToken) return agent.tokenExpiresAt ?? "never";
-  return null;
-}
-
 /** Where the next page starts: after a full page's last row. */
 function nextBefore(rows: readonly { id: number }[]): number | null {
   if (rows.length === PAGE) return rows.at(-1)?.id ?? null;
@@ -106,14 +95,6 @@ function resumePoint(text: string): number {
   const id = Number.parseInt(text, 10);
   if (Number.isFinite(id)) return id;
   return 0;
-}
-
-/** What an agent change from the web app did, for the notice on Agents. */
-function doneMessage(query: Record<string, string>): string | null {
-  if ("revoked" in query) return "Revoked.";
-  if ("workdir-added" in query) return "Folder added.";
-  if ("workdir-removed" in query) return "Folder removed.";
-  return null;
 }
 
 export function activityRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -157,14 +138,8 @@ export function activityRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
           },
         })),
         stopped: "script-stopped" in c.req.query(),
-        manage: {
-          csrfToken: session.csrfToken,
-          viewerId: session.userId,
-          admin: session.role === "admin",
-          workRoots: new Map(list.map((a) => [a.agentId, liveWorkRoots(deps, a)])),
-          done: doneMessage(c.req.query()),
-        },
-        tokens: new Map(listAgents(deps.db, deps.orgId).map((a) => [a.id, tokenExpiry(a)])),
+        manage: manageProps(deps, session, list, c.req.query()),
+        tokens: tokenExpiries(deps),
         now: deps.now(),
       }),
     });
@@ -215,7 +190,7 @@ export function activityRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         },
         nextBefore: nextBefore(rows),
         paged: Number.isFinite(before),
-        hidden: deps.hiddenCounts?.() ?? null,
+        hidden: hiddenCount(deps.db, session.userId, deps.now()),
         suggestions: suggestRules(stopped),
         canExport: session.role === "admin",
         learned: suggestionCards(

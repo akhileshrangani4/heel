@@ -13,7 +13,7 @@ import { createPipeline } from "../gateway/pipeline/pipeline.ts";
 import type { ApprovalAdapter } from "../gateway/pipeline/ports.ts";
 import { defaultTotalSandboxes, SandboxSlots } from "../gateway/sandbox-slots.ts";
 import type { Logger } from "../log.ts";
-import { defaultLooksLikeJudge, type HideCounts } from "../lookslike/judge.ts";
+import { defaultLooksLikeJudge } from "../lookslike/judge.ts";
 import { logAdminAlerts } from "../notify/admin-alerts.ts";
 import type { Notifier } from "../notify/notifier.ts";
 import {
@@ -38,6 +38,8 @@ export interface AgentPlaneHandles {
   backgroundRunner: BackgroundRunner | null;
   /** Whether code mode can run, checked once the agent plane starts; `heel status` shows it. */
   codeModeCheck: CodeModeCheck | null;
+  /** The boot probe's answer, once the agent plane has made it: `heel connect` and `heel status` read it. */
+  sandbox: SandboxProbe | null;
 }
 
 export interface AgentPlaneInput {
@@ -52,7 +54,6 @@ export interface AgentPlaneInput {
   watch: boolean;
   approvalAdapters: ApprovalAdapter[];
   notifier: Notifier;
-  hideCounts: HideCounts;
   installDir: string;
   handles: AgentPlaneHandles;
   closers: Closer[];
@@ -74,10 +75,11 @@ function connectorOAuth(
 
 export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneState> {
   const { config, db, orgId, log, version, now, vault, rules, watch, handles, closers } = input;
-  const { approvalAdapters, notifier, hideCounts } = input;
+  const { approvalAdapters, notifier } = input;
   // Local (stdio) MCP servers run in the sandbox; without it their calls are denied.
   // On macOS every sandbox profile denies heel's home, whatever else it grants.
   const sandbox = await probeSandbox({ protect: [config.home] });
+  handles.sandbox = sandbox;
   if (!sandbox.ok) {
     log.warn({ reason: sandbox.code }, `sandbox unavailable: ${sandbox.message}`);
   }
@@ -161,7 +163,8 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
       notifier.approvalRequested(approvalId);
     },
     looksLike,
-    onHidden: (reason) => hideCounts.record(reason),
+    sealHidden: (context, plaintext) => vault.sealBytes(context, plaintext),
+    digestHidden: (context, data) => vault.digestBytes(context, data),
   });
   const { codeWorker, check, closeHelper } = codeModeWorkers(sandbox, input.installDir, log);
   handles.codeModeCheck = check;

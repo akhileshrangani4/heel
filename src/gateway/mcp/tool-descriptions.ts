@@ -66,12 +66,12 @@ export const HEEL_PROPOSE_RULES = "heel_propose_rules";
 export const HEEL_PROPOSE_RULES_TOOL: Tool = {
   name: HEEL_PROPOSE_RULES,
   description:
-    "Propose rules for your owner's heel rules file, for when a call you need is denied or asks every time; " +
+    "Propose rules for your owner's heel rules file, for when a call you need is denied or asks every time, or in setup before you ask for connections (name an account by the alias you'll request); " +
     "hide entries, for email your owner wants kept from agents (yourself included); " +
     "and workdirs, the directories your own heel run may work in. " +
     "Nothing changes until your owner reads them on heel's approval page and adds them with a passkey. " +
     "Rules go first in the file, so they decide the calls they match. Each rule, hide entry and workdir needs a short why, in one plain sentence. " +
-    "A newer proposal replaces your earlier one that is still waiting. Rules reference: https://useheel.dev/docs/rules-reference",
+    "A newer proposal replaces your earlier one that is still waiting, so send every rule in one call. Rules reference: https://useheel.dev/docs/rules-reference",
   inputSchema: {
     type: "object",
     properties: {
@@ -170,6 +170,7 @@ export const HEEL_REQUEST_CONNECTION_TOOL: Tool = {
     "Ask your owner to connect an account you need: Gmail, Google Calendar, Outlook, GitHub, Slack, Linear, Notion, Stripe, or a remote MCP server by its https URL. " +
     "Your owner reads the request on heel's approval page and approves it with a passkey, then signs in there or pastes the service's key there; you never see a password, token or key. " +
     "Nothing is connected, and the URL isn't contacted, until they do. Once it's connected, your owner's rules decide what you can do with it. " +
+    "For a key, the answer's keyHelp says where to make it, which permissions to give it and the command that hands it to heel: pass that to your owner, and never ask for the key. " +
     "Give it a short alias (how rules and tools will name it, like gmail-work) and a why. " +
     "Asking again for the same alias replaces your earlier request; at most 5 can wait at once.",
   inputSchema: {
@@ -280,7 +281,7 @@ export const HEEL_ACCOUNTS = "heel_accounts";
 export const HEEL_ACCOUNTS_TOOL: Tool = {
   name: HEEL_ACCOUNTS,
   description:
-    "What's behind heel for you: the accounts you can use (by alias and service), and your connection requests and rule proposals still waiting for your owner. " +
+    "What's behind heel for you: the accounts you can use (by alias and service), and your connection requests, rule proposals and rename still waiting for your owner. " +
     "Names and services only; heel never shows a key. Read-only. " +
     "An account you asked for that your owner just connected with a key carries a `next` note: pass it on to your owner once a call on it works. " +
     "With wait: true and something still waiting, it holds the call until that changes (your owner decides, a request expires, or an account connects) or for a few minutes at most, " +

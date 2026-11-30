@@ -98,7 +98,9 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   // Credentials at the egress proxy: gh and local MCP servers with credential hosts
   "I-75":
     "A sandboxed program whose credential heel adds at its egress proxy never receives the token's bytes: not in its environment, files, arguments, bwrap options or any fd.",
+  // Renaming an agent: rules name agents, so a name keeps one meaning
+  "I-76": "A rename never frees a name for another agent.",
   // The macOS sandbox (Seatbelt)
-  "I-76":
+  "I-77":
     "On macOS a sandboxed program can't read, write or stat heel's home, even when a grant would cover it, and reaches the network only through heel's egress proxy on its own loopback port. A sandbox-exec that runs programs without enforcing its profile fails the boot probe, so nothing runs unsandboxed.",
 };
