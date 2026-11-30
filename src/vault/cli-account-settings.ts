@@ -1,7 +1,12 @@
 import { realpathSync } from "node:fs";
 import { GH_EGRESS } from "../definitions/cli/settings.ts";
 import type { ConnectInput } from "./connect-input.ts";
-import { checkCredentialEnv, deliverySettings, egressAllow } from "./delivery-settings.ts";
+import {
+  checkCredentialEnv,
+  deliverySettings,
+  egressAllow,
+  outsideSandbox,
+} from "./delivery-settings.ts";
 import type { CheckedSettings } from "./passthrough-settings.ts";
 
 /** The binary a path names, or null when nothing is there. */
@@ -70,6 +75,14 @@ export function cliAccountSettings(input: ConnectInput): CheckedSettings {
   }
   if (cli.command === "gh") return ghSettings(cli);
   const npm = cli.command === "npm";
+  if (npm && cli.noSandbox === true && (cli.credentialHosts ?? []).length > 0) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message:
+        "--no-sandbox isn't offered for npm with --credential-host: heel gives npm its token in a config file only the sandbox has",
+    };
+  }
   if (cli.credentialEnv === null && !(npm && (cli.credentialHosts ?? []).length > 0)) {
     if (npm) {
       return {
@@ -114,6 +127,7 @@ export function cliAccountSettings(input: ConnectInput): CheckedSettings {
       egress,
       credentialEnv: cli.credentialEnv,
       ...delivery.delivery,
+      ...outsideSandbox(cli.noSandbox),
     },
   };
 }
@@ -137,6 +151,13 @@ function ghSettings(cli: NonNullable<ConnectInput["cli"]>): CheckedSettings {
   if (!allow.ok) return allow;
   return {
     ok: true,
-    settings: { transport: "cli", command: "gh", bin: cli.bin, egress, credentialEnv: null },
+    settings: {
+      transport: "cli",
+      command: "gh",
+      bin: cli.bin,
+      egress,
+      credentialEnv: null,
+      ...outsideSandbox(cli.noSandbox),
+    },
   };
 }

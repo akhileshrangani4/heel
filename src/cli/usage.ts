@@ -59,13 +59,16 @@ export const USAGE = `usage:
   heel connect mcp --as <alias> --command <path> [--arg <a>]... [--egress <host>]...
                    [--mount <path>]... [--credential-env <NAME> --credential-stdin
                    (--credential-host <host>... [--credential-auth bearer|basic|header:<Name>]
-                    | --credential-delivery env)]
+                    | --credential-delivery env)] [--no-sandbox]
                                           run a local MCP server in heel's sandbox;
                                           it gets a placeholder in <NAME>, and heel
                                           adds the credential to its requests to
                                           each --credential-host. --credential-delivery
                                           env puts the credential itself in <NAME>
-                                          instead, where the server can read it
+                                          instead, where the server can read it.
+                                          --no-sandbox runs it outside the sandbox,
+                                          where it can read heel's files, the vault
+                                          too, and gets the credential itself
   heel run [--account <alias>] [--reason <text>] [--json] -- <cmd> [args...]
                                           (agent side) ask heel to run a command;
                                           reads HEEL_TOKEN (the agent's token),
@@ -77,13 +80,14 @@ export const USAGE = `usage:
   heel connect cli <command> --as <alias> --bin <path> [--egress <host>]...
                    [--credential-env <NAME>] --credential-stdin
                    [--credential-host <host>... [--credential-auth bearer|basic|header:<Name>]
-                    | --credential-delivery env]
+                    | --credential-delivery env] [--no-sandbox]
                                           let agents run a CLI (gh, npm, ...) through
                                           heel with \`heel run\`. gh, and a CLI with
                                           --credential-host, get a placeholder and
                                           heel adds the credential on the wire; npm
                                           needs no --credential-env, only its
-                                          registry as --egress and --credential-host
+                                          registry as --egress and --credential-host.
+                                          --no-sandbox: as for local MCP servers
   heel account list
   heel account set <alias> --credential-stdin
                                           replace an account's API key or token

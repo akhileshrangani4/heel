@@ -11,6 +11,7 @@ import {
 import { listAgents } from "../store/agents.ts";
 import type { HeelDb } from "../store/db.ts";
 import { listAccounts } from "../vault/connect.ts";
+import { outsideSandboxWarning } from "../vault/outside-sandbox.ts";
 import { isCliProvider } from "../vault/providers.ts";
 
 function sandboxedKind(provider: string): SandboxedKind {
@@ -43,6 +44,12 @@ export function logBootWarnings(
   ]) {
     if (warning.level === "info") log.info({ code: warning.code }, warning.message);
     else log.warn({ code: warning.code }, warning.message);
+  }
+  for (const account of listAccounts(db, orgId).filter((a) => a.outsideSandbox)) {
+    log.warn(
+      { code: "outside_sandbox", account: account.alias },
+      outsideSandboxWarning(account.alias),
+    );
   }
   for (const token of expiringTokens(listAgents(db, orgId), now())) {
     log.warn(

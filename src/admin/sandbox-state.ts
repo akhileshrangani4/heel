@@ -4,6 +4,10 @@ import type { AdminDeps, Refusal } from "./deps.ts";
 const DOCKER_POINTER =
   "Run heel on Linux with bubblewrap, or in Docker: https://useheel.dev/docs/connect#any-cli-with-heel-run";
 
+/** The other way, at its cost (ADR 0011). */
+const NO_SANDBOX_POINTER =
+  "Or connect it again with --no-sandbox to run it outside the sandbox, where it can read heel's files, including the vault";
+
 /** What `heel status` shows: whether `heel run` and local MCP servers can work on this host. */
 export type SandboxState =
   | { state: "checking" }
@@ -43,6 +47,6 @@ export function sandboxRefusal(deps: AdminDeps, sandboxed: boolean): Refusal | n
   return {
     ok: false,
     code: "invalid",
-    message: `this needs heel's sandbox, which can't run here: ${state.reason}. ${DOCKER_POINTER}`,
+    message: `this needs heel's sandbox, which can't run here: ${state.reason}. ${DOCKER_POINTER}. ${NO_SANDBOX_POINTER}`,
   };
 }

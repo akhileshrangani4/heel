@@ -1,5 +1,6 @@
 import type { SandboxCredentialDelivery } from "../definitions/credential-delivery.ts";
 import { unhideableOperations } from "../definitions/http/unhideable.ts";
+import { runsOutsideSandbox } from "../definitions/sandbox-choice.ts";
 import {
   type AccountStatus,
   accountState,
@@ -231,6 +232,8 @@ export interface AccountSummary {
   credentialDelivery: SandboxCredentialDelivery | null;
   /** Operations whose responses heel can't hide in (HTTP accounts only), as `<METHOD> <path>`. */
   unhideable: string[];
+  /** Its owner connected it with `--no-sandbox`, so it runs outside the sandbox (ADR 0011). */
+  outsideSandbox: boolean;
 }
 
 export function listAccounts(db: HeelDb, orgId: string): AccountSummary[] {
@@ -238,5 +241,6 @@ export function listAccounts(db: HeelDb, orgId: string): AccountSummary[] {
     ...row,
     credentialDelivery: sandboxCredentialDelivery(settings),
     unhideable: unhideableOperations(settings),
+    outsideSandbox: runsOutsideSandbox(settings),
   }));
 }

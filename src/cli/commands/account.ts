@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { OUTSIDE_SANDBOX } from "../../definitions/sandbox-choice.ts";
 import {
   admin,
   type CliIo,
@@ -67,13 +68,14 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
     case "list":
       if (alias !== undefined) throw new UsageError(`unexpected argument "${alias}"`);
       return printList(io, values.json, await admin(config, { method: "account.list" }), {
-        headers: ["alias", "provider", "owner", "status", "credential"],
+        headers: ["alias", "provider", "owner", "status", "credential", "sandbox"],
         row: (a) => [
           a.alias,
           a.provider,
           a.owner,
           statusWord(a.status),
           a.credentialDelivery ?? "",
+          sandboxWord(a.outsideSandbox),
         ],
         empty: "No accounts yet. Connect one: heel connect <provider> --as <alias>",
       });
@@ -180,4 +182,10 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       if (subcommand === undefined) throw new UsageError("missing account subcommand");
       throw new UsageError(`unknown account subcommand "${subcommand}"`);
   }
+}
+
+/** Pure: the sandbox column of `heel account list`; empty for an account that runs in it. */
+export function sandboxWord(outside: boolean): string {
+  if (outside) return OUTSIDE_SANDBOX;
+  return "";
 }

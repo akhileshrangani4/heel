@@ -190,3 +190,8 @@ export function sandboxCredentialDelivery(
   if (cli === null) return null;
   return cliCredentialDelivery(cli);
 }
+/** Stored only when the owner chose it (`--no-sandbox`); absent means sandboxed. */
+export function outsideSandbox(noSandbox: boolean | undefined): { noSandbox?: true } {
+  if (noSandbox === true) return { noSandbox: true };
+  return {};
+}

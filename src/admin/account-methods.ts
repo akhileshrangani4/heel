@@ -72,7 +72,11 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       const { provider, alias, owner, credential, url, stdio, oauth, http, cli } = request.params;
       const resolved = resolveOwner(db, orgId, owner);
       if (!resolved.ok) return resolved;
-      const unsandboxed = sandboxRefusal(deps, cli !== undefined || stdio !== undefined);
+      // Only an account its owner connected with --no-sandbox skips the sandbox (ADR 0011).
+      const needsSandbox =
+        (cli !== undefined && cli.noSandbox !== true) ||
+        (stdio !== undefined && stdio.noSandbox !== true);
+      const unsandboxed = sandboxRefusal(deps, needsSandbox);
       if (unsandboxed !== null) return unsandboxed;
       const input = {
         orgId,

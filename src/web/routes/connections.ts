@@ -4,6 +4,7 @@ import { hideGaps } from "../../core/rules/hide-gaps.ts";
 import { CALENDAR_PROFILE, GMAIL_PROFILE, googleSignIn } from "../../definitions/google/oauth.ts";
 import { unhideableOperations } from "../../definitions/http/unhideable.ts";
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
+import { runsOutsideSandbox } from "../../definitions/sandbox-choice.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { needsKey } from "../../requests/connection.ts";
@@ -84,6 +85,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const rows = owned.map((account) => ({
       alias: account.alias,
       unhideable: gaps.find((gap) => gap.alias === account.alias)?.operations ?? [],
+      outsideSandbox: runsOutsideSandbox(account.settings),
       lastUsedAt: lastUsed.get(account.alias) ?? null,
       provider: account.provider,
       status: account.status,

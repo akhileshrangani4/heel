@@ -23,6 +23,8 @@ export interface ConnectInput {
     credentialAuth?: string | null | undefined;
     /** `env` to give the CLI the credential itself (`--credential-delivery env`). */
     credentialDelivery?: CredentialDeliveryChoice | null | undefined;
+    /** `--no-sandbox`: run it outside the sandbox, by the owner's choice (ADR 0011). */
+    noSandbox?: boolean | undefined;
   };
   /** For a remote `mcp` server that wants OAuth sign-in. */
   oauth?: boolean;
@@ -41,5 +43,7 @@ export interface ConnectInput {
     /** `env` to give the server the credential itself (`--credential-delivery env`). */
     credentialDelivery?: CredentialDeliveryChoice | null | undefined;
     mounts: string[];
+    /** `--no-sandbox`: run it outside the sandbox, by the owner's choice (ADR 0011). */
+    noSandbox?: boolean | undefined;
   };
 }

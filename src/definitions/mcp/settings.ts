@@ -69,6 +69,8 @@ const StdioSettings = z.object({
   credentialDelivery: CredentialDeliveryChoice.nullable().default(null),
   /** Host paths the server needs to read (its code, its dependencies), mounted read-only. */
   mounts: z.array(z.string().startsWith("/")).max(16).default([]),
+  /** The owner chose to run it outside the sandbox (`--no-sandbox`, ADR 0011). */
+  noSandbox: z.boolean().optional(),
 });
 
 const UpstreamSettingsSchema = z.union([StdioSettings, HttpSettings]);

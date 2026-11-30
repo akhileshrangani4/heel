@@ -44,6 +44,8 @@ export const CliSettingsSchema = z.object({
     .default(null),
   /** `env` when the operator chose to put the credential in the variable itself. */
   credentialDelivery: CredentialDeliveryChoice.nullable().default(null),
+  /** The owner chose to run it outside the sandbox (`--no-sandbox`, ADR 0011). */
+  noSandbox: z.boolean().optional(),
 });
 export type CliSettings = z.output<typeof CliSettingsSchema>;
 

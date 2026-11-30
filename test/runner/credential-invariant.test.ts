@@ -266,7 +266,7 @@ describe("I-75: the credential never enters the sandbox", () => {
     const pool = new UpstreamPool({
       vault,
       log: logger,
-      launchStdio: sandboxLauncher({ host: HOST, home, start, log: logger }),
+      launchStdio: sandboxLauncher({ sandbox: HOST, home, start, log: logger }),
     });
     await expect(pool.listTools(account, AbortSignal.timeout(5_000))).rejects.toThrow();
     await pool.close();

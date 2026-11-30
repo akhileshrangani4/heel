@@ -2,6 +2,7 @@ import { isAbsolute } from "node:path";
 import type { Context } from "hono";
 import { z } from "zod";
 import type { CliResult } from "../definitions/cli/definition.ts";
+import { runsOutsideSandbox } from "../definitions/sandbox-choice.ts";
 import { accountsUsableBy } from "../store/account-access.ts";
 import type { HeelDb } from "../store/db.ts";
 import { cliProvider, isCliProvider } from "../vault/providers.ts";
@@ -36,7 +37,11 @@ export const RunRequestSchema = z.strictObject({
 export interface RunRouteDeps {
   db: HeelDb;
   pipeline: Pipeline;
-  /** False when bubblewrap isn't usable here: every command is refused as a heel error (exit 70). */
+  /**
+   * False when bubblewrap isn't usable here: every command is refused as a
+   * heel error (exit 70), except on an account its owner connected with
+   * `--no-sandbox`.
+   */
   sandbox: boolean;
   /** How many commands may run at once, shared with code mode; unlimited when absent. */
   slots?: SandboxSlots | undefined;
@@ -98,9 +103,6 @@ export async function handleRun(
   agent: AuthenticatedAgent,
   deps: RunRouteDeps,
 ): Promise<Response> {
-  if (!deps.sandbox) {
-    return c.json({ status: "error", reason: "sandbox_unavailable" }, 503);
-  }
   if (Number(c.req.header("content-length") ?? "0") > MAX_RUN_BODY_BYTES) {
     return deny(c, "invalid_request");
   }
@@ -128,6 +130,10 @@ export async function handleRun(
   if (candidates.length === 0) return deny(c, "unknown_endpoint", 404);
   if (candidates.length > 1) return deny(c, "account_ambiguous", 409);
   const account = candidates[0] as (typeof candidates)[number];
+  // Without the sandbox, only an account its owner chose to run outside it can run (ADR 0011).
+  if (!deps.sandbox && !runsOutsideSandbox(account.settings)) {
+    return c.json({ status: "error", reason: "sandbox_unavailable" }, 503);
+  }
   const slot = deps.slots?.tryAcquire(agent.agentId) ?? UNLIMITED_SLOT;
   if (!slot.ok) {
     return c.json(

@@ -42,3 +42,4 @@ export type {
   SandboxSpec,
 } from "./spec.ts";
 export { DEFAULT_LIMITS, SandboxSpecError } from "./spec.ts";
+export { startUnsandboxed } from "./unsandboxed.ts";

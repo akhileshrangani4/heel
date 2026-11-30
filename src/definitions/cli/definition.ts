@@ -9,13 +9,10 @@ import type {
   NormalizeContext,
   Normalized,
 } from "../../gateway/pipeline/ports.ts";
-import type { SandboxProcess, SandboxRunOptions } from "../../runner/run.ts";
 import {
   type CredentialInjection,
   DEFAULT_LIMITS,
-  type SandboxHost,
   type SandboxNetwork,
-  type SandboxSpec,
 } from "../../runner/spec.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import type { PauseTarget } from "../../store/pauses.ts";
@@ -23,6 +20,7 @@ import type { Vault } from "../../vault/vault.ts";
 import { accountToken } from "../api-deps.ts";
 import { deliveryRefusedMessage } from "../credential-delivery.ts";
 import { isMergeAction } from "../github/writes.ts";
+import { programStarter, type StarterDeps } from "../program-starter.ts";
 import type { FetchFn } from "../sign-in.ts";
 import { credentialSpec } from "./credential-spec.ts";
 import { mergeChecksPass, pinMerge } from "./gh-merge.ts";
@@ -57,6 +55,9 @@ import { resolveWorkdir, WORKDIR_HINT } from "./workdir.ts";
  *   (`credential_delivery`), with the fix in the answer.
  * - Only the `/run` surface reaches it; an MCP call naming the account is
  *   refused.
+ * - An account its owner connected with `--no-sandbox` runs outside the
+ *   sandbox instead (ADR 0011): the same checks and rules, the credential in
+ *   its environment.
  * - `gh pr merge` is pinned to the pull request's head commit (see
  *   `gh-merge.ts`). A merge heel can't pin (no PR number or repo) is refused.
  * - How the credential reaches each CLI is in `credential-spec.ts`.
@@ -84,17 +85,11 @@ export interface CliResult {
   stopped?: "time" | "output" | "aborted" | "workdir_moved" | "sandbox_error";
 }
 
-export type StartSandboxed = (
-  host: SandboxHost,
-  spec: SandboxSpec,
-  options?: SandboxRunOptions,
-) => Promise<SandboxProcess>;
+export type { StartSandboxed } from "../program-starter.ts";
 
-export interface CliDeps {
+/** `sandbox` is null where bubblewrap isn't usable: then only a `--no-sandbox` account's commands run. */
+export interface CliDeps extends StarterDeps {
   vault: Vault;
-  /** The host's sandbox facts; null where bubblewrap isn't usable, so every command is refused. */
-  sandbox: SandboxHost | null;
-  start: StartSandboxed;
   /** The agent's work roots in an org, as stored. */
   workRoots(orgId: string, agentId: string): readonly string[];
   /** For the GitHub reads `gh pr merge` needs. */
@@ -148,11 +143,12 @@ async function collect(stream: NodeJS.ReadableStream): Promise<string> {
 
 export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition | null {
   const settings = cliSettings(account.settings);
-  // Without the sandbox there's no definition, so every command is denied.
-  if (settings === null || deps.sandbox === null) return null;
+  if (settings === null) return null;
+  // Without the sandbox there's no definition, so every command is denied, unless its owner chose --no-sandbox.
+  const start = programStarter(settings.noSandbox === true, deps);
+  if (start === null) return null;
   // kubectl reads its credential from a file the command can be pointed at (see `cliAccountSettings`).
   if (settings.command === "kubectl") return null;
-  const sandbox = deps.sandbox;
   const credential = () => accountToken(deps, account);
 
   /**
@@ -276,8 +272,7 @@ export function cliDefinition(account: AccountRecord, deps: CliDeps): Definition
         call.repo,
         account.alias,
       );
-      const process = await deps.start(
-        sandbox,
+      const process = await start(
         {
           binary: settings.bin,
           args: argv.slice(1),

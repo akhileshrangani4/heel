@@ -31,10 +31,21 @@ export function sandboxErrorDetail(stderr: string, code: number): string {
   return line ?? `bwrap exited with status ${code} before the program started`;
 }
 
-/** Output, limits and the outcome of one bwrap process. */
+/**
+ * What started the program: bwrap by default. A program heel runs outside the
+ * sandbox (unsandboxed.ts) names itself, has started once it spawned, and
+ * is killed with its whole process group.
+ */
+export interface Launcher {
+  readonly name: string;
+  readonly kill?: () => void;
+}
+
+/** Output, limits and the outcome of one bwrap process, or of a program run outside the sandbox. */
 export class RunState {
   readonly finished: Promise<SandboxOutcome>;
   private statusText = "";
+  private spawned = false;
   private outputBytes = 0;
   private stopped: SandboxOutcome | undefined;
   private inputFailure: string | undefined;
@@ -43,13 +54,21 @@ export class RunState {
   private readonly stdoutScrubber: Scrubber;
   private readonly stderrScrubber: Scrubber;
   private readonly child: ChildProcess;
-  private readonly plan: SandboxPlan;
+  private readonly plan: Pick<SandboxPlan, "limits" | "secrets">;
+  private readonly launcher: Launcher;
   private readonly stdout: PassThrough;
   private readonly stderr: PassThrough;
 
-  constructor(child: ChildProcess, plan: SandboxPlan, stdout: PassThrough, stderr: PassThrough) {
+  constructor(
+    child: ChildProcess,
+    plan: Pick<SandboxPlan, "limits" | "secrets">,
+    stdout: PassThrough,
+    stderr: PassThrough,
+    launcher: Launcher = { name: "bwrap" },
+  ) {
     this.child = child;
     this.plan = plan;
+    this.launcher = launcher;
     this.stdout = stdout;
     this.stderr = stderr;
     this.stdoutScrubber = createScrubber(plan.secrets);
@@ -72,6 +91,11 @@ export class RunState {
     this.statusText += text;
   }
 
+  /** The program itself is running: there is no bwrap to report it on a status fd. */
+  markStarted(): void {
+    this.spawned = true;
+  }
+
   inputError(fd: number, error: Error): void {
     this.inputFailure ??= `bwrap stopped reading fd ${fd}: ${error.message}`;
   }
@@ -79,12 +103,16 @@ export class RunState {
   stop(outcome: SandboxOutcome): void {
     if (this.stopped !== undefined) return;
     this.stopped = outcome;
+    if (this.launcher.kill !== undefined) {
+      this.launcher.kill();
+      return;
+    }
     // Killing bwrap kills the sandbox: its init has --die-with-parent, and the pid namespace dies with init.
     this.child.kill("SIGKILL");
   }
 
   private get started(): boolean {
-    return statusShowsStarted(this.statusText);
+    return this.spawned || statusShowsStarted(this.statusText);
   }
 
   private output(chunk: Buffer, stream: "stdout" | "stderr"): void {
@@ -122,7 +150,10 @@ export class RunState {
     this.stderr.end(this.stderrScrubber.end());
     if (this.stopped !== undefined) return this.stopped;
     if (spawnError !== undefined)
-      return { kind: "sandbox_error", detail: `can't start bwrap: ${spawnError.message}` };
+      return {
+        kind: "sandbox_error",
+        detail: `can't start ${this.launcher.name}: ${spawnError.message}`,
+      };
     if (!started) {
       const early = Buffer.concat(this.earlyStderr).toString("utf8");
       const detail = failureDetail(early, this.inputFailure);

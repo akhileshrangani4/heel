@@ -76,7 +76,8 @@ function connectorOAuth(
 export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneState> {
   const { config, db, orgId, log, version, now, vault, rules, watch, handles, closers } = input;
   const { approvalAdapters, notifier } = input;
-  // Local (stdio) MCP servers run in the sandbox; without it their calls are denied.
+  // Local (stdio) MCP servers run in the sandbox; without it their calls are denied, unless
+  // the owner chose --no-sandbox for that server (ADR 0011).
   const sandbox = await probeSandbox();
   handles.sandbox = sandbox;
   if (!sandbox.ok) {
@@ -102,13 +103,12 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
         provider: account.provider,
       }) !== null,
     oauth: { db, vault, publicUrl: config.publicUrl, now },
-    ...(sandbox.ok && {
-      launchStdio: sandboxLauncher({
-        host: sandbox.host,
-        home: config.home,
-        start: startSandboxed,
-        log,
-      }),
+    // Without the sandbox, only a server its owner connected with --no-sandbox starts.
+    launchStdio: sandboxLauncher({
+      sandbox: sandboxHost(sandbox),
+      home: config.home,
+      start: startSandboxed,
+      log,
     }),
   });
   handles.evictLocalServer = (accountId) => upstream.evict(accountId);
@@ -130,7 +130,8 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
     linear: { vault, fetch },
     http: { vault, fetch },
     github: { vault, fetch },
-    // `heel run`: every command runs in the sandbox, so without it each is denied.
+    // `heel run`: every command runs in the sandbox, so without it each is denied, except on an
+    // account its owner connected with --no-sandbox (ADR 0011).
     cli: {
       vault,
       sandbox: sandboxHost(sandbox),

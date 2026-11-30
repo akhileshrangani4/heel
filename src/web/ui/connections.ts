@@ -9,6 +9,7 @@ import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_DOWN } from "./icons.ts";
 import { badge, type FormTarget, notice, postForm, time } from "./layout.ts";
 import { serviceLogo } from "./logos.ts";
+import { outsideSandboxNote } from "./outside-sandbox-note.ts";
 import { type ServiceChoice, serviceChoices } from "./service-choices.ts";
 import { btn } from "./shadcn/button.ts";
 
@@ -31,6 +32,8 @@ export interface ConnectionRow {
   };
   /** Operations the owner's hide entries can't reach into (I-46). */
   unhideable?: readonly string[];
+  /** Its owner connected it with `--no-sandbox` (ADR 0011). */
+  outsideSandbox?: boolean;
 }
 
 export type ConnectionsOutcome =
@@ -240,6 +243,7 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
                       <p class="muted conn-kind">${providerLabel(row.provider)} · ${lastUsed(row, now)}</p>
                       ${step?.kind === "hint" && html`<p class="conn-step conn-hint">${step.html}</p>`}
                       ${hideGapNote(row.unhideable ?? [])}
+                      ${outsideSandboxNote(row.outsideSandbox === true)}
                     </div>
                     <div class="conn-status">${statusPill(row)}</div>
                     <div class="conn-actions">

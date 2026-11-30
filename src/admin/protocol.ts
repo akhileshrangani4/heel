@@ -12,6 +12,17 @@ import type { AdminHandlers } from "./handlers.ts";
  * never logs request params.
  */
 
+/**
+ * What a CLI account and a local MCP server both take: hosts heel's egress proxy adds the
+ * credential for, `env` delivery (the program gets it itself), and `--no-sandbox` (ADR 0011).
+ */
+const PROGRAM_FIELDS = {
+  credentialHosts: z.array(z.string().max(255)).max(32).optional(),
+  credentialAuth: z.string().max(128).nullable().optional(),
+  credentialDelivery: CredentialDeliveryChoice.nullable().optional(),
+  noSandbox: z.boolean().optional(),
+};
+
 /** Longest request line accepted, in bytes. Large enough for a kubeconfig. */
 export const ADMIN_MAX_REQUEST_BYTES = 256 * 1024;
 
@@ -96,11 +107,7 @@ export const AdminRequestSchema = z.discriminatedUnion("method", [
           bin: z.string().min(1).max(4_096),
           egress: z.array(z.string().max(255)).max(32),
           credentialEnv: z.string().max(64).nullable(),
-          /** Hosts heel's egress proxy adds the credential for; the CLI gets a placeholder. */
-          credentialHosts: z.array(z.string().max(255)).max(32).optional(),
-          credentialAuth: z.string().max(128).nullable().optional(),
-          /** `env`: the CLI gets the credential itself, by the operator's choice. */
-          credentialDelivery: CredentialDeliveryChoice.nullable().optional(),
+          ...PROGRAM_FIELDS,
         })
         .optional(),
       /** The remote server wants OAuth sign-in; its owner signs in from the Connections page. */
@@ -112,11 +119,7 @@ export const AdminRequestSchema = z.discriminatedUnion("method", [
           args: z.array(z.string().max(4_096)).max(64),
           egress: z.array(z.string().max(255)).max(32),
           credentialEnv: z.string().max(64).nullable(),
-          /** Hosts heel's egress proxy adds the credential for; the server gets a placeholder. */
-          credentialHosts: z.array(z.string().max(255)).max(32).optional(),
-          credentialAuth: z.string().max(128).nullable().optional(),
-          /** `env`: the server gets the credential itself, by the operator's choice. */
-          credentialDelivery: CredentialDeliveryChoice.nullable().optional(),
+          ...PROGRAM_FIELDS,
           mounts: z.array(z.string().max(4_096)).max(16),
         })
         .optional(),

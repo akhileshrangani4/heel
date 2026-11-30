@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { signInSetupFor } from "../../definitions/sign-in-setup.ts";
 import type { KeyCheck } from "../../vault/key-check.ts";
+import { outsideSandboxWarning } from "../../vault/outside-sandbox.ts";
 import {
   admin,
   type CliIo,
@@ -67,6 +68,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
         auth: { type: "string" },
         openapi: { type: "string" },
         bin: { type: "string" },
+        "no-sandbox": { type: "boolean" },
       },
       allowPositionals: true,
       strict: true,
@@ -95,10 +97,16 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
       "--credential-host, --credential-auth and --credential-delivery are for heel connect cli and local MCP servers (--command)",
     );
   }
+  const noSandbox = values["no-sandbox"] === true;
+  if (noSandbox && !sandboxed) {
+    throw new UsageError("--no-sandbox is for heel connect cli and local MCP servers (--command)");
+  }
   const credentialFlags = {
     credentialHosts: values["credential-host"] ?? [],
     credentialAuth: values["credential-auth"] ?? null,
     ...(delivery !== null && { credentialDelivery: delivery }),
+    // Only ever the owner's own choice, here (ADR 0011).
+    ...(noSandbox && { noSandbox: true }),
   };
   let credential: { type: "static"; value: string } | undefined;
   if (values["credential-stdin"]) {
@@ -145,6 +153,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
   const account = ConnectedAccountResult.parse(
     await admin(config, { method: "account.connect", params }),
   );
+  if (noSandbox) io.stdout.write(`${outsideSandboxWarning(account.alias)}\n`);
   io.stdout.write(`Connected ${account.provider} as "${account.alias}" (${account.status}).\n`);
   if (checked?.status === "unchecked") io.stderr.write(`heel: ${checked.message}\n`);
   const setup = signInSetupFor(account.provider);

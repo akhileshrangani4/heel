@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import type { AdminResults } from "../../admin/protocol.ts";
+import { OUTSIDE_SANDBOX } from "../../definitions/sandbox-choice.ts";
 import {
   admin,
   type CliIo,
@@ -79,6 +80,15 @@ function signInNote(accounts: AdminResults["account.list"]): string {
   return "";
 }
 
+/** Pure: one line per account its owner chose to run outside the sandbox, so it's never hidden. */
+export function outsideSandboxLines(
+  accounts: readonly { alias: string; outsideSandbox?: boolean }[],
+): string[] {
+  return accounts
+    .filter((account) => account.outsideSandbox === true)
+    .map((account) => `    ${account.alias} ${OUTSIDE_SANDBOX}`);
+}
+
 function pausedText(pauses: AdminResults["pause.list"]): string {
   if (pauses.length === 0) return "nothing";
   return pauses.map(pauseName).join(", ");
@@ -143,6 +153,7 @@ export async function statusCommand(args: string[], io: CliIo): Promise<number> 
     `  Notified:  ${notifiedText(ping.notifiedDevices)}`,
     `  Agents:    ${agents.filter((a) => a.revokedAt === null).length}`,
     `  Accounts:  ${accounts.length}${signInNote(accounts)}`,
+    ...outsideSandboxLines(accounts),
     `  Paused:    ${pausedText(pauses)}`,
     `  Calls:     ${waitingText(waiting.length)}`,
     ...waiting.slice(0, 5).map((a) => `    ${a.summary}\n      ${a.url}`),

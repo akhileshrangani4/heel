@@ -5,6 +5,7 @@ import {
   checkCredentialEnv,
   deliverySettings,
   egressAllow,
+  outsideSandbox,
   type SettingsFailure,
 } from "./delivery-settings.ts";
 
@@ -136,6 +137,7 @@ export function mcpSettings(input: ConnectInput): CheckedSettings {
       credentialEnv: stdio.credentialEnv,
       ...delivery.delivery,
       mounts: stdio.mounts,
+      ...outsideSandbox(stdio.noSandbox),
     },
   };
 }
