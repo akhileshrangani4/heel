@@ -29,7 +29,7 @@ import {
   loadOrReport,
   readCases,
 } from "../rules-report.ts";
-import { errorPrefix, type Paint, paint, warnLine } from "../style.ts";
+import { errorPrefix, type Paint, paint, warn } from "../style.ts";
 
 /**
  * `heel rules check|test|schema`. They read the rules files from `$HEEL_HOME`
@@ -198,9 +198,7 @@ async function draftCommand(
         .map((a) => ({ alias: a.alias, provider: a.provider }));
     }
   } catch {
-    io.stderr.write(
-      `${warnLine(p, "heel isn't running, so the draft won't know your accounts")}\n`,
-    );
+    io.stderr.write(`${warn(p, "heel isn't running, so the draft won't know your accounts")}\n`);
   }
 
   const drafted = await requestDraft(
@@ -228,7 +226,7 @@ async function draftCommand(
     return EXIT.dataErr;
   }
   for (const warning of compiled.warnings) {
-    io.stdout.write(`${warnLine(p, formatYamlIssue(warning))}\n`);
+    io.stdout.write(`${warn(p, formatYamlIssue(warning))}\n`);
   }
   const path = join(config.home, display);
   const current = fileText(path);

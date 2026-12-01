@@ -13,6 +13,7 @@ import {
   RefusedError,
   UsageError,
 } from "../common.ts";
+import { done, paint, warn } from "../style.ts";
 
 export function vaultCommand(args: string[], io: CliIo): number {
   const { values, positionals } = parseOrUsage(() =>
@@ -32,8 +33,10 @@ export function vaultCommand(args: string[], io: CliIo): number {
     }
     throw error;
   }
+  const p = paint(io.color === true);
   io.stdout.write(
-    `Created the master key at ${keyFile}.\nBack it up: without it, stored credentials can't be decrypted.\n`,
+    `${done(p, `Created the master key at ${keyFile}`)}\n` +
+      `${warn(p, "Back it up: without it, stored credentials can't be decrypted.")}\n`,
   );
   return EXIT.ok;
 }

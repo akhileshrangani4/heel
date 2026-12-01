@@ -13,7 +13,7 @@ import {
   shortTime,
   UsageError,
 } from "../common.ts";
-import { okLine, paint } from "../style.ts";
+import { done, paint } from "../style.ts";
 
 type StandingItem = AdminResults["standing.list"][number];
 
@@ -55,7 +55,7 @@ export async function approvalsCommand(args: string[], io: CliIo): Promise<numbe
     case "revoke": {
       const id = onePositional(rest, "standing approval id");
       await admin(config, { method: "standing.revoke", params: { id } });
-      io.stdout.write(`${okLine(paint(io.color === true), `Revoked standing approval ${id}`)}\n`);
+      io.stdout.write(`${done(paint(io.color === true), `Revoked standing approval ${id}`)}\n`);
       return EXIT.ok;
     }
     default:

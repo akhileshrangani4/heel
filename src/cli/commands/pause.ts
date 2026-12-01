@@ -15,7 +15,7 @@ import {
   shortTime,
   UsageError,
 } from "../common.ts";
-import { errorPrefix, hint, okLine, paint } from "../style.ts";
+import { done, errorPrefix, hint, paint } from "../style.ts";
 
 const PauseResult = z.object({ scope: z.string(), created: z.boolean() });
 
@@ -93,8 +93,8 @@ export async function pauseCommand(args: string[], io: CliIo): Promise<number> {
   const paused = PauseResult.parse(await admin(config, { method: "pause", params }));
   const what = pausedWhat(params);
   const p = paint(io.color === true);
-  if (paused.created) io.stdout.write(`${okLine(p, `Paused ${what}`)}\n`);
-  else io.stdout.write(`${okLine(p, `Already paused: ${what}`)}\n`);
+  if (paused.created) io.stdout.write(`${done(p, `Paused ${what}`)}\n`);
+  else io.stdout.write(`${done(p, `Already paused: ${what}`)}\n`);
   io.stdout.write(`${hint(p, "Resume", `with your passkey at ${pausePage(config.publicUrl)}`)}\n`);
   return EXIT.ok;
 }

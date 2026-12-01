@@ -15,7 +15,7 @@ import {
   readCredential,
   UsageError,
 } from "../common.ts";
-import { hint, okLine, type Paint, paint, warnLine } from "../style.ts";
+import { done, hint, type Paint, paint, warn } from "../style.ts";
 
 const ConnectedAccountResult = z.object({
   alias: z.string(),
@@ -155,13 +155,13 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
   );
   const p = paint(io.color === true);
   io.stdout.write(
-    `${okLine(p, `Connected ${account.provider} as ${account.alias}${stateNote(p, account)}`)}\n`,
+    `${done(p, `Connected ${account.provider} as ${account.alias}${stateNote(p, account)}`)}\n`,
   );
-  if (checked?.status === "unchecked") io.stderr.write(`${warnLine(p, checked.message)}\n`);
+  if (checked?.status === "unchecked") io.stderr.write(`${warn(p, checked.message)}\n`);
   const setup = signInSetupFor(account.provider);
   if (account.signIn === "needs_setup" && setup !== null) {
     io.stdout.write(
-      `${warnLine(p, `To sign in, set ${setup.configKey} in heel.yaml and restart heel: ${setup.docsUrl}`)}\n`,
+      `${warn(p, `To sign in, set ${setup.configKey} in heel.yaml and restart heel: ${setup.docsUrl}`)}\n`,
     );
   } else if (account.signIn === "ready") {
     io.stdout.write(

@@ -18,8 +18,8 @@ describe("what heel says at startup (T8)", () => {
       agent: { state: "listening", url: "http://127.0.0.1:7300" },
       human: { state: "listening", url: "http://127.0.0.1:7301" },
     });
-    expect(banner).toContain("Approve requests:   open http://localhost:7301");
-    expect(banner).toContain("Agents connect to:  http://127.0.0.1:7300/mcp");
+    expect(banner).toContain("  Approve at  http://localhost:7301\n");
+    expect(banner).toContain("  Agent URL   http://127.0.0.1:7300/mcp\n");
     const server = startupBanner(
       new URL("https://heel.example.com"),
       {
@@ -28,12 +28,12 @@ describe("what heel says at startup (T8)", () => {
       },
       new URL("https://heel-agents.example.com"),
     );
-    expect(server).toContain("Agents connect to:  https://heel-agents.example.com/mcp");
+    expect(server).toContain("  Agent URL   https://heel-agents.example.com/mcp\n");
     const refused = startupBanner(new URL("http://heel.example.com"), {
       agent: { state: "refused", reason: "vault unavailable" },
       human: { state: "refused", reason: "public_url must be https" },
     });
-    expect(refused).toContain("Approval page:      off (public_url must be https)");
-    expect(refused).toContain("Agent port:         off (vault unavailable)");
+    expect(refused).toContain("  Approve at  off (public_url must be https)\n");
+    expect(refused).toContain("  Agent URL   off (vault unavailable)\n");
   });
 });

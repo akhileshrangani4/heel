@@ -7,7 +7,7 @@ import { type HideGapAccount, hideGapMessage, hideGaps } from "../core/rules/hid
 import { BUILT_IN_ACTIONS } from "../drafting/draft.ts";
 import { hasErrnoCode } from "../util/errno.ts";
 import type { CliIo } from "./common.ts";
-import { errorPrefix, failLine, type Paint, paint, warnLine } from "./style.ts";
+import { errorPrefix, failed, type Paint, paint, warn } from "./style.ts";
 
 const PLAIN = paint(false);
 
@@ -26,7 +26,7 @@ export function loadOrReport(io: CliIo, home: string): LoadedRules | null {
   const p = paint(io.color === true);
   io.stderr.write(formatInvalid("rules are invalid", errors, p));
   for (const warning of loaded.warnings) {
-    io.stderr.write(`  ${warnLine(p, formatYamlIssue(warning))}\n`);
+    io.stderr.write(`  ${warn(p, formatYamlIssue(warning))}\n`);
   }
   return null;
 }
@@ -47,7 +47,7 @@ export function readCases(io: CliIo, path: string): RulesCase[] | null {
 }
 
 export function formatInvalid(what: string, issues: readonly YamlIssue[], p = PLAIN): string {
-  const lines = issues.map((issue) => `  ${failLine(p, formatYamlIssue(issue))}\n`);
+  const lines = issues.map((issue) => `  ${failed(p, formatYamlIssue(issue))}\n`);
   return `${errorPrefix(p)} ${what} (${count(issues.length, "problem")}):\n${lines.join("")}`;
 }
 
@@ -99,17 +99,17 @@ export function formatCheckReport(
 ): string {
   const lines: string[] = [];
   if (loaded.files.length === 0) {
-    lines.push(warnLine(p, "No rules files, so every call is denied."));
+    lines.push(warn(p, "No rules files, so every call is denied."));
   }
   for (const file of loaded.files) {
     lines.push(`${p.green("✓")} ${file.file}  ${p.dim(fileCounts(file))}`);
   }
-  for (const warning of loaded.warnings) lines.push(warnLine(p, formatYamlIssue(warning)));
+  for (const warning of loaded.warnings) lines.push(warn(p, formatYamlIssue(warning)));
   const aliases = accounts && new Set(accounts.map((a) => a.alias));
-  for (const line of unknownNames(loaded.set, aliases)) lines.push(warnLine(p, line));
+  for (const line of unknownNames(loaded.set, aliases)) lines.push(warn(p, line));
   for (const gap of hideGaps(loaded.set, accounts ?? [])) {
     const message = hideGapMessage(gap);
-    lines.push(warnLine(p, `${message.charAt(0).toUpperCase()}${message.slice(1)}`));
+    lines.push(warn(p, `${message.charAt(0).toUpperCase()}${message.slice(1)}`));
   }
   const namesAccounts = [loaded.set.org, ...loaded.set.owners.values()]
     .filter((file) => file !== null)
@@ -149,9 +149,9 @@ function formatCaseLine(result: CaseResult, p: Paint): string {
     case "pass":
       return `${p.green("✓")} ${result.name}  ${p.dim(result.actual)}`;
     case "fail":
-      return `${failLine(p, result.name)}\n    ${p.dim("expected")}  ${result.expected}\n    ${p.dim("got")}       ${result.actual}`;
+      return `${failed(p, result.name)}\n    ${p.dim("expected")}  ${result.expected}\n    ${p.dim("got")}       ${result.actual}`;
     case "error":
-      return warnLine(p, `${result.name}  ${p.dim(`could not run: ${result.message}`)}`);
+      return warn(p, `${result.name}  ${p.dim(`could not run: ${result.message}`)}`);
   }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatTable } from "../../src/cli/common.ts";
 import { formatCaseResults } from "../../src/cli/rules-report.ts";
-import { failLine, okLine, paint, paintedTable, warnLine } from "../../src/cli/style.ts";
+import { done, failed, paint, paintedTable, warn } from "../../src/cli/style.ts";
 
 const HEADERS = ["alias", "provider", "status", "credential"];
 const ROWS = [
@@ -32,10 +32,10 @@ describe("the CLI's marks and painted tables", () => {
 
   it("prints the marks either way; only their colour needs a terminal", () => {
     const plain = paint(false);
-    expect(okLine(plain, "Connected")).toBe("✓ Connected");
-    expect(warnLine(plain, "Look")).toBe("! Look");
-    expect(failLine(plain, "Broke")).toBe("✗ Broke");
-    expect(okLine(paint(true), "Connected")).toBe("\u001b[32m✓\u001b[0m Connected");
+    expect(done(plain, "Connected")).toBe("✓ Connected");
+    expect(warn(plain, "Look")).toBe("! Look");
+    expect(failed(plain, "Broke")).toBe("✗ Broke");
+    expect(done(paint(true), "Connected")).toBe("\u001b[32m✓\u001b[0m Connected");
   });
 
   it("colours a failed count red only when something failed", () => {

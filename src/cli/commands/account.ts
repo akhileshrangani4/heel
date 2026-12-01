@@ -14,7 +14,7 @@ import {
   readCredential,
   UsageError,
 } from "../common.ts";
-import { okLine, paint, type Tone, warnLine } from "../style.ts";
+import { done, paint, type Tone, warn } from "../style.ts";
 
 const ConfiguredAccountResult = z.object({
   alias: z.string(),
@@ -104,7 +104,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           tint: statusTone,
         });
         if (values.json !== true) {
-          for (const message of binaryMissing(listed)) say(warnLine(p, message));
+          for (const message of binaryMissing(listed)) say(warn(p, message));
         }
         return EXIT.ok;
       }
@@ -120,7 +120,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           throw new UsageError("give --bin on its own");
         }
         print(await admin(config, { method: "account.bin", params: { alias, bin: values.bin } }));
-        say(okLine(p, `${alias} now runs ${values.bin}`));
+        say(done(p, `${alias} now runs ${values.bin}`));
         return EXIT.ok;
       }
       const credentialHosts = values["credential-host"] ?? [];
@@ -139,7 +139,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
             params: { alias, credential: { type: "static", value } },
           }),
         );
-        say(okLine(p, `New key stored for ${alias}. Revoke the old one with the provider.`));
+        say(done(p, `New key stored for ${alias}. Revoke the old one with the provider.`));
         return EXIT.ok;
       }
       if (credentialHosts.length === 0 && delivery !== "env") {
@@ -167,10 +167,10 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         }),
       );
       print(configured);
-      say(okLine(p, `Updated ${alias}`));
+      say(done(p, `Updated ${alias}`));
       if (configured.rotate) {
         say(
-          warnLine(
+          warn(
             p,
             `The program could read this key until now. Rotate it, then: heel account set ${alias} --credential-host ... --credential-stdin`,
           ),
@@ -178,7 +178,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       }
       if (configured.credentialDelivery === "env") {
         say(
-          warnLine(
+          warn(
             p,
             "The program now reads the key from its environment, and so can anything it runs.",
           ),
@@ -190,7 +190,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       if (alias === undefined) throw new UsageError("missing account alias");
       const removed = await admin(config, { method: "account.remove", params: { alias } });
       print(removed);
-      say(okLine(p, `Removed ${alias} and its key. Revoke the key with the provider too.`));
+      say(done(p, `Removed ${alias} and its key. Revoke the key with the provider too.`));
       return EXIT.ok;
     }
     case "share":
@@ -206,7 +206,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           params: { alias, ...principal },
         }),
       );
-      say(okLine(p, `${SHARE_DONE[subcommand]} ${alias} with ${principal.kind} ${principal.name}`));
+      say(done(p, `${SHARE_DONE[subcommand]} ${alias} with ${principal.kind} ${principal.name}`));
       return EXIT.ok;
     }
     case "approvers":
@@ -217,7 +217,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           params: { alias, repo: values.repo ?? null, approvers: principals },
         }),
       );
-      say(okLine(p, `Set who approves ${alias}`));
+      say(done(p, `Set who approves ${alias}`));
       return EXIT.ok;
     case "sharing":
       if (alias === undefined) throw new UsageError("missing account alias");
