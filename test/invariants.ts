@@ -113,4 +113,9 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   // Approving a connection and the rules that name it with one passkey (#257)
   "I-81":
     "One passkey connects an account and adds the agent's rule proposal that names it, both or neither: the assertion is bound to the request's hash and the rules file's sha, a changed request, a replaced or changed proposal or a failed write refuses it with nothing connected and the file as it was, and it can't be used to connect alone.",
+  // One heel: admin commands reach a heel that runs as its own user through sudo (#387, #388)
+  "I-82":
+    "An admin command the person's heel runs as heel's own user runs only the root-owned Node and heel in the install, through sudo from `/`, with an empty environment but for heel's home and checked terminal settings: no PATH, NODE_OPTIONS, folder or program of the person's reaches heel's user, and an install that isn't root's alone (the binaries, their real paths and every folder above them) is refused before sudo runs.",
+  "I-83":
+    "Through heel's own user, an agent's token reaches the person's app and Claude Code settings only from the person's own process: heel's user hands it back over a pipe and writes no app's config or settings, the person's settings token goes to it only as a hash, and `--client` refuses to run as root.",
 };

@@ -2,17 +2,17 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import type { AdminRequest, AdminResults } from "../../admin/protocol.ts";
 import type { HeelConfig } from "../../config/resolve.ts";
-import { hashAgentToken } from "../../gateway/agent-tokens.ts";
 import { agentMcpUrl, agentPlaneUrl } from "../../gateway/mcp-url.ts";
-import { addedText, forgotText, renamedText, rotatedText, workdirText } from "../agent-output.ts";
-import { clearHeelRunEnv, settingsToken } from "../claude-settings.ts";
 import {
-  AGENT_CLIENTS,
-  type ClientResult,
-  type ClientTarget,
-  connectClient,
-  isAgentClient,
-} from "../clients.ts";
+  type AgentChange,
+  type AgentHandoff,
+  finishAgent,
+  heldTokenHash,
+  isAgentChange,
+  ownSettings,
+} from "../agent-handoff.ts";
+import { renamedText, workdirText } from "../agent-output.ts";
+import { AGENT_CLIENTS, isAgentClient } from "../clients.ts";
 import {
   admin,
   type CliIo,
@@ -20,14 +20,16 @@ import {
   changedHeel,
   configFrom,
   EXIT,
+  heelAt,
   JSON_OPTION,
   onePositional,
   parseOrUsage,
   printList,
+  RefusedError,
   shortTime,
   UsageError,
 } from "../common.ts";
-import { done, paint } from "../style.ts";
+import { paint } from "../style.ts";
 
 const IssuedAgentResult = z.object({
   name: z.string(),
@@ -38,6 +40,24 @@ const IssuedAgentResult = z.object({
 const WorkRootsResult = z.object({ name: z.string(), workRoots: z.array(z.string()) });
 
 type AgentListItem = AdminResults["agent.list"][number];
+
+export const AGENT_OPTIONS = {
+  ...CONFIG_OPTION,
+  ...JSON_OPTION,
+  owner: { type: "string" },
+  clear: { type: "boolean" },
+  expires: { type: "string" },
+  client: { type: "string" },
+  "held-token-hash": { type: "string" },
+} as const;
+
+type AgentValues = ReturnType<typeof parseAgent>["values"];
+
+export function parseAgent(args: readonly string[]) {
+  return parseOrUsage(() =>
+    parseArgs({ args: [...args], options: AGENT_OPTIONS, allowPositionals: true, strict: true }),
+  );
+}
 
 /** `--expires 30d`, `--expires 90`, or `--expires never` (null). */
 function expiresFlag(text: string): number | null {
@@ -76,121 +96,97 @@ function tokenExpiry(agent: AgentListItem): string {
   return shortTime(agent.tokenExpiresAt);
 }
 
-/** `--client` for add and rotate: adds heel to that app, or null without the flag. */
-async function clientStep(
-  io: CliIo,
-  config: HeelConfig,
-  client: string | undefined,
-  issued: { name: string; token: string },
-  replace: boolean,
-): Promise<ClientResult | null> {
-  if (client === undefined || !isAgentClient(client)) return null;
-  const held = await heldToken(io, config);
-  return connectClient(client, targetOf(config), issued.token, issued.name, {
-    paint: paint(io.color === true),
-    exec: io.exec,
-    replace,
-    settingsPath: io.claudeSettings,
-    heldBy: held?.owner ?? null,
-  });
+/** The flags only some subcommands take, checked before anything changes. */
+export function checkAgentFlags(values: AgentValues, subcommand: string | undefined, io: CliIo) {
+  const issues = subcommand === "add" || subcommand === "rotate";
+  if (values.client !== undefined && !issues) {
+    throw new UsageError("--client is for heel agent add and heel agent rotate");
+  }
+  if (values.client !== undefined && !isAgentClient(values.client)) {
+    throw new UsageError(`--client is one of ${AGENT_CLIENTS.join(", ")}`);
+  }
+  if (values.client !== undefined && values.json === true) {
+    throw new UsageError("--client and --json don't go together");
+  }
+  // Root would set up root's app, through any link in the person's home.
+  if (values.client !== undefined && io.host?.uid === 0) {
+    throw new RefusedError("--client sets up your own app: run this without sudo");
+  }
+  if (
+    values["held-token-hash"] !== undefined &&
+    !/^[0-9a-f]{64}$/.test(values["held-token-hash"])
+  ) {
+    throw new UsageError("--held-token-hash takes a token's SHA-256, in hex");
+  }
+  if (values["held-token-hash"] !== undefined && values.json !== true) {
+    throw new UsageError("--held-token-hash goes with --json");
+  }
+  if (values.clear === true && subcommand !== "workdir") {
+    throw new UsageError("--clear is for heel agent workdir");
+  }
+  if (values.expires !== undefined && !issues) {
+    throw new UsageError("--expires is for heel agent add and heel agent rotate");
+  }
 }
 
-/** The HEEL_TOKEN in Claude Code's settings and the agent it belongs to (null: none heel knows). */
-async function heldToken(
-  io: CliIo,
-  config: HeelConfig,
-): Promise<{ path: string; owner: string | null } | null> {
-  const path = io.claudeSettings;
-  if (path === undefined) return null;
-  const token = settingsToken(path);
-  if (token === null) return null;
-  const { name } = await admin(config, {
-    method: "agent.tokenOwner",
-    params: { tokenHash: hashAgentToken(token) },
-  });
-  return { path, owner: name };
-}
-
-function targetOf(config: HeelConfig): ClientTarget {
+function targetOf(config: HeelConfig): { mcpUrl: string; runUrl: string } {
   return {
     mcpUrl: agentMcpUrl(config.listen.agent, config.agentPublicUrl),
     runUrl: agentPlaneUrl(config.listen.agent, config.agentPublicUrl),
   };
 }
 
-/**
- * After `rotate` (unless the new token went into Claude Code's settings) or
- * `revoke`: when those settings hold this agent's old token, heel run's two
- * variables come out, so they never point at a dead token. Another agent's
- * token, or one heel doesn't know, stays.
- */
-async function forgetOldToken(
-  io: CliIo,
+/** heel's side of add, rotate and revoke: the change, and whose token the caller's settings hold. */
+async function change(
   config: HeelConfig,
+  kind: AgentChange,
   name: string,
-  why: string,
-): Promise<string> {
-  const held = await heldToken(io, config);
-  if (held === null || held.owner !== name) return "";
-  return forgotText(paint(io.color === true), name, why, clearHeelRunEnv(held.path));
-}
-
-async function forgetOldTokenUnlessSet(
-  io: CliIo,
-  config: HeelConfig,
-  name: string,
-  client: ClientResult | null,
-): Promise<string> {
-  if (client?.runEnvSet === true) return "";
-  return forgetOldToken(io, config, name, "its old token");
+  values: AgentValues,
+  heldHash: string | null,
+): Promise<AgentHandoff> {
+  const expiry = expiryParams(values.expires);
+  let issued: { name: string; token: string | null; expiresAt: string | null } = {
+    name,
+    token: null,
+    expiresAt: null,
+  };
+  if (kind === "add") {
+    const params = { name, ...(values.owner !== undefined && { owner: values.owner }), ...expiry };
+    issued = IssuedAgentResult.parse(await admin(config, { method: "agent.add", params }));
+  } else if (kind === "rotate") {
+    const params = { name, ...expiry };
+    issued = IssuedAgentResult.parse(await admin(config, { method: "agent.rotate", params }));
+  } else {
+    await admin(config, { method: "agent.revoke", params: { name } });
+  }
+  let heldBy: string | null = null;
+  if (heldHash !== null) {
+    const params = { tokenHash: heldHash };
+    heldBy = (await admin(config, { method: "agent.tokenOwner", params })).name;
+  }
+  return { ...issued, ...targetOf(config), heldBy, heel: heelAt(config) };
 }
 
 export async function agentCommand(args: string[], io: CliIo): Promise<number> {
-  const { values, positionals } = parseOrUsage(() =>
-    parseArgs({
-      args,
-      options: {
-        ...CONFIG_OPTION,
-        ...JSON_OPTION,
-        owner: { type: "string" },
-        clear: { type: "boolean" },
-        expires: { type: "string" },
-        client: { type: "string" },
-      },
-      allowPositionals: true,
-      strict: true,
-    }),
-  );
+  const { values, positionals } = parseAgent(args);
   const [subcommand, ...rest] = positionals;
-  if (values.client !== undefined && subcommand !== "add" && subcommand !== "rotate") {
-    throw new UsageError("--client is for heel agent add and heel agent rotate");
-  }
-  if (values.client !== undefined && !isAgentClient(values.client)) {
-    throw new UsageError(`--client is one of ${AGENT_CLIENTS.join(", ")}`);
-  }
-  if (values.clear === true && subcommand !== "workdir") {
-    throw new UsageError("--clear is for heel agent workdir");
-  }
-  if (values.expires !== undefined && subcommand !== "add" && subcommand !== "rotate") {
-    throw new UsageError("--expires is for heel agent add and heel agent rotate");
-  }
-  const expiry = expiryParams(values.expires);
+  checkAgentFlags(values, subcommand, io);
   const config = configFrom(io, values.config);
   const p = paint(io.color === true);
-  switch (subcommand) {
-    case "add": {
-      const name = onePositional(rest, "agent name");
-      const params = {
-        name,
-        ...(values.owner !== undefined && { owner: values.owner }),
-        ...expiry,
-      };
-      const issued = IssuedAgentResult.parse(await admin(config, { method: "agent.add", params }));
-      const client = await clientStep(io, config, values.client, issued, false);
-      io.stdout.write(addedText(p, issued, targetOf(config).mcpUrl, client));
-      io.stdout.write(`${changedHeel(p, config)}\n`);
+  if (isAgentChange(subcommand)) {
+    const name = onePositional(rest, "agent name");
+    if (values.json === true) {
+      const held = values["held-token-hash"] ?? null;
+      const handoff = await change(config, subcommand, name, values, held);
+      io.stdout.write(`${JSON.stringify(handoff)}\n`);
       return EXIT.ok;
     }
+    const held = heldTokenHash(ownSettings(io));
+    const handoff = await change(config, subcommand, name, values, held);
+    io.stdout.write(await finishAgent(io, subcommand, handoff, values.client));
+    return EXIT.ok;
+  }
+  switch (subcommand) {
     case "workdir": {
       const [name, ...roots] = rest;
       if (name === undefined) throw new UsageError("missing agent name");
@@ -202,26 +198,6 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       const set = request.method === "agent.workdirs";
       io.stdout.write(workdirText(p, name, workRoots, set));
       if (set) io.stdout.write(`${changedHeel(p, config)}\n`);
-      return EXIT.ok;
-    }
-    case "rotate": {
-      const name = onePositional(rest, "agent name");
-      const issued = IssuedAgentResult.parse(
-        await admin(config, { method: "agent.rotate", params: { name, ...expiry } }),
-      );
-      const client = await clientStep(io, config, values.client, issued, true);
-      const forgot = await forgetOldTokenUnlessSet(io, config, issued.name, client);
-      io.stdout.write(rotatedText(p, issued, client) + forgot);
-      io.stdout.write(`${changedHeel(p, config)}\n`);
-      return EXIT.ok;
-    }
-    case "revoke": {
-      const name = onePositional(rest, "agent name");
-      await admin(config, { method: "agent.revoke", params: { name } });
-      const forgot = await forgetOldToken(io, config, name, "its revoked token");
-      io.stdout.write(
-        `${done(p, `Revoked agent "${name}". Its next call is refused.`)}\n${changedHeel(p, config)}\n${forgot}`,
-      );
       return EXIT.ok;
     }
     case "rename": {

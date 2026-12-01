@@ -29,11 +29,11 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
    sudo heel install
    ```
    If `sudo` can't find `heel` (with nvm, for example), run `heel install` without `sudo`: it prints the exact line to run. To approve from your phone on your own domain, add `--approve-from cloudflare --hostname heel.example.com` (run `cloudflared tunnel login` first).
-3. Create your passkey. heel's admin commands run as heel's user:
+3. Create your passkey:
    ```sh
-   (cd / && sudo -u _heel /usr/bin/env HEEL_HOME=/var/heel PATH=/opt/heel/bin:/usr/bin:/bin heel user enroll owner)
+   heel user enroll owner
    ```
-   Open the link it prints.
+   heel asks for your password, then runs it as heel's user. Open the link it prints.
 
 `heel install` asks before it starts, then says what it did and what was already there:
 
@@ -60,7 +60,19 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
 - **Already running heel in `~/.heel`?** `heel install` stops it, copies it to heel's home, points paths in `heel.yaml` and `cloudflared.yml` at the new place, starts heel and checks it answers. Agents, accounts and passkeys carry over. A symlink in `~/.heel` stops the move, since heel's user would follow it to a file your agents can change. Links in `~/.heel/mcp`, where local MCP servers work, move as they are. Then it asks to delete `~/.heel`, since your agents can still read that copy's master key. `--yes` deletes it without asking. If it isn't deleted, heel says so in bold.
 - **Run it again any time.** It finds what's there and only does what's missing, such as moving `/opt/heel` to the heel you just installed with npm.
 - **On Linux** heel's user is `heel`, its home is `/var/lib/heel`, and systemd starts it (`/etc/systemd/system/heel.service`).
-- The approval page stays at `http://localhost:7301`. Add agents as yourself, not with `--client`, which would set up the agent app for heel's user ([step 7 below](#run-heel-as-its-own-user-on-a-mac)).
+- The approval page stays at `http://localhost:7301`.
+
+### Use heel once it runs as its own user
+
+Type `heel` commands as you always do. Admin commands (`heel status`, `heel connect`, `heel user`, `heel agent`, `heel logs`, `heel stop` and the rest) notice heel runs as its own user and run themselves as that user through `sudo`, so they ask for your password. `heel start` and `heel restart` ask launchd or systemd. `heel run` stays yours, so your agents keep working without a password.
+
+- **Add Claude Code** with `heel agent add claude-code --client claude-code`. heel's user issues the token and hands it back to your own `heel`, which puts it in your Claude Code config. heel's user never writes in your home.
+- **Run admin commands in a terminal.** sudo needs one to ask for your password. Without one (an agent's shell, say), heel says so and runs nothing, and plain `heel` only says where heel runs.
+- **Files you name** (`heel rules test cases.yaml`, `--openapi api.json`) are read from the folder you're in, by heel's user. Your home folder is usually closed to other users, so heel says so before asking for the password; put the file where other users can read it.
+- **Each admin command asks for your password.** heel leaves sudo no cached login that anything else on your terminal could use.
+- **After `npm install -g useheel@latest`,** run `sudo heel install` before `heel agent add`, so both heels are the same version.
+- heel only runs root's own Node and heel in `/opt/heel` as its user. If anything there isn't root's alone, it refuses and says to run `sudo heel install` again.
+- `HEEL_HOME=/path heel …` reaches a different heel, as you, without `sudo`.
 
 ## With npm
 

@@ -3,6 +3,7 @@ import type { AdminMethod, AdminRequestOf, AdminResults } from "../admin/protoco
 import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
+import type { Host } from "./escalate/host.ts";
 import type { HiddenAnswer } from "./hidden-input.ts";
 import type { InstallSystem } from "./install/system.ts";
 import { hint, type Paint, paint, paintedTable, statusTone, type Tone } from "./style.ts";
@@ -58,6 +59,12 @@ export interface CliIo {
    * binary passes one; when absent, heel install refuses, so no test can install.
    */
   install?: InstallSystem;
+  /**
+   * This machine, for reaching a heel that runs as its own user through sudo
+   * (src/cli/escalate). Only the `heel` binary passes one; when absent, every
+   * command runs in this process, so no test can run sudo.
+   */
+  host?: Host;
 }
 
 /**

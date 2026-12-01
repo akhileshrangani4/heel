@@ -9,8 +9,17 @@ import {
   stderrPaint,
   UsageError,
 } from "../common.ts";
-import { done, failed, paint, warn } from "../style.ts";
+import { type SystemHeel, systemHeel } from "../escalate/host.ts";
+import { done, failed, nextHint, paint, warn } from "../style.ts";
 import { configArgs, restartCommand } from "./serve.ts";
+
+/** The heel `sudo heel install` set up, when this process isn't its user. */
+function installedForAnother(io: CliIo): SystemHeel | null {
+  if (io.host === undefined) return null;
+  const system = systemHeel(io.host);
+  if (system === null || system.homeUid === io.host.uid) return null;
+  return system;
+}
 
 /** `heel update`: the newest heel from npm, installed the way this one was (src/cli/update.ts). */
 export async function updateCommand(args: string[], io: CliIo): Promise<number> {
@@ -57,6 +66,14 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
     return EXIT.failed;
   }
   io.stdout.write(`${done(p, plan.after.trimEnd())}\n`);
+  // heel's own user runs root's copy, which only `sudo heel install` moves.
+  const system = installedForAnother(io);
+  if (system !== null) {
+    io.stdout.write(
+      `${nextHint(p, ["sudo heel install"]).join("\n")}  ${p.dim(`moves heel in ${system.layout.prefix}, which ${system.layout.user} runs, to ${latest}`)}\n`,
+    );
+    return EXIT.ok;
+  }
   // A heel that's running still runs the old code. One `heel start` put in
   // the background is restarted here, on the new version; one in a terminal
   // is the person's to restart.

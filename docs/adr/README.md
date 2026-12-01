@@ -22,3 +22,4 @@ Decisions made before this folder existed are in the project's decision log, kep
 | [0009](0009-renaming-an-agent-needs-no-passkey-and-old-names-stay-reserved.md) | Renaming an agent needs no passkey, and old names stay reserved |
 | [0010](0010-heel-keeps-no-mail-content-for-what-it-hid.md) | heel keeps no mail content for what it hid |
 | [0011](0011-the-sandbox-on-macos-is-seatbelt.md) | The sandbox on macOS is Seatbelt |
+| [0012](0012-admin-commands-run-as-heels-own-user-through-sudo.md) | Admin commands run as heel's own user through sudo, and the person's process writes the person's files |

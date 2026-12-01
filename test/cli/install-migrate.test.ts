@@ -84,7 +84,7 @@ describe("sudo heel install with a heel in ~/.heel", () => {
     expect(result.stdout).toContain("✓ Your heel in /Users/avi/.heel wasn't running");
     expect(result.stdout).toContain("✓ Pointed heel.yaml and cloudflared.yml at /var/heel");
     expect(result.stdout).toContain("✓ Deleted /Users/avi/.heel (rm, not the Trash)");
-    expect(result.stdout).toContain("heel status)");
+    expect(result.stdout).toContain("Next  heel status\n");
     const order = ["/bin/cp -R", "chmod -R go-rwx", "bootstrap"].map((c) =>
       machine.calls.findIndex((call) => call.join(" ").includes(c)),
     );

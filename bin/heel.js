@@ -24,6 +24,7 @@ const {
   claudeSettingsPath,
   wantsColor,
   realInstallSystem,
+  realHost,
 } = await import(entryPoint().href);
 
 function settingsFile(path) {
@@ -40,6 +41,7 @@ process.exitCode = await main(process.argv.slice(2), {
   exec: runProgram,
   checkKey: checkKeyOnline,
   install: realInstallSystem(),
+  host: realHost(process.env),
   ...settingsFile(claudeSettingsPath(process.env)),
   // Only a terminal is asked: a key without echo, or a yes or no question. A pipe is read as is.
   ...(process.stdin.isTTY === true && {
