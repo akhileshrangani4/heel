@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { adminCall } from "../admin/client.ts";
 import type { AdminMethod, AdminRequestOf, AdminResults } from "../admin/protocol.ts";
 import type { HeelConfig } from "../config/resolve.ts";
+import { wantsColor } from "./style.ts";
 import { handleKey, INITIAL_STATE, type TuiData, withProposals } from "./tui-state.ts";
 import { renderTui } from "./tui-view.ts";
 
@@ -40,6 +41,7 @@ async function load(config: HeelConfig, previous: TuiData): Promise<TuiData> {
     ]);
     return {
       version: ping.version,
+      url: previous.url,
       approvals: withProposals(approvals, proposals),
       activity,
       agents,
@@ -75,6 +77,7 @@ function openInBrowser(url: string): void {
 
 const EMPTY: TuiData = {
   version: null,
+  url: null,
   approvals: [],
   activity: [],
   agents: [],
@@ -86,8 +89,8 @@ const EMPTY: TuiData = {
 /** The loop: alternate screen, a refresh every two seconds, keys from stdin. */
 export async function runTui(config: HeelConfig): Promise<number> {
   const { stdin, stdout } = process;
-  const color = process.env["NO_COLOR"] === undefined;
-  let data = await load(config, EMPTY);
+  const color = wantsColor(stdout.isTTY, process.env);
+  let data = await load(config, { ...EMPTY, url: config.publicUrl.origin });
   let state = INITIAL_STATE;
   const paint = () => {
     stdout.write(
@@ -131,7 +134,7 @@ export async function runTui(config: HeelConfig): Promise<number> {
           });
           state = {
             ...state,
-            message: `Paused ${result.effect.agent}. Resume it from the web app with your passkey.`,
+            message: `Paused ${result.effect.agent}. Resume it in the web app.`,
           };
         } catch (error) {
           state = { ...state, message: `Couldn't pause: ${(error as Error).message}` };

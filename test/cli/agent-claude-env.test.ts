@@ -54,7 +54,7 @@ describe("heel agent --client claude-code and heel run's variables", () => {
     expect(added.stdout).not.toMatch(TOKEN);
     expect(added.stdout).toContain("Set HEEL_TOKEN and HEEL_URL (http://127.0.0.1:0) for heel run");
     expect(added.stdout).toContain('reach heel as "coder"');
-    expect(added.stdout).toContain("Token: in Claude Code's config, not shown here");
+    expect(added.stdout).toContain("  Token    in Claude Code's config, not shown\n");
     const env = settingsEnv(settings);
     expect(env).toEqual({
       DEBUG: "1",
@@ -83,7 +83,7 @@ describe("heel agent --client claude-code and heel run's variables", () => {
     const clash = await cli(["agent", "add", "coder", "--client", "claude-code"], exists.exec);
     expect(clash.stdout).toContain("heel couldn't add itself to Claude Code");
     // The token is printed, with what to put in the settings by hand.
-    const token = /^Token .*: (heel_\S+)$/m.exec(clash.stdout)?.[1];
+    const token = /^ {2}Token +(heel_\S+)$/m.exec(clash.stdout)?.[1];
     expect(clash.stdout).toContain(`"HEEL_TOKEN": "${token}"`);
     expect(clash.stdout).toContain('"HEEL_URL": "http://127.0.0.1:0"');
     expect(settingsEnv(settings)).toEqual({ HEEL_TOKEN: "heel_mine" });
@@ -170,7 +170,7 @@ describe("heel agent --client claude-code and heel run's variables", () => {
     writeFileSync(settings, JSON.stringify({ env: { HEEL_TOKEN: unknown, HEEL_URL: "x" } }));
     await cli(["agent", "add", "coder"]);
     const revoked = await cli(["agent", "revoke", "coder"]);
-    expect(revoked.stdout).toBe('Revoked agent "coder". Its next call is rejected.\n');
+    expect(revoked.stdout).toBe('✓ Revoked agent "coder". Its next call is refused.\n');
     expect(settingsEnv(settings)).toEqual({ HEEL_TOKEN: unknown, HEEL_URL: "x" });
   });
 });

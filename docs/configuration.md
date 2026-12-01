@@ -41,13 +41,14 @@ Rules live in `$HEEL_HOME/rules/<user>.yaml`, one file per user. A single-user i
 `heel start` runs heel in the background and prints where to go once it answers:
 
 ```text
-heel is running in the background (pid 4821).
-  Approve requests:   open http://localhost:7301
-  Agents connect to:  http://127.0.0.1:7300/mcp
-  Live logs:          heel logs -f
-  Stop:               heel stop
+✓ heel is running in the background (pid 4821)
+
+  Approve at  http://localhost:7301
+  Agent URL   http://127.0.0.1:7300/mcp
+  Logs        heel logs -f
+  Stop        heel stop
 ```
 
-`heel serve` runs it in the terminal instead: its JSON log lines, then the same addresses and "Stop with Ctrl-C".
+`heel serve` runs it in the terminal instead: its JSON log lines, then the same addresses, and Ctrl-C stops it.
 
 If the approval page or the agent port couldn't start, its line says `off` and why (for example a `public_url` that isn't `https://`, or no master key).

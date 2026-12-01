@@ -15,6 +15,7 @@ import {
   shortTime,
   UsageError,
 } from "../common.ts";
+import { done, errorPrefix, hint, paint } from "../style.ts";
 
 const PauseResult = z.object({ scope: z.string(), created: z.boolean() });
 
@@ -82,19 +83,25 @@ export async function pauseCommand(args: string[], io: CliIo): Promise<number> {
       headers: ["scope", "what", "since (UTC)", "by"],
       row: (p) => [scopeWord(p.scope), p.targetName, shortTime(p.pausedAt), p.pausedBy],
       empty: "Nothing is paused.",
+      tint: (column) => {
+        if (column === 1) return "amber";
+        return null;
+      },
     });
   }
   const params = pauseParams(values);
   const paused = PauseResult.parse(await admin(config, { method: "pause", params }));
   const what = pausedWhat(params);
-  if (paused.created) {
-    io.stdout.write(
-      `Paused ${what}. Calls in scope return paused until someone resumes it with a passkey.\n`,
-    );
-  } else {
-    io.stdout.write(`Already paused: ${what}.\n`);
-  }
+  const p = paint(io.color === true);
+  if (paused.created) io.stdout.write(`${done(p, `Paused ${what}`)}\n`);
+  else io.stdout.write(`${done(p, `Already paused: ${what}`)}\n`);
+  io.stdout.write(`${hint(p, "Resume", `with your passkey at ${pausePage(config.publicUrl)}`)}\n`);
   return EXIT.ok;
+}
+
+/** The Pause page's address, under a public URL that may carry a path. */
+function pausePage(publicUrl: URL): string {
+  return new URL("pause", publicUrl.href.replace(/\/?$/, "/")).href;
 }
 
 /**
@@ -107,14 +114,14 @@ export function resumeHint(io: CliIo): number {
   try {
     const loaded = loadConfig(resolveConfigSource(io.env));
     if (loaded.ok) {
-      where = new URL("pause", loaded.config.publicUrl.href.replace(/\/?$/, "/")).href;
+      where = pausePage(loaded.config.publicUrl);
     }
   } catch {
     // heel.yaml is there but this user can't read it: name the page without its address.
   }
+  const p = paint(io.color === true);
   io.stderr.write(
-    `heel: resuming needs your passkey, so it happens on the approval page: ${where}\n` +
-      "List what is paused with: heel pause list\n",
+    `${errorPrefix(p)} resuming needs your passkey: ${where}\n${hint(p, "See what's paused", "heel pause list")}\n`,
   );
   return EXIT.usage;
 }
