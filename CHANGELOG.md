@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.19](https://github.com/akhileshrangani4/heel/compare/v0.2.18...v0.2.19) (2026-12-01)
+
+
+### Features
+
+* **requests:** show the agent's reason for its rules on the combined approval page ([#368](https://github.com/akhileshrangani4/heel/issues/368)) ([7ce2339](https://github.com/akhileshrangani4/heel/commit/7ce2339b5d3f0a71323057ad153bfdd97fc6be42))
+
 ## [0.2.18](https://github.com/akhileshrangani4/heel/compare/v0.2.17...v0.2.18) (2026-11-30)
 
 
