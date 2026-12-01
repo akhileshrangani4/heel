@@ -29,10 +29,19 @@ What a refusal means:
 
 - `workdir_not_allowed`: propose the directory with `heel_propose_rules` (`workdirs`). `workdir_missing`: heel's machine has no such directory; tell the user rather than proposing it. `workdir_unreadable`: heel's own OS user can't open that directory; tell the user (the message has the fix) rather than proposing or retrying it.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
+- `already_merged`, `not_open`, `head_moved`: see "A merge heel won't send" below.
 - `persistence_unnamed`: the command could leave something behind after it ends (`gh api` among them), so only a rule that names it can allow it. Propose one if the user wants it.
 - `sandbox_unavailable` (exit 70): heel's machine can't run commands right now, such as heel on Linux without bubblewrap, or on macOS while heel's own environment holds one of its secrets (`HEEL_MASTER_KEY`). Ask the user to run `heel status` there, which says why and how to fix it; don't retry.
 - `binary_missing`: the CLI's binary moved on heel's machine (an upgrade such as `brew upgrade gh`). The message names the `heel account set <alias> --bin <path>` fix. Pass it to the user; retrying won't help.
 - `credential_delivery` (macOS): the account would put its credential in the program's environment, so it's denied before anyone approves it; the message names the `heel account set ... --credential-host` fix. Pass it to the user; retrying won't help.
+
+## A merge heel won't send
+
+Before any rule runs, heel reads the pull request you merge (`merge_pull_request`, or `gh pr merge`). These denies come from that read, not from a rule, so proposing a rule won't help:
+
+- `already_merged`: the PR is already merged. Tell the user; there's nothing to do.
+- `not_open`: the PR is closed. Ask the user whether to reopen it.
+- `head_moved`: the PR's head isn't the `expected_sha` (or `--match-head-commit`) you passed; the message names the head. Read the PR again and check the new commits before you merge.
 
 ## What a call's outcome means
 

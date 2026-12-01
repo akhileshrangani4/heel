@@ -48,7 +48,8 @@ export interface Prepared<P> {
   fields?: ProviderFields;
 }
 
-export type Preparation<P> = Prepared<P> | { deny: HardDenyReason };
+/** A deny before rules; `detail` is what the agent is told beside the reason. Never secret. */
+export type Preparation<P> = Prepared<P> | { deny: HardDenyReason; detail?: string };
 
 export interface ToolRow<M, S extends z.ZodType = z.ZodType, P = unknown, R = unknown> {
   description: string;
@@ -151,7 +152,10 @@ export function toolTableDefinition<M>(input: {
         }
         return { ok: false, reason: "lookup_unavailable" };
       }
-      if ("deny" in prepared) return { ok: false, reason: prepared.deny };
+      if ("deny" in prepared) {
+        if (prepared.detail === undefined) return { ok: false, reason: prepared.deny };
+        return { ok: false, reason: prepared.deny, detail: prepared.detail };
+      }
       return {
         ok: true,
         call: {

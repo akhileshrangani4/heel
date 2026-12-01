@@ -1,4 +1,6 @@
 import type { AuditKind } from "../../core/audit.ts";
+import { DENY_REASONS } from "../../core/rules/evaluate.ts";
+import { HARD_DENY_REASONS } from "../../gateway/pipeline/ports.ts";
 import type { ActivityRow } from "../../store/activity.ts";
 import { formatUtc } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
@@ -111,7 +113,15 @@ function ruleText(row: ActivityRow): string | null {
   return row.rule.name ?? `${row.rule.file}:${row.rule.line}`;
 }
 
-function ruleLine(rule: string | null): Html {
+/** Reasons heel denies with while reading the call, before any rule runs. */
+const BEFORE_RULES: ReadonlySet<string> = new Set<string>(
+  HARD_DENY_REASONS.filter((reason) => !(DENY_REASONS as readonly string[]).includes(reason)),
+);
+
+function ruleLine(rule: string | null, reason: string | null): Html {
+  if (rule === null && reason !== null && BEFORE_RULES.has(reason)) {
+    return html`<span class="muted">denied before any rule ran</span>`;
+  }
   if (rule === null) return html`<span class="muted">no rule matched</span>`;
   return html`<span class="muted">rule <span class="mono">${rule}</span></span>`;
 }
@@ -132,8 +142,8 @@ export function activityRow(row: ActivityRow, agentName?: string): Html {
       <p class="act-sentence">${activitySentence(row, agentName ?? "An agent")}</p>
       <p class="act-meta">
         <code class="act-chip">${row.action ?? row.tool}</code>
-        ${ruleLine(rule)}
-        ${row.reason !== null && html`<span class="muted act-reason">${row.reason}</span>`}
+        ${ruleLine(rule, row.reason)}
+        ${row.reason !== null && html`<span class="muted act-reason">${row.reason.replaceAll("_", " ")}</span>`}
       </p>
       <details class="act-details">
         <summary>Details${trusted(CHEVRON_DOWN)}</summary>

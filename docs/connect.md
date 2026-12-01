@@ -176,6 +176,8 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 - `unknown_endpoint`: no CLI account for that command, or `HEEL_URL` ends in a path such as `/mcp`.
 - `unknown_host`: `HEEL_URL` uses a name heel doesn't serve. Use `127.0.0.1`, or set `listen.agent` to that name in heel.yaml.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
+- `already_merged`, `not_open`: `gh pr merge` names a pull request that is already merged, or closed. No rule was checked.
+- `head_moved`: `--match-head-commit` isn't the pull request's head. The message names the head. No rule was checked.
 - `binary_missing`: the CLI's binary is gone from heel's machine, as after an upgrade, or is now a link. The message has the `heel account set <alias> --bin <path>` that fixes it.
 - `sandbox_unavailable`: heel's machine can't run the sandbox (Linux without bubblewrap, Windows, or Docker without the options above). `heel status` says why, and `heel connect cli` refuses there.
 

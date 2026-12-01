@@ -1,6 +1,7 @@
 import type { Call, CliFields } from "../../core/call.ts";
 import type { HardDenyReason } from "../../gateway/pipeline/ports.ts";
 import { GitHubApi, lookupDeny } from "../github/api.ts";
+import { pullMergeRefusal } from "../github/pull-state.ts";
 import { isWorkflowPath } from "../github/writes.ts";
 import type { FetchFn } from "../sign-in.ts";
 import { GH_MERGE_BYPASS_FLAGS } from "./gh-actions.ts";
@@ -29,23 +30,26 @@ export async function pinMerge(
       base: string;
       persistence: boolean;
     }
-  | { ok: false; reason: HardDenyReason }
+  | { ok: false; reason: HardDenyReason; detail?: string }
 > {
   const { pull, repo } = normalized;
   if (pull === undefined || repo === undefined || normalized.dashDash === true) {
     return { ok: false, reason: "unsupported" };
   }
+  const given = normalized.cli.flags["match-head-commit"];
+  // A flag given with no value, or twice, isn't a head heel can compare.
+  if (given !== undefined && typeof given !== "string") return { ok: false, reason: "unsupported" };
   const api = new GitHubApi(credential, fetch);
   const read = await api.pullHead(repo, pull.number, signal);
   if (!read.ok) return { ok: false, reason: lookupDeny(read) };
-  const { sha, base, state, merged } = read.pull;
-  if (state !== "open" || merged) return { ok: false, reason: "unsupported" };
+  const { sha, base } = read.pull;
+  const expected = { sha: stringFlag(given), named: "--match-head-commit" };
+  const refused = pullMergeRefusal(read.pull, pull.number, expected);
+  if (refused !== null) return { ok: false, reason: refused.reason, detail: refused.detail };
   // Merging lands its files on the base branch: a workflow among them is persistence (I-70).
   const files = await api.pullFiles(repo, pull.number, signal);
   if (!files.ok) return { ok: false, reason: lookupDeny(files) };
   const persistence = files.files.some(isWorkflowPath);
-  const given = normalized.cli.flags["match-head-commit"];
-  if (given !== undefined && given !== sha) return { ok: false, reason: "unsupported" };
   const pinned = [...argv];
   if (given === undefined) pinned.push("--match-head-commit", sha);
   return {
@@ -60,6 +64,11 @@ export async function pinMerge(
     base,
     persistence,
   };
+}
+
+function stringFlag(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  return undefined;
 }
 
 /** `checks: passing` for a pinned merge: the pinned head's checks, as the base branch requires them. */

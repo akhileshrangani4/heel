@@ -18,6 +18,7 @@ interface FakeGitHub {
   required?: string[];
   files?: string[];
   pullState?: "open" | "closed";
+  merged?: boolean;
   base?: string;
   fail?: boolean;
 }
@@ -40,7 +41,7 @@ function github(state: FakeGitHub) {
         head: { sha: state.head ?? HEAD },
         base: { ref: state.base ?? "main" },
         state: state.pullState ?? "open",
-        merged: false,
+        merged: state.merged ?? false,
       });
     }
     if (p.endsWith("/files")) {
@@ -116,16 +117,23 @@ describe("gh pr merge", () => {
     expect(answer).toMatchObject({ status: 403, body: { reason: "persistence_unnamed" } });
   });
 
-  it("refuses a closed pull request", async () => {
-    const h = cliPipeline({
-      owner: MERGE_WHEN_GREEN,
-      fetch: github({ pullState: "closed" }).fetch,
-    });
+  it.each([
+    ["closed", { pullState: "closed" }, "not_open", "PR #12 is closed."],
+    [
+      "merged",
+      { pullState: "closed", merged: true },
+      "already_merged",
+      "PR #12 is already merged.",
+    ],
+  ] as const)("refuses a %s pull request, saying so", async (_label, pull, reason, says) => {
+    const h = cliPipeline({ owner: MERGE_WHEN_GREEN, fetch: github(pull).fetch });
     const answer = await h.run({
       argv: ["gh", "pr", "merge", "12", "-R", "acme/web"],
       cwd: h.repo,
     });
-    expect(answer).toMatchObject({ status: 403, body: { reason: "unsupported" } });
+    expect(answer).toMatchObject({ status: 403, body: { reason, rule: null } });
+    expect(String(answer.body["message"])).toContain(says);
+    expect(h.started).toEqual([]);
   });
 
   it("passes the base branch as args.base, as the GitHub service does", async () => {
@@ -246,7 +254,10 @@ describe("gh pr merge", () => {
       argv: ["gh", "pr", "merge", "12", "-R", "acme/web", "--match-head-commit", "b".repeat(40)],
       cwd: h.repo,
     });
-    expect(answer).toMatchObject({ status: 403, body: { reason: "unsupported" } });
+    expect(answer).toMatchObject({ status: 403, body: { reason: "head_moved", rule: null } });
+    expect(answer.body["message"]).toBe(
+      `PR #12's head is ${HEAD}, not the --match-head-commit you passed. No rule was checked and nothing ran.`,
+    );
   });
 
   it("denies when GitHub can't be read", async () => {

@@ -40,6 +40,8 @@ export function fakeGitHub(
     /** Answers the merge in place of GitHub. */
     mergeAnswer?: () => Response;
     files?: { filename: string }[];
+    /** The pull request's state; open and unmerged unless set. */
+    pull?: { state?: "open" | "closed"; merged?: boolean };
   } = {},
 ) {
   const sent: Sent[] = [];
@@ -56,8 +58,8 @@ export function fakeGitHub(
       return Response.json({
         number: 12,
         title: "Fix",
-        state: "open",
-        merged: false,
+        state: options.pull?.state ?? "open",
+        merged: options.pull?.merged ?? false,
         head: { sha: HEAD, ref: "fix" },
         base: { ref: "main" },
         user: { login: "dev" },
@@ -156,7 +158,7 @@ export function setUp(owner: string, gh = fakeGitHub()) {
   };
   const call = (tool: string, args: Record<string, unknown>) =>
     pipeline.run({ agent, surface: "mcp", account: "github", tool, args });
-  return { call, sent: gh.sent };
+  return { call, sent: gh.sent, db: t.db, orgId: t.orgId };
 }
 
 export const MERGE_GREEN = `rules:
