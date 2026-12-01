@@ -7,7 +7,7 @@ import { parseDocument } from "yaml";
 import { defaultHeelHome } from "../../config/load.ts";
 import type { Failure } from "../../util/result.ts";
 import type { ApproveFrom, PublicAddresses } from "../approve-from.ts";
-import { type CliIo, EXIT, parseOrUsage, UsageError } from "../common.ts";
+import { type CliIo, EXIT, parseOrUsage, stderrPaint, UsageError } from "../common.ts";
 import type { InitStep } from "../init.ts";
 import { paint } from "../style.ts";
 
@@ -61,7 +61,9 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
         "heel init asks before writing; pass --yes to run it without a terminal",
       );
     }
-    if (!(await confirm(`Set up heel in ${home}? Files already there are kept.`))) {
+    if (
+      !(await confirm(`Set up heel in ${home}? Files already there are kept.`, stderrPaint(io)))
+    ) {
       io.stderr.write("Nothing was written.\n");
       return EXIT.ok;
     }
@@ -76,7 +78,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
   // Where the owner approves from: asked in a terminal, this computer under --yes.
   const ask = async (): Promise<ApproveFrom> => {
     if (values.yes === true) return "this-computer";
-    return chooseApproveFrom(io.stderr);
+    return chooseApproveFrom(io.stderr, stderrPaint(io));
   };
   const approveFrom = flag ?? (await ask());
   // A passkey made at the old address stops working at a new one, unless --new-address accepts that.

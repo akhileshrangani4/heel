@@ -4,6 +4,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { defaultHeelHome } from "../config/load.ts";
 import { createMasterKeyFile } from "../vault/key.ts";
+import type { Paint } from "./style.ts";
 
 /**
  * `heel init`: everything a first `heel serve` needs, in one
@@ -95,10 +96,12 @@ function expandTilde(path: string): string {
 }
 
 /** Asks once before writing, unless told yes. False means the person said no. */
-export async function confirm(question: string): Promise<boolean> {
+/** `p`: stderr's colours (common.ts stderrPaint), since prompts go there. */
+export async function confirm(question: string, p: Paint): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
-    const answer = (await rl.question(`${question} [Y/n] `)).trim().toLowerCase();
+    const asked = `  ${p.cyan("?")} ${p.bold(question)} ${p.dim("[Y/n]")} `;
+    const answer = (await rl.question(asked)).trim().toLowerCase();
     return answer === "" || answer === "y" || answer === "yes";
   } finally {
     rl.close();
@@ -110,23 +113,24 @@ export async function confirm(question: string): Promise<boolean> {
  * only works on the address it was made on, so this is settled before one
  * exists.
  */
-export async function chooseApproveFrom(out: {
-  write(text: string): unknown;
-}): Promise<"this-computer" | "tailscale" | "cloudflare"> {
+export async function chooseApproveFrom(
+  out: { write(text: string): unknown },
+  p: Paint,
+): Promise<"this-computer" | "tailscale" | "cloudflare"> {
   if (!process.stdin.isTTY) return "this-computer";
   out.write(
     [
       "",
-      "Where will you approve from?",
-      "  1  This computer",
-      "  2  Your phone, over Tailscale",
-      "  3  Anywhere, through Cloudflare (needs --hostname)",
+      `  ${p.cyan("?")} ${p.bold("Where will you approve from?")}`,
+      `    ${p.cyan("1")}  This computer`,
+      `    ${p.cyan("2")}  Your phone, over Tailscale`,
+      `    ${p.cyan("3")}  Anywhere, through Cloudflare ${p.dim("(needs --hostname)")}`,
       "",
     ].join("\n"),
   );
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
-    const answer = (await rl.question("Pick 1, 2 or 3 [1] ")).trim();
+    const answer = (await rl.question(`    ${p.dim("Pick 1, 2 or 3 [1]")} `)).trim();
     if (answer === "2") return "tailscale";
     if (answer === "3") return "cloudflare";
     return "this-computer";
