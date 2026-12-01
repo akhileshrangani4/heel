@@ -190,7 +190,8 @@ export function liveScript(options: {
   setInterval(() => { if (stamp && !stamp.hidden) showStamp(stamp.dataset.state); }, 30000);
 
   const busy = () => {
-    if (document.querySelector("dialog[open], details.nav-more[open]")) return true;
+    // An open menu or dialog, or a passkey prompt under way (its button is aria-busy).
+    if (document.querySelector("dialog[open], details.nav-more[open], [aria-busy=true]")) return true;
     const el = document.activeElement;
     return !!el && el.matches("input:not([type=radio]):not([type=checkbox]), textarea, select, [contenteditable]");
   };

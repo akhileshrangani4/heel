@@ -41,21 +41,21 @@ const PASTE_SCRIPT = `
   };
   button.addEventListener("click", async () => {
     if (!navigator.clipboard || !navigator.clipboard.readText) {
-      manual("Paste the address in the box below, then choose Finish signing in.");
+      manual("Paste it in the box, then choose Finish.");
       return;
     }
     let text = "";
     try { text = await navigator.clipboard.readText(); } catch {
-      manual("heel couldn't read what you copied. Paste it in the box below, then choose Finish signing in.");
+      manual("heel couldn't read your clipboard. Paste it in the box, then choose Finish.");
       return;
     }
     const address = find(text);
     if (address === null) {
-      manual("What you copied doesn't have Google's last address in it. Copy the whole address from that tab, starting http://127.0.0.1, and try again.");
+      manual("That isn't Google's last address. Copy the one starting http://127.0.0.1.");
       return;
     }
     if (!address.includes("state=" + state)) {
-      manual("That address is from another sign-in, maybe an older Google tab. Use the Google tab this page opened, or start the sign-in again from Connections.");
+      manual("That's from an older sign-in. Use the Google tab this page opened.");
       return;
     }
     input.value = address;
@@ -71,7 +71,7 @@ function pasteForm(props: LoopbackSignInProps): Html {
     <input type="hidden" name="state" value="${props.state}" />
     <p><button type="button" id="paste-finish" class="${btn()}">Paste and finish</button></p>
     <p id="paste-note" class="muted" role="status" aria-live="polite"></p>
-    <label for="address">Or paste the address here</label>
+    <label for="address">Or paste it here</label>
     <input
       id="address"
       name="address"
@@ -82,69 +82,56 @@ function pasteForm(props: LoopbackSignInProps): Html {
       inputmode="url"
       placeholder="http://127.0.0.1:…/?state=…&code=…"
     />
-    <button type="submit" class="${btn("outline")}">Finish signing in</button>
+    <button type="submit" class="${btn("outline")}">Finish</button>
   </form>`;
 }
 
-function googleStep(props: LoopbackSignInProps): Html {
-  return html`<li>
-    <p>Sign in with the Google account for <strong>${props.alias}</strong>, and allow what heel asks for. Google opens in a new tab; keep this one.</p>
-    <p>
+/** The one button that matters, and Google's unverified-app warning in a line. */
+function googleButton(props: LoopbackSignInProps): Html {
+  return html`<p>
       <a class="${btn()}" href="${props.google}" target="_blank" rel="noopener noreferrer"
         >Continue to Google</a
       >
     </p>
     <p class="muted">
-      Google may say it hasn't verified heel yet. Select <strong>Advanced</strong>, then
+      If Google says heel isn't verified, choose <strong>Advanced</strong>, then
       <strong>Go to heel</strong>.
-    </p>
-  </li>`;
+    </p>`;
 }
 
-/** Off heel's host the person copies Google's last address back; on it, the sign-in finishes by itself. */
-function steps(props: LoopbackSignInProps): Html {
-  if (props.remote) {
-    return html`${googleStep(props)}
-        <li>
-          <p>
-            Google ends on a page that won't load. That's expected.
-            On that page, tap the address bar and copy the whole address (it starts
-            <code>http://127.0.0.1</code>).
-          </p>
-          <p class="muted">
-            If heel runs on this device (not in Docker), the Google tab shows Connections instead, and you're done.
-          </p>
-        </li>
-        <li>
-          <p>Come back to this tab and choose <strong>Paste and finish</strong>.</p>
-          ${pasteForm(props)}
-        </li>`;
-  }
-  return html`${googleStep(props)}
-        <li>
-          <p>
-            <strong>On the computer heel runs on,</strong> that's it: the account connects, and the
-            tab shows Connections.
-          </p>
-          <p>
-            <strong>On another device,</strong> or with heel in Docker, Google's last page won't load
-            (an address starting <code>http://127.0.0.1</code>). Copy that address from the address
-            bar, come back to this tab and choose <strong>Paste and finish</strong>.
-          </p>
-          ${pasteForm(props)}
-        </li>`;
+/** Off heel's host Google's last page can't load: the person copies its address back here. */
+function remoteSteps(props: LoopbackSignInProps): Html {
+  return html`<ol class="steps">
+    <li><p>Sign in on Google, in the new tab.</p>${googleButton(props)}</li>
+    <li>
+      <p>Google ends on a page that won't load. Copy its address (it starts <code>http://127.0.0.1</code>).</p>
+    </li>
+    <li>${pasteForm(props)}</li>
+  </ol>`;
+}
+
+/** On heel's host the sign-in finishes by itself; the paste is there if it doesn't. */
+function localSteps(props: LoopbackSignInProps): Html {
+  return html`<p>Google opens in a new tab. When you're done there, ${props.alias} connects.</p>
+    ${googleButton(props)}
+    <details class="signin-help">
+      <summary>Google's last page didn't load?</summary>
+      <p class="muted">Copy its address (it starts <code>http://127.0.0.1</code>), then:</p>
+      ${pasteForm(props)}
+    </details>`;
 }
 
 /**
  * Signing a Gmail or Calendar account in with heel's built-in Google client.
- * Google sends the browser back to a loopback address on heel's host. On that machine the sign-in finishes by itself; anywhere
- * else the address can't load, and the person copies it back here.
+ * Google sends the browser back to a loopback address on heel's host. On that
+ * machine the sign-in finishes by itself; anywhere else the address can't
+ * load, and the person copies it back here.
  */
 export function loopbackSignInPage(props: LoopbackSignInProps): Html {
-  return html`<h1>Sign in ${props.alias} with Google</h1>
-    <ol class="steps">
-      ${steps(props)}
-    </ol>
-    <p class="muted">This sign-in expires in 10 minutes. <a href="/connections">Back to Connections</a></p>
+  let body = localSteps(props);
+  if (props.remote) body = remoteSteps(props);
+  return html`<h1>Connect ${props.alias}</h1>
+    ${body}
+    <p class="muted">Expires in 10 minutes. <a href="/connections">Back</a></p>
     <script>${trusted(PASTE_SCRIPT)}</script>`;
 }

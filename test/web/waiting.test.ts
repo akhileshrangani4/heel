@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { requestConnection } from "../../src/requests/connection.ts";
 import { homePage } from "../../src/web/ui/home.ts";
+import { html, toHtmlString } from "../../src/web/ui/html.ts";
+import { page } from "../../src/web/ui/layout.ts";
 import { NOW, PENDING_ROWS } from "../../src/web/ui/preview/fixtures.ts";
 import { approvalHarness, pendingId, SEND } from "../helpers/approvals.ts";
 import { dom } from "../helpers/dom.ts";
@@ -167,6 +169,27 @@ describe("keeping open pages current", () => {
       message: "the request is no longer pending",
     });
     expect(h.status(expired)).not.toBe("approved");
+  });
+
+  it("never reloads a page that answers a post, or while a passkey prompt is open", () => {
+    const viewer = { name: "owner", role: "admin" as const, csrfToken: "t" };
+    const render = (reloads?: boolean) =>
+      toHtmlString(
+        page({
+          title: "Connections",
+          viewer,
+          current: "connections",
+          body: html`<p>x</p>`,
+          waiting: 0,
+          waitingVersion: "v",
+          ...(reloads === false && { reloads: false }),
+        }),
+      );
+    // The Google sign-in steps answer a post: a reload would start a second sign-in.
+    expect(render(false)).toContain('"live":false');
+    expect(render()).toContain('"live":true');
+    // A ceremony button is aria-busy while its passkey prompt is open.
+    expect(render()).toContain("[aria-busy=true]");
   });
 
   it("sends nothing to someone signed out", async () => {

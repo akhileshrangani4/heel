@@ -116,9 +116,11 @@ describe("Gmail with heel's built-in Google client", () => {
     const { h } = setUp();
     const owner = await h.signIn(await h.enroll());
     const { text } = await start(h, owner);
-    expect(text).toContain("That's expected.");
+    expect(text).toContain("Google ends on a page that won't load.");
     expect(text).toContain('id="paste-finish"');
-    expect(text).not.toContain("On the computer heel runs on");
+    // It answers a post, so it never reloads itself: that would start a second sign-in.
+    expect(text).toContain('"live":false');
+    expect(text).not.toContain("Google's last page didn't load?");
     const local = String(
       loopbackSignInPage({
         alias: "gmail-home",
@@ -128,7 +130,7 @@ describe("Gmail with heel's built-in Google client", () => {
         remote: false,
       }),
     );
-    expect(local).toContain("On the computer heel runs on");
+    expect(local).toContain("Google's last page didn't load?");
     expect(local).toContain('id="paste-finish"');
   });
 
