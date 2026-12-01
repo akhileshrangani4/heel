@@ -8,7 +8,7 @@ import { defaultHeelHome } from "../../config/load.ts";
 import type { Failure } from "../../util/result.ts";
 import type { ApproveFrom, PublicAddresses } from "../approve-from.ts";
 import { type CliIo, EXIT, parseOrUsage, stderrPaint, UsageError } from "../common.ts";
-import type { InitStep } from "../init.ts";
+import { type InitStep, touched } from "../init.ts";
 import { paint } from "../style.ts";
 
 function cloudflareFailure(set: { ok: true } | Failure<string>): string {
@@ -82,14 +82,24 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
   };
   const approveFrom = flag ?? (await ask());
   // A passkey made at the old address stops working at a new one, unless --new-address accepts that.
-  const orphaned = (database: string, want: PublicAddresses): string | null => {
+  const databasePath = join(home, "heel.db");
+  const orphaned = (want: PublicAddresses): string | null => {
     if (values["new-address"] === true) return null;
-    return passkeyProblem(database, want);
+    return passkeyProblem(databasePath, want);
+  };
+  // Where heel moved to with --new-address, leaving a passkey made elsewhere: the summary says so.
+  const movedTo = (want: PublicAddresses): string | null => {
+    if (values["new-address"] !== true || passkeyProblem(databasePath, want) === null) return null;
+    return want.approvals;
   };
   const steps = initHome(home);
+  const configPath = join(home, "heel.yaml");
   const initSteps = (done: InitStep[], failed: string) => screen.initSteps(home, done, failed, p);
-  const initSummary = (found: boolean, addresses: PublicAddresses | null) =>
-    screen.initSummary(home, steps, found, addresses, p);
+  const initSummary = (found: boolean, addresses: PublicAddresses | null) => {
+    let moved: string | null = null;
+    if (addresses !== null) moved = movedTo(addresses);
+    return screen.initSummary(home, steps, found, addresses, moved, p);
+  };
   let addresses: { approvals: string; agents: string } | null = null;
   if (approveFrom === "cloudflare") {
     const hostname = values.hostname?.toLowerCase();
@@ -113,7 +123,6 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
         "--agent-hostname must sit beside --hostname under the same parent domain, like heel.example.com and heel-agents.example.com",
       );
     }
-    const configPath = join(home, "heel.yaml");
     const ports = listenPorts(readFileSync(configPath, "utf8"));
     if (io.exec === undefined) {
       throw new UsageError(
@@ -122,7 +131,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     }
     // Checked before cloudflared creates anything: heel.yaml's addresses, and a passkey it would orphan.
     const want = { approvals: `https://${hostname}`, agents: `https://${agentHostname}` };
-    const blocked = addressProblem(configPath, want) ?? orphaned(join(home, "heel.db"), want);
+    const blocked = addressProblem(configPath, want) ?? orphaned(want);
     if (blocked !== null) {
       io.stdout.write(initSteps(steps, "Cloudflare tunnel"));
       io.stderr.write(`heel: ${blocked}\n`);
@@ -165,12 +174,15 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
       io.stderr.write(`heel: ${written.message}\n`);
       return EXIT.failed;
     }
-    writeFileSync(join(home, "cloudflared.yml"), set.config, { mode: 0o600 });
+    const tunnelFile = join(home, "cloudflared.yml");
+    if (existsSync(tunnelFile)) steps.push({ what: tunnelFile, done: "kept" });
+    writeFileSync(tunnelFile, set.config, { mode: 0o600 });
     writeTunnelConfig(configPath, "cloudflared.yml");
+    touched(steps, tunnelFile);
+    touched(steps, configPath);
     addresses = set.addresses;
   }
   if (approveFrom === "tailscale") {
-    const configPath = join(home, "heel.yaml");
     const ports = listenPorts(readFileSync(configPath, "utf8"));
     if (io.exec === undefined) {
       io.stderr.write(
@@ -179,10 +191,9 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
           `  tailscale serve --bg --https=8443 http://127.0.0.1:${ports.agent}\n`,
       );
     } else {
-      const databasePath = join(home, "heel.db");
       const set = await setUpTailscale(io.exec, ports, {
         // Checked before Tailscale changes anything: heel.yaml's addresses, and a passkey it would orphan.
-        precheck: (want) => addressProblem(configPath, want) ?? orphaned(databasePath, want),
+        precheck: (want) => addressProblem(configPath, want) ?? orphaned(want),
         // Addresses heel.yaml already has keep their ports.
         configured: configuredAddresses(readFileSync(configPath, "utf8")),
         configPath,
@@ -200,6 +211,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
           io.stderr.write(`heel: ${written.message}\n`);
           return EXIT.failed;
         }
+        if (written.changed) touched(steps, configPath);
       }
       if (set.note !== undefined) io.stderr.write(`heel: ${set.note}\n`);
     }

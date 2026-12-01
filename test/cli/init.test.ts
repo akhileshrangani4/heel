@@ -13,7 +13,7 @@ const initSummary = (
   steps: Parameters<typeof summaryOf>[1],
   found: boolean,
   addresses: Parameters<typeof summaryOf>[3] = null,
-) => summaryOf(home, steps, found, addresses, plain);
+) => summaryOf(home, steps, found, addresses, null, plain);
 
 /** `heel init` (1.12): first-run setup that never overwrites anything. */
 describe("heel init", () => {
