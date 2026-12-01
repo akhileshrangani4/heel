@@ -56,7 +56,7 @@ describe("approving over Tailscale (2.7)", () => {
       exec: fakeTailscale().exec,
     };
     expect(await main(["init", "--yes", "--approve-from", "tailscale"], io)).toBe(EXIT.ok);
-    expect(stdout).toContain("Approve at https://heel-box.tail1234.ts.net");
+    expect(stdout).toMatch(/Approve +https:\/\/heel-box\.tail1234\.ts\.net\n/);
     expect(stdout).toContain("https://heel-box.tail1234.ts.net:8443/mcp");
     expect(readFileSync(join(home, "heel.yaml"), "utf8")).toContain(
       "public_url: https://heel-box.tail1234.ts.net",
@@ -82,7 +82,7 @@ describe("approving over Tailscale (2.7)", () => {
     expect(out.stderr).toBe(
       "heel: Tailscale already serves something else on ports 443 and 8443, so heel used ports 7443 (approvals) and 7444 (agents).\n",
     );
-    expect(out.stdout).toContain(`Approve at https://${NAME}:7443`);
+    expect(out.stdout).toMatch(new RegExp(`Approve +https://${NAME}:7443\\n`));
     expect(out.stdout).toContain(`https://${NAME}:7444/mcp`);
     const yaml = readFileSync(join(home, "heel.yaml"), "utf8");
     expect(yaml).toContain(`public_url: https://${NAME}:7443`);
@@ -151,7 +151,7 @@ describe("approving over Tailscale (2.7)", () => {
       await main(["init", "--yes", "--approve-from", "tailscale"], { ...io, exec: tailscale.exec }),
     ).toBe(EXIT.failed);
     expect(stderr).toMatch(/already has a passkey made for localhost.*--new-address/);
-    expect(stdout).not.toContain("Next:");
+    expect(stdout).not.toContain("Next");
     expect(serveCalls(tailscale.calls)).toEqual([]);
     expect(await main(["init", "--yes", "--approve-from", "tailscale", "--new-address"], io)).toBe(
       EXIT.ok,
