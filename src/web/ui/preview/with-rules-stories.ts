@@ -61,6 +61,7 @@ const rule = (r: Record<string, unknown>, scope: AccountScope, position: number)
 
 const WITH_RULES: WithRulesProps = {
   proposalId: "rp_01JD8Q4W9ZK3M2N5P7R8S0T1V3",
+  reason: "So I can review PRs without merging them.",
   file: "rules/michael.yaml",
   rules: [rule(NO_MERGE, "this", 1), rule(PR_COMMENTS, "this", 2), rule(MAIL_SENDS, "other", 3)],
   hide: [],

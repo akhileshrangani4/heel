@@ -26,6 +26,8 @@ describe("a connection request with the rules that name it", () => {
     const owner = await h.signIn(await h.enroll());
     const page = await (await h.fetch(`/requests/${github}`, { as: owner })).text();
     expect(page).toContain("Proposed rules");
+    // The agent's one line of why for the rules, in its words.
+    expect(page).toContain("so setup asks before it connects");
     expect(page).toContain("This account");
     expect(page).toContain("Other accounts");
     // Each rule's YAML, whole: the one for github and the one for an account not asked for yet.

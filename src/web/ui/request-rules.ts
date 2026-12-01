@@ -1,5 +1,5 @@
 import type { AccountScope, Coverage } from "../../requests/coverage.ts";
-import { pageFold } from "./approval-shell.ts";
+import { cardReason, pageFold } from "./approval-shell.ts";
 import { ceremonyButton } from "./ceremony.ts";
 import { diffLines } from "./diff-lines.ts";
 import { plural } from "./format.ts";
@@ -16,6 +16,8 @@ import { coverageSummary } from "./request-coverage.ts";
 
 export interface WithRulesProps {
   proposalId: string;
+  /** The agent's one line of why for the whole proposal, in its own words. */
+  reason: string | null;
   /** The file they go into, relative to heel's home: `rules/alice.yaml`. */
   file: string;
   /**
@@ -102,6 +104,7 @@ export function withRulesSection(props: WithRulesProps, service: string): Html {
   const { here, every, others } = grouped(props.rules);
   return html`<section class="ap-with-rules" aria-label="Proposed rules">
     <h2 class="ap-main-title">Proposed rules</h2>
+    ${props.reason !== null && cardReason(props.reason)}
     ${!props.effect.ok && notice("error", html`<p>${props.effect.message}</p>`)}
     <p class="ap-note">#n: place in ${props.file}. First match wins.</p>
     ${ruleGroup("This account", here, service)}${ruleGroup("All accounts", every, service)}
