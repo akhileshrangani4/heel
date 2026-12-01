@@ -18,9 +18,11 @@ import { mcpHarness } from "../helpers/mcp.ts";
  */
 
 const RULES = `rules:
-  - match: { tool: search_notes }
+  - name: reads
+    match: { tool: search_notes }
     then: allow
-  - match: { tool: delete_note }
+  - name: deletes
+    match: { tool: delete_note }
     then: ask
 `;
 
@@ -44,7 +46,7 @@ interface RunAnswer {
   notParked?: string;
   stdout: string;
   output?: unknown;
-  calls: { tool: string; decision: string }[];
+  calls: { tool: string; decision: string; rule?: string; approvalId?: string }[];
   error: string | null;
 }
 
@@ -76,6 +78,10 @@ describe("a script that asks is parked, and resumes after the decision (C2)", ()
     expect(first.resume).toMatch(/^pks_/);
     expect((first as { message?: string }).message).toContain(`{"resume": "${first.resume}"}`);
     expect(first.approvalId).toEqual(expect.any(String));
+    expect(first.calls).toEqual([
+      { account: "notes", tool: "search_notes", decision: "allow", rule: "reads" },
+      { account: "notes", tool: "delete_note", decision: "ask", approvalId: first.approvalId },
+    ]);
     expect(h.upstream.calls.map((c) => c.name)).toEqual(["search_notes"]);
     // The approver sees the script and what it already called (C3).
     expect(h.t.db.select().from(approvals).get()?.script).toEqual({
@@ -95,7 +101,9 @@ describe("a script that asks is parked, and resumes after the decision (C2)", ()
     decide("approve");
     const done = await run({ resume: first.resume });
     expect(done).toMatchObject({ status: "completed", stdout: "deleted\nafter\n", output: "done" });
-    expect(done.calls.map((c) => [c.tool, c.decision])).toEqual([["delete_note", "allow"]]);
+    expect(done.calls).toEqual([
+      { account: "notes", tool: "delete_note", decision: "approved", approvalId: first.approvalId },
+    ]);
     expect(h.upstream.calls).toEqual([
       { name: "search_notes", arguments: { query: "q3" } },
       { name: "delete_note", arguments: { id: "n1" } },
@@ -135,6 +143,9 @@ describe("a script that asks is parked, and resumes after the decision (C2)", ()
     const done = await run({ resume: first.resume });
     expect(done.status).toBe("completed");
     expect(done.stdout).toMatch(/^refused: .*\nafter\n$/);
+    expect(done.calls).toEqual([
+      { account: "notes", tool: "delete_note", decision: "denied", approvalId: first.approvalId },
+    ]);
     expect(h.upstream.calls.map((c) => c.name)).toEqual(["search_notes"]);
   });
 

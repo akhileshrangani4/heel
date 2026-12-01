@@ -63,6 +63,33 @@ describe("running a script", () => {
     expect(result.stdout).toContain("send");
   });
 
+  it("names the rule that allowed or denied a call, and says when no rule matched (#392)", async () => {
+    const { run } = setUp(`rules:
+  - name: mail
+    match: { action: email.send }
+    then: allow
+  - name: no-trash
+    match: { action: email.remove }
+    then: deny
+`);
+    const result = await run(
+      [
+        "import gmail_work",
+        SEND,
+        'for a in ["email.remove", "email.archive"]:',
+        "    try:",
+        "        gmail_work.trash(action=a)",
+        "    except PermissionError:",
+        "        pass",
+      ].join("\n"),
+    );
+    expect(result.calls).toEqual([
+      { account: "gmail-work", tool: "send", decision: "allow", rule: "mail" },
+      { account: "gmail-work", tool: "trash", decision: "deny", rule: "no-trash" },
+      { account: "gmail-work", tool: "trash", decision: "deny" },
+    ]);
+  });
+
   it("raises a denial at the call, as a PermissionError the script may catch", async () => {
     const { run } = setUp(oneRule("{ action: email.send }", "deny"));
     const result = await run(

@@ -1,3 +1,4 @@
+import type { Request } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 import { shellBrowser } from "./shell-browser.ts";
 
@@ -9,19 +10,24 @@ import { shellBrowser } from "./shell-browser.ts";
  */
 
 const shell = shellBrowser();
+const path = (r: Request) => new URL(r.url()).pathname;
 
 describe("live streams in background tabs", () => {
   it("closes them when the tab is hidden and opens them when it's shown", async () => {
-    const { publicUrl, context, page } = await shell.signedIn();
-    await page.goto(`${publicUrl.origin}/activity`);
-    const opened: string[] = [];
+    const { publicUrl, page } = await shell.signedIn();
+    // Only this page's streams: the page before it may still be closing its own.
+    const streams: Request[] = [];
     const closed: string[] = [];
-    context.on("request", (r) => {
-      if (r.url().includes("/stream")) opened.push(new URL(r.url()).pathname);
+    page.on("request", (r) => {
+      if (r.url().includes("/stream")) streams.push(r);
     });
-    context.on("requestfailed", (r) => {
-      if (r.url().includes("/stream")) closed.push(new URL(r.url()).pathname);
+    page.on("requestfailed", (r) => {
+      if (streams.includes(r)) closed.push(path(r));
     });
+    await page.goto(`${publicUrl.origin}/activity`);
+    await expect
+      .poll(() => streams.map(path).sort())
+      .toEqual(["/activity/stream", "/waiting/stream"]);
     // As Chrome does for a background tab: `hidden` flips, then the event fires.
     const setHidden = (hidden: boolean) =>
       page.evaluate(
@@ -30,7 +36,10 @@ describe("live streams in background tabs", () => {
       );
     await setHidden(true);
     await expect.poll(() => [...closed].sort()).toEqual(["/activity/stream", "/waiting/stream"]);
+    const before = streams.length;
     await setHidden(false);
-    await expect.poll(() => [...opened].sort()).toEqual(["/activity/stream", "/waiting/stream"]);
+    await expect
+      .poll(() => streams.slice(before).map(path).sort())
+      .toEqual(["/activity/stream", "/waiting/stream"]);
   });
 });

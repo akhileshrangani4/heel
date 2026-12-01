@@ -49,7 +49,7 @@ function fakePipeline(seen: string[]): Pipeline {
       return {
         status: "allowed",
         result: { ok: true },
-        via: { kind: "rule", rule: RULE, standingApprovalId: null },
+        via: { kind: "rule", rule: RULE },
       };
     },
   };

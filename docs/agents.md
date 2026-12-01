@@ -65,7 +65,7 @@ Then remove the agent's own access to those accounts (its GitHub MCP server, `gh
 
 One MCP server with every connected account's tools, named by alias (`github__merge_pull_request`, `gmail-work__send`), or one account at a time at `/mcp/<alias>`.
 
-- **`/mcp` is code mode,** on every OS. The agent gets one `run_code` tool and writes a short Python script against your accounts, so its context stays small however many accounts you connect. Every call in the script is decided by your rules. See [Security](security.md).
+- **`/mcp` is code mode,** on every OS. The agent gets one `run_code` tool and writes a short Python script against your accounts, so its context stays small however many accounts you connect. Every call in the script is decided by your rules. Its result lists each call and who decided it: `allow` (it ran without asking you), `approved` (you approved it), `deny` (a rule or heel denied it) or `denied` (you denied it). See [Security](security.md).
 - **`/mcp?tools=direct`** gives one tool per action instead, for clients that work better that way.
 - **HTTP APIs** are at `/http/<alias>/<path>`, and **CLIs** run with `heel run` ([Connect accounts](connect.md)).
 

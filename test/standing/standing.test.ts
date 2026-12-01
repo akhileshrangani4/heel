@@ -42,7 +42,7 @@ describe("standing approvals", () => {
 
     expect(later).toMatchObject({
       status: "allowed",
-      via: { kind: "rule", rule: { line: 2 }, standingApprovalId: standingId },
+      via: { kind: "standing", rule: { line: 2 }, standingApprovalId: standingId },
     });
     expect(h.provider.executed).toHaveLength(2);
     expect(h.notified).toHaveLength(1);
@@ -144,7 +144,7 @@ describe("standing approvals", () => {
 
     expect(await h.call({ args: { ...SEND, subject: "Q4" } })).toMatchObject({
       status: "allowed",
-      via: { kind: "rule", rule: { line: 4 }, standingApprovalId: standingId },
+      via: { kind: "standing", rule: { line: 4 }, standingApprovalId: standingId },
     });
   });
 
@@ -165,7 +165,7 @@ describe("standing approvals", () => {
     h.clock.advance(DAY);
     expect(await h.call({ args: deniedCall })).toMatchObject({
       status: "allowed",
-      via: { kind: "rule", standingApprovalId: expect.any(String) },
+      via: { kind: "standing", standingApprovalId: expect.any(String) },
     });
   });
 
