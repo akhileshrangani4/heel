@@ -10,8 +10,10 @@ import {
   configFrom,
   EXIT,
   parseOrUsage,
+  stderrPaint,
   UsageError,
 } from "../common.ts";
+import { done, failed, fields, nextHint, type Paint, paint, warn } from "../style.ts";
 
 /**
  * Running heel: `heel serve` in this terminal, and `heel start`, `stop`,
@@ -49,11 +51,18 @@ export async function serveCommand(args: string[], io: CliIo): Promise<number> {
     version: HEEL_VERSION,
     watch: values.watch ?? false,
   });
-  io.stderr.write(startupBanner(config.publicUrl, heel.planes, config.agentPublicUrl));
+  io.stderr.write(
+    startupBanner(config.publicUrl, heel.planes, config.agentPublicUrl, stderrPaint(io)),
+  );
   const signal = await waitForShutdownSignal();
   log.info({ signal }, "shutting down");
   await heel.close();
   return EXIT.ok;
+}
+
+function versioned(version: string | undefined): string {
+  if (version === undefined || version === "") return "heel";
+  return `heel ${version}`;
 }
 
 /** `heel start`: `heel serve` in the background (src/cli/background.ts). */
@@ -91,27 +100,37 @@ export async function startCommand(args: string[], io: CliIo): Promise<number> {
   if (values.config !== undefined) serveArgs.push("--config", resolve(values.config));
   const outcome = await startInBackground(config, io.env, serveArgs);
   const logs = logFileOf(config);
+  const p = paint(io.color === true);
   switch (outcome.kind) {
     case "already":
       io.stdout.write(
-        `heel ${outcome.ping.version ?? ""} is already running${whereRunning(outcome.ping.background)}.\n`,
+        `${done(p, `${versioned(outcome.ping.version)} is already running${whereRunning(outcome.ping.background)}`)}\n`,
       );
       return EXIT.ok;
-    case "failed":
-      io.stderr.write(`heel: heel didn't start: ${outcome.reason}. See: heel logs\n  (${logs})\n`);
+    case "failed": {
+      const err = stderrPaint(io);
+      io.stderr.write(
+        `${failed(err, `heel didn't start: ${outcome.reason}`)}\n${nextHint(err, ["heel logs"]).join("\n")}  ${err.dim(logs)}\n`,
+      );
       return EXIT.unavailable;
-    case "started":
+    }
+    case "started": {
+      const agents = `http://${config.listen.agent.host}:${config.listen.agent.port}`;
       io.stdout.write(
         [
-          `heel is running in the background (pid ${outcome.pid}).`,
-          `  Approve requests:   open ${config.publicUrl.origin}`,
-          `  Agents connect to:  ${agentAddress(config.agentPublicUrl, `http://${config.listen.agent.host}:${config.listen.agent.port}`)}`,
-          "  Live logs:          heel logs -f",
-          "  Stop:               heel stop",
+          done(p, `heel is running in the background ${p.dim(`(pid ${outcome.pid})`)}`),
+          "",
+          ...fields(p, [
+            ["Approve at", p.cyan(config.publicUrl.origin)],
+            ["Agent URL", agentAddress(config.agentPublicUrl, agents)],
+            ["Logs", "heel logs -f"],
+            ["Stop", "heel stop"],
+          ]),
           "",
         ].join("\n"),
       );
       return EXIT.ok;
+    }
   }
 }
 
@@ -124,15 +143,16 @@ export async function stopCommand(args: string[], io: CliIo): Promise<number> {
   const config = configFrom(io, values.config);
   const { stopHeel } = await import("../background.ts");
   const outcome = await stopHeel(config);
+  const p = paint(io.color === true);
   switch (outcome.kind) {
     case "not_running":
-      io.stdout.write("heel isn't running.\n");
+      io.stdout.write(`${p.dim("heel isn't running.")}\n`);
       return EXIT.ok;
     case "stopped":
-      io.stdout.write(`heel stopped (pid ${outcome.pid}).\n`);
+      io.stdout.write(`${done(p, `heel stopped ${p.dim(`(pid ${outcome.pid})`)}`)}\n`);
       return EXIT.ok;
     case "failed":
-      io.stderr.write(`heel: couldn't stop heel: ${outcome.reason}\n`);
+      io.stderr.write(`${failed(stderrPaint(io), `Couldn't stop heel: ${outcome.reason}`)}\n`);
       return EXIT.failed;
   }
 }
@@ -179,14 +199,17 @@ export async function logsCommand(args: string[], io: CliIo): Promise<number> {
     else io.stdout.write(`${formatLogLine(line)}\n`);
   };
   if (!existsSync(file)) {
+    const p = stderrPaint(io);
     const ping = await pingHeel(config);
     if (ping !== null) {
       io.stderr.write(
-        "This heel runs in a terminal (heel serve), so its log is there. For a log here, run it with: heel start\n",
+        `${warn(p, "This heel runs in a terminal (heel serve), so its log is there")}\n${nextHint(p, ["heel start"]).join("\n")}  ${p.dim("for a log here")}\n`,
       );
       return EXIT.ok;
     }
-    io.stderr.write("heel has no log yet. Start it in the background with: heel start\n");
+    io.stderr.write(
+      `${warn(p, "heel has no log yet")}\n${nextHint(p, ["heel start"]).join("\n")}\n`,
+    );
     if (values.follow === true) return EXIT.unavailable;
     return EXIT.ok;
   }
@@ -205,6 +228,10 @@ export function agentAddress(agentPublicUrl: URL | null, local: string): string 
   return new URL("/mcp", agentPublicUrl ?? local).href;
 }
 
+function offText(p: Paint, reason: string): string {
+  return `${p.amber("off")} ${p.dim(`(${reason})`)}`;
+}
+
 /**
  * Pure: the plain lines `heel serve` prints once it is up, after the JSON
  * logs, so a person sees where to go without reading them.
@@ -213,18 +240,24 @@ export function startupBanner(
   publicUrl: URL,
   planes: Pick<RunningHeel["planes"], "agent" | "human">,
   agentPublicUrl: URL | null = null,
+  p: Paint = paint(false),
 ): string {
-  const lines = ["", "heel is running."];
-  if (planes.human.state === "listening") {
-    lines.push(`  Approve requests:   open ${publicUrl.origin}`);
-  } else {
-    lines.push(`  Approval page:      off (${planes.human.reason})`);
-  }
-  if (planes.agent.state === "listening") {
-    lines.push(`  Agents connect to:  ${agentAddress(agentPublicUrl, planes.agent.url)}`);
-  } else {
-    lines.push(`  Agent port:         off (${planes.agent.reason})`);
-  }
-  lines.push("  Stop with Ctrl-C. To run it in the background instead: heel start", "");
+  let approve = p.cyan(publicUrl.origin);
+  if (planes.human.state !== "listening") approve = offText(p, planes.human.reason);
+  let agents: string;
+  if (planes.agent.state === "listening") agents = agentAddress(agentPublicUrl, planes.agent.url);
+  else agents = offText(p, planes.agent.reason);
+  const lines = [
+    "",
+    done(p, "heel is running"),
+    "",
+    ...fields(p, [
+      ["Approve at", approve],
+      ["Agent URL", agents],
+    ]),
+    "",
+    `  ${p.dim("Ctrl-C stops it. To run it in the background instead:")} heel start`,
+    "",
+  ];
   return `${lines.join("\n")}\n`;
 }

@@ -19,13 +19,13 @@ describe("heel CLI", () => {
       [`${secret}\n`],
     );
     expect(connected.code).toBe(EXIT.ok);
-    expect(connected.stdout).toContain('Connected github as "gh-work" (active)');
+    expect(connected.stdout).toBe("✓ Connected github as gh-work\n");
     expect(connected.stdout + connected.stderr).not.toContain(secret);
 
     const withoutCredential = await run(["connect", "slack", "--as", "slack-work"], {
       HEEL_HOME: home,
     });
-    expect(withoutCredential.stdout).toContain("reconnect_required");
+    expect(withoutCredential.stdout).toContain("(reconnect required)");
 
     const listed = await run(["account", "list"], { HEEL_HOME: home });
     expect(listed.stdout).not.toContain(secret);
@@ -58,7 +58,7 @@ describe("heel CLI", () => {
     );
     expect(code).toBe(EXIT.ok);
     expect(prompts).toEqual(["Paste the key (it won't show), then press Enter: "]);
-    expect(output).toContain('Connected github as "gh-tty"');
+    expect(output).toContain("Connected github as gh-tty");
     expect(output).not.toContain(secret);
 
     const cancelled = await main(
@@ -98,7 +98,7 @@ describe("heel CLI", () => {
       }),
     );
     expect(unchecked.code).toBe(EXIT.ok);
-    expect(unchecked.stdout).toContain('Connected slack as "slack-work"');
+    expect(unchecked.stdout).toContain("Connected slack as slack-work");
     expect(unchecked.stderr).toContain("couldn't check this key");
   });
 
@@ -108,7 +108,7 @@ describe("heel CLI", () => {
 
     const gmail = await run(["connect", "gmail", "--as", "gmail-work"], { HEEL_HOME: home });
     expect(gmail.code).toBe(EXIT.ok);
-    expect(gmail.stdout).toContain('Connected gmail as "gmail-work"');
+    expect(gmail.stdout).toContain("Connected gmail as gmail-work");
     expect(gmail.stdout).toContain("providers.google");
     expect(gmail.stdout).toContain("https://useheel.dev/docs/connect#google-sign-in");
     expect(gmail.stdout.trimEnd().split("\n")).toHaveLength(2);

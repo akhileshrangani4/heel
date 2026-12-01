@@ -51,8 +51,7 @@ describe("heel rules check", () => {
     const result = await heel(["rules", "check"], dir);
     expect(result).toEqual({
       code: EXIT.ok,
-      stdout:
-        "ok    org-rules.yaml (org): 1 rule, 0 hide entries\nok    rules/alice.yaml (user alice): 1 rule, 0 hide entries\n",
+      stdout: "✓ org-rules.yaml  1 rule\n✓ rules/alice.yaml  1 rule\n",
       stderr: "",
     });
   });
@@ -60,7 +59,7 @@ describe("heel rules check", () => {
   it("says every call is denied when there are no rules files", async () => {
     const result = await heel(["rules", "check"], home({}));
     expect(result.code).toBe(EXIT.ok);
-    expect(result.stdout).toBe("No rules files: every call is denied.\n");
+    expect(result.stdout).toBe("! No rules files, so every call is denied.\n");
   });
 
   it("prints warnings without failing", async () => {
@@ -70,7 +69,7 @@ describe("heel rules check", () => {
     });
     const result = await heel(["rules", "check"], dir);
     expect(result.code).toBe(EXIT.ok);
-    expect(result.stdout).toMatch(/\nwarn {2}.*rules\/alice\.yaml:2:/);
+    expect(result.stdout).toMatch(/\n! .*rules\/alice\.yaml:2:/);
   });
 
   it("I-12: reports an org allow with its file and line and exits 65", async () => {
@@ -100,7 +99,7 @@ describe("heel rules check", () => {
     const result = await heel(["rules", "check"], dir);
     expect(result.code).toBe(EXIT.dataErr);
     expect(result.stderr).toContain("heel: rules are invalid (1 problem):\n");
-    expect(result.stderr).toMatch(/\n {2}warn {2}.*bob\.yml.*ignored: rules files end in \.yaml/);
+    expect(result.stderr).toMatch(/\n {2}! .*bob\.yml.*ignored: rules files end in \.yaml/);
   });
 });
 
@@ -112,10 +111,10 @@ describe("heel rules test", () => {
     const result = await heel(["rules", "test", join(FIXTURE, "cases.yaml")], dir);
     expect(result.stderr).toBe("");
     expect(result.code).toBe(EXIT.ok);
-    expect(result.stdout).toContain("ok    personal account never emails a client: deny by rule 2");
-    expect(result.stdout).toContain("ok    21st removal this run asks: ask by rule 5");
+    expect(result.stdout).toContain("✓ personal account never emails a client  deny by rule 2");
+    expect(result.stdout).toContain("✓ 21st removal this run asks  ask by rule 5");
     expect(result.stdout).toContain(
-      "ok    merge with red checks falls through to deny: deny by default",
+      "✓ merge with red checks falls through to deny  deny by default",
     );
     expect(result.stdout.endsWith("\n\n3 passed, 0 failed\n")).toBe(true);
   });
@@ -130,7 +129,7 @@ describe("heel rules test", () => {
     const result = await heel(["rules", "test", cases], dir);
     expect(result.code).toBe(EXIT.failed);
     expect(result.stdout).toContain(
-      "FAIL  sends ask\n        expected: ask\n        got:      allow by rule 1",
+      "✗ sends ask\n    expected  ask\n    got       allow by rule 1",
     );
     expect(result.stdout).toContain("0 passed, 1 failed\n");
   });
@@ -147,7 +146,7 @@ describe("heel rules test", () => {
     );
     const result = await heel(["rules", "test", cases], dir);
     expect(result.code).toBe(EXIT.failed);
-    expect(result.stdout).toContain("ERROR merge: the call reaches rule 1");
+    expect(result.stdout).toContain("! merge  could not run: the call reaches rule 1");
     expect(result.stdout).toContain("0 passed, 0 failed, 1 could not run\n");
   });
 
@@ -212,7 +211,7 @@ describe("heel rules check: names that match nothing", () => {
     const result = await heel(["rules", "check"], dir);
     expect(result.code).toBe(EXIT.ok);
     expect(result.stdout).toContain(
-      'warn  rules/alice.yaml:2: action "email.sends" doesn\'t exist, so this rule never matches. email actions: email.draft, email.filter, email.label, email.remove, email.send',
+      '! rules/alice.yaml:2: action "email.sends" doesn\'t exist, so this rule never matches. email actions: email.draft, email.filter, email.label, email.remove, email.send',
     );
     expect(result.stdout).not.toContain("tickets.close");
   });
@@ -222,7 +221,7 @@ describe("heel rules check: names that match nothing", () => {
       "rules/alice.yaml": "rules:\n  - match: { account: gmial-work }\n    then: ask\n",
     });
     const result = await heel(["rules", "check"], dir);
-    expect(result.stdout).toContain("note  heel isn't running, so account names weren't checked");
+    expect(result.stdout).toContain("  heel isn't running, so account names weren't checked");
   });
 
   it("warns on an account the running heel doesn't have", () => {

@@ -152,7 +152,7 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
       ),
     ).toBe(EXIT.ok);
     expect(stderr).not.toMatch(/heel:/);
-    expect(stdout).toContain("Approve at https://heel.example.com");
+    expect(stdout).toMatch(/Approve +https:\/\/heel\.example\.com\n/);
     expect(readFileSync(join(home, "cloudflared.yml"), "utf8")).toContain(
       "hostname: heel-agents.example.com",
     );

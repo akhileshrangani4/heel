@@ -91,7 +91,7 @@ export function addressProblem(configPath: string, addresses: PublicAddresses): 
     const current = doc.get(key);
     if (current === undefined || current === null) continue;
     if (origin(String(current)) !== origin(value)) {
-      return `${configPath} already has ${key}: ${String(current)}. Changing it means making your passkey again, since a passkey only works on the address it was made on. If that's what you want, edit ${key} yourself.`;
+      return `${configPath} already has ${key}: ${String(current)}, and a passkey only works where it was made. To move anyway, edit ${key} yourself and make your passkey again.`;
     }
   }
   return null;
@@ -150,5 +150,5 @@ export function passkeyProblem(databasePath: string, addresses: PublicAddresses)
   const elsewhere = rpIds.filter((rp) => rp !== target);
   if (elsewhere.length === 0) return null;
   const where = [...new Set(elsewhere.map((rp) => rp ?? "an earlier address"))].join(", ");
-  return `heel already has a passkey made for ${where}. Moving heel to ${addresses.approvals} means making your passkey again there, since a passkey only works on the address it was made on. If that's what you want, run this again with --new-address.`;
+  return `heel already has a passkey made for ${where}, and a passkey only works where it was made. To move to ${addresses.approvals} and make a new one, run this again with --new-address.`;
 }
