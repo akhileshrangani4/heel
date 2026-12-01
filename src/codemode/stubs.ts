@@ -133,9 +133,18 @@ export function pythonType(schema: unknown): string {
   }
 }
 
+/**
+ * A remote server writes tool descriptions, so each is escaped as `quoteName`
+ * escapes a name, line breaks included, and fits on one line. A quote stays
+ * plain unless another quote or the docstring's end follows it: only then
+ * could it end the docstring.
+ */
 function docstring(text: string | undefined): string {
   if (text === undefined || text === "") return "...";
-  return `"""${text.replaceAll("\\", "\\\\").replaceAll('"""', '\\"\\"\\"')}"""`;
+  const body = quoteName(text)
+    .slice(1, -1)
+    .replace(/\\"(?!\\"|$)/g, '"');
+  return `"""${body}"""`;
 }
 
 function requiredOf(schema: Record<string, unknown>): Set<string> {
