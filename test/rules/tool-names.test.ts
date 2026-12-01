@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { type ListedTools, toolNameWarnings } from "../../src/core/rules/tool-names.ts";
 import { compileRules, OWNER_FILE, oneRule } from "../helpers/pipeline.ts";
 
-/** #395: a rule naming a tool its MCP account doesn't have never matches; heel says so. */
 const RAILWAY: ListedTools = {
   alias: "railway",
   provider: "mcp:railway",

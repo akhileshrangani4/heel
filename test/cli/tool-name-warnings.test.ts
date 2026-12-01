@@ -4,8 +4,6 @@ import { formatCheckReport } from "../../src/cli/rules-report.ts";
 import { paint } from "../../src/cli/style.ts";
 import { compileRules, OWNER_FILE, oneRule } from "../helpers/pipeline.ts";
 
-/** #395: `heel rules check` and `heel status` say when a rule names a tool its MCP account doesn't have. */
-
 const RAILWAY = { alias: "railway", provider: "mcp:railway", tools: ["list-projects"] };
 const DEAD = `${OWNER_FILE}:2: railway has no tool "list_projects", so this rule never matches. Did you mean "list-projects"?`;
 

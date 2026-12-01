@@ -6,8 +6,6 @@ import { proposeRules } from "../../src/proposals/rules.ts";
 import { humanPlaneHarness } from "../helpers/human-plane.ts";
 import { addAccount, tempDir } from "../helpers/store.ts";
 
-/** #395: the proposal page warns about a rule naming a tool its MCP account doesn't have. */
-
 const rule = (tool: string) =>
   // biome-ignore lint/suspicious/noThenProperty: `then` is the rules file's key.
   ({ match: { account: "railway", tool }, then: "allow" });

@@ -269,7 +269,6 @@ export function accountModule(
   };
 }
 
-/** Said once, when any tool's Python name isn't its own. */
 function ruleNamesNote(functions: ReadonlyMap<string, string>): string {
   if ([...functions.values()].every((tool) => functionName(tool) === tool)) return "";
   return " Rules name a tool as the server does: a def whose name differs ends with that name.";

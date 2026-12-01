@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { mcpHarness } from "../helpers/mcp.ts";
 import { READS_ALLOWED } from "./agent-plane-rules.ts";
 
-/** #395: heel_propose_rules tells the agent when a rule names a tool its MCP account doesn't have. */
-
-/** A rule object as an agent sends it; `then` is the rules file's own key. */
 const ruleOf = (match: Record<string, unknown>) =>
   // biome-ignore lint/suspicious/noThenProperty: `then` is the rules file's key.
   ({ match, then: "allow" });

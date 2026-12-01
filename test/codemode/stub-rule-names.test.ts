@@ -4,7 +4,6 @@ import { runScript } from "../../src/codemode/run.ts";
 import { accountModule } from "../../src/codemode/stubs.ts";
 import { oneRule, pipelineHarness } from "../helpers/pipeline.ts";
 
-/** #395: a remote MCP server's `list-projects` is `list_projects` in Python, but rules match `list-projects`. */
 describe("stubs say the name rules match on", () => {
   const TOOLS = [
     { name: "list-projects", inputSchema: { type: "object" } },

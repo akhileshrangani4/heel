@@ -119,7 +119,6 @@ function needsYou(input: StatusInput): string[] {
   return needs;
 }
 
-/** Pure: the first rules that never match for a tool name, and where to see the rest. */
 function toolNeeds(warnings: readonly string[]): string[] {
   const shown = warnings.slice(0, 3);
   if (warnings.length > 3) shown.push(`And ${warnings.length - 3} more: heel rules check`);

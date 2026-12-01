@@ -166,12 +166,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
         problems: input.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`),
       });
     }
-    const outcome = proposeRules(
-      deps.db,
-      { orgId: agent.orgId, ownerId: agent.ownerId, agentId: agent.agentId },
-      input.data,
-      now(),
-    );
+    const outcome = proposeRules(deps.db, agent, input.data, now());
     if (!outcome.ok) return refuse({ status: "invalid", problems: outcome.problems });
     deps.log.info({ agent: agent.agentName, proposal: outcome.proposalId }, "rules proposed");
     deps.onRuleProposal?.(outcome.proposalId);

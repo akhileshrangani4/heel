@@ -156,7 +156,7 @@ export const APPROVALS_CSS = `
 .ap .ap-quote blockquote{display:block;margin:0;color:var(--text)}
 /* A short value cut in the middle (shorten()): one line, never wrapped. */
 .ap-short{background:var(--surface);border-radius:6px;padding:.05rem .35rem;box-shadow:inset 0 0 0 1px var(--line);font-size:.85em;white-space:nowrap}
-/* One security line, marked. */
+/* One warning line, marked. */
 .ap-warn{display:flex;align-items:center;gap:.45rem;margin:.6rem 0 0;padding:.4rem .65rem;border-radius:8px;background:var(--warn-bg);font-size:.85rem;font-weight:500;overflow-wrap:anywhere}
 .ap-warn::before{content:"!";flex:none;display:inline-grid;place-items:center;width:1.05rem;height:1.05rem;border-radius:999px;background:var(--warn);color:var(--bg);font-size:.72rem;font-weight:700}
 .ap-facts-list{font-size:.82rem;gap:.25rem .75rem}

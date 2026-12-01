@@ -54,14 +54,13 @@ function reached(rule: CompiledRule, accounts: readonly ListedTools[]): ListedTo
   return accounts.filter((a) => holds(account, a.alias) && holds(provider, a.provider));
 }
 
-/** The name the stubs give a tool: `list-projects` is `list_projects`. */
-function python(tool: string): string {
+function stubName(tool: string): string {
   return functionName(tool) ?? tool;
 }
 
 /** Pure: the tools a mistyped name most likely meant: its stub spelling first, then a near miss. */
 function nearestTools(typed: string, tools: readonly string[]): string[] {
-  const same = tools.filter((t) => t !== typed && python(t) === python(typed));
+  const same = tools.filter((t) => t !== typed && stubName(t) === stubName(typed));
   if (same.length > 0) return same;
   let best: { tool: string; d: number } | null = null;
   for (const tool of tools) {
@@ -76,8 +75,7 @@ function nearestTools(typed: string, tools: readonly string[]): string[] {
 
 const quoted = (names: readonly string[]) => names.map(quoteName).join(" or ");
 
-/** `railway has`, or `railway and infra have`. */
-function have(accounts: readonly ListedTools[]): string {
+function aliasesHave(accounts: readonly ListedTools[]): string {
   const names = accounts.map((a) => a.alias);
   if (names.length === 1) return `${names[0]} has`;
   return `${names.join(" and ")} have`;
@@ -102,16 +100,16 @@ export function toolNameProblem(
     const near = [...new Set(missing.flatMap((name) => nearestTools(name, all)))];
     let hint = "";
     if (near.length > 0) hint = ` Did you mean ${quoted(near)}?`;
-    return `${have(reach)} no tool ${quoted(missing)}, ${effect}.${hint}`;
+    return `${aliasesHave(reach)} no tool ${quoted(missing)}, ${effect}.${hint}`;
   }
   if (matchesSome) return null;
   // A pattern like `list_.*` written from the stubs: it matches the Python names, not the server's.
-  const fromStubs = all.find((t) => t !== python(t) && holds(tool, python(t)));
+  const fromStubs = all.find((t) => t !== stubName(t) && holds(tool, stubName(t)));
   let hint = "";
   if (fromStubs !== undefined) {
     hint = ` Rules match the server's own names, like ${quoteName(fromStubs)}, not the names in heel_stubs.`;
   }
-  return `The tool condition matches no tool ${have(reach)}, so this rule never matches.${hint}`;
+  return `The tool condition matches no tool ${aliasesHave(reach)}, so this rule never matches.${hint}`;
 }
 
 /** Pure: each rule in the set whose tool names a listed account doesn't have, as `file:line: problem`. */
