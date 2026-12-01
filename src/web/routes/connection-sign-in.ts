@@ -21,7 +21,9 @@ import {
 import { LoopbackRedirects } from "../loopback.ts";
 import type { SessionView } from "../sessions.ts";
 import { loopbackSignInPage } from "../ui/loopback-sign-in.ts";
+import { signInFinishedPage } from "../ui/sign-in-tab.ts";
 import { back, type FailureNotes } from "./connection-notices.ts";
+import { pasteRefusal, withScheme } from "./google-paste.ts";
 
 /** Where heel's built-in Google client finishes a sign-in, and where a pasted address goes. */
 export const GOOGLE_LOOPBACK_PATH = "/connections/google/return";
@@ -47,20 +49,6 @@ export function isOAuthUpstream(settings: Record<string, unknown>): boolean {
   return upstream?.transport === "http" && upstream.oauth;
 }
 
-/** Why a pasted Google address was refused, for the log; never the address itself. */
-function pasteRefusal(
-  pending: { userId: string } | null,
-  userId: string,
-  pasted: URL | null,
-  state: string,
-): string {
-  if (pending === null) return "no such sign-in, or it expired";
-  if (pending.userId !== userId) return "another person's sign-in";
-  if (pasted === null) return "not an address";
-  if (pasted.searchParams.get("state") !== state) return "another sign-in's address";
-  return "not this sign-in's listener";
-}
-
 function providerOf(
   providers: ReadonlyMap<string, ProviderSignIn>,
   account: { provider: string } | undefined,
@@ -78,12 +66,6 @@ function pendingAccount(
   if (pending === null) return undefined;
   const owned = accountsOwnedBy(deps.db, session.orgId, session.userId);
   return owned.find((a) => a.id === pending.accountId);
-}
-
-/** Some browsers copy the address without its scheme. */
-function withScheme(typed: string): string {
-  if (/^https?:\/\//i.test(typed)) return typed;
-  return `http://${typed}`;
 }
 
 export function connectionSignInRoutes(
@@ -244,15 +226,32 @@ export function connectionSignInRoutes(
       const value = pasted.searchParams.get(key);
       if (value !== null) forward.set(key, value);
     }
+    // Pasted on the sign-in page itself: the result shows right here.
+    forward.set("pasted", "1");
     return c.redirect(`${GOOGLE_LOOPBACK_PATH}?${forward}`, 303);
   });
 
   // One route per callback path; Gmail and Google Calendar share Google's.
   const callbackPaths = new Set([...providers.values()].map((p) => p.callbackPath));
   for (const callbackPath of callbackPaths) {
+    // Google opened in a new tab: the result goes back to the tab the sign-in started from.
+    const newTab = [...providers.values()].some(
+      (p) => p.callbackPath === callbackPath && p.loopback === true,
+    );
     app.get(callbackPath, signedIn, async (c) => {
       const session = c.get("session");
       const params = new URL(c.req.url).searchParams;
+      const done = (alias: string, outcome: Record<string, string>): Response => {
+        const to = back({ account: alias, ...outcome });
+        if (!newTab || params.has("pasted")) return c.redirect(to, 303);
+        return renderPage(c, {
+          title: "Signed in",
+          viewer: viewerOf(session),
+          current: "connections",
+          reloads: false,
+          body: signInFinishedPage({ alias, to, connected: "connected" in outcome }),
+        });
+      };
       const pending = oauth.signIns.take(params.get("state") ?? "", deps.now());
       const account = pendingAccount(deps, session, pending);
       const provider = providerOf(providers, account);
@@ -287,7 +286,7 @@ export function connectionSignInRoutes(
           `${provider.label} sign-in failed`,
         );
         const failed = failures.add(account.alias, `${provider.label} didn't accept the sign-in.`);
-        return c.redirect(back({ account: account.alias, failed }), 303);
+        return done(account.alias, { failed });
       }
       if (!finished.ok) {
         deps.log.warn(
@@ -295,13 +294,13 @@ export function connectionSignInRoutes(
           `${provider.label} sign-in failed`,
         );
         const failed = failures.add(account.alias, finished.message);
-        return c.redirect(back({ account: account.alias, failed }), 303);
+        return done(account.alias, { failed });
       }
       deps.log.info(
         { account: account.alias, mailbox: finished.mailbox, by: session.userId },
         `signed in to ${provider.label}`,
       );
-      return c.redirect(back({ account: account.alias, connected: "1" }), 303);
+      return done(account.alias, { connected: "1" });
     });
   }
 

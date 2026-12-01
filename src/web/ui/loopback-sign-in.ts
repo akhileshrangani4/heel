@@ -1,6 +1,7 @@
 import { type Html, html, trusted } from "./html.ts";
 import type { FormTarget } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
+import { followSignIn } from "./sign-in-tab.ts";
 
 export interface LoopbackSignInProps {
   alias: string;
@@ -133,5 +134,6 @@ export function loopbackSignInPage(props: LoopbackSignInProps): Html {
   return html`<h1>Connect ${props.alias}</h1>
     ${body}
     <p class="muted">Expires in 10 minutes. <a href="/connections">Back</a></p>
-    <script>${trusted(PASTE_SCRIPT)}</script>`;
+    <script>${trusted(PASTE_SCRIPT)}</script>
+    ${followSignIn(props.alias)}`;
 }
