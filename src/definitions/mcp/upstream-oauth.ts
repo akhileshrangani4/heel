@@ -1,9 +1,9 @@
-import { randomBytes } from "node:crypto";
 import {
   auth,
   type FetchLike,
   type OAuthClientMetadata,
   type OAuthClientProvider,
+  type OAuthDiscoveryState,
   type StoredOAuthClientInformation,
   type StoredOAuthTokens,
 } from "@modelcontextprotocol/client";
@@ -14,6 +14,7 @@ import type { Vault } from "../../vault/vault.ts";
 import { VaultError } from "../../vault/vault-error.ts";
 import { publicOnlyFetch } from "./public-only.ts";
 import { type HttpUpstream, upstreamSettings } from "./settings.ts";
+import type { PendingSignIn, UpstreamSignIns } from "./upstream-sign-ins.ts";
 
 /**
  * heel as the OAuth client of a remote MCP server that wants sign-in. The
@@ -22,8 +23,8 @@ import { type HttpUpstream, upstreamSettings } from "./settings.ts";
  *
  * - what the server registered heel as: the account's settings (public);
  * - the tokens: the vault, like every other credential (I-02);
- * - a sign-in in progress (its state and PKCE verifier): memory, for ten
- *   minutes. A restart in the middle just means signing in again.
+ * - a sign-in in progress (its state, PKCE verifier and the authorization
+ *   server it discovered): memory, for ten minutes (`./upstream-sign-ins.ts`).
  *
  * A server that answers registration with a client secret is refused, so no
  * secret ever lands in settings: heel registers as a public client.
@@ -31,45 +32,6 @@ import { type HttpUpstream, upstreamSettings } from "./settings.ts";
 
 /** Where every upstream sends the person back after they sign in. */
 export const UPSTREAM_CALLBACK_PATH = "/oauth/upstream/callback";
-
-const SIGN_IN_TTL_MS = 10 * 60_000;
-
-export interface PendingSignIn {
-  accountId: string;
-  /** The person who started it; only they can finish it. */
-  userId: string;
-  /** The exact redirect URI a loopback sign-in sent; its code exchange must repeat it. */
-  redirectUri?: string;
-  verifier: string;
-  expiresAt: number;
-}
-
-/** Sign-ins in progress, by their OAuth `state`. */
-export class UpstreamSignIns {
-  readonly #byState = new Map<string, PendingSignIn>();
-
-  open(input: Omit<PendingSignIn, "expiresAt" | "verifier">, now: Date): string {
-    for (const [state, pending] of this.#byState) {
-      if (pending.expiresAt <= now.getTime()) this.#byState.delete(state);
-    }
-    const state = randomBytes(24).toString("base64url");
-    this.#byState.set(state, { ...input, verifier: "", expiresAt: now.getTime() + SIGN_IN_TTL_MS });
-    return state;
-  }
-
-  get(state: string, now: Date): PendingSignIn | null {
-    const pending = this.#byState.get(state);
-    if (pending === undefined || pending.expiresAt <= now.getTime()) return null;
-    return pending;
-  }
-
-  /** Takes the sign-in out: a state works once. */
-  take(state: string, now: Date): PendingSignIn | null {
-    const pending = this.get(state, now);
-    this.#byState.delete(state);
-    return pending;
-  }
-}
 
 export interface UpstreamOAuthDeps {
   db: HeelDb;
@@ -196,6 +158,20 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
     }
     return this.#signIn.pending.verifier;
   }
+
+  /**
+   * What the start of a sign-in discovered, kept with its verifier so the
+   * callback is held to the same authorization server. Outside a sign-in
+   * (a refresh, a call answered 401) there is nothing to keep: the SDK
+   * discovers afresh.
+   */
+  saveDiscoveryState(state: OAuthDiscoveryState): void {
+    if (this.#signIn !== null) this.#signIn.pending.discovery = state;
+  }
+
+  discoveryState(): OAuthDiscoveryState | undefined {
+    return this.#signIn?.pending.discovery;
+  }
 }
 
 /**
@@ -255,9 +231,14 @@ export async function finishUpstreamSignIn(
   const upstream = httpUpstream(deps.db, signIn.pending.accountId);
   const provider = new UpstreamOAuthProvider(deps, signIn.pending.accountId, signIn);
   const fetchFn = signInFetch(deps, upstream);
+  // RFC 9207: the server says who it is on the way back. The SDK checks it
+  // against the issuer this sign-in discovered, and refuses a server that
+  // promised `iss` and left it off.
+  const iss = callback.get("iss");
   const result = await auth(provider, {
     serverUrl: upstream.url,
     authorizationCode: code,
+    ...(iss !== null && { iss }),
     ...(fetchFn !== undefined && { fetchFn }),
   });
   if (result !== "AUTHORIZED") throw new Error("the server didn't accept the sign-in");
