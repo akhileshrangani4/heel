@@ -79,7 +79,7 @@ Anyone can reach a Cloudflare tunnel's hostname. Every decision still needs your
 
 1. In the Cloudflare dashboard, open **Zero Trust**, **Access controls**, **Applications**, and add a self-hosted application for your approval hostname, like `heel.example.com` ([Cloudflare's steps](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)).
 2. Give it an Allow policy with your own email.
-3. If you have an agent hostname, agents call three paths on the approval hostname directly and can't sign in to Access: `/.well-known/oauth-authorization-server`, `/oauth/register` and `/oauth/token`. Add a second application for those paths with a Bypass policy. Leave the agent hostname itself out of Access.
+3. If you have an agent hostname, agents call some paths on the approval hostname directly and can't sign in to Access: everything under `/.well-known/`, plus `/oauth/register` and `/oauth/token`. Add a second application for those paths with a Bypass policy. Leave the agent hostname itself out of Access.
 4. Optionally, add a rate-limiting rule for the approval hostname under your domain's **Security**, **WAF**.
 
 `heel status` checks it: its **Tunnel** line says `approval page behind Cloudflare Access`. Its **Agent URL** line says whether an agent hostname reaches heel. It checks with a real request, so a wildcard DNS record can't hide one.
