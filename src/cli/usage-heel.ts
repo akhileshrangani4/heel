@@ -23,6 +23,22 @@ export const CONFIG_ROW: Row = [
 ];
 
 export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
+  install: {
+    summary: "Set heel up as its own user, so your agents can't read its files",
+    usage: [["sudo heel install [flags]", "Rerun any time: it only adds what's missing"]],
+    examples: [
+      ["sudo heel install", "Approve on this computer; moves ~/.heel if there is one"],
+      [
+        "sudo heel install --approve-from cloudflare --hostname heel.example.com",
+        "Approve from your phone, on your domain",
+      ],
+    ],
+    flags: [
+      ["--approve-from <where>", "this-computer (default) or cloudflare, for a new heel"],
+      ["--hostname <host>", "The approval address, for cloudflare"],
+      ["-y, --yes", "Ask nothing, and delete the old ~/.heel once moved"],
+    ],
+  },
   init: {
     summary: "Set heel up: its home, master key, heel.yaml and starter rules",
     usage: [["heel init [flags]", "Changes nothing that's already there"]],

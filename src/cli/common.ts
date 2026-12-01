@@ -4,6 +4,7 @@ import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
 import type { HiddenAnswer } from "./hidden-input.ts";
+import type { InstallSystem } from "./install/system.ts";
 import { hint, type Paint, paint, paintedTable, statusTone, type Tone } from "./style.ts";
 
 /** Exit codes, from sysexits(3). */
@@ -52,6 +53,11 @@ export interface CliIo {
   askSecret?: (prompt: string) => Promise<HiddenAnswer>;
   /** Asks a yes or no question, no by default. The `heel` binary passes one only when stdin is a terminal. */
   askYes?: (question: string) => Promise<boolean>;
+  /**
+   * The machine, for `sudo heel install` (install/system.ts). Only the `heel`
+   * binary passes one; when absent, heel install refuses, so no test can install.
+   */
+  install?: InstallSystem;
 }
 
 /**

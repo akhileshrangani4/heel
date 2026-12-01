@@ -8,7 +8,8 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 
 | Task | Command |
 | --- | --- |
-| Set up heel's home, key, config and starter rules | `heel init` |
+| Set heel up as its own user, so agents can't read its files (moves an existing `~/.heel`) | `sudo heel install` ([how](running.md#run-heel-as-its-own-user)) |
+| Set up heel as you, to try it: its home, key, config and starter rules | `heel init` |
 | Set up heel and where you approve from: this computer, your phone over Tailscale, or a Cloudflare tunnel on your domain | `heel init --approve-from tailscale`, or `heel init --approve-from cloudflare --hostname heel.example.com` |
 | Start heel in the background | `heel start` (`--watch` to let calls through and only log) |
 | Watch its log live | `heel logs -f` (`-n 200` for more history, `--json` for raw lines) |

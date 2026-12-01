@@ -10,7 +10,8 @@ const GROUPS: readonly { title: string; commands: readonly [string, string][] }[
   {
     title: "Run heel",
     commands: [
-      ["init", "Set heel up"],
+      ["install", "Set heel up as its own user (sudo)"],
+      ["init", "Set heel up as you, to try it"],
       ["start", "Run it in the background"],
       ["stop", "Stop it"],
       ["restart", "Stop, then start"],

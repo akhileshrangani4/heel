@@ -1,0 +1,131 @@
+import { parseArgs } from "node:util";
+import { HEEL_VERSION } from "../../version.ts";
+import { agentHostnameFor, isHostname } from "../cloudflare.ts";
+import { type CliIo, EXIT, parseOrUsage, RefusedError, UsageError } from "../common.ts";
+import { applyPlan } from "../install/apply.ts";
+import { layoutFor, stopServiceLine } from "../install/layout.ts";
+import { planInstall } from "../install/plan.ts";
+import { probeInstall } from "../install/probe.ts";
+import { checkInstall, installScreen } from "../install/screen.ts";
+import { errorPrefix, paint } from "../style.ts";
+
+const APPROVE_FROM = ["this-computer", "cloudflare"];
+
+function quote(arg: string): string {
+  if (/^[\w@%+=:,./-]+$/.test(arg)) return arg;
+  return `'${arg.replaceAll("'", `'\\''`)}'`;
+}
+
+/** Pure: the login user behind sudo, when it names one; never root. */
+export function sudoOwner(env: Readonly<Record<string, string | undefined>>): string | null {
+  const name = env["SUDO_USER"];
+  if (name === undefined || name === "root" || !/^[a-z_][a-z0-9_.-]{0,31}$/i.test(name))
+    return null;
+  return name;
+}
+
+function checkFlags(approveFrom: string | undefined, hostname: string | undefined): void {
+  if (approveFrom !== undefined && !APPROVE_FROM.includes(approveFrom)) {
+    throw new UsageError(`--approve-from is one of ${APPROVE_FROM.join(", ")}`);
+  }
+  if (hostname !== undefined && approveFrom !== "cloudflare") {
+    throw new UsageError("--hostname goes with --approve-from cloudflare");
+  }
+  if (approveFrom === "cloudflare") {
+    if (hostname === undefined || !isHostname(hostname) || agentHostnameFor(hostname) === null) {
+      throw new UsageError(
+        "--approve-from cloudflare needs --hostname, a name on your Cloudflare domain like heel.example.com",
+      );
+    }
+  }
+}
+
+/**
+ * `sudo heel install`: heel as its own user, so the agents running as you
+ * can't read its master key, change its rules or replace what it runs.
+ */
+export async function installCommand(args: string[], io: CliIo): Promise<number> {
+  const { values, positionals } = parseOrUsage(() =>
+    parseArgs({
+      args,
+      options: {
+        "approve-from": { type: "string" },
+        hostname: { type: "string" },
+        yes: { type: "boolean", short: "y" },
+      },
+      allowPositionals: true,
+      strict: true,
+    }),
+  );
+  if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
+  const hostname = values.hostname?.toLowerCase();
+  checkFlags(values["approve-from"], hostname);
+  const sys = io.install;
+  if (sys === undefined) throw new RefusedError("heel install only runs from the heel command");
+  const layout = layoutFor(sys.platform);
+  if (layout === null) {
+    throw new RefusedError(`heel install works on macOS and Linux, not ${sys.platform}`);
+  }
+  if (sys.arch !== "arm64" && sys.arch !== "x64") {
+    throw new RefusedError(`heel install needs an arm64 or x64 machine, not ${sys.arch}`);
+  }
+  if (sys.uid !== 0) {
+    const line = ["sudo", sys.execPath, sys.entry, "install", ...args].map(quote).join(" ");
+    throw new RefusedError(`heel install makes a user for heel, so it needs root. Run:\n  ${line}`);
+  }
+  const owner = sudoOwner(io.env);
+  if (values.yes !== true) {
+    if (io.askYes === undefined) {
+      throw new UsageError(
+        "heel install asks before changing anything; pass --yes to run it without a terminal",
+      );
+    }
+    const ok = await io.askYes(
+      `Set heel up as its own user, ${layout.user}, with its data in ${layout.home}?`,
+    );
+    if (!ok) {
+      io.stderr.write("Nothing was changed.\n");
+      return EXIT.ok;
+    }
+  }
+  const p = paint(io.color === true);
+  const state = await probeInstall(sys, layout, owner);
+  const plan = planInstall(state, {
+    layout,
+    version: HEEL_VERSION,
+    arch: sys.arch,
+    approveFrom: values["approve-from"] ?? null,
+    hostname: hostname ?? null,
+  });
+  if (!plan.ok) {
+    io.stderr.write(`${errorPrefix(p)} ${plan.message}\n`);
+    return EXIT.failed;
+  }
+  const applied = await applyPlan(plan, sys, {
+    yes: values.yes === true,
+    askYes: io.askYes,
+    user: layout.user,
+    logFile: `${layout.home}/logs/heel.log`,
+    out: (line) => io.stdout.write(`${line}\n`),
+    p,
+  });
+  if (!applied.ok) {
+    io.stderr.write(`${errorPrefix(p)} ${applied.message}\n`);
+    if (plan.mode === "migrate" && state.ownerHeel !== null) {
+      io.stderr.write(
+        `Your heel in ${state.ownerHeel.dir} is untouched. To go back to it: ${stopServiceLine(layout)}, then heel start.\n`,
+      );
+    }
+    return EXIT.failed;
+  }
+  const checks = await checkInstall(sys, layout, state.owner?.name ?? null);
+  io.stdout.write(
+    installScreen(p, layout, {
+      checks,
+      isNew: plan.mode === "new",
+      changed: applied.changed,
+    }),
+  );
+  if (checks.runsAs === false || checks.ownerLockedOut === false) return EXIT.failed;
+  return EXIT.ok;
+}

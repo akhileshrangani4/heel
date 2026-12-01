@@ -12,6 +12,7 @@ import { auditCommand } from "./commands/audit.ts";
 import { connectCommand } from "./commands/connect.ts";
 import { homeCommand } from "./commands/home.ts";
 import { initCommand } from "./commands/init.ts";
+import { installCommand } from "./commands/install.ts";
 import { pauseCommand, resumeHint } from "./commands/pause.ts";
 import { rulesCommand } from "./commands/rules.ts";
 import { runCommand } from "./commands/run.ts";
@@ -36,6 +37,7 @@ import { nearestCommand, usageFor, usageLines } from "./usage.ts";
 /** The binary (bin/heel.js) takes the process runner and Claude Code's settings path from here, beside `main`. */
 export { claudeSettingsPath } from "./claude-settings.ts";
 export { runProgram } from "./clients.ts";
+export { realInstallSystem } from "./install/real-system.ts";
 export { wantsColor } from "./style.ts";
 
 /** `CliIo.checkKey` for the `heel` binary: the service's own API, with the global fetch. */
@@ -141,6 +143,8 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
       return runCommand(rest, io, { fetch, cwd: () => io.cwd?.() ?? process.cwd() });
     case "init":
       return initCommand(rest, io);
+    case "install":
+      return installCommand(rest, io);
     case "tui":
       return tuiCommand(rest, io);
     case "start":
