@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.21](https://github.com/akhileshrangani4/heel/compare/v0.2.20...v0.2.21) (2026-12-01)
+
+
+### Bug Fixes
+
+* **mcp:** pass the callback's iss to the sign-in check and keep discovery state with the sign-in ([#381](https://github.com/akhileshrangani4/heel/issues/381)) ([333cd05](https://github.com/akhileshrangani4/heel/commit/333cd050caa59d823c7705aa4fce4ba486a13d1a))
+* **notify:** web push works with an approval page on localhost, and failures say why ([#380](https://github.com/akhileshrangani4/heel/issues/380)) ([6288630](https://github.com/akhileshrangani4/heel/commit/62886302925d176027c4a57013ebfe22edaf8d83))
+* **web:** a Google sign-in that finishes in its own tab sends you back to the tab you started from ([#382](https://github.com/akhileshrangani4/heel/issues/382)) ([e02e7f9](https://github.com/akhileshrangani4/heel/commit/e02e7f924fcaf4673b48f2790d480beda019bddb))
+
 ## [0.2.20](https://github.com/akhileshrangani4/heel/compare/v0.2.19...v0.2.20) (2026-12-01)
 
 
