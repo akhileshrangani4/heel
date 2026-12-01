@@ -109,7 +109,7 @@ export function forgotText(
   p: Paint,
   name: string,
   why: string,
-  cleared: { ok: true } | { ok: false; message: string },
+  cleared: { ok: true } | { ok: false; code: string; message: string },
 ): string {
   if (!cleared.ok) {
     return `\n${lines(warn(p, `Claude Code's settings still hold ${why} as HEEL_TOKEN, and heel couldn't remove it (${cleared.message})`))}`;
