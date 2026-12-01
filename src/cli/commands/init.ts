@@ -8,6 +8,8 @@ import { defaultHeelHome } from "../../config/load.ts";
 import type { Failure } from "../../util/result.ts";
 import type { ApproveFrom, PublicAddresses } from "../approve-from.ts";
 import { type CliIo, EXIT, parseOrUsage, UsageError } from "../common.ts";
+import type { InitStep } from "../init.ts";
+import { paint } from "../style.ts";
 
 function cloudflareFailure(set: { ok: true } | Failure<string>): string {
   if (set.ok) return "cloudflared gave no tunnel";
@@ -32,9 +34,9 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     }),
   );
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
-  const { chooseHome, confirm, initHome, initSteps, initSummary, chooseApproveFrom } = await import(
-    "../init.ts"
-  );
+  const { chooseHome, confirm, initHome, chooseApproveFrom } = await import("../init.ts");
+  const screen = await import("../init-screen.ts");
+  const p = paint(io.color === true);
   const {
     addressProblem,
     configuredAddresses,
@@ -59,10 +61,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
         "heel init asks before writing; pass --yes to run it without a terminal",
       );
     }
-    io.stderr.write(
-      `heel will set itself up in ${home}: a master key, heel.yaml and starter rules. Nothing that's already there is changed.\n`,
-    );
-    if (!(await confirm("Go ahead?"))) {
+    if (!(await confirm(`Set up heel in ${home}? Files already there are kept.`))) {
       io.stderr.write("Nothing was written.\n");
       return EXIT.ok;
     }
@@ -86,6 +85,9 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     return passkeyProblem(database, want);
   };
   const steps = initHome(home);
+  const initSteps = (done: InitStep[], failed: string) => screen.initSteps(home, done, failed, p);
+  const initSummary = (found: boolean, addresses: PublicAddresses | null) =>
+    screen.initSummary(home, steps, found, addresses, p);
   let addresses: { approvals: string; agents: string } | null = null;
   if (approveFrom === "cloudflare") {
     const hostname = values.hostname?.toLowerCase();
@@ -120,7 +122,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     const want = { approvals: `https://${hostname}`, agents: `https://${agentHostname}` };
     const blocked = addressProblem(configPath, want) ?? orphaned(join(home, "heel.db"), want);
     if (blocked !== null) {
-      io.stdout.write(initSteps(steps));
+      io.stdout.write(initSteps(steps, "Cloudflare tunnel"));
       io.stderr.write(`heel: ${blocked}\n`);
       return EXIT.failed;
     }
@@ -132,15 +134,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
       String(existing.get("agent_public_url") ?? "").replace(/\/$/, "") === want.agents
     ) {
       io.stdout.write(
-        initSummary(
-          home,
-          steps,
-          fromEnv || home === io.env["HEEL_HOME"] || home === defaultHeelHome(),
-          want,
-        ),
-      );
-      io.stderr.write(
-        "heel: the Cloudflare tunnel for these hostnames is already set up; nothing changed.\n",
+        initSummary(fromEnv || home === io.env["HEEL_HOME"] || home === defaultHeelHome(), want),
       );
       return EXIT.ok;
     }
@@ -160,7 +154,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
       suffix: randomBytes(3).toString("hex"),
     });
     if (!set.ok || set.addresses === null || set.config === undefined) {
-      io.stdout.write(initSteps(steps));
+      io.stdout.write(initSteps(steps, "Cloudflare tunnel"));
       io.stderr.write(`heel: ${cloudflareFailure(set)}\n`);
       return EXIT.failed;
     }
@@ -193,7 +187,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
       });
       if (!set.ok) {
         // What was done, and the problem: no next steps, so nobody enrolls on the wrong address.
-        io.stdout.write(initSteps(steps));
+        io.stdout.write(initSteps(steps, "Tailscale"));
         io.stderr.write(`heel: ${set.message}\n`);
         return EXIT.failed;
       }
@@ -210,6 +204,6 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
   }
   // Every command finds the default home on its own; only another folder needs HEEL_HOME.
   const found = fromEnv || home === io.env["HEEL_HOME"] || home === defaultHeelHome();
-  io.stdout.write(initSummary(home, steps, found, addresses));
+  io.stdout.write(initSummary(found, addresses));
   return EXIT.ok;
 }

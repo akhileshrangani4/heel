@@ -8,8 +8,8 @@ import { createMasterKeyFile } from "../vault/key.ts";
 /**
  * `heel init`: everything a first `heel serve` needs, in one
  * place, without overwriting anything that's already there: the home
- * directory, the master key, a small heel.yaml, and starter rules. It ends
- * with the next commands to run.
+ * directory, the master key, a small heel.yaml, and starter rules.
+ * init-screen.ts prints what it did and the next commands to run.
  */
 
 export const STARTER_CONFIG = `# heel's settings. Every key: https://useheel.dev/docs/configuration
@@ -37,12 +37,6 @@ rules:
 export interface InitStep {
   what: string;
   done: "created" | "kept";
-}
-
-const DONE_WORD: Record<InitStep["done"], string> = { created: "created", kept: "kept   " };
-
-function stepLine(step: InitStep): string {
-  return `  ${DONE_WORD[step.done]}  ${step.what}`;
 }
 
 /** Pure where it can be: does each step in `home`, returning what it did. */
@@ -79,74 +73,6 @@ export function initHome(home: string): InitStep[] {
     steps.push({ what: rules, done: "created" });
   }
   return steps;
-}
-
-/** Pure: just the steps heel init did, for when it stops partway. */
-export function initSteps(steps: readonly InitStep[]): string {
-  return `\n${steps.map(stepLine).join("\n")}\n\n`;
-}
-
-/** Pure: what `heel init` prints after the steps. */
-export function initSummary(
-  home: string,
-  steps: readonly InitStep[],
-  /** Every command finds this home without an export: it's HEEL_HOME already, or the default. */
-  homeFromEnv: boolean,
-  /** The HTTPS addresses guided setup gave heel; null when it stays on this computer. */
-  addresses: { approvals: string; agents: string } | null = null,
-): string {
-  const lines = ["", ...steps.map(stepLine), ""];
-  if (steps.some((s) => s.what.endsWith("master.key") && s.done === "created")) {
-    lines.push(
-      "Back up master.key somewhere safe, off this machine. Without it, the credentials heel stores can't be read.",
-      "",
-    );
-  }
-  if (addresses !== null) {
-    lines.push(
-      `Approve at ${addresses.approvals}`,
-      `Agents on your other machines connect at ${addresses.agents}/mcp`,
-      "",
-      "Add heel to an agent on any computer. It signs in with your passkey, so there's no token to copy:",
-      `  Claude Code:  claude mcp add --transport http --scope user heel ${addresses.agents}/mcp`,
-      "                then /mcp, pick heel, Authenticate",
-      `  Codex:        codex mcp add heel --url ${addresses.agents}/mcp`,
-      "                (if it doesn't open heel's sign-in page: codex mcp login heel)",
-      "",
-    );
-  }
-  lines.push("Next:");
-  let n = 1;
-  if (!homeFromEnv) {
-    lines.push(
-      `  ${n++}. Tell heel where its home is, in your shell profile so every terminal has it:`,
-      `       export HEEL_HOME=${home}`,
-    );
-  }
-  lines.push(
-    `  ${n++}. Start heel in the background:      heel start   (heel logs -f to watch it)`,
-    `  ${n++}. Enroll your passkey:               heel user enroll owner`,
-  );
-  if (addresses === null) {
-    lines.push(
-      "       and open the link it prints.",
-      `  ${n++}. Add heel to Claude Code:           heel agent add claude-code --client claude-code`,
-      "       (it puts the token in Claude Code's config; for other apps, leave out --client)",
-    );
-  } else {
-    lines.push(
-      "       and open the link it prints on your phone. Then turn on notifications on the page that follows.",
-      `  ${n++}. Add heel to your agents, as above (or heel agent add <name> for a token)`,
-    );
-  }
-  lines.push(
-    `  ${n++}. Connect an account, or let your agent ask for one:`,
-    "       gh auth token | heel connect github --as github --credential-stdin",
-    "",
-    "Watch it all live with heel tui. Your rules are in rules/owner.yaml: reads run, everything else asks you.",
-    "",
-  );
-  return lines.join("\n");
 }
 
 /**
@@ -190,16 +116,17 @@ export async function chooseApproveFrom(out: {
   if (!process.stdin.isTTY) return "this-computer";
   out.write(
     [
+      "",
       "Where will you approve from?",
-      "  1. This computer only (the approval page stays on 127.0.0.1)",
-      "  2. Your phone and other devices, over Tailscale (needs Tailscale signed in here)",
-      "  3. Anywhere, through a Cloudflare tunnel on your own domain (rerun with --hostname)",
+      "  1  This computer",
+      "  2  Your phone, over Tailscale",
+      "  3  Anywhere, through Cloudflare (needs --hostname)",
       "",
     ].join("\n"),
   );
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
-    const answer = (await rl.question("Choose 1, 2 or 3 [1] ")).trim();
+    const answer = (await rl.question("Pick 1, 2 or 3 [1] ")).trim();
     if (answer === "2") return "tailscale";
     if (answer === "3") return "cloudflare";
     return "this-computer";
