@@ -1,7 +1,8 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, type SQL } from "drizzle-orm";
 import type { Failure } from "../util/result.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import { newId } from "./ids.ts";
+import { madeFor, retiredAt } from "./passkeys.ts";
 import { passkeys, users } from "./schema/org.ts";
 
 /**
@@ -50,20 +51,26 @@ export interface PersonView {
   role: "admin" | "member";
   email: string | null;
   disabled: boolean;
+  /** Passkeys that work at heel's address now. */
   passkeys: number;
+  /** Passkeys made for an old address. */
+  retiredPasskeys: number;
 }
 
-/** Everyone on this heel, by name. */
-export function listPeople(db: HeelQuery, orgId: string): PersonView[] {
-  const keys = new Map(
-    db
-      .select({ userId: passkeys.userId, n: count() })
-      .from(passkeys)
-      .where(eq(passkeys.orgId, orgId))
-      .groupBy(passkeys.userId)
-      .all()
-      .map((row) => [row.userId, row.n]),
-  );
+/** Everyone on this heel, by name, with their passkeys counted at relying party `rpId`. */
+export function listPeople(db: HeelQuery, orgId: string, rpId: string): PersonView[] {
+  const perPerson = (which: SQL | undefined) =>
+    new Map(
+      db
+        .select({ userId: passkeys.userId, n: count() })
+        .from(passkeys)
+        .where(and(eq(passkeys.orgId, orgId), which))
+        .groupBy(passkeys.userId)
+        .all()
+        .map((row) => [row.userId, row.n]),
+    );
+  const usable = perPerson(madeFor(rpId));
+  const retired = perPerson(retiredAt(rpId));
   return db
     .select({
       id: users.id,
@@ -81,7 +88,8 @@ export function listPeople(db: HeelQuery, orgId: string): PersonView[] {
       role: u.role,
       email: u.email,
       disabled: u.disabledAt !== null,
-      passkeys: keys.get(u.id) ?? 0,
+      passkeys: usable.get(u.id) ?? 0,
+      retiredPasskeys: retired.get(u.id) ?? 0,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -122,9 +130,4 @@ export function activePeople(db: HeelDb, orgId: string): { id: string; name: str
     .from(users)
     .where(and(eq(users.orgId, orgId), isNull(users.disabledAt)))
     .all();
-}
-
-/** How many passkeys people on this heel have: none means nobody can approve yet. */
-export function countPasskeys(db: HeelDb, orgId: string): number {
-  return db.select({ n: count() }).from(passkeys).where(eq(passkeys.orgId, orgId)).get()?.n ?? 0;
 }

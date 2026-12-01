@@ -101,7 +101,7 @@ export function signInRoutes(deps: HumanPlaneDeps): Hono {
       body: passkeySignIn({
         onSignIn: { handler: "signIn" },
         challengeId: challenge.id,
-        enrolled: anyPasskeyEnrolled(deps.db, deps.orgId),
+        enrolled: anyPasskeyEnrolled(deps.db, deps.orgId, deps.passkeys.relyingParty.id),
         notice: noticeFrom(c.req.query()),
       }),
       script: clientScript(null),

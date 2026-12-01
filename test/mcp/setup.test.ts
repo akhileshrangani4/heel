@@ -110,9 +110,14 @@ describe("the setup prompt", () => {
       "paste the key on heel's page (approveAt), or pipe it into keyHelp.command",
     );
     expect(text).toContain("pbpaste | heel connect github --as github --credential-stdin");
-    // gh auth token is the owner's choice, with its tradeoff, never forbidden.
-    expect(text).toContain("gh auth token works too");
-    expect(text).toContain("heel's rules gate your calls either way, so let me choose");
+    expect(text).toContain("For GitHub, lead with my gh login (keyHelp.login)");
+    expect(text).toContain("gh auth token | heel connect github --as github --credential-stdin");
+    expect(text).toContain("never --show-token");
+    expect(text).toContain("if I want GitHub itself to limit which repos and permissions heel has");
+    expect(text.indexOf("lead with my gh login")).toBeLessThan(text.indexOf("fine-grained key"));
+    expect(text).toContain(
+      "Logging gh out later doesn't affect heel; revoking GitHub CLI on GitHub does.",
+    );
     expect(text).not.toMatch(/never use|don't use/i);
   });
 

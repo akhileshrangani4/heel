@@ -20,9 +20,24 @@ export const pushSubscriptions = sqliteTable(
     auth: text("auth").notNull(),
     /** A short device name from the browser at subscribe time, such as "iPhone Safari". */
     label: text("label"),
+    /**
+     * The browser's own id for itself, kept in its storage at heel's origin:
+     * a browser that subscribes again replaces its row instead of adding one.
+     * Null for subscriptions made before heel asked for it.
+     */
+    deviceId: text("device_id"),
+    /**
+     * The origin (public_url) the subscription was made at. Once heel moves
+     * to a new address, ones made at the old origin are dropped. Null for
+     * subscriptions made before heel recorded it.
+     */
+    origin: text("origin"),
     createdAt: createdAt(),
   },
-  (t) => [index("push_subscriptions_user").on(t.userId)],
+  (t) => [
+    index("push_subscriptions_user").on(t.userId),
+    index("push_subscriptions_device").on(t.userId, t.deviceId),
+  ],
 );
 
 export const NOTIFY_CHANNELS = ["web_push", "email", "slack"] as const;

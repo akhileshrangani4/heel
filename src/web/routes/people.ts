@@ -129,7 +129,11 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       const name = typedName(stringField(body, "name") ?? "");
       const problem = personNameProblem(name);
       if (problem !== null) return { problem };
-      if (listPeople(deps.db, deps.orgId).some((p) => p.name.toLowerCase() === name)) {
+      if (
+        listPeople(deps.db, deps.orgId, deps.passkeys.relyingParty.id).some(
+          (p) => p.name.toLowerCase() === name,
+        )
+      ) {
         return { problem: `Someone here is already named ${name}.` };
       }
       return { binding: { op, name } };
@@ -161,7 +165,7 @@ export function peopleRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
 
   app.get("/people", signedIn, (c) => {
     const session = c.get("session");
-    const everyone = listPeople(deps.db, deps.orgId);
+    const everyone = listPeople(deps.db, deps.orgId, deps.passkeys.relyingParty.id);
     return renderPage(c, {
       title: "People",
       viewer: viewerOf(session),

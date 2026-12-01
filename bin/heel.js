@@ -20,6 +20,7 @@ const {
   runProgram,
   checkKeyOnline,
   askKeyInTerminal,
+  askYesInTerminal,
   claudeSettingsPath,
   wantsColor,
   realInstallSystem,
@@ -41,6 +42,9 @@ process.exitCode = await main(process.argv.slice(2), {
   // Only `sudo heel install` uses it: the real machine, which no test gets.
   install: realInstallSystem(),
   ...settingsFile(claudeSettingsPath(process.env)),
-  // A key typed or pasted into a terminal is asked for without echo; a pipe is read as is.
-  ...(process.stdin.isTTY === true && { askSecret: askKeyInTerminal }),
+  // Only a terminal is asked: a key without echo, or a yes or no question. A pipe is read as is.
+  ...(process.stdin.isTTY === true && {
+    askSecret: askKeyInTerminal,
+    askYes: (question) => askYesInTerminal(question, wantsColor(process.stderr.isTTY, process.env)),
+  }),
 });

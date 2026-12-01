@@ -28,6 +28,7 @@ import { NormalizationContractError, normalizationViolations, normalize } from "
 import {
   type CallRequest,
   CredentialRejectedError,
+  KeyLacksAccessError,
   keyRejectedMessage,
   type PipelineStage,
   ResponseUnparseableError,
@@ -237,7 +238,13 @@ class DecisionPipeline implements Pipeline {
         return { status: "upstream_error", upstreamStatus: 401, body: error.body, message };
       }
       if (error instanceof UpstreamError) {
-        return { status: "upstream_error", upstreamStatus: error.status, body: error.body };
+        const hint = error instanceof KeyLacksAccessError && { message: error.hint(call.account) };
+        return {
+          status: "upstream_error",
+          upstreamStatus: error.status,
+          body: error.body,
+          ...hint,
+        };
       }
       log.warn(
         { ...logContext(call), error: errorShape(error) },

@@ -131,6 +131,13 @@ export const AdminRequestSchema = z.discriminatedUnion("method", [
     method: z.literal("user.enroll"),
     params: z.strictObject({ name: z.string().min(1).max(128) }),
   }),
+  /** `heel user list`: everyone, with their passkeys. */
+  z.strictObject({ method: z.literal("user.list") }),
+  z.strictObject({
+    /** `heel user remove`: a person, their passkeys and sessions; never the last admin. */
+    method: z.literal("user.remove"),
+    params: z.strictObject({ name: z.string().min(1).max(128) }),
+  }),
   z.strictObject({
     /** `heel user email`: where email and Slack notifications reach a person; null clears it. */
     method: z.literal("user.email"),

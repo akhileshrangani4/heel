@@ -2,10 +2,12 @@ import { Hono } from "hono";
 import { lastPushDeliveries } from "../../store/deliveries.ts";
 import { cancelEnrollment, pendingRecoveries } from "../../store/enrollments.ts";
 import { type PushSubscriptionRow, pushSubscriptionsOf } from "../../store/notifications.ts";
+import { removeRetiredPasskey, retiredPasskeysOf } from "../../store/retired-passkeys.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { createEnrollment } from "../enrollments.ts";
 import {
   formField,
+  jsonBody,
   passkeyChallenge,
   passkeyFailed,
   renderPage,
@@ -13,6 +15,7 @@ import {
   requireCsrfHeader,
   requireSession,
   type SignedInEnv,
+  stringField,
   verifiedBinding,
   viewerOf,
 } from "../http.ts";
@@ -22,6 +25,7 @@ import { addDeviceControl } from "../ui/devices.ts";
 import { html } from "../ui/html.ts";
 import { pushControl } from "../ui/push-control.ts";
 import { type PushDevice, pushDeviceList } from "../ui/push-devices.ts";
+import { retiredPasskeyList } from "../ui/retired-passkeys.ts";
 
 /**
  * Passkeys on more devices, from the human plane:
@@ -32,6 +36,9 @@ import { type PushDevice, pushDeviceList } from "../ui/push-devices.ts";
  * - `POST /devices/challenge` then `POST /devices/confirm`: a signed-in person
  *   confirms with a passkey they have and gets a one-time enrollment link that
  *   works at once. This is how to add a phone without waiting a day.
+ * - `POST /devices/passkeys/challenge` then `POST /devices/passkeys/remove`:
+ *   removes one of the person's passkeys made for an old address, confirmed
+ *   with a passkey that works here.
  * - `POST /enroll/recoveries/cancel`: cancels a recovery link made with
  *   `heel user enroll` while it waits. The person it's for, or an admin.
  */
@@ -59,6 +66,11 @@ function pushDevices(
     }));
 }
 
+/** The person's passkeys made for an old address. */
+function retired(deps: HumanPlaneDeps, userId: string) {
+  return retiredPasskeysOf(deps.db, deps.orgId, userId, deps.passkeys.relyingParty.id);
+}
+
 export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
@@ -84,7 +96,8 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
           action: "/push/remove",
           csrfToken: session.csrfToken,
         })}
-        ${addDeviceControl()}`,
+        ${addDeviceControl()}
+        ${retiredPasskeyList(retired(deps, session.userId), deps.now())}`,
       script: clientScript(session.csrfToken),
     });
   });
@@ -115,6 +128,34 @@ export function deviceRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       link: link.url,
       message: `Open this link on your other device within 15 minutes: ${link.url}`,
     });
+  });
+
+  app.post("/devices/passkeys/challenge", signedIn, requireCsrfHeader(), async (c) => {
+    const session = c.get("session");
+    const id = stringField(await jsonBody(c), "passkeyId") ?? "";
+    if (!retired(deps, session.userId).some((p) => p.id === id)) {
+      return c.json({ ok: false, message: "There's no such old passkey of yours." }, 404);
+    }
+    return passkeyChallenge(c, deps, "passkey", { userId: session.userId, passkeyId: id });
+  });
+
+  app.post("/devices/passkeys/remove", signedIn, requireCsrfHeader(), async (c) => {
+    const session = c.get("session");
+    const binding = await verifiedBinding(c, deps, "passkey");
+    const id = binding?.["passkeyId"];
+    if (binding === null || binding["userId"] !== session.userId || id === undefined) {
+      return passkeyFailed(c);
+    }
+    const removed = removeRetiredPasskey(deps.db, {
+      orgId: deps.orgId,
+      userId: session.userId,
+      id,
+      rpId: deps.passkeys.relyingParty.id,
+    });
+    if (!removed)
+      return c.json({ ok: false, message: "There's no such old passkey of yours." }, 404);
+    deps.log.info({ userId: session.userId }, "old-address passkey removed");
+    return c.json({ ok: true, message: "Removed.", next: "/devices" });
   });
 
   app.post("/enroll/recoveries/cancel", signedIn, requireCsrfField(), async (c) => {

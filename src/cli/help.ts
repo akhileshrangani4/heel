@@ -48,7 +48,7 @@ const GROUPS: readonly { title: string; commands: readonly [string, string][] }[
   {
     title: "People",
     commands: [
-      ["user", "Add people and their passkeys"],
+      ["user", "People and their passkeys"],
       ["vault", "The master key"],
     ],
   },

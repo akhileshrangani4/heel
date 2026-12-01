@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, lte, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, type SQL } from "drizzle-orm";
 import { approverIds } from "./approvals.ts";
 import type { HeelDb, HeelQuery } from "./db.ts";
 import type { DeliverySubject } from "./deliveries.ts";
@@ -202,70 +202,6 @@ export function findPushSubscription(db: HeelQuery, endpoint: string): PushSubsc
     db.select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint)).get() ??
     null
   );
-}
-
-/** How many devices anyone on this heel has turned notifications on for. */
-export function countPushDevices(db: HeelQuery, orgId: string): number {
-  return (
-    db
-      .select({ n: count() })
-      .from(pushSubscriptions)
-      .where(eq(pushSubscriptions.orgId, orgId))
-      .get()?.n ?? 0
-  );
-}
-
-/** How many devices one person may have notifications on; the oldest is dropped past it. */
-export const MAX_PUSH_SUBSCRIPTIONS = 10;
-
-/**
- * Stores a device's subscription for a person. A device that subscribes
- * again replaces its keys. An endpoint that already belongs to someone else
- * isn't moved (false): taking it would silence their device. Past
- * MAX_PUSH_SUBSCRIPTIONS the person's oldest devices are dropped.
- */
-export function savePushSubscription(
-  db: HeelQuery,
-  input: {
-    orgId: string;
-    userId: string;
-    endpoint: string;
-    p256dh: string;
-    auth: string;
-    /** A short device name from the browser, such as "iPhone Safari". */
-    label?: string | null;
-    now: Date;
-  },
-): boolean {
-  const existing = findPushSubscription(db, input.endpoint);
-  if (existing !== null && existing.userId !== input.userId) return false;
-  db.insert(pushSubscriptions)
-    .values({
-      endpoint: input.endpoint,
-      orgId: input.orgId,
-      userId: input.userId,
-      p256dh: input.p256dh,
-      auth: input.auth,
-      label: input.label ?? null,
-      createdAt: input.now,
-    })
-    .onConflictDoUpdate({
-      target: pushSubscriptions.endpoint,
-      set: {
-        p256dh: input.p256dh,
-        auth: input.auth,
-        label: input.label ?? null,
-        createdAt: input.now,
-      },
-    })
-    .run();
-  const mine = pushSubscriptionsOf(db, input.orgId, input.userId).sort(
-    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
-  );
-  for (const old of mine.slice(MAX_PUSH_SUBSCRIPTIONS)) {
-    removePushSubscription(db, old.endpoint, input.userId);
-  }
-  return true;
 }
 
 /** Turns notifications off on every device of a person; how many there were. */

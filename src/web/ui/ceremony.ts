@@ -31,6 +31,7 @@ export type CeremonyIntent =
   | "mode"
   | "grant"
   | "add-device"
+  | "remove-passkey"
   | "apply-rules"
   | "manage-agent"
   | "manage-account"
