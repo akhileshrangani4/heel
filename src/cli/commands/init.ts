@@ -34,7 +34,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     APPROVE_FROM,
     isApproveFrom,
     listenPorts,
-    passkeyProblem,
+    passkeyCheck,
     writeAddresses,
   } = await import("../approve-from.ts");
   const { setUpTailscale } = await import("../tailscale.ts");
@@ -74,7 +74,14 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
   const databasePath = join(home, "heel.db");
   const orphaned = (want: PublicAddresses): string | null => {
     if (values["new-address"] === true) return null;
-    return passkeyProblem(databasePath, want);
+    const check = passkeyCheck(databasePath, want);
+    if (check.ok) return null;
+    return check.message;
+  };
+  // A passkey heel knows was made elsewhere, not one it couldn't read: only that is a move.
+  const elsewhere = (at: PublicAddresses): boolean => {
+    const check = passkeyCheck(databasePath, at);
+    return !check.ok && check.code === "passkey_elsewhere";
   };
   const steps = initHome(home);
   const configPath = join(home, "heel.yaml");
@@ -84,9 +91,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
   const initSummary = (addresses: PublicAddresses | null) => {
     let moved: string | null = null;
     const wroteConfig = steps.some((s) => s.what === configPath && s.done !== "kept");
-    if (addresses !== null && wroteConfig && passkeyProblem(databasePath, addresses) !== null) {
-      moved = addresses.approvals;
-    }
+    if (addresses !== null && wroteConfig && elsewhere(addresses)) moved = addresses.approvals;
     return screen.initSummary(home, steps, found, addresses, moved, p);
   };
   let addresses: PublicAddresses | null = null;

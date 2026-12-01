@@ -138,17 +138,31 @@ export function writeAddresses(
 }
 
 /**
- * Why moving heel to these addresses would orphan a passkey, or null: a
- * passkey made for another address stops working once heel moves, so heel
- * moves only when told to (`--new-address`).
+ * Whether these addresses keep every passkey working: one made for another
+ * address stops working once heel moves, so heel moves only when told to
+ * (`--new-address`). A database heel can't read fails closed, since heel
+ * can't tell what a move would break.
  */
-export function passkeyProblem(databasePath: string, addresses: PublicAddresses): string | null {
-  if (!existsSync(databasePath)) return null;
+export function passkeyCheck(
+  databasePath: string,
+  addresses: PublicAddresses,
+): { ok: true } | Failure<"passkey_elsewhere" | "database_unreadable"> {
+  if (!existsSync(databasePath)) return { ok: true };
+  const read = passkeyRpIdsIn(databasePath);
+  if (!read.ok) {
+    return {
+      ok: false,
+      code: "database_unreadable",
+      message: `heel couldn't read its passkeys in ${databasePath}: ${read.message}. It changed nothing, since a passkey only works where it was made and heel can't check yours. Fix the database and run this again, or pass --new-address to make a new passkey anyway.`,
+    };
+  }
   const target = new URL(addresses.approvals).hostname;
-  const rpIds = passkeyRpIdsIn(databasePath);
-  if (rpIds === null) return null;
-  const elsewhere = rpIds.filter((rp) => rp !== target);
-  if (elsewhere.length === 0) return null;
+  const elsewhere = read.rpIds.filter((rp) => rp !== target);
+  if (elsewhere.length === 0) return { ok: true };
   const where = [...new Set(elsewhere.map((rp) => rp ?? "an earlier address"))].join(", ");
-  return `heel already has a passkey made for ${where}, and a passkey only works where it was made. To move to ${addresses.approvals} and make a new one, run this again with --new-address.`;
+  return {
+    ok: false,
+    code: "passkey_elsewhere",
+    message: `heel already has a passkey made for ${where}, and a passkey only works where it was made. To move to ${addresses.approvals} and make a new one, run this again with --new-address.`,
+  };
 }
