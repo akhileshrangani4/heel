@@ -190,13 +190,13 @@ export const runProgram: ExecFn = (command, args) =>
     execFile(command, [...args], { timeout: 60_000 }, (error, stdout, stderr) => {
       const output = `${stdout}${stderr}`;
       if (error === null) {
-        resolve({ code: 0, output });
+        resolve({ code: 0, output, stdout });
       } else if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        resolve({ code: 127, output });
+        resolve({ code: 127, output, stdout });
       } else if (typeof error.code === "number") {
-        resolve({ code: error.code, output });
+        resolve({ code: error.code, output, stdout });
       } else {
-        resolve({ code: 1, output });
+        resolve({ code: 1, output, stdout });
       }
     });
   });

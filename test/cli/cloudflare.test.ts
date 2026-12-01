@@ -20,7 +20,10 @@ import { tempDir } from "../helpers/store.ts";
 const TUNNEL_ID = "6ff42ae2-765d-4adf-8112-31c55c1551ef";
 
 function fakeCloudflared(
-  overrides: { version?: number; create?: { code: number; output: string } } = {},
+  overrides: {
+    version?: number;
+    create?: { code: number; output: string; stdout?: string };
+  } = {},
 ) {
   const calls: string[][] = [];
   const exec: NonNullable<CliIo["exec"]> = async (command, args) => {
@@ -88,6 +91,31 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
     expect(set.ok && set.config).toContain(`tunnel: ${TUNNEL_ID}`);
     expect(set.ok && set.config).toContain("service: http://127.0.0.1:7301");
     expect(set.ok && set.config).toContain("service: http_status:404");
+  });
+
+  it("reads the tunnel's id from stdout when cloudflared also logs to stderr (#370)", async () => {
+    const json = JSON.stringify({ id: TUNNEL_ID, name: "heel-abc123" });
+    const log = "2026-12-01T02:20:00Z INF Writing tunnel credentials\n";
+    const { exec, calls } = fakeCloudflared({
+      create: { code: 0, output: `${json}${log}`, stdout: json },
+    });
+    const set = await setUpCloudflare(exec, {
+      home: "/heel",
+      hostname: "heel.example.com",
+      agentHostname: "heel-agents.example.com",
+      ports: PORTS,
+      loggedIn: true,
+      suffix: "abc123",
+    });
+    expect(set.ok).toBe(true);
+    expect(calls.at(-1)).toEqual([
+      "cloudflared",
+      "tunnel",
+      "route",
+      "dns",
+      TUNNEL_ID,
+      "heel-agents.example.com",
+    ]);
   });
 
   it("says what to do when cloudflared is missing or not signed in", async () => {

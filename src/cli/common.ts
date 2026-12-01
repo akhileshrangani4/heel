@@ -55,11 +55,15 @@ export interface CliIo {
  */
 export type CheckKeyFn = (provider: string, key: string) => Promise<KeyCheck>;
 
-/** A program's exit code and its stdout and stderr together. Code 127: not installed. */
+/**
+ * A program's exit code and its stdout and stderr together. Code 127: not
+ * installed. `stdout` alone, when it's there, is for output a caller parses:
+ * a program that logs to stderr would break JSON read from `output`.
+ */
 export type ExecFn = (
   command: string,
   args: readonly string[],
-) => Promise<{ code: number; output: string }>;
+) => Promise<{ code: number; output: string; stdout?: string }>;
 
 export class UsageError extends Error {
   override readonly name = "UsageError";
