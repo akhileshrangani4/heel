@@ -3,7 +3,7 @@
 // Written by hand, unlike /changelog: update an item's state (and this date)
 // in the same PR as the roadmap work it describes. The site deploys on
 // release, so it shows what that release ships.
-export const UPDATED = 'november 30, 2026';
+export const UPDATED = 'december 1, 2026';
 
 export type Status = 'done' | 'now' | 'next' | 'later';
 
@@ -164,6 +164,11 @@ export const PHASES: Phase[] = [
     items: [
       ['a walkthrough video', 'from install to an agent that sets heel up, with you approving each step.', 'started'],
       ['the email demo', 'an agent that reads and drafts your mail, but asks before anything is sent.'],
+      [
+        'heel as its own user',
+        'sudo heel install runs heel as a user of its own, with node and heel owned by root, so your agents can’t read its master key or change its rules. it moves an existing ~/.heel too.',
+        'started',
+      ],
       [
         'heel run on a mac',
         'gh, npm and local mcp servers run in macos’s own sandbox, with the same placeholder-only credentials as on linux. no docker needed.',
