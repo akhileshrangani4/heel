@@ -103,7 +103,7 @@ describe("heel CLI", () => {
     const printed = await run(["agent", "add", "a1", "--client", "claude-code"], {
       HEEL_HOME: home,
     });
-    const token = /^Token .*: (heel_\S+)$/m.exec(printed.stdout)?.[1];
+    const token = /^ {2}Token +(heel_\S+)$/m.exec(printed.stdout)?.[1];
     expect(token).toBeDefined();
     expect(printed.stdout).toContain(`--header "Authorization: Bearer ${token}"`);
 
@@ -122,7 +122,7 @@ describe("heel CLI", () => {
       "heel couldn't add itself to Claude Code (MCP server heel already exists",
     );
     expect(clash.stdout).toContain("heel agent rotate a2 --client claude-code");
-    expect(clash.stdout).toMatch(/^Token .*: heel_\S+$/m);
+    expect(clash.stdout).toMatch(/^ {2}Token +heel_\S+$/m);
 
     // claude isn't installed.
     const missing: NonNullable<CliIo["exec"]> = async () => ({ code: 127, output: "" });
@@ -133,7 +133,7 @@ describe("heel CLI", () => {
       missing,
     );
     expect(none.stdout).toContain("the claude command isn't on this PATH");
-    expect(none.stdout).toMatch(/^Token .*: heel_\S+$/m);
+    expect(none.stdout).toMatch(/^ {2}Token +heel_\S+$/m);
 
     // Codex reads its token from a variable heel can't set: always printed, never run.
     const never: NonNullable<CliIo["exec"]> = async () => {
@@ -155,9 +155,9 @@ describe("heel CLI", () => {
 
     const added = await run(["agent", "add", "inbox-bot"], { HEEL_HOME: home });
     expect(added.code).toBe(EXIT.ok);
-    const token = /^Token .*: (heel_\S+)$/m.exec(added.stdout)?.[1];
+    const token = /^ {2}Token +(heel_\S+)$/m.exec(added.stdout)?.[1];
     expect(token).toBeDefined();
-    expect(added.stdout).toContain("MCP URL: http://127.0.0.1:0/mcp");
+    expect(added.stdout).toContain("  MCP URL  http://127.0.0.1:0/mcp\n");
 
     const call = await fetch(`${agentUrl}/mcp`, { headers: { authorization: `Bearer ${token}` } });
     // The token is accepted (not 401): code mode answers, and a bare GET isn't an MCP request.
@@ -189,13 +189,13 @@ describe("heel CLI", () => {
     const none = await run(["agent", "workdir", "coder"], env);
     expect(none.code).toBe(EXIT.ok);
     expect(none.stdout).toBe(
-      '"coder" has no workdirs, so heel run refuses its commands.\n' +
-        "Add one with: heel agent workdir coder <dir>\n",
+      '! "coder" has no workdirs, so heel run refuses its commands\n' +
+        "  Next  heel agent workdir coder <dir>\n",
     );
 
     const set = await run(["agent", "workdir", "coder", a, `${b}/`], env);
     expect(set.code).toBe(EXIT.ok);
-    expect(set.stdout).toBe(`"coder" may run commands in:\n  ${a}\n  ${b}\n`);
+    expect(set.stdout).toBe(`✓ "coder" may run commands in:\n  ${a}\n  ${b}\n`);
 
     // Listing doesn't change them.
     const listed = await run(["agent", "workdir", "coder"], env);

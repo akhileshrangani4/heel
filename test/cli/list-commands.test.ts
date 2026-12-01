@@ -27,7 +27,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
 
     expect(await out("agent", "list")).toBe("No agents yet. Add one: heel agent add <name>\n");
     expect(await out("account", "list")).toBe(
-      "No accounts yet. Connect one: heel connect <provider> --as <alias>\n",
+      "No accounts yet. Connect one: heel connect <service> --as <name>\n",
     );
     expect(await out("pause", "list")).toBe("Nothing is paused.\n");
     for (const list of ["agent", "account", "pause"]) {
@@ -177,7 +177,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
     h.clock.advance(60_000);
     const revoked = await standing("rule", "Q4");
     expect(await out("approvals", "revoke", revoked)).toBe(
-      `Revoked standing approval ${idOf("sta")}. It stops matching on the next call.\n`,
+      `✓ Revoked standing approval ${idOf("sta")}\n`,
     );
 
     expect(await out("approvals", "list")).toBe(

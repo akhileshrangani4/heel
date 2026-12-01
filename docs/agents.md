@@ -9,10 +9,13 @@ heel agent add my-agent
 ```
 
 ```text
-Added agent "my-agent".
-Token (shown once; heel keeps only its hash): heel_…
-Expires: 2027-02-17. Before then, get a new one with: heel agent rotate my-agent
-MCP URL: http://127.0.0.1:7300/mcp
+✓ Added agent "my-agent"
+
+  Token    heel_…
+  MCP URL  http://127.0.0.1:7300/mcp
+  Expires  2027-02-17
+
+  Shown once. Renew it before it expires: heel agent rotate my-agent
 ```
 
 Give each agent and machine its own token, so you can see which one made a call and pause one without the others. In the web app, **Agents > + Add agent** does the same with your passkey and shows the token once, and each agent's **⋯** menu gives it a new token, renames it, manages its `heel run` folders, or revokes it.

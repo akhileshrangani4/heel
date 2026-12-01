@@ -35,36 +35,34 @@ function plural(n: number, one: string): string {
 /** Pure: what's next, most urgent first, at most three. */
 export function nextSteps(state: HomeState): Step[] {
   if (state.kind === "not_set_up") {
-    return [{ run: "heel init", why: "set heel up, about a minute" }];
+    return [{ run: "heel init", why: "Set heel up" }];
   }
   if (state.kind === "stopped") {
     return [
-      { run: "heel start", why: "run it in the background" },
-      { run: "heel logs", why: "see why it stopped" },
+      { run: "heel start", why: "Start heel" },
+      { run: "heel logs", why: "See why it stopped" },
     ];
   }
   const steps: Step[] = [];
-  if (state.passkeys === 0)
-    steps.push({ run: "heel user enroll owner", why: "get a passkey to approve with" });
+  if (state.passkeys === 0) steps.push({ run: "heel user enroll owner", why: "Get a passkey" });
   if (state.waiting + state.toDecide > 0)
-    steps.push({ run: "heel tui", why: "see what's waiting" });
+    steps.push({ run: "heel tui", why: "See what's waiting" });
   if (state.agents === 0) {
     steps.push({
       run: "heel agent add claude-code --client claude-code",
-      why: "give an agent a token",
+      why: "Add Claude Code",
     });
   }
   if (state.accounts === 0)
-    steps.push({ run: "heel connect github --as github", why: "connect your first account" });
-  if (state.signedOut > 0)
-    steps.push({ run: "heel status", why: "see which accounts need sign-in" });
+    steps.push({ run: "heel connect github --as github", why: "Connect GitHub" });
+  if (state.signedOut > 0) steps.push({ run: "heel status", why: "See what needs sign-in" });
   if (state.devices === 0 && state.passkeys > 0) {
-    steps.push({ run: `open ${state.url}/settings`, why: "turn on phone notifications" });
+    steps.push({ run: `open ${state.url}/settings`, why: "Turn on notifications" });
   }
   if (steps.length === 0)
     steps.push(
-      { run: "heel tui", why: "watch calls live" },
-      { run: "heel status", why: "the full picture" },
+      { run: "heel tui", why: "Watch it live" },
+      { run: "heel status", why: "Everything" },
     );
   return steps.slice(0, 3);
 }
@@ -74,6 +72,8 @@ function mood(state: Running, p: Paint): string {
   if (state.paused) return p.amber("Paused. Agents' calls wait until you resume.");
   const needs = state.waiting + state.toDecide;
   if (needs > 0) return p.amber(`${plural(needs, "thing")} waiting for you.`);
+  if (state.signedOut === 1) return p.amber("1 account needs sign-in.");
+  if (state.signedOut > 1) return p.amber(`${state.signedOut} accounts need sign-in.`);
   if (state.agents === 0 || state.accounts === 0) return "Almost there. A couple of steps left.";
   return p.green("All quiet. Nothing needs you.");
 }
@@ -98,14 +98,14 @@ function summary(state: HomeState, p: Paint): string[] {
 /** Pure: the whole screen. */
 export function renderHome(state: HomeState, p: Paint): string {
   const steps = nextSteps(state);
-  const width = Math.max(...steps.map((s) => s.run.length)) + 4;
+  const width = Math.max(...steps.map((s) => s.why.length)) + 3;
   const lines = [
     "",
     ...header(state, p).map((l) => `  ${l}`),
     ...summary(state, p),
     "",
     `  ${p.bold("Next")}`,
-    ...steps.map((s) => `    ${pad(p.bold(s.run), width)}${p.dim(s.why)}`),
+    ...steps.map((s) => `    ${pad(p.dim(s.why), width)}${p.bold(s.run)}`),
     "",
     `  heel help  ${p.dim("·")}  useheel.dev/docs`,
     "",

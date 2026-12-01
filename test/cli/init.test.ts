@@ -1,9 +1,19 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { chooseHome, initHome, initSummary, STARTER_RULES } from "../../src/cli/init.ts";
+import { chooseHome, initHome, STARTER_RULES } from "../../src/cli/init.ts";
+import { initSteps, initSummary as summaryOf } from "../../src/cli/init-screen.ts";
+import { paint } from "../../src/cli/style.ts";
 import { compileRulesText } from "../../src/config/rules.ts";
 import { tempDir } from "../helpers/store.ts";
+
+const plain = paint(false);
+const initSummary = (
+  home: string,
+  steps: Parameters<typeof summaryOf>[1],
+  found: boolean,
+  addresses: Parameters<typeof summaryOf>[3] = null,
+) => summaryOf(home, steps, found, addresses, plain);
 
 /** `heel init` (1.12): first-run setup that never overwrites anything. */
 describe("heel init", () => {
@@ -65,6 +75,29 @@ describe("heel init", () => {
     // On this computer: the token goes into Claude Code's config, and no key goes in a file.
     expect(local).toContain("heel agent add claude-code --client claude-code");
     expect(local).not.toContain("token.txt");
+  });
+
+  it("prints each step as one line, from heel's home, and says when nothing changed", () => {
+    const home = "/home/me/.heel";
+    const kept = [
+      { what: home, done: "kept" as const },
+      { what: `${home}/master.key`, done: "kept" as const },
+      { what: `${home}/rules`, done: "kept" as const },
+    ];
+    const summary = initSummary(home, kept, true);
+    expect(summary).toContain("Already set up.");
+    expect(summary).toContain("✓ master.key  kept");
+    expect(summary).toContain("heel start");
+    expect(summary).not.toContain("\u001b[");
+    const fresh = initSteps(
+      home,
+      [{ what: `${home}/heel.yaml`, done: "created" }],
+      "Tailscale",
+      plain,
+    );
+    expect(fresh).toContain("✓ heel.yaml  created");
+    expect(fresh).toContain("✗ Tailscale");
+    expect(fresh).not.toContain("Next");
   });
 
   it("puts heel in --home, then HEEL_HOME, then ~/.heel", () => {

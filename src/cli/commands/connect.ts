@@ -15,6 +15,7 @@ import {
   readCredential,
   UsageError,
 } from "../common.ts";
+import { done, hint, type Paint, paint, warn } from "../style.ts";
 
 const ConnectedAccountResult = z.object({
   alias: z.string(),
@@ -36,6 +37,13 @@ async function checkedKey(
 ): Promise<KeyCheck | null> {
   if (credential === undefined || io.checkKey === undefined) return null;
   return io.checkKey(provider, credential.value);
+}
+
+/** Pure: an account that isn't ready yet says what it is waiting for. */
+function stateNote(p: Paint, account: { status: string; signIn: string | null }): string {
+  if (account.status === "active") return "";
+  if (account.signIn !== null) return p.amber(" (needs sign-in)");
+  return p.amber(` (${account.status.replaceAll("_", " ")})`);
 }
 
 /** The OpenAPI document `--openapi` names, read whole; empty without one. */
@@ -145,16 +153,19 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
   const account = ConnectedAccountResult.parse(
     await admin(config, { method: "account.connect", params }),
   );
-  io.stdout.write(`Connected ${account.provider} as "${account.alias}" (${account.status}).\n`);
-  if (checked?.status === "unchecked") io.stderr.write(`heel: ${checked.message}\n`);
+  const p = paint(io.color === true);
+  io.stdout.write(
+    `${done(p, `Connected ${account.provider} as ${account.alias}${stateNote(p, account)}`)}\n`,
+  );
+  if (checked?.status === "unchecked") io.stderr.write(`${warn(p, checked.message)}\n`);
   const setup = signInSetupFor(account.provider);
   if (account.signIn === "needs_setup" && setup !== null) {
     io.stdout.write(
-      `It can't sign in yet: ${account.provider} needs your own ${setup.label} OAuth client as ${setup.configKey} in heel.yaml, then a restart. Steps: ${setup.docsUrl}\n`,
+      `${warn(p, `To sign in, set ${setup.configKey} in heel.yaml and restart heel: ${setup.docsUrl}`)}\n`,
     );
   } else if (account.signIn === "ready") {
     io.stdout.write(
-      `Next: sign in to it from the Connections page: ${new URL("/connections", config.publicUrl)}\n`,
+      `${hint(p, "Next", `sign in at ${new URL("/connections", config.publicUrl)}`)}\n`,
     );
   }
   return EXIT.ok;
