@@ -139,11 +139,6 @@ export function stopServiceLine(layout: Layout): string {
   return `sudo systemctl disable --now ${layout.service.name}`;
 }
 
-/** What the owner types to run a heel command as heel's user, from any folder. */
-export function adminLine(layout: Layout, args: string): string {
-  return `(cd / && sudo -u ${layout.user} ${ENV} HEEL_HOME=${layout.home} PATH=${layout.prefix}/bin:/usr/bin:/bin heel ${args})`;
-}
-
 /** Pure: the LaunchDaemon that starts heel at boot, as `_heel` (docs/running.md). */
 export function launchDaemon(layout: Layout): string {
   const log = `${layout.home}/logs/heel.log`;

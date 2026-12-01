@@ -10,9 +10,17 @@ import { type Paint, pad } from "./style.ts";
 
 export type HomeState =
   | { kind: "not_set_up" }
-  | { kind: "stopped"; url: string }
+  /**
+   * heel runs as its own user (`sudo heel install`) and this process can't
+   * look inside: no terminal for sudo's password, or HEEL_HOME names a home
+   * with no heel in it.
+   */
+  | { kind: "elsewhere"; user: string; home: string; why: Elsewhere }
+  | { kind: "stopped"; url: string; runsAs?: string }
   | {
       kind: "running";
+      /** heel's own user, when heel runs as one. */
+      runsAs?: string;
       version: string;
       url: string;
       passkeys: number;
@@ -26,6 +34,9 @@ export type HomeState =
     };
 
 type Running = Extract<HomeState, { kind: "running" }>;
+
+/** Why plain `heel` only says where heel is: no terminal for sudo, or a HEEL_HOME with no heel. */
+export type Elsewhere = { kind: "no_terminal" } | { kind: "home_elsewhere"; dir: string };
 type Step = { run: string; why: string };
 
 function plural(n: number, one: string): string {
@@ -38,6 +49,7 @@ export function nextSteps(state: HomeState): Step[] {
   if (state.kind === "not_set_up") {
     return [{ run: "heel init", why: "Set heel up" }];
   }
+  if (state.kind === "elsewhere") return [{ run: "heel status", why: "See how it's doing" }];
   if (state.kind === "stopped") {
     return [
       { run: "heel start", why: "Start heel" },
@@ -92,14 +104,35 @@ function mood(state: Running, p: Paint): string {
   return p.green("All quiet. Nothing needs you.");
 }
 
+/** ` as _heel`, after running or stopped, when heel runs as its own user. */
+function asUser(state: { runsAs?: string }): string {
+  if (state.runsAs === undefined) return "";
+  return ` as ${state.runsAs}`;
+}
+
 function header(state: HomeState, p: Paint): string[] {
   const mark = p.badge(" heel ");
   if (state.kind === "not_set_up") return [`${mark}  ${p.dim("not set up yet")}`];
-  if (state.kind === "stopped") return [`${mark}  ${p.red("●")} stopped  ${p.dim(state.url)}`];
-  return [`${mark}  ${p.dim(`v${state.version}`)}  ${p.green("●")} running  ${p.cyan(state.url)}`];
+  if (state.kind === "elsewhere") {
+    return [`${mark}  runs as ${p.bold(state.user)}, from ${p.dim(state.home)}`];
+  }
+  if (state.kind === "stopped") {
+    return [`${mark}  ${p.red("●")} stopped${asUser(state)}  ${p.dim(state.url)}`];
+  }
+  const running = `${p.green("●")} running${asUser(state)}`;
+  return [`${mark}  ${p.dim(`v${state.version}`)}  ${running}  ${p.cyan(state.url)}`];
+}
+
+/** Pure: why plain `heel` can't show more, in a line. */
+function elsewhereNote(why: Elsewhere): string {
+  if (why.kind === "home_elsewhere") {
+    return `HEEL_HOME names ${why.dir}, which has no heel. Unset it to reach this one.`;
+  }
+  return "Its admin commands ask for your password: run them in your own terminal.";
 }
 
 function summary(state: HomeState, p: Paint): string[] {
+  if (state.kind === "elsewhere") return ["", `  ${p.amber(elsewhereNote(state.why))}`];
   if (state.kind !== "running") return [];
   const counts = [
     plural(state.agents, "agent"),

@@ -1,6 +1,6 @@
 import { configuredAddresses, listenPorts } from "../approve-from.ts";
 import { done, failed, fields, lines, nextHint, type Paint, warn } from "../style.ts";
-import { adminLine, heelBin, type Layout, SUDO } from "./layout.ts";
+import { heelBin, type Layout, SUDO } from "./layout.ts";
 import type { InstallSystem } from "./system.ts";
 
 /** What heel install checked at the end, for real; null for what it couldn't check. */
@@ -62,10 +62,13 @@ export function installScreen(
   const { user, home } = layout;
   let headline = "heel runs as its own user";
   if (input.changed === 0) headline = "heel already runs as its own user; nothing needed changing";
-  let next = [adminLine(layout, "status")];
+  // The person's own heel runs these as heel's user (src/cli/escalate), so they read as typed.
+  const asks = p.dim(`heel asks for your password, then runs it as ${user}`);
+  let next = ["heel status", asks];
   if (input.isNew) {
     next = [
-      adminLine(layout, "user enroll owner"),
+      "heel user enroll owner",
+      asks,
       p.dim("then open the link it prints to make your passkey"),
     ];
   }

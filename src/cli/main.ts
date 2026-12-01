@@ -29,6 +29,8 @@ import { updateCommand } from "./commands/update.ts";
 import { userCommand } from "./commands/user.ts";
 import { vaultCommand } from "./commands/vault.ts";
 import { type CliIo, ConfigError, EXIT, RefusedError, stderrPaint, UsageError } from "./common.ts";
+import { escalate } from "./escalate/escalate.ts";
+import { asksForHelp } from "./escalate/route.ts";
 import { renderHelp } from "./help.ts";
 import { askHidden, type HiddenAnswer } from "./hidden-input.ts";
 import { type Paint, paint } from "./style.ts";
@@ -37,6 +39,7 @@ import { nearestCommand, usageFor, usageLines } from "./usage.ts";
 /** The binary (bin/heel.js) takes the process runner and Claude Code's settings path from here, beside `main`. */
 export { claudeSettingsPath } from "./claude-settings.ts";
 export { runProgram } from "./clients.ts";
+export { realHost } from "./escalate/real-host.ts";
 export { realInstallSystem } from "./install/real-system.ts";
 export { wantsColor } from "./style.ts";
 
@@ -60,17 +63,6 @@ export async function askYesInTerminal(question: string, color: boolean): Promis
   } finally {
     rl.close();
   }
-}
-
-/** `--help` or `-h` among a command's own arguments; for `heel run`, only before `--`. */
-function asksForHelp(rest: readonly string[]): boolean {
-  const own = beforeDashes(rest);
-  return own.includes("--help") || own.includes("-h");
-}
-
-function beforeDashes(args: readonly string[]): readonly string[] {
-  if (args.includes("--")) return args.slice(0, args.indexOf("--"));
-  return args;
 }
 
 /** One command's usage lines, for after a usage error. */
@@ -198,6 +190,9 @@ export async function main(given: string[], givenIo: CliIo): Promise<number> {
   const err = stderrPaint(io);
   const prefix = `${err.red("heel:")} `;
   try {
+    // Where heel runs as its own user, an admin command runs again as that user.
+    const elsewhere = await escalate(argv, given, io);
+    if (elsewhere !== null) return elsewhere;
     return await dispatch(argv, io);
   } catch (error) {
     if (error instanceof UsageError) {

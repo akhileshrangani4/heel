@@ -37,6 +37,8 @@ Resuming after a pause needs your passkey, so it happens in the web app (**Setti
 
 A command reaches the heel in `HEEL_HOME`, or `~/.heel` when that isn't set. To reach a heel in another folder, set `HEEL_HOME` to it. A `--config <file>` outside that folder stops the command, and it changes nothing.
 
+Where `sudo heel install` set heel up as its own user, a command without `HEEL_HOME` reaches that heel. Admin commands ask for your password and run as heel's user; `heel start` and `heel restart` ask launchd or systemd; `heel run` stays yours ([how](running.md#use-heel-once-it-runs-as-its-own-user)).
+
 Every command that changes something says which heel it changed:
 
 ```text

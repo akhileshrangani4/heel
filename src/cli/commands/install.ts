@@ -113,7 +113,7 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
     io.stderr.write(`${errorPrefix(p)} ${applied.message}\n`);
     if (plan.mode === "migrate" && state.ownerHeel !== null) {
       io.stderr.write(
-        `Your heel in ${state.ownerHeel.dir} is untouched. To go back to it: ${stopServiceLine(layout)}, then heel start.\n`,
+        `Your heel in ${state.ownerHeel.dir} is untouched. To go back to it: ${stopServiceLine(layout)}, then HEEL_HOME=${state.ownerHeel.dir} heel start.\n`,
       );
     }
     return EXIT.failed;

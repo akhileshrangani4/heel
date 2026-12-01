@@ -49,6 +49,16 @@ describe("heel on its own", () => {
     expect(nextSteps({ kind: "stopped", url: "http://localhost:7301" })[0]?.run).toBe("heel start");
   });
 
+  it("says when heel runs as its own user, and never suggests init for one", () => {
+    expect(renderHome(running({ runsAs: "_heel" }), plain)).toContain("● running as _heel  http");
+    const stopped = renderHome({ kind: "stopped", url: "http://x", runsAs: "_heel" }, plain);
+    expect(stopped).toContain("● stopped as _heel");
+    for (const why of [{ kind: "no_terminal" }, { kind: "home_elsewhere", dir: "/x" }] as const) {
+      const state = { kind: "elsewhere", user: "_heel", home: "/var/heel", why } as const;
+      expect(nextSteps(state).map((s) => s.run)).toEqual(["heel status"]);
+    }
+  });
+
   it("puts each step's label first, then the command", () => {
     const screen = renderHome(running({ accounts: 0 }), plain);
     expect(screen).toMatch(/ {4}Connect GitHub +heel connect github --as github\n/);
