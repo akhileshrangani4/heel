@@ -1,12 +1,5 @@
 import type { Failure } from "../../util/result.ts";
 
-/**
- * Everything `sudo heel install` does to the machine goes through this, so
- * the plan and its steps can be tested with a fake and no root. Only the
- * `heel` binary passes the real one (real-system.ts); without it, heel
- * install refuses before touching anything.
- */
-
 export interface RunResult {
   code: number;
   /** stdout and stderr together. */
@@ -23,6 +16,10 @@ export interface FileStat {
   symlink: boolean;
 }
 
+/**
+ * Everything `sudo heel install` does to the machine goes through this, so
+ * the plan and its steps can be tested with a fake and no root.
+ */
 export interface InstallSystem {
   /** `process.platform` and `process.arch`. */
   platform: string;

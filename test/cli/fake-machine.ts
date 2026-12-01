@@ -3,13 +3,6 @@ import type { FileStat, InstallSystem, RunResult } from "../../src/cli/install/s
 import { dscl, getent } from "./fake-accounts.ts";
 import { type Entry, type Files, fileCommand, under } from "./fake-files.ts";
 
-/**
- * A pretend Mac or Linux box for `sudo heel install`: users, groups, files
- * and a service, changed by the same commands the real one would run. No
- * test ever touches the real machine.
- */
-
-/** 0 when `ok`, else `failure`. */
 function code(ok: boolean, failure: number): number {
   if (ok) return 0;
   return failure;

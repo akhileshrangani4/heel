@@ -5,14 +5,7 @@ import { installNode, rewriteHomePath } from "./node.ts";
 import type { InstallPlan } from "./plan.ts";
 import type { InstallSystem } from "./system.ts";
 
-/**
- * Carries out a plan, one step at a time, saying what each did as it goes.
- * The first step that fails stops everything after it. The old ~/.heel is
- * deleted only once the new heel answers, and only when the owner says so.
- */
-
-/** `said` replaces the step's title; `unchanged` means the step changed nothing. */
-type ActionResult = { ok: true; said?: string; unchanged?: boolean } | Failure<string>;
+type ActionResult = { ok: true; title?: string; unchanged?: boolean } | Failure<string>;
 
 async function runAction(sys: InstallSystem, action: RunAction): Promise<ActionResult> {
   let result = await sys.run(action.command, action.args, { cwd: action.cwd ?? "/" });
@@ -29,7 +22,7 @@ async function runAction(sys: InstallSystem, action: RunAction): Promise<ActionR
     };
   }
   if (action.unchanged !== undefined && result.output.includes(action.unchanged.when)) {
-    return { ok: true, said: action.unchanged.say, unchanged: true };
+    return { ok: true, title: action.unchanged.say, unchanged: true };
   }
   return { ok: true };
 }
@@ -54,9 +47,9 @@ async function apply(sys: InstallSystem, action: Action): Promise<ActionResult> 
         changed.push(file.split("/").pop() ?? file);
       }
       if (changed.length === 0) {
-        return { ok: true, said: `No paths into ${action.from} to fix`, unchanged: true };
+        return { ok: true, title: `No paths into ${action.from} to fix`, unchanged: true };
       }
-      return { ok: true, said: `Pointed ${changed.join(" and ")} at ${action.to}` };
+      return { ok: true, title: `Pointed ${changed.join(" and ")} at ${action.to}` };
     }
     case "no-links":
       return noLinks(sys, action);
@@ -128,7 +121,6 @@ async function removeOld(
   cleanup: Cleanup,
   { yes, askYes, out, p }: ApplyOptions,
 ): Promise<boolean> {
-  // Only ever a `.heel` folder in someone's home: nothing broader can reach rm -rf.
   if (!/^\/.+\/\.heel$/.test(cleanup.path)) return false;
   let go = yes;
   if (!go && askYes !== undefined) {
@@ -146,6 +138,11 @@ async function removeOld(
   return true;
 }
 
+/**
+ * Carries out a plan, one step at a time, saying what each did as it goes.
+ * The first step that fails stops everything after it. The old ~/.heel is
+ * deleted only once the new heel answers, and only when the owner says so.
+ */
 export async function applyPlan(
   plan: InstallPlan,
   sys: InstallSystem,
@@ -155,7 +152,7 @@ export async function applyPlan(
   for (const found of plan.found) out(`${p.dim("·")} ${found} ${p.dim("(already there)")}`);
   let changed = 0;
   for (const step of plan.steps) {
-    let said: string | undefined;
+    let title: string | undefined;
     let unchanged = false;
     for (const action of step.actions) {
       const result = await apply(sys, action);
@@ -163,11 +160,11 @@ export async function applyPlan(
         out(failed(p, step.title));
         return { ok: false, code: "step_failed", message: result.message };
       }
-      said = result.said ?? said;
+      title = result.title ?? title;
       unchanged = unchanged || result.unchanged === true;
     }
     if (!unchanged) changed++;
-    out(done(p, said ?? step.title));
+    out(done(p, title ?? step.title));
   }
   for (const note of plan.notes) out(warn(p, note));
   if (!(await verify(sys, plan.verify))) {

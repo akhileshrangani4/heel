@@ -7,13 +7,6 @@ import type { InstallOptions, InstallState } from "./state.ts";
 
 export type { InstallOptions };
 
-/**
- * `sudo heel install` as a pure function: what's there in, the ordered
- * steps to make up what's missing out. Accounts, home, Node and heel, then
- * heel's data (a new heel or a copy of ~/.heel), then the service that
- * starts it. Nothing old is deleted until the new heel answers.
- */
-
 export interface InstallPlan {
   ok: true;
   mode: DataMode;
@@ -28,12 +21,11 @@ export interface InstallPlan {
 
 export type { PlanCode };
 
-/** Node 26.13 or newer: heel's `engines`. */
+/** Node 26 at 26.13 or later, the line heel install downloads. */
 export function nodeOk(node: InstallState["node"]): node is NonNullable<InstallState["node"]> {
   return node !== null && node.major === 26 && node.minor >= 13;
 }
 
-/** npm, run by the Node in `dir`, puts heel `version` there. */
 function npmInstall(dir: string, version: string): RunAction {
   return {
     ...run(ENV, [
@@ -60,11 +52,6 @@ function npmInstall(dir: string, version: string): RunAction {
   };
 }
 
-/**
- * Node, heel and cloudflared in /opt/heel, all root's. A new Node means a
- * new /opt/heel, built beside it and renamed into place: root never runs
- * a half-unpacked one, and a run that stops partway starts over.
- */
 function installSteps(
   state: InstallState,
   options: InstallOptions,
@@ -82,7 +69,6 @@ function installSteps(
   } else {
     dir = staging(prefix);
     let title = "Downloaded Node 26 from nodejs.org, checked against its SHA-256";
-    // Something in it wasn't root's, so anything there could be planted: all of it is replaced.
     if (!trusted) title = `${title}, to replace ${prefix}, which wasn't root's`;
     const unpack = { kind: "node", os: layout.nodeOs, arch: options.arch, prefix: dir } as const;
     steps.push({

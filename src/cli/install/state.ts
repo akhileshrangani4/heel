@@ -1,16 +1,14 @@
 import type { Layout } from "./layout.ts";
 
 /**
- * What's on the machine before `sudo heel install` changes anything. The
- * plan (plan.ts) is a pure function of this, so a rerun finds what's there
- * and only does what's missing.
+ * What's on the machine before `sudo heel install` changes anything.
  */
 export interface InstallState {
   /** The person who ran sudo ($SUDO_USER) and their home; null when root logged in directly. */
   owner: { name: string; home: string } | null;
   group: { gid: number } | null;
   user: { uid: number; gid: number; home: string } | null;
-  /** IDs other users and groups already have (macOS picks a free one in 450-499). */
+  /** IDs other users and groups already have, read on macOS only, where heel picks from 450-499. */
   takenIds: { users: readonly number[]; groups: readonly number[] };
   home: { exists: boolean; owned: boolean; private: boolean; logs: boolean };
   /** Node in the install, from its headers: nothing there is run to find out. */

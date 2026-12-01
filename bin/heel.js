@@ -39,7 +39,6 @@ process.exitCode = await main(process.argv.slice(2), {
   stderr: process.stderr,
   exec: runProgram,
   checkKey: checkKeyOnline,
-  // Only `sudo heel install` uses it: the real machine, which no test gets.
   install: realInstallSystem(),
   ...settingsFile(claudeSettingsPath(process.env)),
   // Only a terminal is asked: a key without echo, or a yes or no question. A pipe is read as is.

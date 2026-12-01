@@ -33,7 +33,6 @@ function stopOwnerHeel(layout: Layout, owner: string, dir: string): Step {
   return { id: "stop-old", title: `Stopped your heel in ${dir}`, actions: [stop] };
 }
 
-/** Everything in `dir`, heel's user's alone. */
 function privateTo(layout: Layout, dir: string): RunAction[] {
   const { bin, user } = layout;
   return [
@@ -42,7 +41,6 @@ function privateTo(layout: Layout, dir: string): RunAction[] {
   ];
 }
 
-/** Paths into `from` in `dir`'s heel.yaml and cloudflared.yml, pointed at heel's home. */
 function rewrite(layout: Layout, dir: string, from: string): Step {
   return {
     id: "rewrite",
@@ -58,13 +56,6 @@ function rewrite(layout: Layout, dir: string, from: string): Step {
   };
 }
 
-/**
- * ~/.heel, copied into a root-only folder beside heel's home, checked for
- * symlinks, pointed at the home and handed to heel's user there, then
- * renamed into place. The master key reaches heel's home only with
- * everything else, so a run that stops partway is a `migrate` again next
- * time, never a `leftover` whose old copy gets deleted.
- */
 function moveIn(layout: Layout, from: string): Step[] {
   const { bin, home, user } = layout;
   const stage = staging(home);
@@ -87,7 +78,6 @@ function moveIn(layout: Layout, from: string): Step[] {
       actions: [
         run(bin.mkdir, ["-p", `${stage}/logs`]),
         ...privateTo(layout, stage),
-        // heel's home has no master key (or this would be a leftover), so nothing in it is heel's yet.
         run(bin.rm, ["-rf", "--", home]),
         run(bin.mv, [stage, home]),
       ],

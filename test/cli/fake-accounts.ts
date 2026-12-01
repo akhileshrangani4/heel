@@ -1,7 +1,5 @@
 import type { RunResult } from "../../src/cli/install/system.ts";
 
-/** The fake machine's directory service: what dscl (macOS) and getent (Linux) answer. */
-
 type Users = Map<string, { uid: number; gid: number; home: string }>;
 type Groups = Map<string, number>;
 

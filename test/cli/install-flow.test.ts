@@ -30,7 +30,11 @@ describe("sudo heel install on a Mac with no heel yet", () => {
       "service-file",
       "start",
     ]);
-    // Probing only reads: dscl and launchctl print, nothing else.
+  });
+
+  it("only reads while it looks: dscl reads and launchctl print, nothing else", async () => {
+    const machine = new FakeMachine();
+    await probeInstall(machine.system(), MACOS, "avi");
     expect(machine.calls.filter((call) => !/dscl|launchctl$/.test(call[0] ?? ""))).toEqual([]);
     expect(
       machine.calls.every((call) =>
@@ -57,7 +61,6 @@ describe("sudo heel install on a Mac with no heel yet", () => {
     expect(machine.ran("bootstrap system /Library/LaunchDaemons/dev.useheel.heel.plist")).toBe(
       true,
     );
-    // heel init runs as _heel, from /, with heel's home.
     const init = machine.calls.find((call) => call.includes("init")) ?? [];
     expect(init.slice(0, 5)).toEqual([
       "/usr/bin/sudo",

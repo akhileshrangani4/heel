@@ -1,8 +1,3 @@
-/**
- * The plan's steps as data: what to run and write, in order. apply.ts is
- * the only thing that carries them out.
- */
-
 /** A program run by absolute path, with no shell. */
 export interface RunAction {
   kind: "run";

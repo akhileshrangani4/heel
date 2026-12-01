@@ -3,8 +3,6 @@ import { run, type Step } from "./actions.ts";
 import type { Layout } from "./layout.ts";
 import type { InstallState } from "./state.ts";
 
-/** heel's user and group: the first steps of `sudo heel install` (plan.ts). */
-
 export type PlanCode =
   | "user_without_group"
   | "no_free_id"

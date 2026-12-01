@@ -9,10 +9,8 @@ import { probeInstall } from "../install/probe.ts";
 import { checkInstall, installScreen } from "../install/screen.ts";
 import { errorPrefix, paint } from "../style.ts";
 
-/** Where `sudo heel install` can have the owner approve from. */
 const APPROVE_FROM = ["this-computer", "cloudflare"];
 
-/** Pure: an argument quoted for a shell when it needs to be. */
 function quote(arg: string): string {
   if (/^[\w@%+=:,./-]+$/.test(arg)) return arg;
   return `'${arg.replaceAll("'", `'\\''`)}'`;
@@ -45,7 +43,6 @@ function checkFlags(approveFrom: string | undefined, hostname: string | undefine
 /**
  * `sudo heel install`: heel as its own user, so the agents running as you
  * can't read its master key, change its rules or replace what it runs.
- * install/plan.ts decides the steps; this wires them to the machine.
  */
 export async function installCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>

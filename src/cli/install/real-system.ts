@@ -3,12 +3,6 @@ import { createHash } from "node:crypto";
 import { chmodSync, lstatSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import type { FileStat, InstallSystem, RunResult } from "./system.ts";
 
-/**
- * The real machine, for `sudo heel install`. Only bin/heel.js makes one, so
- * no test can reach it. Each method is a boundary: a thrown error becomes
- * a value (docs/adr/0003).
- */
-
 function exitCode(error: (Error & { code?: unknown }) | null): number {
   if (error === null) return 0;
   if (error.code === "ENOENT") return 127;
@@ -16,10 +10,10 @@ function exitCode(error: (Error & { code?: unknown }) | null): number {
   return 1;
 }
 
+/** Each method is a boundary: a thrown error becomes a value (docs/adr/0003). */
 export function realInstallSystem(): InstallSystem {
-  // Programs run as root get only system folders on PATH (a step that needs heel's Node
-  // says so itself), and root's own HOME: sudo can keep the caller's, whose dotfiles
-  // (an .npmrc, say) an agent could write.
+  // Programs run as root get only system folders on PATH, and root's own HOME: sudo can
+  // keep the caller's, whose dotfiles (an .npmrc, say) an agent could write.
   let home = "/root";
   if (process.platform === "darwin") home = "/var/root";
   const childEnv = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HOME: home, LANG: "C" };

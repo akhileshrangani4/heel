@@ -28,7 +28,6 @@ export async function install(
 /** Says yes to everything but deleting the old ~/.heel. */
 export const keepOldCopy = async (question: string) => !question.includes("Delete");
 
-/** The ids of a plan's steps, in order. */
 export function ids(plan: { ok: boolean; steps?: { id: string }[] }): string[] {
   return (plan.steps ?? []).map((step) => step.id);
 }

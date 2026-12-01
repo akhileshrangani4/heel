@@ -101,7 +101,6 @@ async function linuxAccounts(
   return accounts;
 }
 
-/** Whether launchd or systemd has heel's service, and whether heel is running under it. */
 async function serviceState(
   sys: InstallSystem,
   layout: Layout,
@@ -116,7 +115,6 @@ async function serviceState(
   return { loaded: enabled.code === 0, running: active.code === 0 };
 }
 
-/** The `version` in a package.json, or null for none or a broken file. */
 function versionIn(text: string | null): string | null {
   if (text === null) return null;
   try {

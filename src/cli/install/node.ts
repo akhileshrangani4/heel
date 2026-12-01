@@ -2,7 +2,6 @@ import type { Failure } from "../../util/result.ts";
 import type { Action } from "./actions.ts";
 import type { InstallSystem } from "./system.ts";
 
-/** Node 26 from nodejs.org, where heel install gets the Node heel runs on. */
 export const NODE_DIST = "https://nodejs.org/dist/latest-v26.x";
 
 /** Pure: the `.tar.gz` for this OS and CPU in SHASUMS256.txt, with its SHA-256; null when it isn't listed. */

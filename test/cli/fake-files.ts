@@ -1,7 +1,5 @@
 import type { RunResult } from "../../src/cli/install/system.ts";
 
-/** The fake machine's files, and the programs that change them, run as root. */
-
 export interface Entry {
   text: string | null;
   uid: number;

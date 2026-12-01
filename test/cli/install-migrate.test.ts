@@ -15,7 +15,6 @@ const OPTIONS = {
   hostname: null,
 };
 
-/** A Mac where avi ran heel the old way, in ~/.heel, with a Cloudflare tunnel. */
 function withOldHeel(): FakeMachine {
   const machine = new FakeMachine();
   machine.dir("/Users/avi/.heel", 501, 0o700);
@@ -61,7 +60,6 @@ describe("sudo heel install with a heel in ~/.heel", () => {
     const result = await install(["--yes"], machine.system());
     expect(result.stderr).toBe("");
     expect(result.code).toBe(EXIT.ok);
-    // Stopped as avi, with avi's heel home.
     const stop = machine.calls.find((call) => call.includes("stop")) ?? [];
     expect(stop.slice(0, 5)).toEqual([
       "/usr/bin/sudo",
@@ -87,7 +85,6 @@ describe("sudo heel install with a heel in ~/.heel", () => {
     expect(result.stdout).toContain("✓ Pointed heel.yaml and cloudflared.yml at /var/heel");
     expect(result.stdout).toContain("✓ Deleted /Users/avi/.heel (rm, not the Trash)");
     expect(result.stdout).toContain("heel status)");
-    // The copy was made, rewritten and locked before heel was started.
     const order = ["/bin/cp -R", "chmod -R go-rwx", "bootstrap"].map((c) =>
       machine.calls.findIndex((call) => call.join(" ").includes(c)),
     );
@@ -132,7 +129,6 @@ describe("sudo heel install with a heel in ~/.heel", () => {
 
   it("puts nothing in /var/heel when the move stops partway, so a rerun moves it again instead of deleting ~/.heel", async () => {
     const machine = withOldHeel();
-    // After the copy, before it's _heel's: the old way, master.key was already in /var/heel.
     machine.failOn = "chown -R -h _heel:_heel /var/heel.incoming";
     const failed = await install(["--yes"], machine.system());
     expect(failed.code).toBe(EXIT.failed);
@@ -162,9 +158,12 @@ describe("sudo heel install with a heel in ~/.heel", () => {
     await install(["--yes"], machine.system());
     machine.dir("/Users/avi/.heel", 501, 0o700);
     machine.file("/Users/avi/.heel/master.key", "another key", 501);
+    machine.calls = [];
     const result = await install(["--yes"], machine.system());
     expect(result.code).toBe(EXIT.ok);
     expect(result.stdout).toContain("holds a different heel than /var/heel");
     expect(machine.files.get("/Users/avi/.heel/master.key")?.text).toBe("another key");
+    expect(machine.files.get("/var/heel/master.key")?.text).toBe("old key");
+    expect(machine.ran("/bin/rm -rf -- /var/heel")).toBe(false);
   });
 });
