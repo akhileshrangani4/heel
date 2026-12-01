@@ -30,12 +30,19 @@ describe("heel help <command>", () => {
       init: "init",
       install: "install",
       run: "run",
-      logs: "serve",
+      // serve.ts holds four commands: each flag it parses is in one of their helps.
+      "serve start restart logs": "serve",
     };
     expect(parsedFlags("connect").length).toBeGreaterThan(15);
-    for (const [command, file] of Object.entries(files)) {
-      const help = usageFor(command) ?? "";
-      for (const flag of parsedFlags(file)) expect(help, `${command} ${flag}`).toContain(flag);
+    for (const [commands, file] of Object.entries(files)) {
+      const help = commands
+        .split(" ")
+        .map((command) => usageFor(command) ?? "")
+        .join("");
+      for (const flag of parsedFlags(file)) expect(help, `${commands} ${flag}`).toContain(flag);
+    }
+    for (const command of ["serve", "start", "restart"]) {
+      expect(usageFor(command), command).toContain("--as-me");
     }
   });
 

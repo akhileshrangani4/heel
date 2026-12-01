@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { createLogger } from "../../log.ts";
 import { type RunningHeel, startHeel } from "../../serve.ts";
 import { HEEL_VERSION } from "../../version.ts";
+import { asMeFlag, refuseAsPerson } from "../as-me.ts";
 import {
   type CliIo,
   CONFIG_OPTION,
@@ -32,16 +33,23 @@ function waitForShutdownSignal(): Promise<NodeJS.Signals> {
   });
 }
 
-export async function serveCommand(args: string[], io: CliIo): Promise<number> {
-  const { values, positionals } = parseOrUsage(() =>
-    parseArgs({
-      args,
-      options: { ...CONFIG_OPTION, watch: { type: "boolean" } },
-      allowPositionals: true,
-      strict: true,
-    }),
+/** What serve, start and restart take: `--as-me` lets heel run as the person's own account. */
+const RUN_OPTIONS = {
+  ...CONFIG_OPTION,
+  watch: { type: "boolean" },
+  "as-me": { type: "boolean" },
+} as const;
+
+function parseRun(args: string[]) {
+  return parseOrUsage(() =>
+    parseArgs({ args, options: RUN_OPTIONS, allowPositionals: true, strict: true }),
   );
+}
+
+export async function serveCommand(args: string[], io: CliIo): Promise<number> {
+  const { values, positionals } = parseRun(args);
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
+  refuseAsPerson(io, "serve", values["as-me"]);
   const config = configFrom(io, values.config);
   const log = createLogger(config.log.level);
   const heel = await startHeel({
@@ -52,7 +60,9 @@ export async function serveCommand(args: string[], io: CliIo): Promise<number> {
     watch: values.watch ?? false,
   });
   io.stderr.write(
-    startupBanner(config.publicUrl, heel.planes, config.agentPublicUrl, stderrPaint(io)),
+    startupBanner(config.publicUrl, heel.planes, config.agentPublicUrl, stderrPaint(io), {
+      start: `heel start${asMeFlag(io)}`,
+    }),
   );
   const signal = await waitForShutdownSignal();
   log.info({ signal }, "shutting down");
@@ -84,19 +94,14 @@ function lineCount(text: string | undefined): number {
 }
 
 export async function startCommand(args: string[], io: CliIo): Promise<number> {
-  const { values, positionals } = parseOrUsage(() =>
-    parseArgs({
-      args,
-      options: { ...CONFIG_OPTION, watch: { type: "boolean" } },
-      allowPositionals: true,
-      strict: true,
-    }),
-  );
+  const { values, positionals } = parseRun(args);
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
+  refuseAsPerson(io, "start", values["as-me"]);
   const config = configFrom(io, values.config);
   const { logFileOf, startInBackground } = await import("../background.ts");
   const serveArgs: string[] = [];
   if (values.watch === true) serveArgs.push("--watch");
+  if (values["as-me"] === true) serveArgs.push("--as-me");
   if (values.config !== undefined) serveArgs.push("--config", resolve(values.config));
   const outcome = await startInBackground(config, io.env, serveArgs);
   const logs = logFileOf(config);
@@ -158,14 +163,9 @@ export async function stopCommand(args: string[], io: CliIo): Promise<number> {
 }
 
 export async function restartCommand(args: string[], io: CliIo): Promise<number> {
-  const { values } = parseOrUsage(() =>
-    parseArgs({
-      args,
-      options: { ...CONFIG_OPTION, watch: { type: "boolean" } },
-      allowPositionals: true,
-      strict: true,
-    }),
-  );
+  const { values } = parseRun(args);
+  // Before stopping: a heel that won't start again stays running.
+  refuseAsPerson(io, "restart", values["as-me"]);
   const stopped = await stopCommand(configArgs(values.config), io);
   if (stopped !== EXIT.ok) return stopped;
   return startCommand(args, io);
@@ -241,6 +241,8 @@ export function startupBanner(
   planes: Pick<RunningHeel["planes"], "agent" | "human">,
   agentPublicUrl: URL | null = null,
   p: Paint = paint(false),
+  /** What starts heel in the background, as this person types it. */
+  hints: { start: string } = { start: "heel start" },
 ): string {
   let approve = p.cyan(publicUrl.origin);
   if (planes.human.state !== "listening") approve = offText(p, planes.human.reason);
@@ -256,7 +258,7 @@ export function startupBanner(
       ["Agent URL", agents],
     ]),
     "",
-    `  ${p.dim("Ctrl-C stops it. To run it in the background instead:")} heel start`,
+    `  ${p.dim("Ctrl-C stops it. To run it in the background instead:")} ${hints.start}`,
     "",
   ];
   return `${lines.join("\n")}\n`;

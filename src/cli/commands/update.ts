@@ -88,5 +88,6 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
     return EXIT.ok;
   }
   io.stdout.write("Restarting heel in the background on the new version…\n");
-  return restartCommand(configArgs(values.config), io);
+  // It already ran as whoever started it, so it starts again the same way.
+  return restartCommand([...configArgs(values.config), "--as-me"], io);
 }

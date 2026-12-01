@@ -9,14 +9,16 @@ import { type Paint, pad } from "./style.ts";
  */
 
 export type HomeState =
-  | { kind: "not_set_up" }
+  /** `named`: HEEL_HOME names a folder to set up; else heel goes under its own user. */
+  | { kind: "not_set_up"; named?: boolean }
   /**
    * heel runs as its own user (`sudo heel install`) and this process can't
    * look inside: no terminal for sudo's password, or HEEL_HOME names a home
    * with no heel in it.
    */
   | { kind: "elsewhere"; user: string; home: string; why: Elsewhere }
-  | { kind: "stopped"; url: string; runsAs?: string }
+  /** `asMe`: a heel of the person's own, which starts only with --as-me. */
+  | { kind: "stopped"; url: string; runsAs?: string; asMe?: boolean }
   | {
       kind: "running";
       /** heel's own user, when heel runs as one. */
@@ -47,9 +49,17 @@ function plural(n: number, one: string): string {
 /** Pure: what's next, most urgent first, at most three. */
 export function nextSteps(state: HomeState): Step[] {
   if (state.kind === "not_set_up") {
-    return [{ run: "heel init", why: "Set heel up" }];
+    if (state.named === true) return [{ run: "heel init", why: "Set heel up here" }];
+    return [{ run: "sudo heel install", why: "Set heel up as its own user" }];
   }
   if (state.kind === "elsewhere") return [{ run: "heel status", why: "See how it's doing" }];
+  if (state.kind === "stopped" && state.asMe === true) {
+    return [
+      { run: "sudo heel install", why: "Move it to its own user" },
+      { run: "heel start --as-me", why: "Or start it as you" },
+      { run: "heel logs", why: "See why it stopped" },
+    ];
+  }
   if (state.kind === "stopped") {
     return [
       { run: "heel start", why: "Start heel" },

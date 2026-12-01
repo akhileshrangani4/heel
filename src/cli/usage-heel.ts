@@ -22,6 +22,12 @@ export const CONFIG_ROW: Row = [
   "heel.yaml to use (default $HEEL_HOME/heel.yaml)",
 ];
 
+/** `--as-me`, for serve, start and restart: heel refuses a person's own account without it. */
+const AS_ME_ROW: Row = ["--as-me", "Run as you, for development: your agents can read it"];
+
+/** `--watch`, for serve, start and restart. */
+const WATCH_ROW: Row = ["--watch", "Log calls rules would hold or deny, then run them"];
+
 export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
   install: {
     summary: "Set heel up as its own user, so your agents can't read its files",
@@ -36,6 +42,7 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
     flags: [
       ["--approve-from <where>", "this-computer (default) or cloudflare, for a new heel"],
       ["--hostname <host>", "The approval address, for cloudflare"],
+      ["--agent-hostname <host>", "The agents' address, for agents on other computers"],
       ["-y, --yes", "Ask nothing, and delete the old ~/.heel once moved"],
     ],
   },
@@ -62,18 +69,21 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
   },
   serve: {
     summary: "Run heel in this terminal",
-    usage: [["heel serve [--watch]", "Ctrl-C stops it"]],
-    examples: [["heel serve", "Logs here; heel start runs it in the background"]],
-    flags: [["--watch", "Log calls rules would hold or deny, then run them"], CONFIG_ROW],
+    usage: [["heel serve [--watch] [--as-me]", "Ctrl-C stops it"]],
+    examples: [
+      ["heel serve --as-me", "As you, logs here; for development"],
+      ["sudo heel install", "Run heel as its own user instead"],
+    ],
+    flags: [WATCH_ROW, AS_ME_ROW, CONFIG_ROW],
   },
   start: {
     summary: "Run heel in the background",
-    usage: [["heel start [--watch]", "Returns once heel is up"]],
+    usage: [["heel start [--watch] [--as-me]", "Returns once heel is up"]],
     examples: [
-      ["heel start", "Then heel logs -f to follow it"],
-      ["heel start --watch", "Try new rules without blocking anything"],
+      ["heel start", "heel's own user: asks launchd or systemd"],
+      ["heel start --as-me --watch", "As you: try new rules without blocking anything"],
     ],
-    flags: [["--watch", "Log calls rules would hold or deny, then run them"], CONFIG_ROW],
+    flags: [WATCH_ROW, AS_ME_ROW, CONFIG_ROW],
   },
   stop: {
     summary: "Stop heel, in the background or not",
@@ -83,9 +93,9 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
   },
   restart: {
     summary: "Stop heel, then start it in the background",
-    usage: [["heel restart [--watch]", ""]],
+    usage: [["heel restart [--watch] [--as-me]", ""]],
     examples: [["heel restart", "After changing heel.yaml"]],
-    flags: [["--watch", "Log calls rules would hold or deny, then run them"], CONFIG_ROW],
+    flags: [WATCH_ROW, AS_ME_ROW, CONFIG_ROW],
   },
   logs: {
     summary: "Read the log of heel in the background",

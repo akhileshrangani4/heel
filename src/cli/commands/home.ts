@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadConfig, resolveConfigSource } from "../../config/load.ts";
+import { servesAsPerson } from "../as-me.ts";
 import { pingHeel } from "../background.ts";
 import { admin, type CliIo, ConfigError, EXIT } from "../common.ts";
 import { type SystemHeel, systemHeel } from "../escalate/host.ts";
@@ -37,7 +38,8 @@ async function homeState(io: CliIo): Promise<HomeState> {
   const system = installed(io);
   // heel init writes heel.yaml; without one (and none named), heel isn't set up here.
   if (!source.explicit && !existsSync(source.file)) {
-    if (system === null) return { kind: "not_set_up" };
+    const named = io.env["HEEL_HOME"] !== undefined && io.env["HEEL_HOME"] !== "";
+    if (system === null) return { kind: "not_set_up", named };
     const { user, home } = system.layout;
     return { kind: "elsewhere", user, home, why: { kind: "home_elsewhere", dir: source.home } };
   }
@@ -47,7 +49,7 @@ async function homeState(io: CliIo): Promise<HomeState> {
   const url = config.publicUrl.origin;
   const as = runsAs(io, system, config.home);
   const ping = await pingHeel(config);
-  if (ping === null) return { kind: "stopped", url, ...as };
+  if (ping === null) return { kind: "stopped", url, asMe: servesAsPerson(io), ...as };
   const state = runningState(url, ping, {
     agents: await admin(config, { method: "agent.list" }),
     accounts: await admin(config, { method: "account.list" }),
