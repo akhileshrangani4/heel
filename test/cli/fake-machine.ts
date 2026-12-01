@@ -152,7 +152,12 @@ export class FakeMachine {
         return ok();
       }
       case "node": {
-        const prefix = args[args.indexOf("--prefix") + 1] ?? "";
+        const flag = (name: string) => args[args.indexOf(name) + 1];
+        // Like npm, which refuses one file as both its user and global config.
+        if (args.includes("--userconfig") && flag("--userconfig") === flag("--globalconfig")) {
+          return { code: 1, output: `double-loading config "${flag("--userconfig")}"` };
+        }
+        const prefix = flag("--prefix") ?? "";
         this.npmNodeOwners.push(this.files.get(`${prefix}/bin/node`)?.uid);
         const version = (args.find((a) => a.startsWith("useheel@")) ?? "").split("@")[1];
         const pkg = `${prefix}/lib/node_modules/useheel/package.json`;

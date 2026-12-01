@@ -38,11 +38,12 @@ function npmInstall(dir: string, version: string): RunAction {
       "--prefix",
       dir,
       `useheel@${version}`,
-      // Root's npm reads no one's .npmrc, so nobody else picks the registry or the package.
+      // Root's npm reads no one's .npmrc, so nobody else picks the registry or the package. Its
+      // global one is in this root-owned folder: npm refuses /dev/null for both.
       "--userconfig",
       "/dev/null",
       "--globalconfig",
-      "/dev/null",
+      `${dir}/etc/npmrc`,
       "--registry",
       "https://registry.npmjs.org/",
       "--cache",

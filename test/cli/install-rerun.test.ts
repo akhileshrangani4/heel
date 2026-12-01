@@ -25,7 +25,7 @@ describe("sudo heel install, run again", () => {
     await install(["--yes"], machine.system());
     const npm = machine.calls.find((call) => call.includes("install")) ?? [];
     expect(npm.join(" ")).toContain(
-      "--userconfig /dev/null --globalconfig /dev/null --registry https://registry.npmjs.org/",
+      "--userconfig /dev/null --globalconfig /opt/heel.incoming/etc/npmrc --registry https://registry.npmjs.org/",
     );
   });
 
