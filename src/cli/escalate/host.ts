@@ -1,3 +1,4 @@
+import type { Failure } from "../../util/result.ts";
 import { heelBin, type Layout, layoutFor, nodeBin, parentOf } from "../install/layout.ts";
 import type { FileStat } from "../install/system.ts";
 
@@ -14,6 +15,7 @@ export interface Host {
   /** `lstat`: a symlink is never followed. */
   stat(path: string): FileStat | null;
   realpath(path: string): string | null;
+  readText(path: string): string | null;
   /** Whether this process has a terminal sudo can ask a password on. */
   terminal(): boolean;
   /**
@@ -44,7 +46,7 @@ export function systemHeel(host: Pick<Host, "platform" | "stat">): SystemHeel | 
 }
 
 /** `path` and every folder above it, up to `/`. */
-function upToRoot(path: string): string[] {
+export function upToRoot(path: string): string[] {
   const chain = [path];
   let at = path;
   while (at !== "/" && at !== "") {
@@ -61,22 +63,55 @@ function rootOnly(stat: FileStat | null): boolean {
   return stat.symlink || (stat.mode & 0o022) === 0;
 }
 
+/** The Node and heel heel's user runs, at their real paths. */
+export interface Binaries {
+  ok: true;
+  node: string;
+  heel: string;
+}
+
 /**
- * The first path of the Node and heel that heel's user would run that isn't
- * root's alone, or null when all are: each binary, its real path (npm's
- * `bin/heel` is a link), and every folder above both, since whoever can
- * write a folder can swap what's in it.
+ * The real paths of the Node and heel in the install, once each binary, its
+ * real path (npm's `bin/heel` is a link) and every folder above both are
+ * root's alone, since whoever can write a folder can swap what's in it.
+ * sudo then runs the real paths, so no link is followed after the check.
  */
-export function untrustedPath(
+export function trustedBinaries(
   host: Pick<Host, "stat" | "realpath">,
   layout: Layout,
-): string | null {
+): Binaries | Failure<"missing" | "untrusted"> {
+  const real: string[] = [];
   for (const path of [nodeBin(layout), heelBin(layout)]) {
-    const real = host.realpath(path);
-    if (real === null) return path;
-    for (const each of [...upToRoot(path), ...upToRoot(real)]) {
-      if (!rootOnly(host.stat(each))) return each;
+    const resolved = host.realpath(path);
+    if (resolved === null) return { ok: false, code: "missing", message: `${path} isn't there` };
+    for (const each of [...upToRoot(path), ...upToRoot(resolved)]) {
+      if (!rootOnly(host.stat(each))) {
+        return { ok: false, code: "untrusted", message: `${each} isn't root's alone` };
+      }
     }
+    real.push(resolved);
   }
-  return null;
+  const [node = "", heel = ""] = real;
+  return { ok: true, node, heel };
+}
+
+/**
+ * Where heel's user is stopped from reading `path`, which another user must
+ * reach through folders open to others: the file without read for others,
+ * or the first folder above it without search for others. Null when nothing
+ * stops it, or there's nothing there (heel's user then says so itself).
+ */
+export function closedToOthers(host: Pick<Host, "stat" | "realpath">, path: string): string | null {
+  const real = host.realpath(path);
+  if (real === null) return null;
+  const [file, ...folders] = upToRoot(real);
+  if (((host.stat(file ?? "")?.mode ?? 0) & 0o004) === 0) return real;
+  return folders.find((folder) => ((host.stat(folder)?.mode ?? 0) & 0o001) === 0) ?? null;
+}
+
+/** The version of heel in the install, from its package.json; null when it can't be read. */
+export function installedVersion(host: Pick<Host, "readText">, layout: Layout): string | null {
+  const text = host.readText(`${layout.prefix}/lib/node_modules/useheel/package.json`);
+  const version = /"version"\s*:\s*"([^"]+)"/.exec(text ?? "")?.[1];
+  return version ?? null;
 }

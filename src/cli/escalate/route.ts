@@ -70,11 +70,28 @@ export function asksForHelp(rest: readonly string[]): boolean {
   return own.includes("--help") || own.includes("-h");
 }
 
+/** The values of `--config` and `--home`, in either form, before any `--`. */
+function namedPlaces(rest: readonly string[]): string[] {
+  const places: string[] = [];
+  for (const [i, arg] of rest.entries()) {
+    if (arg === "--") break;
+    const flag = /^--(config|home)(?:=(.*))?$/.exec(arg);
+    if (flag === null) continue;
+    places.push(flag[2] ?? rest[i + 1] ?? "");
+  }
+  return places;
+}
+
+/** Whether a flag names a place outside heel's home: another heel, which runs here. */
+function namesAnotherHeel(rest: readonly string[], home: string): boolean {
+  return namedPlaces(rest).some((place) => place !== home && !place.startsWith(`${home}/`));
+}
+
 /**
  * Pure: whether `heel <argv>` runs in this process, as heel's user, or
  * through launchd or systemd. Only a heel `sudo heel install` set up is
  * reached that way, and only from outside it: heel's own user, a container
- * and a home named elsewhere all run here.
+ * and another home or config named, by environment or flag, all run here.
  */
 export function route(
   argv: readonly string[],
@@ -91,6 +108,7 @@ export function route(
   if (system === null) return HERE;
   const home = env["HEEL_HOME"];
   if (home !== undefined && home !== "" && resolve(home) !== system.layout.home) return HERE;
+  if (namesAnotherHeel(rest, system.layout.home)) return HERE;
   if (system.homeUid === host.uid) return HERE;
   return { kind: side, system };
 }

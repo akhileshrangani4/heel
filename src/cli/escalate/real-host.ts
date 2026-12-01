@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { closeSync, lstatSync, openSync, realpathSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { constants } from "node:os";
 import type { FileStat } from "../install/system.ts";
 import type { Host } from "./host.ts";
@@ -15,6 +15,14 @@ function statOf(path: string): FileStat | null {
       directory: stat.isDirectory(),
       symlink: stat.isSymbolicLink(),
     };
+  } catch {
+    return null;
+  }
+}
+
+function textOf(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
   } catch {
     return null;
   }
@@ -62,6 +70,7 @@ export function realHost(given: Readonly<Record<string, string | undefined>>): H
     uid: process.getuid?.() ?? -1,
     stat: statOf,
     realpath: realOf,
+    readText: textOf,
     terminal: hasTerminal,
     run: (command, args, options) =>
       new Promise((resolve) => {

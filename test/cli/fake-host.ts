@@ -2,6 +2,7 @@ import type { CliIo } from "../../src/cli/common.ts";
 import type { Host } from "../../src/cli/escalate/host.ts";
 import type { FileStat } from "../../src/cli/install/system.ts";
 import { main } from "../../src/cli/main.ts";
+import { HEEL_VERSION } from "../../src/version.ts";
 
 /**
  * A machine where `sudo heel install` set heel up (macOS's layout unless
@@ -47,6 +48,8 @@ export class FakeHost implements Host {
   child: ((child: Child, capture: boolean) => Promise<{ code: number; stdout: string }>) | null =
     null;
   code = 0;
+  /** heel's version in /opt/heel. */
+  version = HEEL_VERSION;
 
   constructor(os: "macos" | "linux" = "macos") {
     this.platform = { macos: "darwin", linux: "linux" }[os];
@@ -86,6 +89,11 @@ export class FakeHost implements Host {
     const entry = this.files.get(path);
     if (entry === undefined) return null;
     return entry.real ?? path;
+  }
+
+  readText(path: string): string | null {
+    if (path !== "/opt/heel/lib/node_modules/useheel/package.json") return null;
+    return JSON.stringify({ name: "useheel", version: this.version });
   }
 
   terminal(): boolean {

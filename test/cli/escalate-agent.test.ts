@@ -54,7 +54,7 @@ describe("heel agent through heel's own user", () => {
     const added = await t.cli(["agent", "add", "coder", "--client", "claude-code"]);
     expect(added.code).toBe(EXIT.ok);
     const child = childOf(t.host.calls[0]?.args ?? []);
-    expect(child.argv).toEqual(["agent", "add", "coder", "--json"]);
+    expect(child.argv).toEqual(["agent", "add", "--json", "--", "coder"]);
     expect(t.host.calls[0]?.capture).toBe(true);
     expect(t.childApps).toEqual([]);
     expect(existsSync(t.childSettings)).toBe(false);
@@ -79,9 +79,9 @@ describe("heel agent through heel's own user", () => {
     const revoked = await t.cli(["agent", "revoke", "coder"]);
     expect(revoked.stdout).toContain("Removed HEEL_TOKEN and HEEL_URL from Claude Code's settings");
     const child = childOf(t.host.calls.at(-1)?.args ?? []);
-    expect(child.argv.slice(0, 4)).toEqual(["agent", "revoke", "coder", "--json"]);
-    expect(child.argv[4]).toBe("--held-token-hash");
-    expect(child.argv[5]).toMatch(/^[0-9a-f]{64}$/);
+    expect(child.argv.slice(0, 4)).toEqual(["agent", "revoke", "--json", "--held-token-hash"]);
+    expect(child.argv[4]).toMatch(/^[0-9a-f]{64}$/);
+    expect(child.argv.slice(5)).toEqual(["--", "coder"]);
     expect(child.argv.join(" ")).not.toMatch(TOKEN);
     expect(settingsEnv(t.settings)).toEqual({});
     expect(t.childApps).toEqual([]);
@@ -106,14 +106,38 @@ describe("heel agent through heel's own user", () => {
     expect(t.host.calls).toEqual([]);
   });
 
-  it("names the fix when heel's user runs a heel too old to hand the token back", async () => {
+  it("checks heel's user runs the same heel before changing anything, and names the fix", async () => {
     const t = await setup();
-    t.host.child = async () => ({ code: 0, stdout: "✓ Added agent coder\n" });
+    t.host.version = "0.0.1";
+    const added = await t.cli(["agent", "rotate", "coder", "--client", "claude-code"]);
+    expect(added.code).toBe(EXIT.failed);
+    expect(added.stderr).toContain("heel in /opt/heel is 0.0.1");
+    expect(added.stderr).toContain("sudo heel install");
+    expect(t.host.calls).toEqual([]);
+  });
+
+  it("shows a change it can't read as it came, token and all, so nothing is lost", async () => {
+    const t = await setup();
+    const token = `heel_${"t".repeat(43)}`;
+    t.host.child = async () => ({ code: 0, stdout: `✓ Added agent "coder"\n  Token  ${token}\n` });
     writeFileSync(t.settings, "{}");
     const added = await t.cli(["agent", "add", "coder", "--client", "claude-code"]);
     expect(added.code).toBe(EXIT.failed);
-    expect(added.stderr).toContain("sudo heel install");
+    expect(added.stdout).toContain(token);
+    expect(added.stderr).toContain("nothing was added to your app");
     expect(t.personApps).toEqual([]);
+  });
+
+  it("keeps words after -- as words, never flags for heel's user", async () => {
+    const t = await setup();
+    await t.cli(["agent", "add", "--", "--expires=never"]);
+    expect(childOf(t.host.calls[0]?.args ?? []).argv).toEqual([
+      "agent",
+      "add",
+      "--json",
+      "--",
+      "--expires=never",
+    ]);
   });
 
   it("leaves JSON the person asked for as heel's user printed it", async () => {

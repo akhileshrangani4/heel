@@ -10,7 +10,9 @@ import { childOf, FakeHost, personIo } from "./fake-host.ts";
  * environment or programs comes along.
  */
 
-const SUDO_PREFIX = ["-p", "[heel] password for %p: ", "-u", "_heel", "--", "/usr/bin/env", "-i"];
+/** `-k`: sudo asks every time and leaves no cached login another program on this terminal could use. */
+const ASK = ["-k", "-p", "[heel] password for %p: "];
+const SUDO_PREFIX = [...ASK, "-u", "_heel", "--", "/usr/bin/env", "-i"];
 
 describe("an admin command, typed by the person", () => {
   it("I-82: runs root's Node and heel as heel's user, with heel's home and none of the person's environment", async () => {
@@ -40,7 +42,7 @@ describe("an admin command, typed by the person", () => {
           "TERM=xterm-256color",
           "LANG=en_US.UTF-8",
           "/opt/heel/bin/node",
-          "/opt/heel/bin/heel",
+          "/opt/heel/lib/node_modules/useheel/bin/heel.js",
           "status",
         ],
         capture: false,
@@ -81,6 +83,20 @@ describe("an admin command, typed by the person", () => {
     ]);
   });
 
+  it("refuses a file heel's user couldn't open, before asking for the password", async () => {
+    const host = new FakeHost();
+    host.dir("/Users", 0);
+    host.dir("/Users/avi", 501, 0o750);
+    host.dir("/Users/avi/code", 501);
+    host.file("/Users/avi/code/cases.yaml", 501, 0o644);
+    const { io, out } = personIo(host);
+    expect(await main(["rules", "test", "cases.yaml"], io)).toBe(EXIT.failed);
+    expect(out.stderr).toContain(
+      "heel runs as _heel, which can't read /Users/avi/code/cases.yaml: /Users/avi is closed to other users",
+    );
+    expect(host.calls).toEqual([]);
+  });
+
   it("without a terminal for the password, says to run it in one, and runs nothing", async () => {
     const host = new FakeHost();
     host.hasTerminal = false;
@@ -96,7 +112,7 @@ describe("an admin command, typed by the person", () => {
     host.hasTerminal = false;
     const { io } = personIo(host);
     expect(await main(["status"], io)).toBe(EXIT.ok);
-    expect(host.calls[0]?.args.slice(2, 4)).toEqual(["-u", "_heel"]);
+    expect(host.calls[0]?.args.slice(3, 5)).toEqual(["-u", "_heel"]);
   });
 
   it("says when there's no sudo to reach heel's user with", async () => {
@@ -146,7 +162,7 @@ describe("heel start and restart, where launchd or systemd runs heel", () => {
     expect(await main(["start"], io)).toBe(EXIT.ok);
     expect(out.stdout).toContain("Asked launchd to start heel, as _heel");
     await main(["restart"], io);
-    expect(host.calls.map((c) => c.args.slice(2))).toEqual([
+    expect(host.calls.map((c) => c.args.slice(ASK.length))).toEqual([
       ["--", "/bin/launchctl", "kickstart", "system/dev.useheel.heel"],
       ["--", "/bin/launchctl", "kickstart", "-k", "system/dev.useheel.heel"],
     ]);
@@ -156,7 +172,12 @@ describe("heel start and restart, where launchd or systemd runs heel", () => {
     const host = new FakeHost("linux");
     const { io, out } = personIo(host);
     await main(["restart"], io);
-    expect(host.calls[0]?.args.slice(2)).toEqual(["--", "/bin/systemctl", "restart", "heel"]);
+    expect(host.calls[0]?.args.slice(ASK.length)).toEqual([
+      "--",
+      "/bin/systemctl",
+      "restart",
+      "heel",
+    ]);
     expect(await main(["start", "--watch"], io)).toBe(EXIT.usage);
     expect(out.stderr).toContain("heel start takes no flags here");
     expect(host.calls).toHaveLength(1);

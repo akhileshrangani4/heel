@@ -9,10 +9,16 @@ import {
 } from "../agent-handoff.ts";
 import { checkAgentFlags, parseAgent } from "../commands/agent.ts";
 import { elsewhereHome } from "../commands/home.ts";
-import { type CliIo, EXIT, RefusedError, UsageError } from "../common.ts";
+import { type CliIo, EXIT, RefusedError, stderrPaint, UsageError } from "../common.ts";
 import type { Layout } from "../install/layout.ts";
-import { done, nextHint, paint } from "../style.ts";
-import { type Host, untrustedPath } from "./host.ts";
+import { done, nextHint, paint, warn } from "../style.ts";
+import {
+  type Binaries,
+  closedToOthers,
+  type Host,
+  installedVersion,
+  trustedBinaries,
+} from "./host.ts";
 import { route } from "./route.ts";
 import { absolutePaths, asHeelUser, type Command, serviceAction } from "./sudo.ts";
 
@@ -24,26 +30,29 @@ import { absolutePaths, asHeelUser, type Command, serviceAction } from "./sudo.t
  * commands never come here (route.ts).
  */
 
+/** Where heel runs, and what runs it, for one command. */
+interface Target {
+  io: CliIo;
+  host: Host;
+  layout: Layout;
+  binaries: Binaries;
+}
+
 async function runOrRefuse(
-  host: Host,
-  layout: Layout,
+  t: Target,
   line: Command,
   capture: boolean,
 ): Promise<{ code: number; stdout: string }> {
-  const ran = await host.run(line.command, line.args, { capture });
+  const ran = await t.host.run(line.command, line.args, { capture });
   if (ran.code === 127) {
-    throw new RefusedError(`heel runs as ${layout.user}, and reaching it needs ${line.command}`);
+    throw new RefusedError(`heel runs as ${t.layout.user}, and reaching it needs ${line.command}`);
   }
   return ran;
 }
 
 /** `start` and `restart`: launchd or systemd starts heel as heel's user; heel passes them nothing. */
-async function service(
-  io: CliIo,
-  host: Host,
-  layout: Layout,
-  argv: readonly string[],
-): Promise<number> {
+async function service(t: Target, argv: readonly string[]): Promise<number> {
+  const { layout } = t;
   const [action, ...rest] = argv;
   if (rest.length > 0) {
     throw new UsageError(
@@ -52,14 +61,23 @@ async function service(
   }
   let verb: "start" | "restart" = "start";
   if (action === "restart") verb = "restart";
-  const ran = await runOrRefuse(host, layout, serviceAction(layout, verb), false);
+  const ran = await runOrRefuse(t, serviceAction(layout, verb), false);
   if (ran.code !== 0) return ran.code;
-  const p = paint(io.color === true);
+  const p = paint(t.io.color === true);
   const manager = { macos: "launchd", linux: "systemd" }[layout.os];
-  io.stdout.write(
+  t.io.stdout.write(
     `${done(p, `Asked ${manager} to ${verb} heel, as ${layout.user}`)}\n${nextHint(p, ["heel status"]).join("\n")}\n`,
   );
   return EXIT.ok;
+}
+
+/** The token handoff is one heel talking to another: both must be the same version. */
+function sameVersion(t: Target): void {
+  const installed = installedVersion(t.host, t.layout);
+  if (installed === HEEL_VERSION) return;
+  throw new RefusedError(
+    `heel in ${t.layout.prefix} is ${installed ?? "a version this heel can't read"}, and this heel is ${HEEL_VERSION}. Bring them together first: sudo heel install`,
+  );
 }
 
 /**
@@ -68,57 +86,62 @@ async function service(
  * writes their Claude Code settings. Null when the person asked for JSON
  * themselves: theirs, as it comes.
  */
-async function handOff(
-  io: CliIo,
-  host: Host,
-  layout: Layout,
-  argv: readonly string[],
-): Promise<number | null> {
+async function handOff(t: Target, argv: readonly string[]): Promise<number | null> {
+  const { io } = t;
   const { values, positionals } = parseAgent(argv.slice(1));
   const [change, ...rest] = positionals;
   if (!isAgentChange(change) || values.json === true) return null;
   checkAgentFlags(values, change, io);
-  const args = ["agent", change, ...rest, "--json"];
+  sameVersion(t);
+  const args = ["agent", change, "--json"];
   if (values.config !== undefined) args.push("--config", values.config);
   if (values.owner !== undefined) args.push("--owner", values.owner);
   if (values.expires !== undefined) args.push("--expires", values.expires);
   const held = heldTokenHash(ownSettings(io));
   if (held !== null) args.push("--held-token-hash", held);
-  const ran = await runOrRefuse(host, layout, asHeelUser(layout, args, io.env), true);
+  args.push("--", ...rest);
+  const ran = await runOrRefuse(t, asHeelUser(t.layout, t.binaries, args, io.env), true);
   if (ran.code !== 0) return ran.code;
-  return finish(io, change, ran.stdout, values.client);
+  const read = parseHandoff(change, ran.stdout);
+  if (read.ok) {
+    io.stdout.write(await finishAgent(io, change, read.handoff, values.client));
+    return EXIT.ok;
+  }
+  // It changed, but in a shape this heel can't read: show it all, token included, so nothing is lost.
+  io.stdout.write(ran.stdout);
+  io.stderr.write(
+    `${warn(stderrPaint(io), "heel's own user made the change but answered in a shape this heel can't read, so nothing was added to your app. Run sudo heel install, then heel agent rotate with --client.")}\n`,
+  );
+  return EXIT.failed;
 }
 
-async function finish(
-  io: CliIo,
-  change: AgentChange,
-  stdout: string,
-  client: string | undefined,
-): Promise<number> {
-  const read = parseHandoff(change, stdout);
-  if (!read.ok) {
+/** Each file a command will read, opened by heel's user: refused here, before the password, when it can't. */
+function readable(t: Target, paths: readonly string[]): void {
+  const { home, user } = t.layout;
+  for (const path of paths) {
+    if (path === home || path.startsWith(`${home}/`)) continue;
+    const closed = closedToOthers(t.host, path);
+    if (closed === null) continue;
     throw new RefusedError(
-      `heel's own user answered in a way this heel can't read. Bring them to the same version, ${HEEL_VERSION}: sudo heel install`,
+      `heel runs as ${user}, which can't read ${path}: ${closed} is closed to other users. Put the file where other users can read it, or give it read access, then run this again.`,
     );
   }
-  io.stdout.write(await finishAgent(io, change, read.handoff, client));
-  return EXIT.ok;
 }
 
 async function asHeel(
-  io: CliIo,
-  host: Host,
-  layout: Layout,
+  t: Target,
   argv: readonly string[],
   given: readonly string[],
 ): Promise<number> {
-  const cwd = io.cwd?.() ?? process.cwd();
+  const cwd = t.io.cwd?.() ?? process.cwd();
+  const typed = absolutePaths(given, cwd);
+  readable(t, typed.paths);
   if (argv[0] === "agent") {
-    const handed = await handOff(io, host, layout, absolutePaths(argv, cwd));
+    const handed = await handOff(t, absolutePaths(argv, cwd).args);
     if (handed !== null) return handed;
   }
-  const line = asHeelUser(layout, absolutePaths(given, cwd), io.env);
-  return (await runOrRefuse(host, layout, line, false)).code;
+  const line = asHeelUser(t.layout, t.binaries, typed.args, t.io.env);
+  return (await runOrRefuse(t, line, false)).code;
 }
 
 /**
@@ -136,10 +159,10 @@ export async function escalate(
   const to = route(argv, io.env, host);
   if (to.kind === "here") return null;
   const { layout } = to.system;
-  const untrusted = untrustedPath(host, layout);
-  if (untrusted !== null) {
+  const binaries = trustedBinaries(host, layout);
+  if (!binaries.ok) {
     throw new RefusedError(
-      `heel runs as ${layout.user}, but ${untrusted} isn't root's alone, so running heel as ${layout.user} could run code your agents changed. Repair it: sudo heel install`,
+      `heel runs as ${layout.user}, but ${binaries.message}, so heel won't run it as ${layout.user}: it could be code your agents changed. Repair it: sudo heel install`,
     );
   }
   // Root needs no password; anyone else needs a terminal for sudo to ask on.
@@ -149,6 +172,7 @@ export async function escalate(
       `heel runs as its own user, ${layout.user}, so this asks for your password, and there's no terminal here to ask on. Run it in your own terminal: heel ${argv.join(" ")}`,
     );
   }
-  if (to.kind === "service") return service(io, host, layout, argv);
-  return asHeel(io, host, layout, argv, given);
+  const target = { io, host, layout, binaries };
+  if (to.kind === "service") return service(target, argv);
+  return asHeel(target, argv, given);
 }

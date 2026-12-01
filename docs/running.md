@@ -68,7 +68,9 @@ Type `heel` commands as you always do. Admin commands (`heel status`, `heel conn
 
 - **Add Claude Code** with `heel agent add claude-code --client claude-code`. heel's user issues the token and hands it back to your own `heel`, which puts it in your Claude Code config. heel's user never writes in your home.
 - **Run admin commands in a terminal.** sudo needs one to ask for your password. Without one (an agent's shell, say), heel says so and runs nothing, and plain `heel` only says where heel runs.
-- **Paths you give** (`heel rules test cases.yaml`, `--openapi api.json`) are read from the folder you're in. heel's user must be able to read the file.
+- **Files you name** (`heel rules test cases.yaml`, `--openapi api.json`) are read from the folder you're in, by heel's user. Your home folder is usually closed to other users, so heel says so before asking for the password; put the file where other users can read it.
+- **Each admin command asks for your password.** heel leaves sudo no cached login that anything else on your terminal could use.
+- **After `npm install -g useheel@latest`,** run `sudo heel install` before `heel agent add`, so both heels are the same version.
 - heel only runs root's own Node and heel in `/opt/heel` as its user. If anything there isn't root's alone, it refuses and says to run `sudo heel install` again.
 - `HEEL_HOME=/path heel …` reaches a different heel, as you, without `sudo`.
 
