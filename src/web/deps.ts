@@ -48,6 +48,8 @@ export interface HumanPlaneDeps {
   agentPublicUrl: URL | null;
   /** After an account's key changes or it goes: a running local MCP server for it restarts. */
   onAccountConfigured?: (accountId: string) => void;
+  /** The tool names an MCP account's server listed last; null before heel has listed them. */
+  listedTools?: (accountId: string) => readonly string[] | null;
   /** The MCP address a new agent is given, as `heel agent add` prints it. */
   agentMcpUrl?: string;
   /**

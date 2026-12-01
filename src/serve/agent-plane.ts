@@ -37,6 +37,8 @@ import { boundUrl, closeHttp, listenHttp, type PlaneState } from "./listen.ts";
 /** What the agent plane fills in as it starts, for the admin socket and the human plane. */
 export interface AgentPlaneHandles {
   evictLocalServer: (accountId: string) => void;
+  /** The tool names an MCP account's server listed last: rules naming others get a warning. */
+  listedTools: (accountId: string) => readonly string[] | null;
   backgroundRunner: BackgroundRunner | null;
   /** Whether code mode can run, checked once the agent plane starts; `heel status` shows it. */
   codeModeCheck: CodeModeCheck | null;
@@ -124,6 +126,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
     }),
   });
   handles.evictLocalServer = (accountId) => upstream.evict(accountId);
+  handles.listedTools = (accountId) => upstream.listedTools(accountId);
   closers.push(() => upstream.close());
   const looksLike = defaultLooksLikeJudge((error) =>
     log.error(
@@ -196,6 +199,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
     slots,
     // Tell the owner a proposal is waiting, the same way as a request.
     onRuleProposal: (proposalId) => notifier.ruleProposed(proposalId),
+    listedTools: (accountId) => upstream.listedTools(accountId),
     // heel_history suggests the same rules the owner's pages do.
     learning: { rules, threshold: config.learning },
     onAgentRequest: (requestId) => notifier.agentRequested(requestId),

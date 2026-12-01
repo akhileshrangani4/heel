@@ -24,6 +24,8 @@ export interface AdminDeps {
   statePaths?: readonly string[];
   /** `heel account set` changed how an account's server runs: stop the one running now. */
   onAccountConfigured?: (accountId: string) => void;
+  /** The tool names an MCP account's server listed last; null before heel has listed them. */
+  listedTools?: (accountId: string) => readonly string[] | null;
   /**
    * Which sign-in clients (`providers.google`, `providers.microsoft`) heel
    * started with, so `heel connect gmail` can say when its owner can't sign

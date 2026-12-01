@@ -1,3 +1,4 @@
+import { listedAccounts } from "../core/rules/tool-names.ts";
 import { binaryMissingMessage, binaryState } from "../definitions/cli/binary.ts";
 import { missingSignInSetup, signInSetupFor } from "../definitions/sign-in-setup.ts";
 import type { HeelDb } from "../store/db.ts";
@@ -110,6 +111,8 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       return { ...connected.account, signIn: signInState(deps, provider) };
     },
     "account.list": () => listAccounts(db, orgId).map(withBinaryState),
+    "account.tools": () =>
+      listedAccounts(listAccounts(db, orgId), deps.listedTools ?? (() => null)),
     "account.configure": (request) => {
       const { alias, credentialHosts, credentialAuth, credentialDelivery, credential } =
         request.params;

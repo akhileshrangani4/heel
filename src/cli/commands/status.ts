@@ -1,7 +1,9 @@
 import { parseArgs } from "node:util";
 import type { AdminResults } from "../../admin/protocol.ts";
 import { sandboxOffText } from "../../admin/sandbox-state.ts";
+import { loadRuleFiles, rulesPaths } from "../../config/rules.ts";
 import { accountNeeds, accountNeedsText } from "../../core/account-needs.ts";
+import { toolNameWarnings } from "../../core/rules/tool-names.ts";
 import {
   admin,
   type CliIo,
@@ -11,6 +13,7 @@ import {
   parseOrUsage,
   UsageError,
 } from "../common.ts";
+import { listedTools } from "../rules-report.ts";
 import { type Paint, pad, paint, wrapText } from "../style.ts";
 import { binaryMissing } from "./account.ts";
 
@@ -90,6 +93,8 @@ export interface StatusInput {
   pauses: AdminResults["pause.list"];
   proposals: AdminResults["proposals.list"];
   scripts: AdminResults["scripts.list"];
+  /** Rules naming a tool their MCP account doesn't have, as `file:line: problem` (#395). */
+  toolWarnings?: readonly string[];
 }
 
 /** Pure: the things you need to do something about, most urgent first. */
@@ -108,10 +113,17 @@ function needsYou(input: StatusInput): string[] {
     needs.push(`Turn on notifications to approve from your phone: ${url}/settings`);
   }
   needs.push(...binaryMissing(input.accounts));
+  needs.push(...toolNeeds(input.toolWarnings ?? []));
   for (const status of [codeModeStatus(ping.codeMode), heelRunStatus(ping.sandbox)]) {
     if (status?.problem) needs.push(status.problem);
   }
   return needs;
+}
+
+function toolNeeds(warnings: readonly string[]): string[] {
+  const shown = warnings.slice(0, 3);
+  if (warnings.length > 3) shown.push(`And ${warnings.length - 3} more: heel rules check`);
+  return shown;
 }
 
 /** Pure: calls and requests waiting for you, five of each; the rest are in heel tui. */
@@ -212,6 +224,10 @@ export async function statusCommand(args: string[], io: CliIo): Promise<number> 
     pauses: await admin(config, { method: "pause.list" }),
     proposals: await admin(config, { method: "proposals.list" }),
     scripts: await admin(config, { method: "scripts.list" }),
+    toolWarnings: toolNameWarnings(
+      loadRuleFiles(rulesPaths(config.home)).set,
+      await listedTools(config.adminSocketPath),
+    ),
   };
   io.stdout.write(renderStatus(input, paint(io.color === true)));
   return EXIT.ok;
