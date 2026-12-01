@@ -309,12 +309,14 @@ export const ACTIVITY_SCRIPT = `${ACTIVITY_PANELS_SCRIPT}
   // An older page doesn't take live rows: they belong on the newest page.
   if (!table || !table.hasAttribute("data-live") || !window.EventSource) return;
   const filter = table.dataset.filter;
-  const source = new EventSource("/activity/stream?after=" + table.dataset.latest + (filter ? "&" + filter : ""));
+  let latest = table.dataset.latest;
+  let source = null;
   const dayName = (day) =>
     day === table.dataset.today
       ? "Today"
       : new Date(day + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
-  source.addEventListener("row", (event) => {
+  const onRow = (event) => {
+    if (event.lastEventId) latest = event.lastEventId;
     const body = table.querySelector("tbody");
     const holder = document.createElement("tbody");
     holder.innerHTML = event.data;
@@ -343,19 +345,36 @@ export const ACTIVITY_SCRIPT = `${ACTIVITY_PANELS_SCRIPT}
     table.hidden = false;
     const empty = table.closest(".table-scroll")?.previousElementSibling;
     if (empty && empty.classList.contains("req-empty")) empty.remove();
-  });
+  };
   // A dropped connection or the server's own 10-minute end leaves the source
   // CONNECTING, and it resumes by itself. CLOSED means heel answered with
   // something other than a stream: if a session check now gets 401, the
   // session ended, so say so and offer sign-in. Rows on screen stay.
-  source.addEventListener("error", async () => {
-    if (source.readyState !== EventSource.CLOSED) return;
+  const onError = async (event) => {
+    if (event.target.readyState !== EventSource.CLOSED || event.target !== source) return;
     try {
       const check = await fetch("/activity", { method: "HEAD", redirect: "manual" });
       if (check.status !== 401) return;
     } catch { return; }
     const note = document.getElementById("activity-live-note");
     if (note) note.hidden = false;
-  });
+  };
+  const open = () => {
+    if (source) return;
+    source = new EventSource("/activity/stream?after=" + latest + (filter ? "&" + filter : ""));
+    source.addEventListener("row", onRow);
+    source.addEventListener("error", onError);
+  };
+  const close = () => {
+    if (source) source.close();
+    source = null;
+  };
+  // Chrome allows 6 connections to heel. Only a page you're looking at holds
+  // a stream: a hidden tab or a page you left closes it, and it picks up
+  // after the last row it showed when you're back.
+  document.addEventListener("visibilitychange", () => (document.hidden ? close() : open()));
+  window.addEventListener("pagehide", close);
+  window.addEventListener("pageshow", (event) => { if (event.persisted && !document.hidden) open(); });
+  if (!document.hidden) open();
 })();
 `;
