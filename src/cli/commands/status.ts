@@ -10,25 +10,25 @@ import {
   parseOrUsage,
   UsageError,
 } from "../common.ts";
+import { type Paint, pad, paint, wrapText } from "../style.ts";
 import { binaryMissing } from "./account.ts";
 
 /** What `heel status` says about code mode: ping's `codeMode`, from heel's startup check. */
 type CodeModeStatus = { state: string; reason?: string } | null | undefined;
 
-/** Pure: the headline's warning and the `Code mode:` line; nothing from a heel that has no check. */
-export function codeModeStatus(codeMode: CodeModeStatus): { warning: string; line: string[] } {
-  if (codeMode === null || codeMode === undefined) return { warning: "", line: [] };
+/** Pure: code mode's value, and the problem to show under Needs you; null from a heel with no check. */
+export function codeModeStatus(
+  codeMode: CodeModeStatus,
+): { value: string; problem: string | null } | null {
+  if (codeMode === null || codeMode === undefined) return null;
   if (codeMode.state === "broken") {
     const reason = codeMode.reason ?? "no reason given";
     return {
-      warning: ", but code mode can't run, so every run_code call fails",
-      line: [`  Code mode: can't run: ${reason}${logsHint(reason)}`],
+      value: "can't run",
+      problem: `Code mode can't run, so every run_code call fails: ${reason}${logsHint(reason)}`,
     };
   }
-  return {
-    warning: "",
-    line: [`  Code mode: ${readyWord(codeMode.state)}`],
-  };
+  return { value: readyWord(codeMode.state), problem: null };
 }
 
 /** What `heel status` says about the sandbox: ping's `sandbox`, from heel's boot probe. */
@@ -37,16 +37,16 @@ type SandboxStatus =
   | null
   | undefined;
 
-/** Pure: the `heel run:` line, which also covers local MCP servers; nothing from an older heel. */
-export function heelRunStatus(sandbox: SandboxStatus): string[] {
-  if (sandbox === null || sandbox === undefined) return [];
+/** Pure: heel run's value (it covers local MCP servers too) and any problem; null from an older heel. */
+export function heelRunStatus(
+  sandbox: SandboxStatus,
+): { value: string; problem: string | null } | null {
+  if (sandbox === null || sandbox === undefined) return null;
   if (sandbox.state === "unavailable") {
     const reason = sandboxOffText(sandbox.reason ?? "no reason given", sandbox.code);
-    return [`  heel run:  can't work on this host: ${reason}`];
+    return { value: "can't work here", problem: `heel run can't work on this host: ${reason}` };
   }
-  const line = `  heel run:  ${readyWord(sandbox.state)}`;
-  if (sandbox.warning === undefined) return [line];
-  return [line, `    ${sandbox.warning}`];
+  return { value: readyWord(sandbox.state), problem: sandbox.warning ?? null };
 }
 
 function logsHint(reason: string): string {
@@ -64,62 +64,14 @@ function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${many}`;
 }
 
-function runningWarning(ping: Partial<AdminResults["ping"]>, codeModeWarning: string): string {
-  if (ping.vault === "unavailable") return ", but the vault is closed (no master key)";
-  return codeModeWarning;
-}
-
-function passkeysText(passkeys: number | undefined): string {
-  if (passkeys === 0) return "none yet: run heel user enroll owner and open its link";
-  return String(passkeys ?? "?");
-}
-
-function notifiedText(devices: number | undefined): string {
-  if (devices === undefined) return "?";
-  if (devices === 0) return "no device yet: turn on notifications under Settings, Devices";
-  return count(devices, "device");
-}
-
-function signInNote(accounts: AdminResults["account.list"]): string {
-  const signedOut = accounts.filter((a) => a.status !== "active").length;
-  if (signedOut > 0) return ` (${signedOut} need sign-in)`;
-  return "";
-}
-
-function pausedText(pauses: AdminResults["pause.list"]): string {
-  if (pauses.length === 0) return "nothing";
-  return pauses.map(pauseName).join(", ");
-}
-
 function pauseName(pause: AdminResults["pause.list"][number]): string {
   if (pause.scope === "global") return "everything";
   return `${pause.scope} ${pause.targetName}`;
 }
 
-function waitingText(waiting: number): string {
-  if (waiting === 0) return "none waiting for approval";
-  return `${waiting} waiting for approval`;
-}
-
-/** Rule proposals and connection requests. */
-function proposalsText(proposals: number): string {
-  if (proposals === 0) return "nothing to decide";
-  return `${count(proposals, "request")} to decide`;
-}
-
-/** The status lists five; the rest are in heel tui. */
-function moreLine(total: number): string[] {
-  if (total > 5) return [`    and ${total - 5} more: heel tui`];
-  return [];
-}
-
-function scriptsText(scripts: number): string {
-  if (scripts === 0) return "none running";
-  return `${scripts} in the background (stop them on the Agents page)`;
-}
-
-function scriptLine(script: AdminResults["scripts.list"][number]): string {
-  return `    ${script.agentName}: ${scriptState(script.status)}, ${count(script.calls, "call")}`;
+function nothingOr(n: number, text: string): string {
+  if (n === 0) return "nothing";
+  return text;
 }
 
 function scriptState(status: string): string {
@@ -127,42 +79,126 @@ function scriptState(status: string): string {
   return "running";
 }
 
-/** `heel status`: the same picture as the TUI's header, as plain lines. */
+/** Everything `heel status` shows, as the admin socket answers it. */
+export interface StatusInput {
+  url: string;
+  ping: Partial<AdminResults["ping"]>;
+  approvals: AdminResults["approvals.list"];
+  agents: AdminResults["agent.list"];
+  accounts: AdminResults["account.list"];
+  pauses: AdminResults["pause.list"];
+  proposals: AdminResults["proposals.list"];
+  scripts: AdminResults["scripts.list"];
+}
+
+/** Pure: the things you need to do something about, most urgent first. */
+function needsYou(input: StatusInput): string[] {
+  const { ping, url } = input;
+  const needs: string[] = [];
+  if (ping.vault === "unavailable") needs.push("The vault is closed: heel has no master key.");
+  if (ping.passkeys === 0)
+    needs.push("No passkey yet, so nobody can approve: heel user enroll owner");
+  if (ping.notifiedDevices === 0 && ping.passkeys !== 0) {
+    needs.push(`Turn on notifications to approve from your phone: ${url}/settings`);
+  }
+  needs.push(...binaryMissing(input.accounts));
+  for (const status of [codeModeStatus(ping.codeMode), heelRunStatus(ping.sandbox)]) {
+    if (status?.problem) needs.push(status.problem);
+  }
+  return needs;
+}
+
+/** Pure: calls and requests waiting for you, five of each; the rest are in heel tui. */
+function waitingItems(items: readonly { summary: string; url: string }[], p: Paint): string[] {
+  const shown = items
+    .slice(0, 5)
+    .flatMap((i) => [`    ${p.amber("●")} ${i.summary}`, `      ${p.dim(i.url)}`]);
+  if (items.length > 5) shown.push(`    ${p.dim(`and ${items.length - 5} more: heel tui`)}`);
+  return shown;
+}
+
+/** A "Needs you" item's first line gets the mark; the rest line up under its text. */
+function bullet(line: number, p: Paint): string {
+  if (line === 0) return p.amber("!");
+  return " ";
+}
+
+/** Pure: the whole `heel status` screen. */
+export function renderStatus(input: StatusInput, p: Paint): string {
+  const { ping } = input;
+  const waiting = input.approvals.filter((a) => a.status === "pending");
+  const signedOut = input.accounts.filter((a) => a.status !== "active").length;
+  let signIn = "";
+  if (signedOut > 0) signIn = p.amber(`  ${signedOut} need sign-in`);
+  const rows: [string, string][] = [
+    ["Agents", String(input.agents.filter((a) => a.revokedAt === null).length)],
+    ["Accounts", `${input.accounts.length}${signIn}`],
+    ["Waiting", nothingOr(waiting.length, p.amber(count(waiting.length, "call")))],
+    [
+      "Requests",
+      nothingOr(input.proposals.length, p.amber(count(input.proposals.length, "request"))),
+    ],
+    ["Paused", nothingOr(input.pauses.length, p.amber(input.pauses.map(pauseName).join(", ")))],
+    ["Passkeys", String(ping.passkeys ?? "?")],
+    ["Devices", String(ping.notifiedDevices ?? "?")],
+  ];
+  const code = codeModeStatus(ping.codeMode);
+  if (code !== null) rows.push(["Code mode", code.value]);
+  const run = heelRunStatus(ping.sandbox);
+  if (run !== null) rows.push(["heel run", run.value]);
+  rows.push([
+    "Scripts",
+    nothingOr(
+      input.scripts.length,
+      `${input.scripts.length} running (stop them on the Agents page)`,
+    ),
+  ]);
+  const needs = needsYou(input);
+  const lines = [
+    "",
+    `  ${p.badge(" heel ")}  ${p.dim(`v${ping.version ?? ""}`)}  ${p.green("●")} running  ${p.cyan(input.url)}`,
+  ];
+  if (needs.length > 0) {
+    lines.push(
+      "",
+      `  ${p.bold("Needs you")}`,
+      ...needs.flatMap((n) => wrapText(n, 72).map((l, i) => `    ${bullet(i, p)} ${l}`)),
+    );
+  }
+  if (waiting.length + input.proposals.length > 0) {
+    lines.push(
+      "",
+      `  ${p.bold("Waiting for you")}`,
+      ...waitingItems(waiting, p),
+      ...waitingItems(input.proposals, p),
+    );
+  }
+  lines.push("", ...rows.map(([label, value]) => `  ${p.dim(pad(label, 11))}${value}`));
+  for (const s of input.scripts) {
+    lines.push(`    ${s.agentName}: ${scriptState(s.status)}, ${count(s.calls, "call")}`);
+  }
+  lines.push("");
+  return `${lines.join("\n")}\n`;
+}
+
+/** `heel status`: the same picture as the TUI's header. */
 export async function statusCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({ args, options: CONFIG_OPTION, allowPositionals: true, strict: true }),
   );
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
   const config = configFrom(io, values.config);
-  // An older heel may leave some of these out.
-  const ping: Partial<AdminResults["ping"]> = await admin(config, { method: "ping" });
-  const codeMode = codeModeStatus(ping.codeMode);
-  const approvals = await admin(config, { method: "approvals.list" });
-  const agents = await admin(config, { method: "agent.list" });
-  const accounts = await admin(config, { method: "account.list" });
-  const pauses = await admin(config, { method: "pause.list" });
-  const proposals = await admin(config, { method: "proposals.list" });
-  const scripts = await admin(config, { method: "scripts.list" });
-  const waiting = approvals.filter((a) => a.status === "pending");
-  const lines = [
-    `heel ${ping.version ?? ""} is running${runningWarning(ping, codeMode.warning)}.`,
-    `  Passkeys:  ${passkeysText(ping.passkeys)}`,
-    `  Notified:  ${notifiedText(ping.notifiedDevices)}`,
-    `  Agents:    ${agents.filter((a) => a.revokedAt === null).length}`,
-    `  Accounts:  ${accounts.length}${signInNote(accounts)}`,
-    ...binaryMissing(accounts).map((m) => `    ${m}`),
-    `  Paused:    ${pausedText(pauses)}`,
-    `  Calls:     ${waitingText(waiting.length)}`,
-    ...waiting.slice(0, 5).map((a) => `    ${a.summary}\n      ${a.url}`),
-    ...moreLine(waiting.length),
-    `  From agents: ${proposalsText(proposals.length)}`,
-    ...proposals.slice(0, 5).map((p) => `    ${p.summary}\n      ${p.url}`),
-    ...moreLine(proposals.length),
-    ...codeMode.line,
-    ...heelRunStatus(ping.sandbox),
-    `  Scripts:   ${scriptsText(scripts.length)}`,
-    ...scripts.map(scriptLine),
-  ];
-  io.stdout.write(`${lines.join("\n")}\n`);
+  const input: StatusInput = {
+    url: config.publicUrl.origin,
+    // An older heel may leave some of these out.
+    ping: await admin(config, { method: "ping" }),
+    approvals: await admin(config, { method: "approvals.list" }),
+    agents: await admin(config, { method: "agent.list" }),
+    accounts: await admin(config, { method: "account.list" }),
+    pauses: await admin(config, { method: "pause.list" }),
+    proposals: await admin(config, { method: "proposals.list" }),
+    scripts: await admin(config, { method: "scripts.list" }),
+  };
+  io.stdout.write(renderStatus(input, paint(io.color === true)));
   return EXIT.ok;
 }

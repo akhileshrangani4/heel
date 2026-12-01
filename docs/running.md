@@ -194,12 +194,11 @@ On a Mac you use every day, run heel as a hidden macOS user of its own, started 
    heel-admin status
    ```
    ```text
-   heel 0.2.17 is running.
      ...
-     Code mode: ready
-     heel run:  ready
+     Code mode  ready
+     heel run   ready
    ```
-   The line under `heel run:` about the user logged in at this Mac is gone.
+   **Needs you** no longer says heel runs as you.
 7. **Enroll your passkey and add your agents.** `heel-admin user enroll owner` prints a link to open in your browser. `heel-admin agent add my-agent` prints a token; add it as yourself, not with `--client`, which would set up Claude Code for `_heel`:
    ```sh
    claude mcp add --scope user --transport http heel http://127.0.0.1:7300/mcp --header "Authorization: Bearer heel_…"

@@ -21,6 +21,8 @@ export const EXIT = {
 
 export interface CliIo {
   env: Readonly<Record<string, string | undefined>>;
+  /** Colour on heel's own screens. Only the `heel` binary sets it, for a terminal (style.ts). */
+  color?: boolean;
   stdin: AsyncIterable<string | Buffer>;
   stdout: { write(text: string): unknown };
   stderr: { write(text: string): unknown };

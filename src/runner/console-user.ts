@@ -25,7 +25,7 @@ export function macUsers(): MacUsers {
 }
 
 export const SAME_USER_WARNING =
-  "heel runs as the user logged in at this Mac, so a sandboxed program can read the command line and environment of that user's other programs (API keys in a terminal or an app, say). Run heel as its own macOS user: https://useheel.dev/docs/running#run-heel-as-its-own-user-on-a-mac";
+  "heel runs as you, so programs it sandboxes can read your other programs' environment, API keys included. Run it as its own macOS user: https://useheel.dev/docs/running#run-heel-as-its-own-user-on-a-mac";
 
 /** Pure: the warning when heel runs as the logged-in user (not root, when nobody is). */
 export function sameUserWarning(users: MacUsers): string | undefined {

@@ -41,8 +41,10 @@ describe("heel CLI", () => {
     const home = heelHome();
     await serveIn(home);
     const status = await run(["status"], { HEEL_HOME: home });
-    expect(status.stdout).toContain("Passkeys:  none yet: run heel user enroll owner");
-    expect(status.stdout).toMatch(/ {2}Code mode: (checking…|ready)\n/);
+    expect(status.stdout).toContain(
+      "No passkey yet, so nobody can approve: heel user enroll owner",
+    );
+    expect(status.stdout).toMatch(/ {2}Code mode {2}(checking…|ready)\n/);
     const calls: string[][] = [];
     const exec: NonNullable<CliIo["exec"]> = async (command, args) => {
       calls.push([command, ...args]);
