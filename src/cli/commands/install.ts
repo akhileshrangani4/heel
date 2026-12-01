@@ -24,7 +24,16 @@ export function sudoOwner(env: Readonly<Record<string, string | undefined>>): st
   return name;
 }
 
-function checkFlags(approveFrom: string | undefined, hostname: string | undefined): void {
+function checkFlags(
+  approveFrom: string | undefined,
+  hostname: string | undefined,
+  agentHostname: string | undefined,
+): void {
+  if (agentHostname !== undefined && (approveFrom !== "cloudflare" || !isHostname(agentHostname))) {
+    throw new UsageError(
+      "--agent-hostname goes with --approve-from cloudflare: a name beside the hostname, like heel-agents.example.com",
+    );
+  }
   if (approveFrom !== undefined && !APPROVE_FROM.includes(approveFrom)) {
     throw new UsageError(`--approve-from is one of ${APPROVE_FROM.join(", ")}`);
   }
@@ -51,6 +60,7 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
       options: {
         "approve-from": { type: "string" },
         hostname: { type: "string" },
+        "agent-hostname": { type: "string" },
         yes: { type: "boolean", short: "y" },
       },
       allowPositionals: true,
@@ -59,7 +69,8 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
   );
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
   const hostname = values.hostname?.toLowerCase();
-  checkFlags(values["approve-from"], hostname);
+  const agentHostname = values["agent-hostname"]?.toLowerCase();
+  checkFlags(values["approve-from"], hostname, agentHostname);
   const sys = io.install;
   if (sys === undefined) throw new RefusedError("heel install only runs from the heel command");
   const layout = layoutFor(sys.platform);
@@ -96,6 +107,7 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
     arch: sys.arch,
     approveFrom: values["approve-from"] ?? null,
     hostname: hostname ?? null,
+    agentHostname: agentHostname ?? null,
   });
   if (!plan.ok) {
     io.stderr.write(`${errorPrefix(p)} ${plan.message}\n`);
@@ -113,7 +125,7 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
     io.stderr.write(`${errorPrefix(p)} ${applied.message}\n`);
     if (plan.mode === "migrate" && state.ownerHeel !== null) {
       io.stderr.write(
-        `Your heel in ${state.ownerHeel.dir} is untouched. To go back to it: ${stopServiceLine(layout)}, then HEEL_HOME=${state.ownerHeel.dir} heel start.\n`,
+        `Your heel in ${state.ownerHeel.dir} is untouched. To go back to it: ${stopServiceLine(layout)}, then HEEL_HOME=${state.ownerHeel.dir} heel start --as-me.\n`,
       );
     }
     return EXIT.failed;

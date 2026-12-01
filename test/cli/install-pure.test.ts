@@ -111,6 +111,8 @@ describe("sudo heel install: before it changes anything", () => {
     expect(bare.stderr).toContain("needs --hostname");
     const stray = await install(["--hostname", "heel.example.com"], machine.system());
     expect(stray.stderr).toContain("--hostname goes with --approve-from cloudflare");
+    const agents = await install(["--agent-hostname", "heel-agents.example.com"], machine.system());
+    expect(agents.stderr).toContain("--agent-hostname goes with --approve-from cloudflare");
     expect(machine.calls).toEqual([]);
   });
 

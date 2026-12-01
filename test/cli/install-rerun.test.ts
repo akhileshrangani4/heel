@@ -13,6 +13,7 @@ const OPTIONS = {
   arch: "arm64",
   approveFrom: null,
   hostname: null,
+  agentHostname: null,
 };
 
 async function planOn(machine: FakeMachine) {

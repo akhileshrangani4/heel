@@ -73,4 +73,6 @@ export interface InstallOptions {
   arch: string;
   approveFrom: string | null;
   hostname: string | null;
+  /** The agents' address on Cloudflare, for agents on other computers; null for none. */
+  agentHostname: string | null;
 }

@@ -112,6 +112,7 @@ export function dataPlan(
     }
     const args = ["init", "--yes", "--approve-from", options.approveFrom ?? "this-computer"];
     if (options.hostname !== null) args.push("--hostname", options.hostname);
+    if (options.agentHostname !== null) args.push("--agent-hostname", options.agentHostname);
     if (steps.length > 0) {
       const title = `Made everything in ${home} ${user}'s alone`;
       steps.push({ id: "own-data", title, actions: privateTo(layout, home) });

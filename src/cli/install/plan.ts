@@ -143,9 +143,10 @@ export function planInstall(
   const notes: string[] = [];
   const mode = dataMode(state);
   const fresh = mode === "new";
-  if (!fresh && (options.approveFrom !== null || options.hostname !== null)) {
+  const shaping = [options.approveFrom, options.hostname, options.agentHostname];
+  if (!fresh && shaping.some((flag) => flag !== null)) {
     notes.push(
-      "--approve-from and --hostname only shape a new heel; this one keeps the addresses it has.",
+      "--approve-from and the hostnames only shape a new heel; this one keeps the addresses it has.",
     );
   }
   const cloudflare = fresh && options.approveFrom === "cloudflare";
