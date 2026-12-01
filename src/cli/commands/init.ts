@@ -87,17 +87,17 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     if (values["new-address"] === true) return null;
     return passkeyProblem(databasePath, want);
   };
-  // Where heel moved to with --new-address, leaving a passkey made elsewhere: the summary says so.
-  const movedTo = (want: PublicAddresses): string | null => {
-    if (values["new-address"] !== true || passkeyProblem(databasePath, want) === null) return null;
-    return want.approvals;
-  };
   const steps = initHome(home);
   const configPath = join(home, "heel.yaml");
+  // Every command finds the default home on its own; only another folder needs HEEL_HOME.
+  const found = fromEnv || home === io.env["HEEL_HOME"] || home === defaultHeelHome();
   const initSteps = (done: InitStep[], failed: string) => screen.initSteps(home, done, failed, p);
-  const initSummary = (found: boolean, addresses: PublicAddresses | null) => {
+  const initSummary = (addresses: PublicAddresses | null) => {
     let moved: string | null = null;
-    if (addresses !== null) moved = movedTo(addresses);
+    const wroteConfig = steps.some((s) => s.what === configPath && s.done !== "kept");
+    if (addresses !== null && wroteConfig && passkeyProblem(databasePath, addresses) !== null) {
+      moved = addresses.approvals;
+    }
     return screen.initSummary(home, steps, found, addresses, moved, p);
   };
   let addresses: { approvals: string; agents: string } | null = null;
@@ -144,9 +144,7 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
       String(existing.get("public_url") ?? "").replace(/\/$/, "") === want.approvals &&
       String(existing.get("agent_public_url") ?? "").replace(/\/$/, "") === want.agents
     ) {
-      io.stdout.write(
-        initSummary(fromEnv || home === io.env["HEEL_HOME"] || home === defaultHeelHome(), want),
-      );
+      io.stdout.write(initSummary(want));
       return EXIT.ok;
     }
     // cloudflared won't make the folder its credentials go in.
@@ -216,8 +214,6 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
       if (set.note !== undefined) io.stderr.write(`heel: ${set.note}\n`);
     }
   }
-  // Every command finds the default home on its own; only another folder needs HEEL_HOME.
-  const found = fromEnv || home === io.env["HEEL_HOME"] || home === defaultHeelHome();
-  io.stdout.write(initSummary(found, addresses));
+  io.stdout.write(initSummary(addresses));
   return EXIT.ok;
 }

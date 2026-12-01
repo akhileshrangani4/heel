@@ -41,7 +41,7 @@ export interface InitStep {
   done: "created" | "kept" | "updated";
 }
 
-/** Marks `what` as changed by this run: created if it's new, updated if it was kept. */
+/** Records that this run wrote `what`: a kept step becomes updated, and one not in `steps` is added as created. */
 export function touched(steps: InitStep[], what: string): void {
   const step = steps.find((s) => s.what === what);
   if (step === undefined) steps.push({ what, done: "created" });

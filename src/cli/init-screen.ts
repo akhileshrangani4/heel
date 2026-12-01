@@ -94,11 +94,8 @@ function nextLines(steps: readonly Step[], p: Paint): string[] {
   return lines;
 }
 
-/**
- * Pure: the line under the mark. A move to a new address says so, since old
- * passkeys stop working; "Nothing changed" only when nothing did.
- */
-function mood(steps: readonly InitStep[], moved: string | null, p: Paint): string[] {
+/** Pure: the line under the mark, when there is one. */
+function headline(steps: readonly InitStep[], moved: string | null, p: Paint): string[] {
   if (moved !== null) {
     const enroll = p.bold("heel user enroll owner");
     return [
@@ -118,11 +115,11 @@ export function initSummary(
   homeFromEnv: boolean,
   /** The HTTPS addresses guided setup gave heel; null when it stays on this computer. */
   addresses: Addresses | null,
-  /** The approval address heel moved to with --new-address, leaving passkeys made elsewhere; else null. */
+  /** The approval address this run moved heel to, when that leaves a passkey made at another address unusable; else null. */
   moved: string | null,
   p: Paint,
 ): string {
-  const lines = [...header(p), ...mood(steps, moved, p), ...stepLines(home, steps, p), ""];
+  const lines = [...header(p), ...headline(steps, moved, p), ...stepLines(home, steps, p), ""];
   if (steps.some((s) => s.what.endsWith("master.key") && s.done === "created")) {
     lines.push(
       `  ${p.amber("!")} Back up master.key off this machine. Without it, stored credentials can't be read.`,
