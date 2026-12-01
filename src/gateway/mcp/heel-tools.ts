@@ -270,11 +270,15 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
 const BOTH =
   " approveAt also shows your waiting rules (withRules) and, when heel can add them there, adds them with the same passkey; send only that link.";
 
+/** GitHub's key help leads with the owner's gh login (#390). */
+const LOGIN_FIRST =
+  "With keyHelp.login (GitHub), offer that first: if your owner's gh is logged in (gh auth status, never --show-token), they run keyHelp.login.command on heel's machine, with nothing to make. A fine-grained key is the option for finer control at GitHub (keyHelp.tradeoff). For a key: ";
+
 function requestedMessage(key: boolean, withRules: boolean): string {
   let both = "";
   if (withRules) both = BOTH;
   if (key) {
-    return `Tell your owner where to make the key (keyHelp.url) and what to give it (keyHelp.permissions). They paste it on heel's approval page (approveAt), or pipe it into keyHelp.command on heel's machine (pbpaste | heel connect ...), so it never shows on screen. Never ask for the key. Nothing is connected until then; once it is, the account's tools appear and your owner's rules decide what you can do.${both}`;
+    return `${LOGIN_FIRST}Tell your owner where to make the key (keyHelp.url) and what to give it (keyHelp.permissions). They paste it on heel's approval page (approveAt), or pipe it into keyHelp.command on heel's machine (pbpaste | heel connect ...), so it never shows on screen. Never ask for the key. Nothing is connected until then; once it is, the account's tools appear and your owner's rules decide what you can do.${both}`;
   }
   return `Your owner will see this on heel's approval page and can connect it with a passkey. Nothing is connected until then. Once it is, the account's tools appear and your owner's rules decide what you can do.${both}`;
 }

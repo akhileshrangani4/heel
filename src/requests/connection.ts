@@ -52,14 +52,21 @@ export type KeyService = (typeof KEY_SERVICES)[number];
  * same thing. Fixed text only: never a credential (I-02).
  */
 export const KEY_HELP: Readonly<
-  Record<KeyService, { key: string; url: string; permissions: string; tradeoff: string }>
+  Record<
+    KeyService,
+    { key: string; url: string; permissions: string; tradeoff: string; login?: string }
+  >
 > = {
   github: {
+    // A gh login first (#390): nothing to make, and heel's rules decide every call.
+    login:
+      "Already logged in to gh? Use its token, what gh auth token prints: nothing to make, and heel's rules decide what agents can do. Logging gh out later doesn't affect heel; revoking GitHub CLI on GitHub does.",
     key: "A fine-grained personal access token",
     url: "https://github.com/settings/personal-access-tokens/new",
     permissions:
       "Only the repositories it needs. Contents, Issues and Pull requests: read and write. Checks and Commit statuses: read. Workflows: write, only if it edits workflow files. Expiration: 30 days.",
-    tradeoff: "gh auth token works too, but it can do everything your gh login can.",
+    tradeoff:
+      "A fine-grained key lets GitHub itself limit which repositories and permissions heel has. Your gh login's token is simpler, and heel's rules still decide every call.",
   },
   slack: {
     key: "A bot token (xoxb-…) from your Slack app",
@@ -90,18 +97,28 @@ export const KEY_HELP: Readonly<
   },
 };
 
+export interface KeyHelp {
+  /** GitHub only: the owner's gh login, offered first. */
+  login?: { command: string; note: string };
+  url: string;
+  permissions: string;
+  command: string;
+  tradeoff: string;
+}
+
 /** The key help an agent passes to its owner: the key table plus the command to hand it over. */
-export function keyHelp(
-  service: string,
-  alias: string,
-): { url: string; permissions: string; command: string; tradeoff: string } | null {
+export function keyHelp(service: string, alias: string): KeyHelp | null {
   if (!needsKey(service)) return null;
   const help = KEY_HELP[service as KeyService];
+  // Only the service name from heel's list and an alias the schema has checked.
+  const command = `heel connect ${service} --as ${alias} --credential-stdin`;
   return {
+    ...(help.login !== undefined && {
+      login: { command: `gh auth token | ${command}`, note: help.login },
+    }),
     url: help.url,
     permissions: help.permissions,
-    // Only the service name from heel's list and an alias the schema has checked.
-    command: `heel connect ${service} --as ${alias} --credential-stdin`,
+    command,
     tradeoff: help.tradeoff,
   };
 }

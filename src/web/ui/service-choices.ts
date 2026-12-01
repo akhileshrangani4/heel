@@ -65,7 +65,13 @@ export const OTHER_CHOICES: readonly ServiceChoice[] = [
 function keyExtras(service: string): { help?: string; keyPage?: string } {
   if (!needsKey(service)) return {};
   const help = KEY_HELP[service as KeyService];
-  return { help: help.key, keyPage: help.url };
+  if (help.login === undefined) return { help: help.key, keyPage: help.url };
+  // GitHub: the gh login first, a fine-grained key for finer control (#390).
+  const key = help.key.charAt(0).toLowerCase() + help.key.slice(1);
+  return {
+    help: `Paste what gh auth token prints, or for finer control at GitHub, ${key}`,
+    keyPage: help.url,
+  };
 }
 
 /** A service that takes an API key asks for one; every other one signs in. */

@@ -14,6 +14,11 @@ describe("services that use a pasted key (2.5, part 2)", () => {
     expect(page).toContain('name="key"');
     expect(page).toContain("gh auth token");
     expect(page).toContain('data-heel-options="request-key"');
+    // #390: the gh login comes first; the fine-grained key is for finer control.
+    expect(page.indexOf("Already logged in to gh?")).toBeGreaterThan(-1);
+    expect(page.indexOf("Already logged in to gh?")).toBeLessThan(
+      page.indexOf("For finer control at GitHub: A fine-grained personal access token"),
+    );
 
     const done = await h.ceremony(
       owner,

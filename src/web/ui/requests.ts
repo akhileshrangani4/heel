@@ -70,7 +70,13 @@ export interface RequestPageProps {
   /** heel couldn't check the pasted key with its service, so it was stored as it is. */
   unchecked?: boolean;
   /** For a service that uses a key: what key it takes and where to make it. The owner pastes it here, never the agent. */
-  key: { what: string; url: string; permissions: string; tradeoff: string } | null;
+  key: {
+    what: string;
+    url: string;
+    permissions: string;
+    tradeoff: string;
+    login?: string;
+  } | null;
   /** Phones: pin the action bar to the bottom, or keep it in the panel. */
   dock?: Dock;
   /** Design round: actions grouped by outcome (`groups`) or one list, outcome per row (`list`). */

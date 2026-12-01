@@ -26,6 +26,10 @@ describe("heel_request_connection key help", () => {
     const answer = result.structuredContent as Record<string, unknown>;
     expect(answer["approveAt"]).toBe(`https://heel.example.com/requests/${answer["requestId"]}`);
     expect(answer["keyHelp"]).toEqual({
+      login: {
+        command: "gh auth token | heel connect github --as github-work --credential-stdin",
+        note: KEY_HELP.github.login,
+      },
       url: KEY_HELP.github.url,
       permissions: KEY_HELP.github.permissions,
       command: "heel connect github --as github-work --credential-stdin",
@@ -33,6 +37,31 @@ describe("heel_request_connection key help", () => {
     });
     // The agent's own words never reach the command its owner runs.
     expect(JSON.stringify(answer["keyHelp"])).not.toContain("review");
+  });
+
+  it("#390: leads GitHub with the owner's gh login and offers the fine-grained key for finer control", async () => {
+    const h = await mcpHarness({ owner: READS_ALLOWED });
+    const client = await h.connect("/mcp/notes");
+    const result = await client.callTool({
+      name: "heel_request_connection",
+      arguments: { service: "github", alias: "github" },
+    });
+    const answer = result.structuredContent as Record<string, unknown>;
+    const help = answer["keyHelp"] as Record<string, unknown>;
+    expect(Object.keys(help)[0]).toBe("login");
+    expect(KEY_HELP.github.login).toContain("nothing to make, and heel's rules decide");
+    expect(KEY_HELP.github.login).toContain("revoking GitHub CLI on GitHub does");
+    expect(KEY_HELP.github.tradeoff).toContain("lets GitHub itself limit");
+    expect(answer["message"]).toMatch(/^With keyHelp\.login \(GitHub\), offer that first/);
+    expect(answer["message"]).toContain("never --show-token");
+
+    // Every other key service has no gh login to offer.
+    const slack = await client.callTool({
+      name: "heel_request_connection",
+      arguments: { service: "slack", alias: "slack" },
+    });
+    const slackHelp = (slack.structuredContent as Record<string, unknown>)["keyHelp"];
+    expect(slackHelp).not.toHaveProperty("login");
   });
 
   it("gives no key help for a service people sign in to, and no page without a public URL", async () => {

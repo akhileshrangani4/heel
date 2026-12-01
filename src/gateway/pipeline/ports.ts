@@ -149,6 +149,22 @@ export class CredentialRejectedError extends UpstreamError {
   }
 }
 
+/**
+ * The service turned a call down because the account's key lacks access
+ * (a 403 on a write): nothing ran. `hint` says, for the account, what the
+ * key likely misses and how to fix it. Fixed text, repo names and the
+ * account alias only: never a credential (I-02).
+ */
+export class KeyLacksAccessError extends UpstreamError {
+  readonly hint: (account: string) => string;
+
+  constructor(status: number, body: unknown, hint: (account: string) => string) {
+    super(status, body);
+    this.name = "KeyLacksAccessError";
+    this.hint = hint;
+  }
+}
+
 /** Pure: what the agent and the log are told when a service rejects an account's key. */
 export function keyRejectedMessage(service: string, account: string): string {
   return (
