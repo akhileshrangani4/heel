@@ -38,7 +38,7 @@ describe("connection requests on the approval page", () => {
     expect(accountNamed(h, "inbox-new")).toMatchObject({
       provider: "gmail",
       ownerId: h.t.ownerId,
-      status: "reconnect_required",
+      status: "sign_in_needed",
     });
     expect(findRequest(h.t.db, h.t.orgId, id)).toMatchObject({ status: "approved" });
     // Gmail signs in next, on heel's own page: the request page offers it.

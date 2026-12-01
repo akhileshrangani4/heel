@@ -1,5 +1,6 @@
 import { createHmac, hkdfSync, randomBytes } from "node:crypto";
-import { accountState, setAccountStatus } from "../store/accounts.ts";
+import { accountNeed } from "../core/account-needs.ts";
+import { accountState, markReconnectRequired } from "../store/accounts.ts";
 import {
   type SealedCredential,
   sealedCredential,
@@ -147,9 +148,8 @@ export class Vault {
   async accessToken(accountId: string, options: { force?: boolean } = {}): Promise<Secret> {
     const account = accountState(this.#db, accountId);
     if (!account) throw new VaultError("no_credential", `account ${accountId} does not exist`);
-    if (account.status === "reconnect_required") {
-      throw new VaultError("reconnect_required", `account ${accountId} must be reconnected`);
-    }
+    const need = accountNeed(account.status);
+    if (need !== null) throw new VaultError(need, `account ${accountId} isn't active: ${need}`);
     const payload = this.#read(accountId);
     if (payload.type === "static") return new Secret(payload.value);
     const fresh =
@@ -215,7 +215,7 @@ export class Vault {
   }
 
   #markReconnectRequired(accountId: string): void {
-    setAccountStatus(this.#db, accountId, "reconnect_required");
+    markReconnectRequired(this.#db, accountId);
     this.#onReconnectRequired(accountId);
   }
 

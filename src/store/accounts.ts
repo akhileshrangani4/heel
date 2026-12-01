@@ -50,9 +50,13 @@ export function accountState(
   );
 }
 
-/** Any org's: its callers hold an account id already resolved in its org. */
-export function setAccountStatus(db: HeelDb, accountId: string, status: AccountStatus): void {
-  db.update(accounts).set({ status }).where(eq(accounts.id, accountId)).run();
+/**
+ * Its sign-in couldn't be refreshed: calls on it stop until its owner
+ * reconnects.
+ * Any org's: its callers hold an account id already resolved in its org.
+ */
+export function markReconnectRequired(db: HeelDb, accountId: string): void {
+  db.update(accounts).set({ status: "reconnect_required" }).where(eq(accounts.id, accountId)).run();
 }
 
 /**

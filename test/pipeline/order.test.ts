@@ -1,8 +1,10 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { callHash } from "../../src/core/call-hash.ts";
 import { pauseTarget } from "../../src/gateway/pipeline/decide.ts";
 import { normalizationViolations } from "../../src/gateway/pipeline/normalize.ts";
 import { UNKNOWN_PROVIDER } from "../../src/gateway/pipeline/pipeline.ts";
+import { accounts } from "../../src/store/schema/org.ts";
 import { fakeNormalize } from "../helpers/fake-provider.ts";
 import { markReconnectRequired, oneRule, pipelineHarness } from "../helpers/pipeline.ts";
 import { SEND } from "./helpers.ts";
@@ -126,6 +128,36 @@ describe("before normalizing", () => {
     h.pauses.paused.global = true;
 
     expect(await h.call({ args: SEND })).toEqual({ status: "paused", scope: "global" });
+  });
+
+  it("denies an account its owner hasn't signed in to yet, and says to sign in", async () => {
+    const h = pipelineHarness({ owner: oneRule("{}") });
+    h.t.db
+      .update(accounts)
+      .set({ status: "sign_in_needed" })
+      .where(eq(accounts.alias, "gmail-work"))
+      .run();
+
+    const result = await h.call({ args: SEND });
+
+    expect(result).toMatchObject({
+      status: "denied",
+      reason: "sign_in_needed",
+      detail: expect.stringMatching(/hasn't signed in to it yet/),
+    });
+    expect(h.provider.normalized).toEqual([]);
+  });
+
+  it("denies an account whose status heel doesn't know, as one that needs reconnecting", async () => {
+    const h = pipelineHarness({ owner: oneRule("{}") });
+    h.t.store.sqlite
+      .prepare("UPDATE accounts SET status = 'paused' WHERE alias = 'gmail-work'")
+      .run();
+
+    const result = await h.call({ args: SEND });
+
+    expect(result).toMatchObject({ status: "denied", reason: "reconnect_required" });
+    expect(h.provider.normalized).toEqual([]);
   });
 
   it("denies an account whose OAuth grant needs reconnecting", async () => {

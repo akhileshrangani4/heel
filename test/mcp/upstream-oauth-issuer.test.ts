@@ -85,9 +85,13 @@ describe("an authorization server that names itself on the way back (RFC 9207)",
     const { owner, landed } = await signIn(setup);
     expect(landed).toMatch(/failed=/);
     expect(setup.h.logs()).toContain("IssuerMismatchError");
-    expect(findAccount(setup.h.t.db, setup.h.t.orgId, "railway")?.status).toBe(
-      "reconnect_required",
-    );
+    const railway = findAccount(setup.h.t.db, setup.h.t.orgId, "railway");
+    expect(railway?.status).toBe("sign_in_needed");
+    expect(setup.h.signIns.lastFailure(railway?.id ?? "")).toEqual({
+      reason: "IssuerMismatchError",
+      retryHelps: false,
+      count: 1,
+    });
     const page = await (await setup.h.fetch(landed, { as: owner })).text();
     expect(page).toContain("It failed a security check, so trying again won&#39;t help.");
     // Never the value the callback sent: it's the attacker's in a mix-up.
@@ -103,9 +107,7 @@ describe("an authorization server that names itself on the way back (RFC 9207)",
     const { landed } = await signIn(setup);
     expect(landed).toMatch(/failed=/);
     expect(setup.h.logs()).toContain("IssuerMismatchError");
-    expect(findAccount(setup.h.t.db, setup.h.t.orgId, "railway")?.status).toBe(
-      "reconnect_required",
-    );
+    expect(findAccount(setup.h.t.db, setup.h.t.orgId, "railway")?.status).toBe("sign_in_needed");
   });
 });
 

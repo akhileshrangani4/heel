@@ -74,7 +74,7 @@ describe("heel_accounts with wait: true", () => {
     expect(result.wait).toMatchObject({
       outcome: "nothing_changed",
       message: expect.stringMatching(
-        /hasn't decided yet.*call heel_accounts with \{"wait": true\} again/i,
+        /hasn't decided or signed in yet.*call heel_accounts with \{"wait": true\} again/i,
       ),
     });
   });

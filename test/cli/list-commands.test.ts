@@ -39,6 +39,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
     await run(["agent", "add", "old-bot"], env);
     await run(["agent", "revoke", "old-bot"], env);
     await run(["connect", "slack", "--as", "slack-work"], env);
+    await run(["connect", "gmail", "--as", "gmail-work"], env);
     await run(["connect", "github", "--as", "gh-work", "--credential-stdin"], env, ["ghp_x\n"]);
     await run(["pause", "--agent", "inbox-bot"], env);
     await run(["pause", "--all"], env);
@@ -70,6 +71,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
     expect(await out("account", "list")).toBe(
       "ALIAS       PROVIDER  OWNER  STATUS              CREDENTIAL\n" +
         "gh-work     github    owner  ready\n" +
+        "gmail-work  gmail     owner  sign in needed\n" +
         "slack-work  slack     owner  reconnect required\n",
     );
     const account = (alias: string, provider: string, status: string) => ({
@@ -87,6 +89,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
     expect(await out("account", "list", "--json")).toBe(
       asJson([
         account("gh-work", "github", "active"),
+        account("gmail-work", "gmail", "sign_in_needed"),
         account("slack-work", "slack", "reconnect_required"),
       ]),
     );
@@ -128,7 +131,7 @@ describe("heel list commands: a table, or the admin result with --json", () => {
     expect(summary).toBe(
       [
         "  Agents     2",
-        "  Accounts   2  1 need sign-in",
+        "  Accounts   3  1 to sign in, 1 to reconnect",
         "  Waiting    nothing",
         "  Requests   nothing",
         "  Paused     agent inbox-bot, everything",

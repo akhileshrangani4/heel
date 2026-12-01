@@ -12,6 +12,7 @@ import type { CodeWorker } from "../../codemode/worker.ts";
 import type { LearningThreshold } from "../../core/learning.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import { RUN_ID_META_KEY } from "../../core/run-id.ts";
+import type { SignInOutcomes } from "../../definitions/mcp/upstream-sign-ins.ts";
 import type { Logger } from "../../log.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import type { HeelDb } from "../../store/db.ts";
@@ -82,6 +83,10 @@ export interface McpSurfaceDeps {
   onAgentRequest?: (requestId: string) => void;
   /** heel's approval page, named in the setup prompt; the prompt says "heel's approval page" without it. */
   approvalsUrl?: string;
+  /** heel's Connections page, where an owner signs in to an account. */
+  connectionsUrl?: string;
+  /** How owners' last sign-ins ended; heel_accounts reports a failed one. */
+  signIns?: SignInOutcomes;
   /** How long a call that needs approval is held open for its decision; not at all when absent. */
   approvalWait?: ApprovalWait;
 }

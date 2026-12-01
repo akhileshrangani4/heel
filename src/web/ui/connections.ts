@@ -198,7 +198,8 @@ function nextStep(
 function statusPill(row: ConnectionRow): Html {
   if (row.status === "active") return badge("Ready", "ok");
   if (row.setup !== null) return badge("Set up first", "warn");
-  if (row.signsIn) return badge("Needs sign-in", "warn");
+  if (row.status === "sign_in_needed") return badge("Needs sign-in", "warn");
+  if (row.signsIn) return badge("Sign-in expired", "warn");
   return badge("Needs a new key", "error");
 }
 

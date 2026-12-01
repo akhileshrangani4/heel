@@ -113,7 +113,7 @@ describe("admin socket requests", () => {
     expect(t.db.select().from(credentials).all()).toEqual([]);
   });
 
-  it("registers an account without a credential as reconnect_required", async () => {
+  it("registers an account that signs in, without a credential, as sign_in_needed", async () => {
     const { path } = await serve({ vault: false });
     const connected = resultOf(
       await call(path, {
@@ -121,7 +121,7 @@ describe("admin socket requests", () => {
         params: { provider: "gmail", alias: "gmail-work" },
       }),
     );
-    expect(connected).toMatchObject({ alias: "gmail-work", status: "reconnect_required" });
+    expect(connected).toMatchObject({ alias: "gmail-work", status: "sign_in_needed" });
 
     const invalid = await call(path, {
       method: "account.connect",

@@ -27,14 +27,17 @@ describe("the Home page", () => {
     expect(page).not.toContain('class="home-tile-line"');
   });
 
-  it("counts an account that needs signing in again", async () => {
+  it("counts an account that needs reconnecting apart from one that needs its first sign-in", async () => {
     const h = humanPlaneHarness();
     const owner = await h.signIn(await h.enroll());
     h.t.db.update(accounts).set({ status: "reconnect_required" }).run();
     const page = await (await h.fetch("/", { as: owner })).text();
     // One sentence says it; no badge repeats it.
-    expect(page).toMatch(/class="home-tile-line">\d+ to sign in</);
+    expect(page).toMatch(/class="home-tile-line">\d+ to reconnect</);
     expect(page).toMatch(/class="home-tile" href="\/connections" data-alert="warn"/);
+    h.t.db.update(accounts).set({ status: "sign_in_needed" }).run();
+    const later = await (await h.fetch("/", { as: owner })).text();
+    expect(later).toMatch(/class="home-tile-line">\d+ to sign in</);
   });
 
   it("lists the setup steps left, linked to where they're done", async () => {

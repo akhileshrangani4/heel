@@ -3,9 +3,11 @@ import {
   ProtocolError,
   ProtocolErrorCode,
 } from "@modelcontextprotocol/server";
+import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { accountsUsableBy } from "../../store/account-access.ts";
+import { agentCallRanSince } from "../../store/activity.ts";
 import {
-  connectedAccountIds,
+  connectedAccounts,
   pendingRequests,
   type RequestRow,
   waitingAskIds,
@@ -15,6 +17,12 @@ import { isMcpProvider } from "../../vault/providers.ts";
 import type { AuthenticatedAgent } from "../agent-tokens.ts";
 import { agentStillLive } from "../agent-tokens.ts";
 import { CONNECTED_NOTE_MS, connectedKeyNote } from "./connected.ts";
+import {
+  FIRST_SIGN_IN_WAIT_MS,
+  type FirstSignIn,
+  firstSignInsWaiting,
+  signInNotes,
+} from "./first-sign-in.ts";
 import type { HeelTool, HeelToolsContext } from "./heel-tools.ts";
 import { jsonResult } from "./results.ts";
 import { HEEL_ACCOUNTS_TOOL } from "./tool-descriptions.ts";
@@ -31,31 +39,50 @@ import {
  * what it asked for that still waits, held open with `wait: true`.
  */
 export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext): HeelTool {
-  /** The ids of what this agent asked for that still waits for its owner, as one string. */
-  function waitingKey(agent: AuthenticatedAgent): string {
-    // Read-only and narrow, as it runs every poll; marking rows expired is left to heelAccounts.
-    return waitingAskIds(deps.db, agent.orgId, agent.agentId, now()).sort().join(",");
+  function lastFailure(accountId: string): LastFailedSignIn | null {
+    return deps.signIns?.lastFailure(accountId) ?? null;
+  }
+
+  function signInsWaiting(
+    agent: AuthenticatedAgent,
+    usable: ReturnType<typeof accountsUsableBy>,
+    at: Date,
+  ): FirstSignIn[] {
+    const since = new Date(at.getTime() - FIRST_SIGN_IN_WAIT_MS);
+    const connected = connectedAccounts(deps.db, agent.orgId, agent.agentId, since);
+    return firstSignInsWaiting(usable, connected, lastFailure, at);
   }
 
   /**
    * What a held `heel_accounts` watches: what the agent asked for that still
-   * waits, and each account it can use with its status. An account its owner
-   * connects another way (`heel connect` for a key, which closes the request)
-   * or reconnects changes it too.
+   * waits (a request, or an account's first sign-in), and each account it
+   * can use with its status. An account its owner connects another way
+   * (`heel connect` for a key, which closes the request), signs in to, or
+   * reconnects changes it too, and so does a failed sign-in, even one that
+   * fails the same way again.
    */
   function watched(agent: AuthenticatedAgent): { waiting: string; key: string } {
-    const waiting = waitingKey(agent);
-    const usable = accountsUsableBy(deps.db, agent.orgId, agent.ownerId)
-      .map((a) => `${a.alias}:${a.status}`)
+    const at = now();
+    const usable = accountsUsableBy(deps.db, agent.orgId, agent.ownerId);
+    // Read-only and narrow, as it runs every poll; marking rows expired is left to heelAccounts.
+    const waiting = [
+      ...waitingAskIds(deps.db, agent.orgId, agent.agentId, at),
+      ...signInsWaiting(agent, usable, at).map((s) => s.accountId),
+    ]
+      .sort()
       .join(",");
-    return { waiting, key: `${waiting};${usable}` };
+    const statuses = usable
+      .map((a) => `${a.alias}:${a.status}:${lastFailure(a.id)?.count ?? 0}`)
+      .join(",");
+    return { waiting, key: `${waiting};${statuses}` };
   }
 
   /**
    * `heel_accounts` with `wait: true`: held until something this agent
-   * asked for is decided or expires, or one of its accounts connects or
-   * changes, so it learns of a connection or a rule without its person
-   * telling it to look again. Nothing waiting answers at once. The answer's
+   * asked for is decided or expires, an account it asked for is signed in
+   * to or its sign-in fails, or one of its accounts connects or changes, so
+   * it learns of a connection or a rule without its person telling it to
+   * look again. Nothing waiting answers at once. The answer's
    * `wait` says which happened, so a window that ends with nothing changed
    * can't be read as the owner's answer.
    */
@@ -84,35 +111,64 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
     return nothingChanged(null);
   }
 
-  /** The accounts this agent asked for that its owner connected in the last day. */
-  function justConnected(agent: AuthenticatedAgent, at: Date): Set<string> {
-    return new Set(
-      connectedAccountIds(
-        deps.db,
-        agent.orgId,
-        agent.agentId,
-        new Date(at.getTime() - CONNECTED_NOTE_MS),
-      ),
+  /** The accounts this agent asked for that its owner connected in the last day, with when. */
+  function justConnected(agent: AuthenticatedAgent, at: Date): Map<string, Date> {
+    const since = new Date(at.getTime() - CONNECTED_NOTE_MS);
+    return new Map(
+      connectedAccounts(deps.db, agent.orgId, agent.agentId, since).map((c) => [
+        c.accountId,
+        c.connectedAt,
+      ]),
     );
+  }
+
+  /**
+   * The `next` note on a key this agent asked for, shown until a call by
+   * this agent on that account runs, so the note's "just once" holds.
+   */
+  function keyNote(
+    agent: AuthenticatedAgent,
+    account: { alias: string; provider: string },
+    connectedAt: Date | undefined,
+  ): { next?: string } {
+    if (connectedAt === undefined) return {};
+    const next = connectedKeyNote(account.provider, account.alias);
+    if (next === null) return {};
+    const ran = agentCallRanSince(deps.db, {
+      orgId: agent.orgId,
+      agentId: agent.agentId,
+      account: account.alias,
+      since: connectedAt,
+    });
+    if (ran) return {};
+    return { next };
+  }
+
+  /** Where the agent's owner signs in to an account: their Connections page lists only their own. */
+  function signInAt(agent: AuthenticatedAgent, account: { ownerId: string }): string | undefined {
+    if (account.ownerId !== agent.ownerId) return undefined;
+    return deps.connectionsUrl;
   }
 
   /** The agent's accounts and what it asked for that still waits. Names only. */
   function heelAccounts(agent: AuthenticatedAgent, wait?: AccountsWait): CallToolResult {
     const at = now();
     const asked = justConnected(agent, at);
+    const usable = accountsUsableBy(deps.db, agent.orgId, agent.ownerId);
     const asks = pendingRequests(deps.db, agent.orgId, agent.ownerId, at).filter(
       (r) => r.agentId === agent.agentId,
     );
     const answer = {
       // First, so the agent reads how the wait ended before the lists.
       ...(wait !== undefined && { wait }),
-      accounts: accountsUsableBy(deps.db, agent.orgId, agent.ownerId).map((a) => {
+      accounts: usable.map((a) => {
         const entry = { alias: a.alias, service: serviceOf(a.provider), status: a.status };
+        if (a.status === "sign_in_needed") {
+          return { ...entry, ...signInNotes(lastFailure(a.id), signInAt(agent, a)) };
+        }
         // A key it asked for, now working: what the owner can do with other copies of it.
-        if (!asked.has(a.id) || a.status !== "active") return entry;
-        const next = connectedKeyNote(a.provider, a.alias);
-        if (next === null) return entry;
-        return { ...entry, next };
+        if (a.status !== "active") return entry;
+        return { ...entry, ...keyNote(agent, a, asked.get(a.id)) };
       }),
       waiting: {
         connections: asks.flatMap((r) => {
@@ -124,6 +180,11 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
           // Only its own: heel's suggestions about it aren't the agent's to see.
           .filter((p) => p.agentId === agent.agentId && p.origin === "agent")
           .map((p) => ({ proposalId: p.id, expiresAt: p.expiresAt.toISOString() })),
+        signIns: signInsWaiting(agent, usable, at).map((w) => ({
+          alias: w.alias,
+          service: serviceOf(w.provider),
+          until: w.until.toISOString(),
+        })),
         ...renameWaiting(asks),
       },
       ...(deps.approvalsUrl !== undefined && { approveAt: deps.approvalsUrl }),

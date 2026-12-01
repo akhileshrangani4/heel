@@ -69,7 +69,7 @@ const HOME_BASE: HomeProps = {
   now: NOW,
   waiting: { counts: NO_WAITING, items: [] },
   agents: { total: 3, active: 2, expiring: 0 },
-  connections: { total: 4, needsSignIn: 0 },
+  connections: { total: 4, needs: { signIn: 0, reconnect: 0 } },
   rules: { loaded: true, count: 12, stopped: 2 },
   setup: { passkey: true, notifications: true, account: true, agent: true },
   days: week([4, 9, 3, 12, 7, 15, 6]),
@@ -136,7 +136,7 @@ export const HOME_STORIES: readonly Story[] = [
     homePage({
       ...HOME_BASE,
       agents: { total: 0, active: 0, expiring: 0 },
-      connections: { total: 0, needsSignIn: 0 },
+      connections: { total: 0, needs: { signIn: 0, reconnect: 0 } },
       rules: { loaded: true, count: 0, stopped: 0 },
       setup: { passkey: true, notifications: false, account: false, agent: false },
       days: week([0, 0, 0, 0, 0, 0, 0]),
@@ -193,7 +193,7 @@ export const HOME_STORIES: readonly Story[] = [
     CALL_ITEMS,
     {
       agents: { total: 3, active: 2, expiring: 1 },
-      connections: { total: 4, needsSignIn: 1 },
+      connections: { total: 4, needs: { signIn: 1, reconnect: 0 } },
       rules: { loaded: false, count: 12, stopped: 0 },
     },
   ),

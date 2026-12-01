@@ -22,7 +22,7 @@ heel knows these services' tools, so rules can name what a call does (`action: g
 | **Outlook** (mail and calendar) | `heel connect outlook --as outlook` | Sign in through your own Microsoft app (`providers.microsoft` in [Configuration](configuration.md)) |
 
 1. Run the command. `--credential-stdin` reads the key from standard input, so it never lands in your shell history: pipe it in, or run the command in a terminal and paste the key when heel asks (it won't show as you paste), then press Enter.
-2. For a service that signs in, open **Connections** and select **Sign in** next to the account.
+2. For a service that signs in, open **Connections** and select **Sign in** next to the account. Until you do, it reads **Needs sign-in** (`sign in needed` in `heel account list`), and an agent waiting on it keeps waiting. One whose sign-in expired or was revoked reads **Sign-in expired** (`reconnect required`).
 
 heel checks a pasted key with one read before storing it. A key the service turns down isn't connected, and heel says so. If heel can't settle it (no network, an outage, a restricted key that can't make that read), it connects the key and tells you it couldn't check.
 

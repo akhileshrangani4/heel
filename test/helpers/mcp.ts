@@ -3,6 +3,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { createMcpHandler, Server, type Tool } from "@modelcontextprotocol/server";
 import type { CodeWorker } from "../../src/codemode/worker.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
+import type { SignInOutcomes } from "../../src/definitions/mcp/upstream-sign-ins.ts";
 import { definitionRegistry } from "../../src/definitions/registry.ts";
 import { addAgent } from "../../src/gateway/agents.ts";
 import { createAgentApp } from "../../src/gateway/app.ts";
@@ -123,6 +124,10 @@ export async function mcpHarness(options: {
   onAgentRequest?: (requestId: string) => void;
   /** The approvals page's URL, as `heel serve` gives it from its public URL. */
   approvalsUrl?: string;
+  /** The Connections page's URL, where an owner signs in. */
+  connectionsUrl?: string;
+  /** How owners' sign-ins ended, as the Connections page records them. */
+  signIns?: SignInOutcomes;
 }): Promise<McpHarness> {
   const t = testStore();
   const { logger } = captureLogger();
@@ -197,6 +202,8 @@ export async function mcpHarness(options: {
     ...(options.approvalWait !== undefined && { approvalWait: options.approvalWait }),
     ...(options.onAgentRequest !== undefined && { onAgentRequest: options.onAgentRequest }),
     ...(options.approvalsUrl !== undefined && { approvalsUrl: options.approvalsUrl }),
+    ...(options.connectionsUrl !== undefined && { connectionsUrl: options.connectionsUrl }),
+    ...(options.signIns !== undefined && { signIns: options.signIns }),
     version: "test",
   });
   const app = createAgentApp({ db: t.db, log: logger, mcp });

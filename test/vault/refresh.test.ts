@@ -162,6 +162,12 @@ describe("Vault OAuth refresh", () => {
     expect((await vault.accessToken(accountId)).reveal()).toBe("reconnected");
   });
 
+  it("refuses an account its owner hasn't signed in to yet, as sign_in_needed", async () => {
+    const { t, vault, accountId } = setup(undefined);
+    t.db.update(accounts).set({ status: "sign_in_needed" }).where(eq(accounts.id, accountId)).run();
+    expect(await codeOf(() => vault.accessToken(accountId))).toBe("sign_in_needed");
+  });
+
   it("marks reconnect_required when there is no refresher or no refresh token", async () => {
     const { vault, accountId } = setup(undefined);
     vault.put(accountId, { type: "oauth", accessToken: ACCESS, expiresAt: T0.getTime() - 1 });

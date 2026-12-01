@@ -227,6 +227,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
         installDir: INSTALL_DIR,
         env: options.env,
         handles: agentPlane,
+        signIns: upstreamSignIns,
       });
     }
 

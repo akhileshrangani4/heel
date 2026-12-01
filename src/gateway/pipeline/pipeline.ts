@@ -1,3 +1,4 @@
+import { accountNeed } from "../../core/account-needs.ts";
 import type { Call, Surface } from "../../core/call.ts";
 import { hidingFor, UNSURE_JUDGE } from "../../core/hide.ts";
 import { SINGLE_ITEM } from "../../core/items.ts";
@@ -34,7 +35,7 @@ import {
   ResponseUnparseableError,
   UpstreamError,
 } from "./ports.ts";
-import type { PipelineDenyReason, PipelineResult } from "./result.ts";
+import { ACCOUNT_NEED_DETAIL, type PipelineDenyReason, type PipelineResult } from "./result.ts";
 
 /**
  * The single decision pipeline every surface calls. The surface has already authenticated the agent token
@@ -175,9 +176,8 @@ class DecisionPipeline implements Pipeline {
       );
       return { status: "paused", scope };
     }
-    if (account.status === "reconnect_required") {
-      return this.#deny(call, identityHash, "reconnect_required");
-    }
+    const need = accountNeed(account.status);
+    if (need !== null) return this.#deny(call, identityHash, need, ACCOUNT_NEED_DETAIL[need]);
     const definition = this.#deps.definitions.forAccount(account);
     if (definition === null) return this.#deny(call, identityHash, "provider_unavailable");
     // One rule set decides the whole call, even if a reload lands mid-call.

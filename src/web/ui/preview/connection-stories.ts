@@ -22,7 +22,7 @@ const CONNECTIONS: ConnectionRow[] = [
   conn("calendar", "google-calendar", { signsIn: true, status: "reconnect_required" }),
   conn("outlook", "outlook-mail", {
     signsIn: true,
-    status: "reconnect_required",
+    status: "sign_in_needed",
     lastUsedAt: null,
     setup: {
       label: "Microsoft",
@@ -58,7 +58,7 @@ export const CONNECTION_STORIES: readonly Story[] = [
     ...CONNECTIONS.slice(0, 2),
   ]),
 
-  connections("mixed", "Ready, needs sign-in, set up first, needs a new key", CONNECTIONS),
+  connections("mixed", "Ready, sign-in expired, set up first, needs a new key", CONNECTIONS),
   connections("hide-gap", "Hide entries can't reach into some of an HTTP account's responses", [
     conn("my-api", "http", {
       holdsKey: true,
@@ -74,7 +74,7 @@ export const CONNECTION_STORIES: readonly Story[] = [
   connections(
     "sign-in-stuck",
     "A sign-in that failed a security check",
-    [conn("railway", "mcp", { signsIn: true, status: "reconnect_required", signInStuck: true })],
+    [conn("railway", "mcp", { signsIn: true, status: "sign_in_needed", signInStuck: true })],
     { kind: "failed", alias: "railway", message: WONT_WORK_ON_RETRY },
   ),
   connections("empty", "Nothing connected yet", []),

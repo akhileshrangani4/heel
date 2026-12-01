@@ -97,7 +97,12 @@ describe("Gmail sign-in", () => {
     const owner = await h.signIn(await h.enroll());
     const outcome = await signIn(h, google, owner);
     expect(outcome.get("failed")).toContain("no refresh token");
-    expect(account(h)?.status).toBe("reconnect_required");
+    expect(account(h)?.status).toBe("sign_in_needed");
+    expect(h.signIns.lastFailure(account(h)?.id ?? "")).toEqual({
+      reason: "no_refresh_token",
+      retryHelps: true,
+      count: 1,
+    });
   });
 
   it("refuses a sign-in that didn't grant mail access", async () => {
@@ -106,7 +111,7 @@ describe("Gmail sign-in", () => {
     const owner = await h.signIn(await h.enroll());
     const outcome = await signIn(h, google, owner);
     expect(outcome.get("failed")).toContain("Tick every box");
-    expect(account(h)?.status).toBe("reconnect_required");
+    expect(account(h)?.status).toBe("sign_in_needed");
   });
 
   it("can't be finished by someone else", async () => {
@@ -128,7 +133,7 @@ describe("Gmail sign-in", () => {
     const location = landed.headers.get("location") ?? "";
     expect(location).toMatch(/^\/connections\?failed=[\w-]+$/);
     expect(await (await h.fetch(location, { as: other })).text()).toContain("wasn");
-    expect(account(h)?.status).toBe("reconnect_required");
+    expect(account(h)?.status).toBe("sign_in_needed");
   });
 });
 

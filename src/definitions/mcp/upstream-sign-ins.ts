@@ -6,8 +6,9 @@ import {
 } from "@modelcontextprotocol/client";
 
 /**
- * Sign-ins to remote MCP servers in progress, held in memory for ten
- * minutes. A restart in the middle just means signing in again.
+ * Sign-ins in progress, held in memory for ten minutes, and how each
+ * account's last one failed. A restart in the middle just means signing in
+ * again.
  */
 
 const SIGN_IN_TTL_MS = 10 * 60_000;
@@ -28,22 +29,41 @@ export interface PendingSignIn {
   expiresAt: number;
 }
 
-/**
- * A sign-in that failed a check of who the authorization server is: its
- * metadata names another issuer, or the callback came from another one.
- * Trying again gets the same answer until the server changes.
- */
-export function wontWorkOnRetry(error: unknown): boolean {
-  return (
-    IssuerMismatchError.isInstance(error) || AuthorizationServerMismatchError.isInstance(error)
-  );
+/** How a sign-in failed, as its owner's agent sees it. */
+export interface FailedSignIn {
+  /** A code or an error's class name, never what the server or callback sent. */
+  reason: string;
+  /**
+   * False when it failed a check of who the authorization server is: its
+   * metadata names another issuer, or the callback came from another one.
+   * Trying again gets the same answer until the server changes.
+   */
+  retryHelps: boolean;
 }
 
-/** Sign-ins in progress, by their OAuth `state`. */
-export class UpstreamSignIns {
+/** Pure: how a sign-in that threw failed, by the error's class and never its message. */
+export function failedSignIn(error: unknown): FailedSignIn {
+  if (IssuerMismatchError.isInstance(error)) {
+    return { reason: "IssuerMismatchError", retryHelps: false };
+  }
+  if (AuthorizationServerMismatchError.isInstance(error)) {
+    return { reason: "AuthorizationServerMismatchError", retryHelps: false };
+  }
+  if (error instanceof Error) return { reason: error.name, retryHelps: true };
+  return { reason: "sign_in_failed", retryHelps: true };
+}
+
+/** An account's last failed sign-in, and how many have failed, so a repeat still reads as a change. */
+export type LastFailedSignIn = FailedSignIn & { count: number };
+
+/** How accounts' last sign-ins ended, as heel_accounts reads them. */
+export interface SignInOutcomes {
+  lastFailure(accountId: string): LastFailedSignIn | null;
+}
+
+export class UpstreamSignIns implements SignInOutcomes {
   readonly #byState = new Map<string, PendingSignIn>();
-  /** Accounts whose last sign-in failed in a way trying again won't fix. */
-  readonly #stuck = new Set<string>();
+  readonly #failures = new Map<string, LastFailedSignIn>();
 
   open(input: Omit<PendingSignIn, "expiresAt" | "verifier">, now: Date): string {
     for (const [state, pending] of this.#byState) {
@@ -67,14 +87,16 @@ export class UpstreamSignIns {
     return pending;
   }
 
-  /** Records how an account's last sign-in ended: stuck, or not. */
-  ended(accountId: string, stuck: boolean): void {
-    if (stuck) this.#stuck.add(accountId);
-    else this.#stuck.delete(accountId);
+  failed(accountId: string, failure: FailedSignIn): void {
+    const count = (this.#failures.get(accountId)?.count ?? 0) + 1;
+    this.#failures.set(accountId, { ...failure, count });
   }
 
-  /** The account's last sign-in failed in a way trying again won't fix. */
-  stuck(accountId: string): boolean {
-    return this.#stuck.has(accountId);
+  succeeded(accountId: string): void {
+    this.#failures.delete(accountId);
+  }
+
+  lastFailure(accountId: string): LastFailedSignIn | null {
+    return this.#failures.get(accountId) ?? null;
   }
 }
