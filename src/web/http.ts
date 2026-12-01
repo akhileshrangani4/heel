@@ -52,6 +52,8 @@ export function renderPage(
   if (!c.res.headers.has("cache-control")) c.header("Cache-Control", "no-cache");
   const full = {
     ...props,
+    // A page that answers a post never reloads itself: that would post again.
+    ...(c.req.method !== "GET" && { reloads: false }),
     ...(waiting !== undefined && { waiting }),
     ...(version !== undefined && { waitingVersion: version }),
   };

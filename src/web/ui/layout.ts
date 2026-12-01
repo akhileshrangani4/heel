@@ -94,6 +94,11 @@ export interface PageProps {
   liveState?: "live" | "stale" | "offline";
   /** Preview only: false, as the harness has no stream. */
   liveStream?: boolean;
+  /**
+   * False for a page that answers a form post (the Google sign-in steps):
+   * reloading it would send the form again and start a second sign-in.
+   */
+  reloads?: boolean;
 }
 
 /** Variant B: Home and Approvals list what waits, so the banner shows on every other page. */
@@ -361,7 +366,7 @@ export function page(props: PageProps): Html {
   const waiting = props.waiting ?? 0;
   const section = NAV.find((item) => item.id === props.current)?.section;
   // Pages that list what waits reload themselves when it changes.
-  const live = section !== undefined && LIVE_SECTIONS.includes(section);
+  const live = section !== undefined && LIVE_SECTIONS.includes(section) && props.reloads !== false;
   const bannerMode = props.bannerMode ?? DEFAULT_BANNER_MODE;
   const bannerShown =
     bannerMode === "everywhere" ||
