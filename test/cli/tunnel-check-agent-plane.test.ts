@@ -58,6 +58,8 @@ describe("heel status against heel's own agent plane (#384)", () => {
       through(app),
     );
     expect(status.problems).toHaveLength(1);
-    expect(status.problems[0]).toContain("heel-agents.example.com still reaches heel's agent plane");
+    expect(status.problems[0]).toContain(
+      "heel-agents.example.com still reaches heel's agent plane",
+    );
   });
 });
