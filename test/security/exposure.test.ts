@@ -69,7 +69,20 @@ describe("exposureWarnings", () => {
   });
 
   it("warns that a Cloudflare tunnel puts both planes on the public internet (2.7)", () => {
-    expect(codes({ ...SAFE, publicTunnel: true })).toContain("public_tunnel");
+    expect(codes({ ...SAFE, publicTunnel: "both_planes" })).toContain("public_tunnel");
     expect(codes(SAFE)).not.toContain("public_tunnel");
+  });
+
+  it("names only the approval page when the tunnel routes no agents (#384)", () => {
+    const message = (publicTunnel: NonNullable<ExposureFacts["publicTunnel"]>) =>
+      exposureWarnings({ ...SAFE, publicTunnel }).find((w) => w.code === "public_tunnel")
+        ?.message ?? "";
+    const approvals = message("approval_page");
+    expect(approvals).toContain("approval page is on the public internet");
+    expect(approvals).toContain("agents connect on this computer only");
+    expect(approvals).not.toContain("agent plane");
+    expect(approvals).toContain("Cloudflare Access");
+    expect(approvals).toContain("rate-limit rule");
+    expect(message("both_planes")).toContain("approval page and agent plane are on the public");
   });
 });
