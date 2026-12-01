@@ -33,25 +33,31 @@ Resuming after a pause needs your passkey, so it happens in the web app (**Setti
 ## heel status
 
 ```text
-heel 0.2.0 is running.
-  Agents:    1
-  Accounts:  2
-  Paused:    nothing
-  Calls:     1 waiting for approval
-    my-agent wants to call DELETE /tickets/42 on tickets
+ heel   v0.2.19  ● running  http://localhost:7301
+
+  Waiting for you
+    ● my-agent wants to call DELETE /tickets/42 on tickets
       http://localhost:7301/approvals/apr_…
-  From agents: 2 requests to decide
-    my-agent proposes a new rule for owner's rules
-      http://localhost:7301/proposals/rpr_…
-    my-agent asks owner to connect Gmail as gmail-work
+    ● my-agent asks owner to connect Gmail as gmail-work
       http://localhost:7301/requests/req_…
-  Code mode: ready
-  heel run:  ready
+
+  Agents     1
+  Accounts   2
+  Waiting    1 call
+  Requests   1 request
+  Paused     nothing
+  Passkeys   1
+  Devices    1
+  Code mode  ready
+  heel run   ready
+  Scripts    nothing
 ```
+
+Anything you need to fix comes first, under **Needs you**: no passkey yet, notifications off, or code mode or `heel run` unable to work. `heel` on its own shows a shorter version with the next commands to run.
 
 `heel tui` lists the same under **Requests**; Enter opens the page, where you decide with your passkey.
 
-As it starts, heel runs a one-line script to check that code mode works. If it doesn't, the first line says `code mode can't run`, **Code mode** gives the reason, and every `run_code` call fails until you fix it. `heel logs` has the rest.
+As it starts, heel runs a one-line script to check that code mode works. If it doesn't, **Needs you** gives the reason, and every `run_code` call fails until you fix it. `heel logs` has the rest.
 
 **heel run** says whether `heel run` and local MCP servers can work on this host. They need heel on Linux, macOS or in Docker; elsewhere it says why not, and `heel connect cli` and `heel connect --command` are refused.
 

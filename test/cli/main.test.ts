@@ -18,21 +18,23 @@ describe("heel CLI", () => {
   it("exits 64 with usage on an unknown command or flag", async () => {
     const unknownCommand = await run(["frobnicate"], {});
     expect(unknownCommand.code).toBe(EXIT.usage);
-    expect(unknownCommand.stderr).toBe(
-      'heel: unknown command "frobnicate"\nEvery command: heel help\n',
-    );
+    expect(unknownCommand.stderr).toBe('heel: unknown command "frobnicate". Try heel help\n');
 
     // A near miss names the command it probably meant, not all 127 lines of usage.
     const typo = await run(["accounts"], {});
     expect(typo.code).toBe(EXIT.usage);
-    expect(typo.stderr).toBe(
-      'heel: unknown command "accounts". Did you mean heel account?\nEvery command: heel help\n',
-    );
+    expect(typo.stderr).toBe('heel: unknown command "accounts". Did you mean heel account?\n');
 
     expect((await run(["stauts"], {})).stderr).toContain("Did you mean heel status?");
 
-    // No command at all still gets the whole list.
-    expect((await run([], {})).stderr).toContain("usage:");
+    // No command at all: where heel stands and what to run next, not an error.
+    const stopped = await run([], { HEEL_HOME: heelHome() });
+    expect(stopped.code).toBe(EXIT.ok);
+    expect(stopped.stdout).toContain("● stopped");
+    expect(stopped.stdout).toContain("heel start");
+    const fresh = await run([], { HEEL_HOME: join(heelHome(), "not-here") });
+    expect(fresh.stdout).toContain("not set up yet");
+    expect(fresh.stdout).toContain("heel init");
 
     const unknownFlag = await run(["agent", "add", "bot", "--nope"], { HEEL_HOME: heelHome() });
     expect(unknownFlag.code).toBe(EXIT.usage);

@@ -9,6 +9,7 @@ import { agentCommand } from "./commands/agent.ts";
 import { approvalsCommand } from "./commands/approvals.ts";
 import { auditCommand } from "./commands/audit.ts";
 import { connectCommand } from "./commands/connect.ts";
+import { homeCommand } from "./commands/home.ts";
 import { initCommand } from "./commands/init.ts";
 import { pauseCommand, resumeHint } from "./commands/pause.ts";
 import { rulesCommand } from "./commands/rules.ts";
@@ -26,12 +27,15 @@ import { updateCommand } from "./commands/update.ts";
 import { userCommand } from "./commands/user.ts";
 import { vaultCommand } from "./commands/vault.ts";
 import { type CliIo, ConfigError, EXIT, RefusedError, UsageError } from "./common.ts";
+import { renderHelp } from "./help.ts";
 import { askHidden, type HiddenAnswer } from "./hidden-input.ts";
-import { nearestCommand, USAGE, usageFor } from "./usage.ts";
+import { paint } from "./style.ts";
+import { nearestCommand, usageFor } from "./usage.ts";
 
 /** The binary (bin/heel.js) takes the process runner and Claude Code's settings path from here, beside `main`. */
 export { claudeSettingsPath } from "./claude-settings.ts";
 export { runProgram } from "./clients.ts";
+export { wantsColor } from "./style.ts";
 
 /** `CliIo.checkKey` for the `heel` binary: the service's own API, with the global fetch. */
 export function checkKeyOnline(provider: string, key: string): Promise<KeyCheck> {
@@ -59,10 +63,10 @@ function usageOf(command: string | undefined): string | null {
   return usageFor(command);
 }
 
-/** `. Did you mean heel account?` for a near miss of a command; nothing otherwise. */
+/** `. Did you mean heel account?` for a near miss of a command; else a pointer to the list. */
 function didYouMean(typed: string): string {
   const near = nearestCommand(typed);
-  if (near === null) return "";
+  if (near === null) return ". Try heel help";
   return `. Did you mean heel ${near}?`;
 }
 
@@ -137,25 +141,41 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
       return updateCommand(rest, io);
     case "status":
       return statusCommand(rest, io);
-    case "help": {
-      io.stdout.write(usageOf(rest[0]) ?? USAGE);
-      return EXIT.ok;
-    }
+    case "help":
+      return helpCommand(rest[0], io);
     case "--help":
     case "-h":
-      io.stdout.write(USAGE);
-      return EXIT.ok;
+      return helpCommand(undefined, io);
     case "--version":
       io.stdout.write(`${HEEL_VERSION}\n`);
       return EXIT.ok;
+    case undefined:
+      return homeCommand(io);
     default:
-      if (command === undefined) throw new UsageError("missing command");
       throw new UsageError(`unknown command "${command}"`);
   }
 }
 
+/** `heel help`: the short list, or one command's flags. */
+function helpCommand(command: string | undefined, io: CliIo): number {
+  if (command === undefined) {
+    io.stdout.write(renderHelp(paint(io.color === true)));
+    return EXIT.ok;
+  }
+  const usage = usageOf(command);
+  if (usage === null) throw new UsageError(`no command "${command}"${didYouMean(command)}`);
+  io.stdout.write(usage);
+  return EXIT.ok;
+}
+
 /** The `heel` command. Returns the process exit code. */
-export async function main(argv: string[], io: CliIo): Promise<number> {
+export async function main(given: string[], givenIo: CliIo): Promise<number> {
+  // --no-color, anywhere before a `--`, turns colour off (clig.dev).
+  let end = given.indexOf("--");
+  if (end === -1) end = given.length;
+  const argv = given.filter((arg, i) => !(arg === "--no-color" && i < end));
+  const off = argv.length !== given.length;
+  const io = { ...givenIo, color: givenIo.color === true && !off };
   try {
     return await dispatch(argv, io);
   } catch (error) {
@@ -163,10 +183,10 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       // Only the command's own usage; the whole list buries the one line that matters.
       const command = argv[0];
       const usage = usageOf(command);
-      if (usage !== null || command === undefined || command.startsWith("-")) {
-        io.stderr.write(`heel: ${error.message}\n\n${usage ?? USAGE}`);
+      if (usage !== null) {
+        io.stderr.write(`heel: ${error.message}\n\n${usage}`);
       } else {
-        io.stderr.write(`heel: ${error.message}${didYouMean(command)}\nEvery command: heel help\n`);
+        io.stderr.write(`heel: ${error.message}${didYouMean(command ?? "")}\n`);
       }
       return EXIT.usage;
     }

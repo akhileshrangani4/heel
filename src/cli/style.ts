@@ -1,0 +1,67 @@
+/**
+ * Colour for the CLI's own screens (`heel`, `heel help`, `heel status`).
+ * Only the `heel` binary turns it on, and only for a terminal without
+ * NO_COLOR, so piped output and tests stay plain text.
+ */
+
+const CODES = {
+  bold: "\u001b[1m",
+  dim: "\u001b[2m",
+  green: "\u001b[32m",
+  amber: "\u001b[33m",
+  red: "\u001b[31m",
+  cyan: "\u001b[36m",
+  /** heel's mark: bold and inverted, black and white like the site, in any terminal theme. */
+  badge: "\u001b[1;7m",
+} as const;
+
+export type Tone = keyof typeof CODES;
+export type Paint = Record<Tone, (text: string) => string>;
+
+/** Pure: one function per tone; each wraps its text in that colour, or leaves it be. */
+export function paint(color: boolean): Paint {
+  const tones = Object.keys(CODES) as Tone[];
+  return Object.fromEntries(
+    tones.map((tone) => [tone, (text: string) => wrap(text, CODES[tone], color)]),
+  ) as Paint;
+}
+
+function wrap(text: string, code: string, color: boolean): string {
+  if (!color || text === "") return text;
+  return `${code}${text}\u001b[0m`;
+}
+
+/** Whether the binary's output gets colour: a terminal, NO_COLOR unset, TERM not dumb. */
+export function wantsColor(
+  isTTY: boolean | undefined,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  if (isTTY !== true) return false;
+  if (env["NO_COLOR"] !== undefined && env["NO_COLOR"] !== "") return false;
+  return env["TERM"] !== "dumb";
+}
+
+/** Pure: `text` padded to `width` columns, counting what shows, not the colour codes. */
+export function pad(text: string, width: number): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching the escape codes is the point.
+  const shown = text.replace(/\u001b\[[0-9;]*m/g, "").length;
+  return text + " ".repeat(Math.max(0, width - shown));
+}
+
+/** Pure: plain text broken into lines of at most `width` columns, at spaces. */
+export function wrapText(text: string, width: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    if (line !== "" && line.length + 1 + word.length > width) {
+      lines.push(line);
+      line = word;
+    } else if (line === "") {
+      line = word;
+    } else {
+      line = `${line} ${word}`;
+    }
+  }
+  if (line !== "") lines.push(line);
+  return lines;
+}

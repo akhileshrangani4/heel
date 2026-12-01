@@ -122,29 +122,30 @@ describe("ping and heel status", () => {
     expect(handler(() => warned)({ method: "ping" })).toMatchObject({
       result: { sandbox: { state: "ready", warning: SAME_USER_WARNING } },
     });
-    expect(heelRunStatus({ state: "ready", warning: SAME_USER_WARNING })).toEqual([
-      "  heel run:  ready",
-      `    ${SAME_USER_WARNING}`,
-    ]);
+    expect(heelRunStatus({ state: "ready", warning: SAME_USER_WARNING })).toEqual({
+      value: "ready",
+      problem: SAME_USER_WARNING,
+    });
   });
 
   it("prints a heel run line next to code mode", () => {
     expect(
       heelRunStatus({ state: "unavailable", reason: WINDOWS.message, code: WINDOWS.code }),
-    ).toEqual([
-      `  heel run:  can't work on this host: ${WINDOWS.message}. Run heel on Linux with bubblewrap, on macOS, or in Docker: https://useheel.dev/docs/connect#any-cli-with-heel-run`,
-    ]);
+    ).toEqual({
+      value: "can't work here",
+      problem: `heel run can't work on this host: ${WINDOWS.message}. Run heel on Linux with bubblewrap, on macOS, or in Docker: https://useheel.dev/docs/connect#any-cli-with-heel-run`,
+    });
     // A reason that names its own fix: no second period, and no "run heel on macOS" for a Mac.
     expect(
       heelRunStatus({ state: "unavailable", reason: MAC_SECRET.message, code: MAC_SECRET.code }),
-    ).toEqual([`  heel run:  can't work on this host: ${MAC_SECRET.message}`]);
+    ).toMatchObject({ problem: `heel run can't work on this host: ${MAC_SECRET.message}` });
     // An older heel's ping has no code: just the reason.
-    expect(heelRunStatus({ state: "unavailable", reason: "bubblewrap not found" })).toEqual([
-      "  heel run:  can't work on this host: bubblewrap not found.",
-    ]);
-    expect(heelRunStatus({ state: "ready" })).toEqual(["  heel run:  ready"]);
-    expect(heelRunStatus({ state: "checking" })).toEqual(["  heel run:  checking…"]);
-    expect(heelRunStatus(null)).toEqual([]);
-    expect(heelRunStatus(undefined)).toEqual([]);
+    expect(heelRunStatus({ state: "unavailable", reason: "bubblewrap not found" })).toMatchObject({
+      problem: "heel run can't work on this host: bubblewrap not found.",
+    });
+    expect(heelRunStatus({ state: "ready" })).toEqual({ value: "ready", problem: null });
+    expect(heelRunStatus({ state: "checking" })?.value).toBe("checking…");
+    expect(heelRunStatus(null)).toBeNull();
+    expect(heelRunStatus(undefined)).toBeNull();
   });
 });

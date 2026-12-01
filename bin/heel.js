@@ -15,9 +15,8 @@ function entryPoint() {
   }
   return new URL("../dist/cli/main.js", import.meta.url);
 }
-const { main, runProgram, checkKeyOnline, askKeyInTerminal, claudeSettingsPath } = await import(
-  entryPoint().href
-);
+const { main, runProgram, checkKeyOnline, askKeyInTerminal, claudeSettingsPath, wantsColor } =
+  await import(entryPoint().href);
 
 function settingsFile(path) {
   if (path === undefined) return {};
@@ -26,6 +25,7 @@ function settingsFile(path) {
 
 process.exitCode = await main(process.argv.slice(2), {
   env: process.env,
+  color: wantsColor(process.stdout.isTTY, process.env),
   stdin: process.stdin,
   stdout: process.stdout,
   stderr: process.stderr,

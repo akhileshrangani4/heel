@@ -115,23 +115,29 @@ describe("heel list commands: a table, or the admin result with --json", () => {
       ]),
     );
 
-    const status = (await out("status"))
-      .replace(", but code mode can't run, so every run_code call fails", "")
-      .replace(/^ {2}Code mode: .*$/m, "  Code mode: <state>")
-      .replace(/^ {2}heel run: .*$/m, "  heel run:  <state>");
-    expect(status).toBe(
+    const status = await out("status");
+    expect(status).toContain("heel   vtest  ● running  http://localhost:7301");
+    expect(status).toContain(
+      "    ! No passkey yet, so nobody can approve: heel user enroll owner\n",
+    );
+    // The summary, with what depends on this host's sandbox masked.
+    const summary = status
+      .slice(status.indexOf("  Agents"))
+      .replace(/^ {2}Code mode .*$/m, "  Code mode  <state>")
+      .replace(/^ {2}heel run .*$/m, "  heel run   <state>");
+    expect(summary).toBe(
       [
-        "heel test is running.",
-        "  Passkeys:  none yet: run heel user enroll owner and open its link",
-        "  Notified:  no device yet: turn on notifications under Settings, Devices",
-        "  Agents:    2",
-        "  Accounts:  2 (1 need sign-in)",
-        "  Paused:    agent inbox-bot, everything",
-        "  Calls:     none waiting for approval",
-        "  From agents: nothing to decide",
-        "  Code mode: <state>",
-        "  heel run:  <state>",
-        "  Scripts:   none running",
+        "  Agents     2",
+        "  Accounts   2  1 need sign-in",
+        "  Waiting    nothing",
+        "  Requests   nothing",
+        "  Paused     agent inbox-bot, everything",
+        "  Passkeys   0",
+        "  Devices    0",
+        "  Code mode  <state>",
+        "  heel run   <state>",
+        "  Scripts    nothing",
+        "",
         "",
       ].join("\n"),
     );

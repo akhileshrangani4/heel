@@ -19,24 +19,20 @@ describe("heel status on code mode", () => {
           "the code-mode helper couldn't start: node: OpenSSL configuration error: x (more in heel's log: heel logs)",
       }),
     ).toEqual({
-      warning: ", but code mode can't run, so every run_code call fails",
-      line: [
-        "  Code mode: can't run: the code-mode helper couldn't start: node: OpenSSL configuration error: x (more in heel's log: heel logs)",
-      ],
+      value: "can't run",
+      problem:
+        "Code mode can't run, so every run_code call fails: the code-mode helper couldn't start: node: OpenSSL configuration error: x (more in heel's log: heel logs)",
     });
-    expect(codeModeStatus({ state: "broken", reason: "the sandbox didn't start" }).line).toEqual([
-      "  Code mode: can't run: the sandbox didn't start (more in: heel logs)",
-    ]);
+    expect(codeModeStatus({ state: "broken", reason: "the sandbox didn't start" })?.problem).toBe(
+      "Code mode can't run, so every run_code call fails: the sandbox didn't start (more in: heel logs)",
+    );
   });
 
   it("says ready or checking, and nothing for a heel with no agent plane", () => {
-    expect(codeModeStatus({ state: "ready" })).toEqual({
-      warning: "",
-      line: ["  Code mode: ready"],
-    });
-    expect(codeModeStatus({ state: "checking" }).line).toEqual(["  Code mode: checking…"]);
-    expect(codeModeStatus(null)).toEqual({ warning: "", line: [] });
-    expect(codeModeStatus(undefined)).toEqual({ warning: "", line: [] });
+    expect(codeModeStatus({ state: "ready" })).toEqual({ value: "ready", problem: null });
+    expect(codeModeStatus({ state: "checking" })?.value).toBe("checking…");
+    expect(codeModeStatus(null)).toBeNull();
+    expect(codeModeStatus(undefined)).toBeNull();
   });
 });
 
