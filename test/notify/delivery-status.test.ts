@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { RETRY_DELAYS_MS } from "../../src/notify/message.ts";
 import { deliveriesFor, lastPushDeliveries } from "../../src/store/deliveries.ts";
-import { findPushSubscription, savePushSubscription } from "../../src/store/notifications.ts";
+import { findPushSubscription } from "../../src/store/notifications.ts";
+import { savePushSubscription } from "../../src/store/push-devices.ts";
 import { deliveryOutcome } from "../../src/web/ui/delivery-lines.ts";
 import { captureLogger } from "../helpers/log.ts";
 import { fakeSender, notifierFor, ownerWithRequest, PHONE } from "./notifier-setup.ts";

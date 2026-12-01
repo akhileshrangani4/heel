@@ -288,6 +288,13 @@
       "when": 1796075382907,
       "tag": "0040_proposal_request",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796150925250,
+      "tag": "0041_push_device_ids",
+      "breakpoints": true
     }
   ]
 }

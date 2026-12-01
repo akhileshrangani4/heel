@@ -96,9 +96,9 @@ describe("people in the web app (2.9)", () => {
       .set({ rpId: "old.example.com" })
       .where(eq(passkeys.userId, pat?.id ?? ""))
       .run();
-    expect(await (await h.fetch("/people", { as: owner })).text()).toContain(
-      "Make a recovery link",
-    );
+    const page = await (await h.fetch("/people", { as: owner })).text();
+    expect(page).toContain("Make a recovery link");
+    expect(page).toContain("0 passkeys (1 retired).");
     const done = await people(h, owner, { op: "link", name: "pat" });
     const { next } = (await done.json()) as { next: string };
     expect(await (await h.fetch(next, { as: owner })).text()).toContain("A recovery link");

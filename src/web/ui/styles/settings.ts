@@ -36,6 +36,8 @@ export const SETTINGS_CSS = `
 .settings-row-foot{display:flex;align-items:center;justify-content:space-between;gap:.25rem 1rem;flex-wrap:wrap;margin-top:.75rem;padding-top:.65rem;border-top:1px solid var(--line);font-size:.84rem}
 .settings-row-foot form{margin:0}
 .settings-card .notice{margin:.75rem 0 0}
+.old-passkeys{margin:1.5rem 0 0}
+.old-passkeys > p{margin:.2rem 0 .6rem;font-size:.86rem}
 @media (max-width:36rem){.settings-row{flex-direction:column;align-items:flex-start}}
 .set-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .set-head > div{min-width:0;flex:1}

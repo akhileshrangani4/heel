@@ -96,8 +96,13 @@ function needsYou(input: StatusInput): string[] {
   const { ping, url } = input;
   const needs: string[] = [];
   if (ping.vault === "unavailable") needs.push("The vault is closed: heel has no master key.");
-  if (ping.passkeys === 0)
+  if (ping.passkeys === 0 && (ping.retiredPasskeys ?? 0) > 0) {
+    needs.push(
+      "Every passkey was made for an old address, so nobody can approve: heel user enroll owner",
+    );
+  } else if (ping.passkeys === 0) {
     needs.push("No passkey yet, so nobody can approve: heel user enroll owner");
+  }
   if (ping.notifiedDevices === 0 && ping.passkeys !== 0) {
     needs.push(`Turn on notifications to approve from your phone: ${url}/settings`);
   }
@@ -123,6 +128,14 @@ function bullet(line: number, p: Paint): string {
   return " ";
 }
 
+/** Pure: the passkeys that work here, and how many an address move retired: "1 (1 retired)". */
+export function passkeyWords(ping: Partial<AdminResults["ping"]>): string {
+  const usable = String(ping.passkeys ?? "?");
+  const retired = ping.retiredPasskeys ?? 0;
+  if (retired === 0) return usable;
+  return `${usable} (${retired} retired)`;
+}
+
 /** Pure: the whole `heel status` screen. */
 export function renderStatus(input: StatusInput, p: Paint): string {
   const { ping } = input;
@@ -139,7 +152,7 @@ export function renderStatus(input: StatusInput, p: Paint): string {
       nothingOr(input.proposals.length, p.amber(count(input.proposals.length, "request"))),
     ],
     ["Paused", nothingOr(input.pauses.length, p.amber(input.pauses.map(pauseName).join(", ")))],
-    ["Passkeys", String(ping.passkeys ?? "?")],
+    ["Passkeys", passkeyWords(ping)],
     ["Devices", String(ping.notifiedDevices ?? "?")],
   ];
   const code = codeModeStatus(ping.codeMode);
