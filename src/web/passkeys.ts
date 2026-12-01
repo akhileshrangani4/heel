@@ -83,7 +83,8 @@ export type AssertionSubject =
         | "connection_rules"
         | "manage"
         | "account"
-        | "people";
+        | "people"
+        | "passkey";
       userId: string;
     };
 
@@ -116,7 +117,7 @@ export class Passkeys {
   async assertionOptions(
     request: AssertionRequest,
   ): Promise<OptionsResult<PublicKeyCredentialRequestOptionsJSON>> {
-    const allow = namedPasskeys(this.#db, request);
+    const allow = namedPasskeys(this.#db, request, this.#rp.id);
     if (request.userId !== null && allow.length === 0) {
       return { ok: false, code: "no_passkey", message: "this person has no passkey" };
     }
@@ -136,7 +137,7 @@ export class Passkeys {
     // ID `localhost`, so with none named the browser also offers passkeys made
     // for another heel, which this one would refuse. Their ids aren't secret:
     // heel accepts no other passkeys anyway.
-    const own = orgPasskeys(this.#db, row.orgId);
+    const own = orgPasskeys(this.#db, row.orgId, this.#rp.id);
     return {
       ok: true,
       challengeId: row.id,
@@ -194,7 +195,7 @@ export class Passkeys {
     }
     const response: AuthenticationResponseJSON = parsed.data;
 
-    const passkey = findPasskey(this.#db, input.orgId, response.id);
+    const passkey = findPasskey(this.#db, input.orgId, response.id, this.#rp.id);
     if (passkey === null) {
       return { ok: false, code: "unknown_passkey", message: "heel has no such passkey" };
     }
@@ -259,9 +260,9 @@ export class Passkeys {
 }
 
 /** The passkeys a challenge names: the person's own, or none for an open sign-in. */
-function namedPasskeys(db: HeelDb, request: AssertionRequest): PasskeyDescriptor[] {
+function namedPasskeys(db: HeelDb, request: AssertionRequest, rpId: string): PasskeyDescriptor[] {
   if (request.userId === null) return [];
-  return userPasskeys(db, request.orgId, request.userId);
+  return userPasskeys(db, request.orgId, request.userId, rpId);
 }
 
 function errorText(error: unknown): string {

@@ -123,8 +123,3 @@ export function activePeople(db: HeelDb, orgId: string): { id: string; name: str
     .where(and(eq(users.orgId, orgId), isNull(users.disabledAt)))
     .all();
 }
-
-/** How many passkeys people on this heel have: none means nobody can approve yet. */
-export function countPasskeys(db: HeelDb, orgId: string): number {
-  return db.select({ n: count() }).from(passkeys).where(eq(passkeys.orgId, orgId)).get()?.n ?? 0;
-}

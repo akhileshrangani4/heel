@@ -10,6 +10,7 @@ import type { Logger } from "../log.ts";
 import { SqliteApprovalStore } from "../store/approvals.ts";
 import type { HeelDb } from "../store/db.ts";
 import { SqlitePauseStore } from "../store/pauses.ts";
+import { dropPushSubscriptionsMadeElsewhere } from "../store/push-devices.ts";
 import { checkKey } from "../vault/key-check.ts";
 import type { Vault } from "../vault/vault.ts";
 import { createHumanApp } from "../web/app.ts";
@@ -57,6 +58,9 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     log.error({ reason: urlProblem }, "human plane refused");
     return { state: "refused", reason: urlProblem };
   }
+  // After an address move, browsers subscribed at the old address would still be notified.
+  const moved = dropPushSubscriptionsMadeElsewhere(db, config.publicUrl.origin);
+  if (moved > 0) log.info({ devices: moved }, "dropped devices subscribed at an old address");
   const humanApp = createHumanApp({
     db,
     orgId,

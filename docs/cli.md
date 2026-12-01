@@ -53,7 +53,7 @@ Resuming after a pause needs your passkey, so it happens in the web app (**Setti
   Scripts    nothing
 ```
 
-Anything you need to fix comes first, under **Needs you**: no passkey yet, notifications off, or code mode or `heel run` unable to work. `heel` on its own shows a shorter version with the next commands to run.
+Anything you need to fix comes first, under **Needs you**: no passkey yet, notifications off, or code mode or `heel run` unable to work. **Passkeys** and **Devices** count only the ones that work at heel's address now; after a move, passkeys made for the old address show as retired, like `1 (1 retired)`. `heel` on its own shows a shorter version with the next commands to run.
 
 `heel tui` lists the same under **Requests**; Enter opens the page, where you decide with your passkey.
 

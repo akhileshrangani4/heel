@@ -9,20 +9,35 @@ export interface PasskeyDescriptor {
   transports: string[];
 }
 
-/** True once anyone in the org has a passkey; the sign-in page says how to enroll otherwise. */
-export function anyPasskeyEnrolled(db: HeelDb, orgId: string): boolean {
+/**
+ * True once anyone in the org has a passkey that works at relying party
+ * `rpId`; the sign-in page says how to enroll otherwise.
+ */
+export function anyPasskeyEnrolled(db: HeelDb, orgId: string, rpId: string): boolean {
   return (
-    db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.orgId, orgId)).get() !==
-    undefined
+    db
+      .select({ id: passkeys.id })
+      .from(passkeys)
+      .where(and(eq(passkeys.orgId, orgId), madeFor(rpId)))
+      .get() !== undefined
   );
 }
 
-/** A person's passkeys: the ones an assertion may use, and the ones enrolling must not repeat. */
-export function userPasskeys(db: HeelDb, orgId: string, userId: string): PasskeyDescriptor[] {
+/**
+ * A person's passkeys that work at relying party `rpId`: the ones an
+ * assertion may use, and the ones enrolling must not repeat. A passkey made
+ * for an old address is retired and never offered.
+ */
+export function userPasskeys(
+  db: HeelDb,
+  orgId: string,
+  userId: string,
+  rpId: string,
+): PasskeyDescriptor[] {
   return db
     .select({ id: passkeys.id, transports: passkeys.transports })
     .from(passkeys)
-    .where(and(eq(passkeys.orgId, orgId), eq(passkeys.userId, userId)))
+    .where(and(eq(passkeys.orgId, orgId), eq(passkeys.userId, userId), madeFor(rpId)))
     .all();
 }
 
@@ -45,17 +60,22 @@ export function userHasPasskey(
   );
 }
 
-function madeFor(rpId: string | null) {
+/**
+ * A passkey works only at the relying party it was made for. One made before
+ * heel recorded its relying party counts as working anywhere; with a null
+ * `rpId`, every passkey counts.
+ */
+export function madeFor(rpId: string | null) {
   if (rpId === null) return undefined;
   return or(isNull(passkeys.rpId), eq(passkeys.rpId, rpId));
 }
 
-/** Every passkey in the org, for the sign-in options. */
-export function orgPasskeys(db: HeelDb, orgId: string): PasskeyDescriptor[] {
+/** Every passkey in the org that works at relying party `rpId`, for the sign-in options. */
+export function orgPasskeys(db: HeelDb, orgId: string, rpId: string): PasskeyDescriptor[] {
   return db
     .select({ id: passkeys.id, transports: passkeys.transports })
     .from(passkeys)
-    .where(eq(passkeys.orgId, orgId))
+    .where(and(eq(passkeys.orgId, orgId), madeFor(rpId)))
     .all();
 }
 
@@ -70,8 +90,17 @@ export interface StoredPasskey {
   disabledAt: Date | null;
 }
 
-/** The passkey with credential id `id` in the org, with its person's disabled time; null if none. */
-export function findPasskey(db: HeelDb, orgId: string, id: string): StoredPasskey | null {
+/**
+ * The passkey with credential id `id` in the org, with its person's disabled
+ * time; null if none, or if it was made for another relying party than `rpId`
+ * (retired by an address move: it never answers a challenge again).
+ */
+export function findPasskey(
+  db: HeelDb,
+  orgId: string,
+  id: string,
+  rpId: string,
+): StoredPasskey | null {
   const row = db
     .select({
       id: passkeys.id,
@@ -83,7 +112,7 @@ export function findPasskey(db: HeelDb, orgId: string, id: string): StoredPasske
     })
     .from(passkeys)
     .innerJoin(users, eq(users.id, passkeys.userId))
-    .where(and(eq(passkeys.orgId, orgId), eq(passkeys.id, id)))
+    .where(and(eq(passkeys.orgId, orgId), eq(passkeys.id, id), madeFor(rpId)))
     .get();
   return row ?? null;
 }

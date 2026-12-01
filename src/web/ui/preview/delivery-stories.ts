@@ -6,6 +6,7 @@ import { proposalPage } from "../proposals.ts";
 import { pushControl } from "../push-control.ts";
 import { pushDeviceList } from "../push-devices.ts";
 import { requestPage } from "../requests.ts";
+import { retiredPasskeyList } from "../retired-passkeys.ts";
 import { GITHUB_REQUEST, PROPOSAL } from "./approval-fixtures.ts";
 import { PENDING_REQUEST } from "./call-fixtures.ts";
 import { approval } from "./call-stories.ts";
@@ -67,6 +68,32 @@ const devices = () =>
     )}
     ${addDeviceControl()}`;
 
+/** After `heel init --new-address`: passkeys made for the old address, which can't be used. */
+const oldAddress = () =>
+  html`<h1>Devices</h1>
+    ${pushControl({
+      vapidPublicKey: "BPreviewVapidKey",
+      devices: { count: 1, turnOff: form("/push/unsubscribe-all"), turnedOff: null },
+    })}
+    ${pushDeviceList(
+      [{ key: "k1", label: "iPhone Safari", addedAt: ago(30 * MIN), last: delivery({}) }],
+      NOW,
+      form("/push/remove"),
+    )}
+    ${addDeviceControl()}
+    ${retiredPasskeyList(
+      [
+        {
+          id: "old-1",
+          rpId: "localhost",
+          createdAt: ago(3 * 24 * 60 * MIN),
+          lastUsedAt: ago(2 * 24 * 60 * MIN),
+        },
+        { id: "old-2", rpId: "heel-old.example.com", createdAt: ago(9 * MIN), lastUsedAt: null },
+      ],
+      NOW,
+    )}`;
+
 export const DELIVERY_STORIES: readonly Story[] = [
   call("delivered", "Notified: sent to a phone and by email", SENT),
   call("retrying", "Notified: one device still retrying", RETRYING),
@@ -97,5 +124,13 @@ export const DELIVERY_STORIES: readonly Story[] = [
     "Devices",
     "devices",
     devices,
+  ),
+  pageStory(
+    "devices",
+    "old-address",
+    "Passkeys from an old address, after a move",
+    "Devices",
+    "devices",
+    oldAddress,
   ),
 ];
