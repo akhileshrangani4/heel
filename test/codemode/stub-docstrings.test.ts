@@ -5,25 +5,23 @@ import { runScript } from "../../src/codemode/run.ts";
 import { accountModule } from "../../src/codemode/stubs.ts";
 import { oneRule, pipelineHarness } from "../helpers/pipeline.ts";
 
-/** Every string of up to five quotes, backslashes, line breaks and letters. */
-function tricky(): string[] {
+function allStrings(alphabet: readonly string[], maxLength: number): string[] {
   let level = [""];
   const all: string[] = [];
-  for (let length = 1; length <= 5; length++) {
-    level = level.flatMap((s) => ['"', "\\", "\n", "a"].map((c) => s + c));
+  for (let length = 1; length <= maxLength; length++) {
+    level = level.flatMap((s) => alphabet.map((c) => s + c));
     all.push(...level);
   }
   return all;
 }
 
-/** Descriptions a remote MCP server could send, keyed by the tool that sends each. */
 const DESCRIPTIONS: Record<string, string> = {
   ends_in_quote: 'Lists "projects"',
   triple_quotes: 'Closes early """ or not',
   def_on_new_line: 'Lists.\n"""\ndef x():\n    pass\n"""',
   backslashes: "C:\\path\\ and \\N{x} \\u12 ends in \\",
   controls: "a\u0000b\rc\u2028d\u202ee",
-  ...Object.fromEntries(tricky().map((text, i) => [`t${i}`, text])),
+  ...Object.fromEntries(allStrings(['"', "\\", "\n", "a"], 5).map((text, i) => [`t${i}`, text])),
 };
 
 const TOOLS = Object.entries(DESCRIPTIONS).map(([name, description]) => ({
@@ -32,13 +30,12 @@ const TOOLS = Object.entries(DESCRIPTIONS).map(([name, description]) => ({
   inputSchema: { type: "object" },
 }));
 
-/** A Python 3 to parse the stubs with: `python3`, or `python` where that is its name (Windows). */
 const PYTHON = ["python3", "python"].find(
   (name) => spawnSync(name, ["-c", "import sys; sys.exit(sys.version_info[0] != 3)"]).status === 0,
 );
+const noPythonOnWindows = PYTHON === undefined && process.platform === "win32";
 
-/** Each function in the stubs, with its docstring, as Python reads them. */
-const READ_BACK = [
+const PRINT_DOCSTRINGS = [
   "import ast, json, sys",
   "tree = ast.parse(sys.stdin.buffer.read())",
   "defs = [n for n in tree.body if isinstance(n, ast.FunctionDef)]",
@@ -49,11 +46,10 @@ describe("a tool's description in the stubs", () => {
   const stubs = accountModule("remote", TOOLS)?.stubs ?? "";
   const lines = stubs.split("\n");
 
-  // Every CI runner ships a Python 3; a Windows machine might not.
-  it.skipIf(PYTHON === undefined && process.platform === "win32")(
+  it.skipIf(noPythonOnWindows)(
     "is valid Python that reads back as exactly the description, and adds no function",
     () => {
-      const read = spawnSync(PYTHON ?? "python3", ["-c", READ_BACK], {
+      const read = spawnSync(PYTHON ?? "python3", ["-c", PRINT_DOCSTRINGS], {
         input: stubs,
         encoding: "utf8",
       });
@@ -79,13 +75,13 @@ describe("a tool's description in the stubs", () => {
 
   it("still type-checks and runs, calling the tool", async () => {
     const h = pipelineHarness({ owner: oneRule('{ tool: "ends_in_quote" }') });
-    // The harness's `github` account stands in for a remote MCP server.
-    const module = accountModule("github", TOOLS);
+    const REMOTE_SERVER = "github";
+    const module = accountModule(REMOTE_SERVER, TOOLS);
     if (module === null) throw new Error("no module");
     const result = await runScript({
-      code: "import github\ngithub.ends_in_quote()",
+      code: `import ${REMOTE_SERVER}\n${REMOTE_SERVER}.ends_in_quote()`,
       agent: h.agent,
-      modules: [{ ...module, account: "github" }],
+      modules: [{ ...module, account: REMOTE_SERVER }],
       pipeline: h.pipeline,
       worker: new MontyWorker(),
       limits: {},
