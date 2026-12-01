@@ -1,5 +1,6 @@
+import type { CallRecord } from "./call-record.ts";
 import { parkScript } from "./parking.ts";
-import type { CallRecord, RunScriptInput } from "./run.ts";
+import type { RunScriptInput } from "./run.ts";
 import type { Step } from "./worker.ts";
 
 /** The script runScript is parking, as far as it has got. `calls` is the run's own, not a copy. */

@@ -13,6 +13,7 @@ const DONE_WORDS: Readonly<Record<string, string>> = {
   grant: "Allowed",
   ask: "Asked you",
   deny: "Denied",
+  denied: "You denied",
   paused: "Stopped",
   error: "Failed",
   unknown: "Unknown",

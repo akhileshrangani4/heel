@@ -120,7 +120,7 @@ describe("background scripts (C6)", () => {
     expect(done.stdout).toBe("before\nafter\n");
     expect(done.calls?.map((c) => [c.tool, c.decision])).toEqual([
       ["search_notes", "allow"],
-      ["delete_note", "allow"],
+      ["delete_note", "approved"],
     ]);
     expect(h.upstream.calls.map((c) => c.name)).toEqual(["search_notes", "delete_note"]);
   });

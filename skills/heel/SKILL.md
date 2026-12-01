@@ -29,10 +29,19 @@ What a refusal means:
 
 - `workdir_not_allowed`: propose the directory with `heel_propose_rules` (`workdirs`). `workdir_missing`: heel's machine has no such directory; tell the user rather than proposing it. `workdir_unreadable`: heel's own OS user can't open that directory; tell the user (the message has the fix) rather than proposing or retrying it.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.
+- `already_merged`, `not_open`, `head_moved`: see "A merge heel won't send" below.
 - `persistence_unnamed`: the command could leave something behind after it ends (`gh api` among them), so only a rule that names it can allow it. Propose one if the user wants it.
 - `sandbox_unavailable` (exit 70): heel's machine can't run commands right now, such as heel on Linux without bubblewrap, or on macOS while heel's own environment holds one of its secrets (`HEEL_MASTER_KEY`). Ask the user to run `heel status` there, which says why and how to fix it; don't retry.
 - `binary_missing`: the CLI's binary moved on heel's machine (an upgrade such as `brew upgrade gh`). The message names the `heel account set <alias> --bin <path>` fix. Pass it to the user; retrying won't help.
 - `credential_delivery` (macOS): the account would put its credential in the program's environment, so it's denied before anyone approves it; the message names the `heel account set ... --credential-host` fix. Pass it to the user; retrying won't help.
+
+## A merge heel won't send
+
+Before any rule runs, heel reads the pull request you merge (`merge_pull_request`, or `gh pr merge`). These denies come from that read, not from a rule, so proposing a rule won't help:
+
+- `already_merged`: the PR is already merged. Tell the user; there's nothing to do.
+- `not_open`: the PR is closed. Ask the user whether to reopen it.
+- `head_moved`: the PR's head isn't the `expected_sha` (or `--match-head-commit`) you passed. Read the PR again and check the new commits before you merge.
 
 ## What a call's outcome means
 
@@ -44,7 +53,7 @@ What a refusal means:
 | Paused | 423 / exit 69 | Tell the user nothing ran. Stop and wait for them to resume it in heel. Don't move the call to another account to get past the pause, even if they suggest it: the pause is the user's own stop. |
 | Key rejected (the service turned down heel's key for that account) | 502 with `upstreamStatus` 401 and a `message` saying so | Tell the user nothing ran and that the account's key needs replacing on heel's Connections page. Don't retry, and don't reach for a raw key. |
 
-In code mode (`run_code`), reads of heel's built-in accounts have `_async` twins (`github.get_issue_async(...)`): `await asyncio.gather(...)` over them runs the reads at once. A twin that needs approval raises `PermissionError`; make the plain call to ask. `run_code({ code, background: true })` runs a long script in the background (up to 10 minutes of compute, one at a time) and answers with a script id; follow it with `heel_status({ script_id })`. If a call in it needs approval, heel carries it on by itself once approved; don't resume it. A script that hits an ask waits at that call for the decision and carries on by itself. Only if no one decides in time does it come back parked, with the approval id and a `resume` id and what already ran. Once `heel_status` says it's decided, call `run_code` with `resume` (no code) and the script carries on from there; a denial raises `PermissionError` at that call. If there's no `resume` id, the script ended there: send the rest as a new script. If `run_code` fails with "the code-mode helper couldn't start", the fault is on heel's machine, not in your script: give the user the reason it gives and ask them to run `heel status` there. Sending the script again won't help.
+In code mode (`run_code`), reads of heel's built-in accounts have `_async` twins (`github.get_issue_async(...)`): `await asyncio.gather(...)` over them runs the reads at once. A twin that needs approval raises `PermissionError`; make the plain call to ask. `run_code({ code, background: true })` runs a long script in the background (up to 10 minutes of compute, one at a time) and answers with a script id; follow it with `heel_status({ script_id })`. If a call in it needs approval, heel carries it on by itself once approved; don't resume it. A script that hits an ask waits at that call for the decision and carries on by itself. Only if no one decides in time does it come back parked, with the approval id and a `resume` id and what already ran. Once `heel_status` says it's decided, call `run_code` with `resume` (no code) and the script carries on from there; a denial raises `PermissionError` at that call. Each entry in the result's `calls` says who decided that call: `allow` ran without asking the user (`rule` names the rule or grant that let it, when it has a name), `approved` the user approved it (`approvalId`), `deny` a rule or heel denied it, `denied` the user denied it. Tell the user which: "your rule let this run" is not "you approved this". If there's no `resume` id, the script ended there: send the rest as a new script. If `run_code` fails with "the code-mode helper couldn't start", the fault is on heel's machine, not in your script: give the user the reason it gives and ask them to run `heel status` there. Sending the script again won't help.
 
 ## Find what you have
 

@@ -82,6 +82,11 @@ export const HARD_DENY_REASONS = [
   "sender_not_allowed",
   /** The definition has no such tool, or the call uses something it refuses (a CLI alias). */
   "unsupported",
+  "already_merged",
+  /** A merge of a pull request that is closed without being merged. */
+  "not_open",
+  /** A merge pinned to a head commit the pull request no longer has. */
+  "head_moved",
   /** A `heel run` directory outside the agent's work roots. */
   "workdir_not_allowed",
   /** A `heel run` directory that doesn't exist on heel's machine. */

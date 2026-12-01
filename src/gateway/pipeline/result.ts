@@ -31,7 +31,9 @@ export type PipelineDenyReason =
 
 /** How an executed call got through. */
 export type AllowedVia =
-  | { kind: "rule"; rule: RuleRef; standingApprovalId: string | null }
+  | { kind: "rule"; rule: RuleRef }
+  /** A standing approval turned the rule's ask into allow (I-15). */
+  | { kind: "standing"; rule: RuleRef; standingApprovalId: string }
   | { kind: "approval"; rule: RuleRef; approvalId: string }
   /** Global watch let a would-be deny or ask run (I-71). */
   | { kind: "watch"; rule: RuleRef | null };

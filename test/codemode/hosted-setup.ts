@@ -21,7 +21,7 @@ export function pipeline(onCall: (tool: string) => void = () => {}): Pipeline {
       return {
         status: "allowed",
         result: { ok: true },
-        via: { kind: "rule", rule: RULE, standingApprovalId: null },
+        via: { kind: "rule", rule: RULE },
       };
     },
   };
