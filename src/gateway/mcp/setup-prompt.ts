@@ -6,9 +6,12 @@
  * approves everything else with that passkey (or hands heel a key from their
  * own terminal).
  *
- * - `installPrompt`: from nothing to an agent connected to heel. It uses
- *   heel's CLI only to install, start, link the passkey page and add itself;
- *   it never connects an account or writes a rule directly.
+ * - `installPrompt`: from nothing to an agent connected to heel. On this
+ *   computer heel goes under its own user: the agent hands the owner one
+ *   `sudo heel install` line, and the owner runs the admin commands that then
+ *   ask for their password. On a server the agent uses heel's CLI to
+ *   install, start, link the passkey page and add itself. It never connects
+ *   an account or writes a rule directly.
  * - `setupPrompt`: from there, the owner's services behind heel. Every
  *   connection and rule waits for the owner: a request or a proposal they
  *   approve, or a command they run themselves with a key the agent never sees.
@@ -92,17 +95,20 @@ Rules for the whole task:
 
 2. If heel --version fails, install heel: npm install -g useheel
 
-3. Ask me where I'll approve from: this computer only; my phone and other devices over Tailscale (Tailscale installed and signed in here); or anywhere through a Cloudflare tunnel on a domain I have on Cloudflare (cloudflared installed and cloudflared tunnel login done here; ask me for the hostname, like heel.example.com). Don't install either yourself: if what I pick isn't there, say so and offer this computer for now. Then set heel up and start it: heel init --yes --approve-from this-computer (or --approve-from tailscale, or --approve-from cloudflare --hostname <hostname>), then heel start. With Cloudflare, the tunnel carries only the approval page, so also ask me whether agents on my other computers will connect to heel (they will if heel runs on a server); if so, add --agent-hostname <a name beside the hostname, like heel-agents.example.com>. If heel init stops with a problem, tell me what it says. After a Cloudflare setup, tell me its next step about Cloudflare Access. Run heel status to check it's running.
+3. Ask me where I'll approve from: this computer only; my phone and other devices over Tailscale (Tailscale installed and signed in here); or anywhere through a Cloudflare tunnel on a domain I have on Cloudflare (cloudflared installed and cloudflared tunnel login done here; ask me for the hostname, like heel.example.com). Don't install either yourself: if what I pick isn't there, say so and offer this computer for now. With Cloudflare, the tunnel carries only the approval page, so also ask me whether agents on my other computers will connect to heel (they will if heel runs on a server); if so, add --agent-hostname <a name beside the hostname, like heel-agents.example.com> to the line below.
+   - On this computer, heel runs as a user of its own, so you and my other agents can't read its files. That needs sudo, which you can't run, and Tailscale isn't offered for it: if I picked Tailscale, offer this computer only or Cloudflare. Give me this one line to run in my own terminal, and wait until I say it's done: sudo heel install (or sudo heel install --approve-from cloudflare --hostname <hostname>). If sudo can't find heel, I run heel install without sudo, and it prints the exact line. It ends by checking heel answers; if it stops with a problem, ask me what it says. From then on heel's admin commands ask for my password, so I run steps 4 and 5 myself.
+   - On a server: heel init --yes --approve-from tailscale (or --approve-from cloudflare --hostname <hostname>), then heel start --as-me. heel then runs as my login user there, so tell me to keep other agents off that user. If heel init stops with a problem, tell me what it says. Run heel status to check it's running.
+   After a Cloudflare setup, tell me its next step about Cloudflare Access.
 
-4. My passkey: run heel user enroll owner and give me the link it prints. Ask me to open it (on my phone, if I chose Tailscale or Cloudflare) and choose Create a passkey, then turn on the notifications switch on the welcome page that follows. Wait until I say I'm done, then run heel status and check that Passkeys is 1 or more.
+4. My passkey. On this computer, ask me to run heel user enroll owner in my own terminal; on a server, run it yourself and give me the link it prints. Ask me to open the link (on my phone, if I chose Tailscale or Cloudflare) and choose Create a passkey, then turn on the notifications switch on the welcome page that follows. Wait until I say I'm done; on a server, then run heel status and check that Passkeys is 1 or more.
 
 5. Add yourself as an agent.
-   - If heel runs on this computer: heel agent add <a short name for you, like claude-code> --client claude-code. heel adds itself to Claude Code for every project, and the token goes straight into Claude Code's config, and into its settings as HEEL_TOKEN for heel run, so you never see it. If heel says it couldn't, run the command it prints instead. For Codex, use --client codex and run the commands it prints. For any other app, leave out --client and tell me the MCP URL to add, with the token as a bearer token.
+   - If heel runs on this computer: ask me to run heel agent add <a short name for you, like claude-code> --client claude-code in my own terminal. heel adds itself to Claude Code for every project, and the token goes straight into Claude Code's config, and into its settings as HEEL_TOKEN for heel run, so you never see it. If heel says it couldn't, I run the command it prints instead. For Codex, it's --client codex, and I run the commands it prints. For any other app, I leave out --client and add the MCP URL and token heel prints myself.
    - If heel runs on a server: there's no token. Use heel's agent address, the one heel init printed next to "Agents"; it ends in /mcp, so use it as it is (ask me for it if you don't have it). Add it as a remote MCP server that signs in: heel names the agent after your app, and I confirm on heel's sign-in page with Connect with a passkey (if my passkey is on my phone, the browser offers a QR code). In Claude Code: claude mcp add --transport http --scope user heel <address>. You can't sign in yourself, so ask me to pick heel in /mcp and choose Authenticate, or to run claude mcp login heel in my own terminal (with no browser there: claude mcp login heel --no-browser, open the link it prints and paste back where the browser lands). Then check that claude mcp list no longer says Needs authentication for heel. In Codex: codex mcp add heel --url <address>; it opens heel's sign-in page itself, and only if it doesn't, run codex mcp login heel.
 
 6. This session doesn't have heel's tools yet. Ask me to reload it (in Claude Code, /mcp) or to start a new session and give it this same line. Then check that heel's tools are there, such as heel_accounts.
 
-If heel runs on this computer, it runs as me, so you could still read its files. When we're done, tell me that heel is safest under its own user or on a server, and point me to https://useheel.dev/docs/running. If you set heel up on a server over ssh, remind me that you can still read heel's files there until I move heel under its own user or take your ssh access away.`;
+If you set heel up on a server over ssh, remind me when we're done that you can still read heel's files there until I move heel under its own user (sudo heel install there) or take your ssh access away, and point me to https://useheel.dev/docs/running.`;
 }
 
 /** Pure: the whole thing, install and then services, as one prompt. */

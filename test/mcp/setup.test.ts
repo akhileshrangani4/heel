@@ -70,13 +70,16 @@ describe("the setup prompt", () => {
     const text = installPrompt();
     for (const step of [
       "npm install -g useheel",
+      "Give me this one line to run in my own terminal, and wait until I say it's done: sudo heel install",
       "heel init --yes",
-      "heel start",
-      "heel user enroll owner",
-      "heel agent add",
+      "heel start --as-me",
+      "ask me to run heel user enroll owner in my own terminal",
+      "ask me to run heel agent add",
     ]) {
       expect(text).toContain(step);
     }
+    // heel on this computer runs as its own user; the old footnote is gone.
+    expect(text).not.toContain("it runs as me, so you could still read its files");
     expect(text).toContain(
       "Don't run heel connect, edit heel's rules files or approve anything yourself",
     );
