@@ -147,7 +147,10 @@ export class Vault {
   async accessToken(accountId: string, options: { force?: boolean } = {}): Promise<Secret> {
     const account = accountState(this.#db, accountId);
     if (!account) throw new VaultError("no_credential", `account ${accountId} does not exist`);
-    if (account.status === "reconnect_required") {
+    if (account.status === "sign_in_needed") {
+      throw new VaultError("sign_in_needed", `account ${accountId} hasn't been signed in to yet`);
+    }
+    if (account.status !== "active") {
       throw new VaultError("reconnect_required", `account ${accountId} must be reconnected`);
     }
     const payload = this.#read(accountId);

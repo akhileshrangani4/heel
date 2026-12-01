@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import type { AdminResults } from "../../admin/protocol.ts";
 import { sandboxOffText } from "../../admin/sandbox-state.ts";
+import { accountNeeds, accountNeedsText } from "../../core/account-needs.ts";
 import {
   admin,
   type CliIo,
@@ -127,9 +128,9 @@ function bullet(line: number, p: Paint): string {
 export function renderStatus(input: StatusInput, p: Paint): string {
   const { ping } = input;
   const waiting = input.approvals.filter((a) => a.status === "pending");
-  const signedOut = input.accounts.filter((a) => a.status !== "active").length;
+  const accountsNeed = accountNeedsText(accountNeeds(input.accounts));
   let signIn = "";
-  if (signedOut > 0) signIn = p.amber(`  ${signedOut} need sign-in`);
+  if (accountsNeed !== "") signIn = p.amber(`  ${accountsNeed}`);
   const rows: [string, string][] = [
     ["Agents", String(input.agents.filter((a) => a.revokedAt === null).length)],
     ["Accounts", `${input.accounts.length}${signIn}`],

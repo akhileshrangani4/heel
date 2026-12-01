@@ -88,13 +88,16 @@ function settingsFor(passthrough: Passthrough | null, input: ConnectInput): Chec
 
 /**
  * A built-in provider needs its credential first; an MCP server may need none,
- * unless its owner still has to sign in to it (OAuth).
+ * unless its owner still has to sign in to it (OAuth). One its owner signs
+ * in to has never been signed in yet, which isn't a reconnect.
  */
 function firstStatus(
   passthrough: Passthrough | null,
+  provider: string,
   settings: Record<string, unknown>,
-): "active" | "reconnect_required" {
+): AccountStatus {
   if (passthrough === PASSTHROUGHS.mcp && settings["oauth"] !== true) return "active";
+  if (passthrough === PASSTHROUGHS.mcp || SIGNS_IN.has(provider)) return "sign_in_needed";
   return "reconnect_required";
 }
 
@@ -123,7 +126,7 @@ export interface ConnectedAccount {
 }
 
 /**
- * Registers an account. Without a credential it stays `reconnect_required`,
+ * Registers an account. Without a credential it stays `sign_in_needed` or `reconnect_required`,
  * so every call on it is denied until one is stored. A credential needs an
  * open vault; with no master key, nothing is written. A refusal writes
  * nothing either.
@@ -180,7 +183,7 @@ export function connectAccount(
     alias: input.alias,
     provider,
     settings,
-    status: firstStatus(passthrough, settings),
+    status: firstStatus(passthrough, input.provider, settings),
     createdAt: now,
   });
   if (!added) {

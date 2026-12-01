@@ -76,7 +76,7 @@ describe("remote MCP servers that want OAuth sign-in", () => {
   it("need their owner to sign in first; calls are denied until then", async () => {
     const { h } = setUp();
     const owner = await h.signIn(await h.enroll());
-    expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("reconnect_required");
+    expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("sign_in_needed");
     const page = await (await h.fetch("/connections", { as: owner })).text();
     expect(page).toContain("Needs sign-in");
   });
@@ -132,7 +132,7 @@ describe("remote MCP servers that want OAuth sign-in", () => {
     // The stolen attempt used the state up: the owner has to start again.
     const late = await h.fetch(callback.pathname + callback.search, { as: owner });
     expect(late.headers.get("location")).toMatch(/failed=/);
-    expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("reconnect_required");
+    expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("sign_in_needed");
   });
 
   it("refuses --oauth with a token, or on a local server", () => {

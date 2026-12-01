@@ -1,4 +1,5 @@
 import type { AdminResults } from "../admin/protocol.ts";
+import { type AccountNeeds, accountNeeds, accountNeedsText } from "../core/account-needs.ts";
 import { type Paint, pad } from "./style.ts";
 
 /**
@@ -18,7 +19,8 @@ export type HomeState =
       devices: number;
       agents: number;
       accounts: number;
-      signedOut: number;
+      /** Accounts to sign in to for the first time, and to reconnect. */
+      needs: AccountNeeds;
       waiting: number;
       toDecide: number;
       paused: boolean;
@@ -55,7 +57,9 @@ export function nextSteps(state: HomeState): Step[] {
   }
   if (state.accounts === 0)
     steps.push({ run: "heel connect github --as github", why: "Connect GitHub" });
-  if (state.signedOut > 0) steps.push({ run: "heel status", why: "See what needs sign-in" });
+  if (state.needs.signIn + state.needs.reconnect > 0) {
+    steps.push({ run: "heel status", why: "See which accounts need you" });
+  }
   if (state.devices === 0 && state.passkeys > 0) {
     steps.push({ run: `open ${state.url}/settings`, why: "Turn on notifications" });
   }
@@ -67,13 +71,24 @@ export function nextSteps(state: HomeState): Step[] {
   return steps.slice(0, 3);
 }
 
+/** Pure: what the person's accounts need, as a sentence; null when nothing. */
+function needsMood(needs: AccountNeeds): string | null {
+  if (needs.signIn > 0 && needs.reconnect > 0)
+    return `Accounts need you: ${accountNeedsText(needs)}.`;
+  if (needs.signIn === 1) return "1 account needs sign-in.";
+  if (needs.signIn > 1) return `${needs.signIn} accounts need sign-in.`;
+  if (needs.reconnect === 1) return "1 account needs reconnecting.";
+  if (needs.reconnect > 1) return `${needs.reconnect} accounts need reconnecting.`;
+  return null;
+}
+
 /** Pure: one line in heel's voice about what needs you. */
 function mood(state: Running, p: Paint): string {
   if (state.paused) return p.amber("Paused. Agents' calls wait until you resume.");
   const needs = state.waiting + state.toDecide;
   if (needs > 0) return p.amber(`${plural(needs, "thing")} waiting for you.`);
-  if (state.signedOut === 1) return p.amber("1 account needs sign-in.");
-  if (state.signedOut > 1) return p.amber(`${state.signedOut} accounts need sign-in.`);
+  const accountsMood = needsMood(state.needs);
+  if (accountsMood !== null) return p.amber(accountsMood);
   if (state.agents === 0 || state.accounts === 0) return "Almost there. A couple of steps left.";
   return p.green("All quiet. Nothing needs you.");
 }
@@ -133,7 +148,7 @@ export function runningState(
     devices: ping.notifiedDevices ?? 0,
     agents: lists.agents.filter((a) => a.revokedAt === null).length,
     accounts: lists.accounts.length,
-    signedOut: lists.accounts.filter((a) => a.status !== "active").length,
+    needs: accountNeeds(lists.accounts),
     waiting: lists.approvals.filter((a) => a.status === "pending").length,
     toDecide: lists.proposals.length,
     paused: lists.pauses.some((x) => x.scope === "global"),

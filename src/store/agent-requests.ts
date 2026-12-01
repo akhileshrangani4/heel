@@ -233,15 +233,18 @@ export function waitingAskIds(db: HeelDb, orgId: string, agentId: string, now: D
   return [...requests, ...proposals].map((row) => row.id);
 }
 
-/** The accounts this agent asked for that its owner connected after `since`, on its page or another way. */
-export function connectedAccountIds(
+/**
+ * The accounts this agent asked for that its owner connected after `since`,
+ * on its page or another way, each with when.
+ */
+export function connectedAccounts(
   db: HeelDb,
   orgId: string,
   agentId: string,
   since: Date,
-): string[] {
+): { accountId: string; connectedAt: Date }[] {
   const rows = db
-    .select({ accountId: agentRequests.accountId })
+    .select({ accountId: agentRequests.accountId, decidedAt: agentRequests.decidedAt })
     .from(agentRequests)
     .where(
       and(
@@ -252,5 +255,8 @@ export function connectedAccountIds(
       ),
     )
     .all();
-  return rows.map((row) => row.accountId).filter((id): id is string => id !== null);
+  return rows.flatMap((row) => {
+    if (row.accountId === null || row.decidedAt === null) return [];
+    return [{ accountId: row.accountId, connectedAt: row.decidedAt }];
+  });
 }

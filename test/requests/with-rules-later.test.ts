@@ -41,7 +41,7 @@ describe("after a connection and its rules are approved together", () => {
     const owner = await h.signIn(await h.enroll());
     const started = await challenge(h, owner, await bothBinding(h, owner, inbox));
     expect((await confirm(h, owner, started)).status).toBe(200);
-    expect(accountNamed(h, "inbox-new")).toMatchObject({ status: "reconnect_required" });
+    expect(accountNamed(h, "inbox-new")).toMatchObject({ status: "sign_in_needed" });
     expect(findProposal(h.t.db, h.t.orgId, proposalId)?.status).toBe("applied");
     const page = await (await h.fetch(`/requests/${inbox}?approved`, { as: owner })).text();
     expect(page).toContain("Sign in to Gmail");

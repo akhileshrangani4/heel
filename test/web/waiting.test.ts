@@ -92,7 +92,7 @@ describe("the waiting count", () => {
           })),
         },
         agents: { total: 1, active: 1, expiring: 0 },
-        connections: { total: 1, needsSignIn: 0 },
+        connections: { total: 1, needs: { signIn: 0, reconnect: 0 } },
         rules: { loaded: true, count: 1, stopped: 0 },
         setup: { passkey: true, notifications: true, account: true, agent: true },
         days: [],

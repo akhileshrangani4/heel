@@ -236,3 +236,28 @@ export function callCountsByDay(
     .groupBy(sql`1`, auditLog.kind)
     .all();
 }
+
+/** Kinds whose call ran: allowed, approved and executed, or let through by watch mode. */
+const RAN_KINDS: AuditKind[] = ["allow", "executed", "would_allow", "would_ask", "would_deny"];
+
+/** Whether a call by this agent on the named account ran after `since`. */
+export function agentCallRanSince(
+  db: HeelDb,
+  input: { orgId: string; agentId: string; account: string; since: Date },
+): boolean {
+  const row = db
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.orgId, input.orgId),
+        eq(auditLog.agentId, input.agentId),
+        eq(auditLog.account, input.account),
+        inArray(auditLog.kind, RAN_KINDS),
+        gt(auditLog.at, input.since),
+      ),
+    )
+    .limit(1)
+    .get();
+  return row !== undefined;
+}

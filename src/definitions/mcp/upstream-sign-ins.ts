@@ -39,11 +39,34 @@ export function wontWorkOnRetry(error: unknown): boolean {
   );
 }
 
-/** Sign-ins in progress, by their OAuth `state`. */
-export class UpstreamSignIns {
+/** The code an agent sees for a failed sign-in: the error's class name, never its message. */
+export function signInFailureCode(error: unknown): string {
+  if (IssuerMismatchError.isInstance(error)) return "IssuerMismatchError";
+  if (AuthorizationServerMismatchError.isInstance(error)) return "AuthorizationServerMismatchError";
+  if (error instanceof Error) return error.name;
+  return "sign_in_failed";
+}
+
+/** How an account's last sign-in failed, for its owner's agent. */
+export interface SignInFailure {
+  /** A code or an error's class name, never what the server or callback sent. */
+  reason: string;
+  /** False when it failed a check of who the server is: trying again gets the same answer. */
+  retryHelps: boolean;
+  /** How many sign-ins have failed so far, so a repeat failure still reads as a change. */
+  count: number;
+}
+
+/** How accounts' last sign-ins ended, as heel_accounts reads them. */
+export interface SignInOutcomes {
+  lastFailure(accountId: string): SignInFailure | null;
+}
+
+/** Sign-ins in progress, by their OAuth `state`, and how each account's last one ended. */
+export class UpstreamSignIns implements SignInOutcomes {
   readonly #byState = new Map<string, PendingSignIn>();
-  /** Accounts whose last sign-in failed in a way trying again won't fix. */
-  readonly #stuck = new Set<string>();
+  /** Accounts whose last sign-in failed, and how. */
+  readonly #failures = new Map<string, SignInFailure>();
 
   open(input: Omit<PendingSignIn, "expiresAt" | "verifier">, now: Date): string {
     for (const [state, pending] of this.#byState) {
@@ -67,14 +90,23 @@ export class UpstreamSignIns {
     return pending;
   }
 
-  /** Records how an account's last sign-in ended: stuck, or not. */
-  ended(accountId: string, stuck: boolean): void {
-    if (stuck) this.#stuck.add(accountId);
-    else this.#stuck.delete(accountId);
+  /** Records a failed sign-in: its code, and whether trying again could help. */
+  failed(accountId: string, reason: string, stuck: boolean): void {
+    const count = (this.#failures.get(accountId)?.count ?? 0) + 1;
+    this.#failures.set(accountId, { reason, retryHelps: !stuck, count });
+  }
+
+  /** A sign-in that worked clears what the last one said. */
+  succeeded(accountId: string): void {
+    this.#failures.delete(accountId);
+  }
+
+  lastFailure(accountId: string): SignInFailure | null {
+    return this.#failures.get(accountId) ?? null;
   }
 
   /** The account's last sign-in failed in a way trying again won't fix. */
   stuck(accountId: string): boolean {
-    return this.#stuck.has(accountId);
+    return this.#failures.get(accountId)?.retryHelps === false;
   }
 }

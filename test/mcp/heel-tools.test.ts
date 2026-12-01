@@ -55,7 +55,7 @@ describe("heel's own tools", () => {
     });
     expect((await call("heel_accounts")).structuredContent).toEqual({
       accounts: [{ alias: "notes", service: "mcp", status: "active" }],
-      waiting: { connections: [], ruleProposals: [] },
+      waiting: { connections: [], ruleProposals: [], signIns: [] },
     });
     expect(await call("heel_history")).toMatchObject({
       structuredContent: { window_days: LEARNING_WINDOW_DAYS, decisions: [], suggestions: [] },

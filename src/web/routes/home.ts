@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { accountNeeds } from "../../core/account-needs.ts";
 import { rulesFor } from "../../core/rules/evaluate.ts";
 import { TOKEN_WARNING_DAYS } from "../../gateway/agents.ts";
 import {
@@ -98,7 +99,7 @@ export function homeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     ).length;
 
     const accounts = accountsOwnedBy(deps.db, session.orgId, session.userId);
-    const needsSignIn = accounts.filter((a) => a.status !== "active").length;
+    const needs = accountNeeds(accounts);
 
     const set = deps.rules.set;
     const stopped = wouldHaveStopped(deps.db, {
@@ -133,7 +134,7 @@ export function homeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
           active: agents.filter((a) => a.lastCallAt !== null).length,
           expiring,
         },
-        connections: { total: accounts.length, needsSignIn },
+        connections: { total: accounts.length, needs },
         rules: rulesSummary(set, session.userId, stopped),
         setup: {
           passkey: userHasPasskey(deps.db, deps.orgId, session.userId, null),

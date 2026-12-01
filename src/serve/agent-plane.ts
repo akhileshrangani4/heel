@@ -5,6 +5,7 @@ import type { RulesHolder } from "../config/rules-reload.ts";
 import { heelStatePaths } from "../config/state-paths.ts";
 import { sandboxLauncher } from "../definitions/mcp/launch.ts";
 import { UpstreamPool } from "../definitions/mcp/upstream.ts";
+import type { SignInOutcomes } from "../definitions/mcp/upstream-sign-ins.ts";
 import { definitionRegistry } from "../definitions/registry.ts";
 import { createAgentApp } from "../gateway/app.ts";
 import { runApprovalHints } from "../gateway/approval-hints.ts";
@@ -59,6 +60,8 @@ export interface AgentPlaneInput {
   /** heel's own environment: on macOS a secret in it keeps the sandbox off. */
   env: Readonly<Record<string, string | undefined>>;
   handles: AgentPlaneHandles;
+  /** How owners' sign-ins ended, from the Connections page: heel_accounts reports a failed one. */
+  signIns?: SignInOutcomes;
   closers: Closer[];
 }
 
@@ -183,6 +186,8 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
     db,
     // The setup prompt tells the owner where to approve.
     approvalsUrl: new URL("/approvals", config.publicUrl).href,
+    connectionsUrl: new URL("/connections", config.publicUrl).href,
+    ...(input.signIns !== undefined && { signIns: input.signIns }),
     pipeline,
     definitions,
     log,

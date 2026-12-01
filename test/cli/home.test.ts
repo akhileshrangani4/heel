@@ -12,7 +12,7 @@ const running = (over: Partial<Extract<HomeState, { kind: "running" }>> = {}): H
   devices: 1,
   agents: 1,
   accounts: 1,
-  signedOut: 0,
+  needs: { signIn: 0, reconnect: 0 },
   waiting: 0,
   toDecide: 0,
   paused: false,
@@ -27,12 +27,21 @@ describe("heel on its own", () => {
   });
 
   it("says when an account needs sign-in, instead of all quiet", () => {
-    const one = renderHome(running({ signedOut: 1 }), plain);
+    const one = renderHome(running({ needs: { signIn: 1, reconnect: 0 } }), plain);
     expect(one).toContain("1 account needs sign-in.");
     expect(one).not.toContain("All quiet");
-    expect(renderHome(running({ accounts: 2, signedOut: 2 }), plain)).toContain(
-      "2 accounts need sign-in.",
+    expect(
+      renderHome(running({ accounts: 2, needs: { signIn: 2, reconnect: 0 } }), plain),
+    ).toContain("2 accounts need sign-in.");
+  });
+
+  it("tells a first sign-in apart from a reconnect", () => {
+    expect(renderHome(running({ needs: { signIn: 0, reconnect: 1 } }), plain)).toContain(
+      "1 account needs reconnecting.",
     );
+    expect(
+      renderHome(running({ accounts: 3, needs: { signIn: 1, reconnect: 2 } }), plain),
+    ).toContain("Accounts need you: 1 to sign in, 2 to reconnect.");
   });
 
   it("suggests init before anything else, and start when heel is stopped", () => {

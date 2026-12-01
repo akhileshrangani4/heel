@@ -1,3 +1,4 @@
+import { type AccountNeeds, accountNeedsText } from "../../core/account-needs.ts";
 import { formatRelative, formatShort, middle } from "./format.ts";
 import {
   sentenceCase,
@@ -45,7 +46,7 @@ export interface HomeProps {
   /** What waits, counted and listed; the list shows the first few. */
   waiting: { counts: WaitingSummary; items: readonly WaitingItem[] };
   agents: { total: number; active: number; expiring: number };
-  connections: { total: number; needsSignIn: number };
+  connections: { total: number; needs: AccountNeeds };
   rules: { loaded: boolean; count: number; stopped: number };
   setup: { passkey: boolean; notifications: boolean; account: boolean; agent: boolean };
   days: readonly DayCount[];
@@ -110,8 +111,8 @@ function tiles(p: HomeProps): Html {
       href: "/connections",
       title: "Connections",
       big: c.total,
-      ...(c.needsSignIn > 0 && {
-        alert: { line: `${String(c.needsSignIn)} to sign in`, tone: "warn" as const },
+      ...(accountNeedsText(c.needs) !== "" && {
+        alert: { line: accountNeedsText(c.needs), tone: "warn" as const },
       }),
     }),
     tile({

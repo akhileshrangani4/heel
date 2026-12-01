@@ -141,7 +141,7 @@ describe("Outlook sign-in", () => {
     const { h, microsoft } = setUp();
     microsoft.scope = "Mail.ReadWrite User.Read";
     expect((await signIn(h, microsoft)).get("failed")).toContain("Accept every one");
-    expect(findAccount(h.t.db, h.t.orgId, "outlook-work")?.status).toBe("reconnect_required");
+    expect(findAccount(h.t.db, h.t.orgId, "outlook-work")?.status).toBe("sign_in_needed");
   });
 });
 

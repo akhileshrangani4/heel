@@ -5,6 +5,8 @@ export type VaultErrorCode =
   | "no_credential"
   /** The stored credential failed to open or parse. */
   | "unreadable"
+  /** Its owner hasn't signed in to the account yet. */
+  | "sign_in_needed"
   /** Refresh failed or the grant was revoked; the owner must reconnect. */
   | "reconnect_required"
   /** The provider couldn't be reached to refresh; the account is unchanged. */

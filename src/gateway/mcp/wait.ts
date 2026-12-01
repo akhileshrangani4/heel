@@ -146,7 +146,7 @@ const CALL_AGAIN = 'call heel_accounts with {"wait": true} again';
 
 export const ACCOUNTS_CHANGED: AccountsWait = {
   outcome: "changed",
-  message: `Something changed while heel waited: accounts and waiting show where things stand now. If anything still waits, ${CALL_AGAIN}.`,
+  message: `Something changed while heel waited: accounts and waiting show where things stand now. A sign-in that failed says why on its account (signInFailed). If anything still waits, ${CALL_AGAIN}.`,
 };
 
 export const NOTHING_WAITING: AccountsWait = {
@@ -160,14 +160,14 @@ export function nothingChanged(waitedMs: number | null): AccountsWait {
     return {
       outcome: "nothing_changed",
       waitedSeconds: 0,
-      message: `heel couldn't hold this call open, and nothing has changed: your owner hasn't decided yet. Wait a minute, then ${CALL_AGAIN}.`,
+      message: `heel couldn't hold this call open, and nothing has changed: your owner hasn't decided or signed in yet. Wait a minute, then ${CALL_AGAIN}.`,
     };
   }
   const seconds = Math.round(waitedMs / 1000);
   return {
     outcome: "nothing_changed",
     waitedSeconds: seconds,
-    message: `Nothing changed in the ${secondsText(seconds)} heel waited: your owner hasn't decided yet, so this isn't their answer. To keep waiting, ${CALL_AGAIN}.`,
+    message: `Nothing changed in the ${secondsText(seconds)} heel waited: your owner hasn't decided or signed in yet, so this isn't their answer. To keep waiting, ${CALL_AGAIN}.`,
   };
 }
 

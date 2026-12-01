@@ -72,7 +72,7 @@ describe("connectAccount", () => {
       "a remote MCP server that signs in",
       { provider: "mcp", alias: "notes", ...URL_FLAGS, oauth: true },
       "mcp:notes",
-      "reconnect_required",
+      "sign_in_needed",
     ],
     [
       "a remote MCP server with a key",

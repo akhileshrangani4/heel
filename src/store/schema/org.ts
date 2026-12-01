@@ -125,7 +125,12 @@ export const agentTokens = sqliteTable(
   ],
 );
 
-export const ACCOUNT_STATUSES = ["active", "reconnect_required"] as const;
+/**
+ * `sign_in_needed`: approved, but its owner hasn't signed in to it yet (OAuth).
+ * `reconnect_required`: it had a credential, and the sign-in expired or was
+ * revoked, or a key it needs isn't stored. Calls run only on `active`.
+ */
+export const ACCOUNT_STATUSES = ["active", "sign_in_needed", "reconnect_required"] as const;
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
 export const accounts = sqliteTable(

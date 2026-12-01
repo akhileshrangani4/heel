@@ -114,6 +114,6 @@ describe("services that use a pasted key (2.5, part 2)", () => {
       { key: "should-be-ignored" },
     );
     const account = accountNamed(h, "inbox-new");
-    expect(account?.status).toBe("reconnect_required");
+    expect(account?.status).toBe("sign_in_needed");
   });
 });

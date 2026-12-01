@@ -33,7 +33,7 @@ import {
   ResponseUnparseableError,
   UpstreamError,
 } from "./ports.ts";
-import type { PipelineDenyReason, PipelineResult } from "./result.ts";
+import { type PipelineDenyReason, type PipelineResult, SIGN_IN_FIRST } from "./result.ts";
 
 /**
  * The single decision pipeline every surface calls. The surface has already authenticated the agent token
@@ -174,7 +174,11 @@ class DecisionPipeline implements Pipeline {
       );
       return { status: "paused", scope };
     }
-    if (account.status === "reconnect_required") {
+    // Fail closed: only an active account runs calls.
+    if (account.status === "sign_in_needed") {
+      return this.#deny(call, identityHash, "sign_in_needed", SIGN_IN_FIRST);
+    }
+    if (account.status !== "active") {
       return this.#deny(call, identityHash, "reconnect_required");
     }
     const definition = this.#deps.definitions.forAccount(account);
