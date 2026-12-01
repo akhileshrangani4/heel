@@ -64,9 +64,8 @@ export function resolveConfigSource(
 
 function belongsToHome(file: string, home: string, envConfig: string | undefined): boolean {
   if (realPath(dirname(file)) === realPath(home)) return true;
-  return (
-    envConfig !== undefined && envConfig !== "" && realPath(file) === realPath(resolve(envConfig))
-  );
+  if (!envConfig) return false;
+  return realPath(file) === realPath(resolve(envConfig));
 }
 
 /** A path with its symlinks followed (macOS's /tmp is /private/tmp); as given when it isn't there. */
