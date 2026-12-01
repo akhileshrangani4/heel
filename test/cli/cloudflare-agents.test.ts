@@ -27,6 +27,8 @@ describe("an approval-only Cloudflare tunnel (#384)", () => {
     ]);
     expect(read(home, "cloudflared.yml")).not.toContain("127.0.0.1:7300");
     expect(read(home, "heel.yaml")).not.toContain("agent_public_url");
+    expect(read(home, "heel.yaml")).toContain("# Where you approve, set by heel init.\n");
+    expect(read(home, "heel.yaml")).not.toContain("where agents connect");
     const loaded = loadConfig({ file: join(home, "heel.yaml"), home, explicit: true });
     if (!loaded.ok) throw new Error(loaded.message);
     expect(String(loaded.config.publicUrl)).toBe("https://heel.example.com/");
@@ -86,6 +88,28 @@ describe("an approval-only Cloudflare tunnel (#384)", () => {
     expect(out.stdout).toContain("Already set up. Nothing changed.");
     expect(out.stderr).toBe("");
     expect(cloudflared.calls.slice(now)).toEqual([]);
+  });
+
+  it("routes a named agent hostname again on a rerun, in case its DNS record went, and changes nothing", async () => {
+    const routed = new Set<string>();
+    const { out, cloudflared, init } = await cloudflareHome((hostname) => {
+      // What cloudflared prints for a record that already points at this tunnel (cfapi/hostname.go).
+      if (routed.has(hostname)) {
+        return { code: 0, output: `${hostname} is already configured to route to your tunnel` };
+      }
+      routed.add(hostname);
+      return { code: 0, output: `Added CNAME ${hostname} which will route to this tunnel` };
+    });
+    expect(await init(...CLOUDFLARE, ...ADD)).toBe(EXIT.ok);
+    const made = cloudflared.calls.length;
+    expect(await init(...CLOUDFLARE, ...ADD)).toBe(EXIT.ok);
+    expect(cloudflared.calls.slice(made)).toEqual([
+      ["cloudflared", "--version"],
+      ["cloudflared", "tunnel", "route", "dns", TUNNEL_ID, "heel-agents.example.com"],
+    ]);
+    expect(out.stdout).toContain("Already set up. Nothing changed.");
+    expect(out.stdout).toMatch(/Start heel +heel start\n/);
+    expect(out.stderr).toBe("");
   });
 
   it("changes nothing when routing the added hostname fails, and keeps the tunnel", async () => {

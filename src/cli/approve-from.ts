@@ -147,13 +147,17 @@ export function writeAddresses(
     const key = doc.contents.items.find(
       (pair) => isScalar(pair.key) && pair.key.value === "public_url",
     )?.key;
-    if (isScalar(key)) {
-      key.commentBefore =
-        " Where you approve, and where agents connect, set by heel init.\n A passkey only works on the address it was made on: don't change these lightly.";
-    }
+    if (isScalar(key)) key.commentBefore = addressComment(addresses.agents !== null);
   }
   if (changed) writeFileSync(configPath, doc.toString());
   return { ok: true, changed };
+}
+
+/** The comment heel.yaml's addresses get, without agents when they connect on this computer only. */
+function addressComment(agents: boolean): string {
+  const passkey = " A passkey only works on the address it was made on: don't change";
+  if (!agents) return ` Where you approve, set by heel init.\n${passkey} it lightly.`;
+  return ` Where you approve, and where agents connect, set by heel init.\n${passkey} these lightly.`;
 }
 
 /**
