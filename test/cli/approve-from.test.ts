@@ -153,8 +153,12 @@ describe("approving over Tailscale (2.7)", () => {
     expect(stderr).toMatch(/already has a passkey made for localhost.*--new-address/);
     expect(stdout).not.toContain("Next");
     expect(serveCalls(tailscale.calls)).toEqual([]);
+    stdout = "";
     expect(await main(["init", "--yes", "--approve-from", "tailscale", "--new-address"], io)).toBe(
       EXIT.ok,
     );
+    expect(stdout).toContain("Moved to https://");
+    expect(stdout).toMatch(/heel\.yaml +updated/);
+    expect(stdout).not.toContain("Nothing changed");
   });
 });

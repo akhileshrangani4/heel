@@ -1,6 +1,6 @@
 import { relative } from "node:path";
 import type { InitStep } from "./init.ts";
-import { type Paint, pad } from "./style.ts";
+import { type Paint, pad, warn } from "./style.ts";
 
 /**
  * What `heel init` prints: the heel mark, each step as one line, the
@@ -25,12 +25,13 @@ function stepLines(home: string, steps: readonly InitStep[], p: Paint): string[]
     `  ${p.bold("Set up")}  ${p.dim(home)}`,
     ...shown.map((s) => {
       if (s.done === "kept") return `    ${p.dim("✓")} ${pad(s.name, width)}${p.dim("kept")}`;
-      return `    ${p.green("✓")} ${pad(s.name, width)}${p.dim(note(s.name))}`;
+      return `    ${p.green("✓")} ${pad(s.name, width)}${p.dim(note(s.name, s.done))}`;
     }),
   ];
 }
 
-function note(name: string): string {
+function note(name: string, done: InitStep["done"]): string {
+  if (done === "updated") return "updated";
   if (name.endsWith("owner.yaml")) return "created: reads run, the rest asks you";
   return "created";
 }
@@ -93,9 +94,16 @@ function nextLines(steps: readonly Step[], p: Paint): string[] {
   return lines;
 }
 
-/** Pure: a line in heel's voice when there was nothing to make. */
-function mood(steps: readonly InitStep[], p: Paint): string[] {
-  if (steps.length === 0 || steps.some((s) => s.done === "created")) return [];
+/** Pure: the line under the mark, when there is one. */
+function headline(steps: readonly InitStep[], moved: string | null, p: Paint): string[] {
+  if (moved !== null) {
+    const enroll = p.bold("heel user enroll owner");
+    return [
+      `  ${warn(p, `Moved to ${moved}. Old passkeys stop working: enroll with ${enroll}.`)}`,
+      "",
+    ];
+  }
+  if (steps.length === 0 || steps.some((s) => s.done !== "kept")) return [];
   return [`  ${p.green("Already set up.")} Nothing changed.`, ""];
 }
 
@@ -107,9 +115,11 @@ export function initSummary(
   homeFromEnv: boolean,
   /** The HTTPS addresses guided setup gave heel; null when it stays on this computer. */
   addresses: Addresses | null,
+  /** The approval address this run moved heel to, when that leaves a passkey made at another address unusable; else null. */
+  moved: string | null,
   p: Paint,
 ): string {
-  const lines = [...header(p), ...mood(steps, p), ...stepLines(home, steps, p), ""];
+  const lines = [...header(p), ...headline(steps, moved, p), ...stepLines(home, steps, p), ""];
   if (steps.some((s) => s.what.endsWith("master.key") && s.done === "created")) {
     lines.push(
       `  ${p.amber("!")} Back up master.key off this machine. Without it, stored credentials can't be read.`,
