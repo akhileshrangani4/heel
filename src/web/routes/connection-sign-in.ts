@@ -245,7 +245,7 @@ export function connectionSignInRoutes(
         const to = back({ account: alias, ...outcome });
         if (!newTab || params.has("pasted")) return c.redirect(to, 303);
         return renderPage(c, {
-          title: "Signed in",
+          title: "Sign-in",
           viewer: viewerOf(session),
           current: "connections",
           reloads: false,

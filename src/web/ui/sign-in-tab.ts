@@ -39,6 +39,9 @@ const FINISH_SCRIPT = `
   if (!page) return;
   const alias = page.dataset.alias;
   const to = page.dataset.to;
+  // Off the callback address: a reload must not finish the sign-in again,
+  // and its one-time code shouldn't sit in the address bar or history.
+  history.replaceState(null, "", to);
   if (typeof BroadcastChannel !== "function") { location.replace(to); return; }
   const channel = new BroadcastChannel("${SIGN_IN_CHANNEL}");
   const timer = setTimeout(() => location.replace(to), 1500);
@@ -61,7 +64,7 @@ export function followSignIn(alias: string): Html {
 
 /** What the provider's tab shows once the sign-in finished, while it hands the result back. */
 export function signInFinishedPage(props: { alias: string; to: string; connected: boolean }): Html {
-  let done = "Done. You can close this tab.";
+  let done = "Sign-in didn't finish. Your other heel tab says why.";
   if (props.connected) done = `${props.alias} is connected. You can close this tab.`;
   return html`<div id="signin-finish" data-alias="${props.alias}" data-to="${props.to}" data-done="${done}">
       <p data-note role="status" aria-live="polite">Finishing sign-in…</p>

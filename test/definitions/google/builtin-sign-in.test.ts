@@ -193,6 +193,21 @@ describe("Gmail with heel's built-in Google client", () => {
     expect(landed.headers.get("location")).toContain("connected=1");
   });
 
+  it("a sign-in refused in Google's tab hands the failure back, not a connected note", async () => {
+    const { h } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    const { state } = await start(h, owner);
+    const landed = await h.fetch(`/connections/google/return?error=access_denied&state=${state}`, {
+      as: owner,
+    });
+    expect(landed.status).toBe(200);
+    const finished = await landed.text();
+    expect(finished).toMatch(/data-to="\/connections\?account=gmail-home&amp;failed=[^"]+"/);
+    expect(finished).not.toContain("gmail-home is connected");
+    expect(finished).toContain("Your other heel tab says why.");
+    expect(account(h)?.status).not.toBe("active");
+  });
+
   it("refuses a pasted address for another listener, and from someone else", async () => {
     const { h, google } = setUp();
     const owner = await h.signIn(await h.enroll());

@@ -37,6 +37,8 @@ describe("a sign-in that finishes in another tab", () => {
     const other = await open(toHtmlString(followSignIn("calendar")));
     const google = await open(finished);
     await start.waitForURL(`${origin}${TO}`);
+    // Google's tab drops the callback address, so a reload can't run it again.
+    expect(google.url()).toBe(`${origin}${TO}`);
     await google.getByText("gmail-home is connected. You can close this tab.").waitFor();
     await google.locator("html[data-closed]").waitFor({ state: "attached" });
     // Only the tab for this account moves.
@@ -46,6 +48,8 @@ describe("a sign-in that finishes in another tab", () => {
   it("with no tab to follow, Google's tab shows the result itself", async () => {
     const { origin, open } = await twoTabs();
     const google = await open(finished);
-    await google.waitForURL(`${origin}${TO}`);
+    // It leaves the page it was on, not just its address.
+    await google.locator("#signin-finish").waitFor({ state: "detached" });
+    expect(google.url()).toBe(`${origin}${TO}`);
   });
 });
