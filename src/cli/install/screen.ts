@@ -12,7 +12,7 @@ export interface InstallChecks {
   approvals: string;
 }
 
-/** Pure: whether `ps -A -o user=,args=` shows heel serving from the install, as `user` and nobody else. */
+/** Pure: whether `ps -A -o user= -o args=` shows heel serving from the install, as `user` and nobody else. */
 export function servesAs(ps: string, layout: Layout): boolean | null {
   const serving = ps
     .split("\n")
@@ -32,7 +32,7 @@ export async function checkInstall(
   layout: Layout,
   owner: string | null,
 ): Promise<InstallChecks> {
-  const ps = await sys.run(layout.bin.ps, ["-A", "-o", "user=,args="]);
+  const ps = await sys.run(layout.bin.ps, ["-A", "-o", "user=", "-o", "args="]);
   let runsAs: boolean | null = null;
   if (ps.code === 0) runsAs = servesAs(ps.output, layout);
   let ownerLockedOut: boolean | null = null;

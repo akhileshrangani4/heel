@@ -11,6 +11,8 @@ export interface RunAction {
   cwd?: string;
   /** When the output says this, nothing changed, and the step says `say` instead. */
   unchanged?: { when: string; say: string };
+  /** Tries again this many times, a second apart, before it counts as failed. */
+  retries?: number;
 }
 
 export type Action =

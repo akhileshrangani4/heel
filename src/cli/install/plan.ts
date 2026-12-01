@@ -1,5 +1,5 @@
 import type { Failure } from "../../util/result.ts";
-import { type Cleanup, run, type Step, type VerifyAction } from "./actions.ts";
+import { type Action, type Cleanup, run, type Step, type VerifyAction } from "./actions.ts";
 import { heelAs, nodeBin } from "./layout.ts";
 import { accountSteps, type PlanCode } from "./plan-accounts.ts";
 import { type DataMode, dataMode, dataPlan, servicePlan } from "./plan-data.ts";
@@ -48,12 +48,17 @@ function installSteps(
     found.push(`Node ${node.major}.${node.minor} in ${prefix}`);
   } else {
     let title = `Installed Node 26 in ${prefix}, checked against nodejs.org's SHA-256`;
-    if (node !== null && !trusted)
-      title = `Reinstalled Node 26 in ${prefix}: it wasn't root's, so it can't be trusted`;
+    const actions: Action[] = [];
+    if (!trusted) {
+      // Something there wasn't root's, so anything in it could be planted: it all goes.
+      title = `Replaced ${prefix} with Node 26 from nodejs.org: it wasn't root's, so it can't be trusted`;
+      actions.push(run(bin.rm, ["-rf", "--", prefix]));
+    }
     steps.push({
       id: "node",
       title,
       actions: [
+        ...actions,
         {
           kind: "node",
           os: layout.nodeOs,
@@ -84,13 +89,22 @@ function installSteps(
             "--prefix",
             prefix,
             `useheel@${options.version}`,
+            // Root's npm reads no one's .npmrc, so nobody else picks the registry or the package.
+            "--userconfig",
+            "/dev/null",
+            "--globalconfig",
+            "/dev/null",
+            "--registry",
+            "https://registry.npmjs.org/",
+            "--cache",
+            `${prefix}/.npm-cache`,
           ]),
           cwd: "/",
         },
       ],
     });
   }
-  if (tunnel && !state.cloudflared.installed) {
+  if (tunnel && (!state.cloudflared.installed || !trusted)) {
     const source = state.cloudflared.source;
     if (source === null) {
       return {

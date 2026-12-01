@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { FileStat, InstallSystem, RunResult } from "../../src/cli/install/system.ts";
+import { dscl, getent } from "./fake-accounts.ts";
 
 /**
  * A pretend Mac or Linux box for `sudo heel install`: users, groups, files
@@ -29,6 +30,7 @@ export class FakeMachine {
   users = new Map<string, { uid: number; gid: number; home: string }>();
   groups = new Map<string, number>();
   loaded = false;
+  running = false;
   answers = true;
   calls: string[][] = [];
   failOn: string | null = null;
@@ -116,9 +118,9 @@ export class FakeMachine {
     const name = command.split("/").pop();
     switch (name) {
       case "dscl":
-        return this.dscl(args);
+        return dscl(this.users, this.groups, args);
       case "getent":
-        return this.getent(args);
+        return getent(this.users, this.groups, args);
       case "dseditgroup":
         this.groups.set(args.at(-1) ?? "", Number(args[3]));
         return ok();
@@ -184,7 +186,9 @@ export class FakeMachine {
       case "node":
         this.file(
           "/opt/heel/lib/node_modules/useheel/package.json",
-          JSON.stringify({ version: (args.at(-1) ?? "").split("@")[1] }),
+          JSON.stringify({
+            version: (args.find((a) => a.startsWith("useheel@")) ?? "").split("@")[1],
+          }),
           0,
           0o644,
         );
@@ -193,16 +197,23 @@ export class FakeMachine {
       case "sudo":
         return this.sudo(args);
       case "launchctl":
-        if (args[0] === "print") return { code: code(this.loaded, 113), output: "" };
-        if (args[0] === "bootstrap") this.loaded = true;
-        if (args[0] === "bootout") this.loaded = false;
+        if (args[0] === "print") {
+          let state = "not running";
+          if (this.running) state = "running";
+          return { code: code(this.loaded, 113), output: `\tstate = ${state}\n` };
+        }
+        if (args[0] === "bootstrap") [this.loaded, this.running] = [true, true];
+        if (args[0] === "bootout") [this.loaded, this.running] = [false, false];
+        if (args[0] === "kickstart") this.running = true;
         return ok();
       case "systemctl":
-        if (args[0] === "is-active") return { code: code(this.loaded, 3), output: "" };
-        if (args[0] === "enable") this.loaded = true;
+        if (args[0] === "is-enabled") return { code: code(this.loaded, 1), output: "" };
+        if (args[0] === "is-active") return { code: code(this.running, 3), output: "" };
+        if (args[0] === "enable" || args[0] === "restart")
+          [this.loaded, this.running] = [true, true];
         return ok();
       case "ps":
-        if (this.loaded)
+        if (this.running)
           return ok(
             `${{ macos: "_heel", linux: "heel" }[this.os]} /opt/heel/bin/node /opt/heel/bin/heel serve\n`,
           );
@@ -210,51 +221,6 @@ export class FakeMachine {
       default:
         return ok();
     }
-  }
-
-  private dscl(args: string[]): RunResult {
-    const [, verb, record = ""] = args;
-    const [, kind, name = ""] = record.split("/");
-    if (verb === "-create") {
-      const user = this.users.get(name);
-      if (user !== undefined) user.home = args.at(-1) ?? "";
-      return { code: 0, output: "" };
-    }
-    if (verb === "-list" && kind === "Users") {
-      return {
-        code: 0,
-        output: [...this.users.entries()].map(([n, u]) => `${n} ${u.uid}`).join("\n"),
-      };
-    }
-    if (verb === "-list") {
-      return {
-        code: 0,
-        output: [...this.groups.entries()].map(([n, g]) => `${n} ${g}`).join("\n"),
-      };
-    }
-    if (kind === "Groups") {
-      const gid = this.groups.get(name);
-      if (gid === undefined) return { code: 56, output: "eDSRecordNotFound" };
-      return { code: 0, output: `PrimaryGroupID: ${gid}` };
-    }
-    const user = this.users.get(name);
-    if (user === undefined) return { code: 56, output: "eDSRecordNotFound" };
-    return {
-      code: 0,
-      output: `NFSHomeDirectory: ${user.home}\nPrimaryGroupID: ${user.gid}\nUniqueID: ${user.uid}`,
-    };
-  }
-
-  private getent(args: string[]): RunResult {
-    const [db, name = ""] = args;
-    if (db === "group") {
-      const gid = this.groups.get(name);
-      if (gid === undefined) return { code: 2, output: "" };
-      return { code: 0, output: `${name}:x:${gid}:` };
-    }
-    const user = this.users.get(name);
-    if (user === undefined) return { code: 2, output: "" };
-    return { code: 0, output: `${name}:x:${user.uid}:${user.gid}::${user.home}:/bin/sh` };
   }
 
   private cp(args: string[]): RunResult {
@@ -282,12 +248,15 @@ export class FakeMachine {
     }
     const home = (args.find((a) => a.startsWith("HEEL_HOME=")) ?? "").slice("HEEL_HOME=".length);
     const command = args[args.indexOf("/opt/heel/bin/heel") + 1];
-    if (command === "status") return { code: code(this.loaded && this.answers, 69), output: "" };
+    if (command === "status") return { code: code(this.running && this.answers, 69), output: "" };
     if (command === "stop") return { code: 0, output: "heel isn't running." };
     if (command === "init") {
       const uid = this.uidOf(user);
       this.file(`${home}/master.key`, "new key", uid);
-      this.file(`${home}/heel.yaml`, "listen:\n  human: 127.0.0.1:7301\n", uid);
+      let yaml = "listen:\n  human: 127.0.0.1:7301\n";
+      if (args.includes("cloudflare"))
+        yaml += "tunnel:\n  cloudflare:\n    config: cloudflared.yml\n";
+      this.file(`${home}/heel.yaml`, yaml, uid);
     }
     return { code: 0, output: "" };
   }

@@ -11,10 +11,15 @@ import type { InstallSystem } from "./system.ts";
  * deleted only once the new heel answers, and only when the owner says so.
  */
 
-type ActionResult = { ok: true; said?: string } | Failure<string>;
+/** `said` replaces the step's title; `unchanged` means the step changed nothing. */
+type ActionResult = { ok: true; said?: string; unchanged?: boolean } | Failure<string>;
 
 async function runAction(sys: InstallSystem, action: RunAction): Promise<ActionResult> {
-  const result = await sys.run(action.command, action.args, { cwd: action.cwd ?? "/" });
+  let result = await sys.run(action.command, action.args, { cwd: action.cwd ?? "/" });
+  for (let i = 0; i < (action.retries ?? 0) && result.code !== 0; i++) {
+    await sys.sleep(1_000);
+    result = await sys.run(action.command, action.args, { cwd: action.cwd ?? "/" });
+  }
   if (result.code !== 0) {
     const what = [action.command, ...action.args].join(" ");
     return {
@@ -24,7 +29,7 @@ async function runAction(sys: InstallSystem, action: RunAction): Promise<ActionR
     };
   }
   if (action.unchanged !== undefined && result.output.includes(action.unchanged.when)) {
-    return { ok: true, said: action.unchanged.say };
+    return { ok: true, said: action.unchanged.say, unchanged: true };
   }
   return { ok: true };
 }
@@ -48,7 +53,9 @@ async function apply(sys: InstallSystem, action: Action): Promise<ActionResult> 
         if (!written.ok) return written;
         changed.push(file.split("/").pop() ?? file);
       }
-      if (changed.length === 0) return { ok: true, said: `No paths into ${action.from} to fix` };
+      if (changed.length === 0) {
+        return { ok: true, said: `No paths into ${action.from} to fix`, unchanged: true };
+      }
       return { ok: true, said: `Pointed ${changed.join(" and ")} at ${action.to}` };
     }
   }
@@ -65,7 +72,7 @@ async function verify(sys: InstallSystem, check: VerifyAction): Promise<boolean>
 
 export interface Applied {
   ok: true;
-  /** How many steps changed something. */
+  /** How many steps changed something, the old ~/.heel's delete included. */
   changed: number;
   /** Whether the old ~/.heel was deleted; null when there was none to delete. */
   deleted: boolean | null;
@@ -115,6 +122,7 @@ export async function applyPlan(
   let changed = 0;
   for (const step of plan.steps) {
     let said: string | undefined;
+    let unchanged = false;
     for (const action of step.actions) {
       const result = await apply(sys, action);
       if (!result.ok) {
@@ -122,8 +130,9 @@ export async function applyPlan(
         return { ok: false, code: "step_failed", message: result.message };
       }
       said = result.said ?? said;
+      unchanged = unchanged || result.unchanged === true;
     }
-    if (said === undefined) changed++;
+    if (!unchanged) changed++;
     out(done(p, said ?? step.title));
   }
   for (const note of plan.notes) out(warn(p, note));
@@ -138,7 +147,9 @@ export async function applyPlan(
   out(done(p, `heel answers, as ${options.user}`));
   if (plan.cleanup === null) return { ok: true, changed, deleted: null };
   const deleted = await removeOld(sys, plan.cleanup, options.yes, out, p);
-  if (!deleted)
+  if (!deleted) {
     for (const line of leftoverWarning(p, plan.cleanup.path, plan.cleanup.rm)) out(line);
-  return { ok: true, changed, deleted };
+    return { ok: true, changed, deleted };
+  }
+  return { ok: true, changed: changed + 1, deleted };
 }

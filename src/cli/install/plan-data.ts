@@ -143,7 +143,7 @@ export function servicePlan(
   } else {
     found.push(path);
   }
-  const loaded = state.service.loaded;
+  const { loaded, running } = state.service;
   if (layout.os === "macos") {
     const target = `system/${name}`;
     const bootstrap = run("/bin/launchctl", ["bootstrap", "system", path]);
@@ -155,15 +155,18 @@ export function servicePlan(
       });
     } else if (changed) {
       const bootout = run("/bin/launchctl", ["bootout", target]);
+      // launchd can take a moment to let go of the old job.
       steps.push({
         id: "start",
         title: "Reloaded heel's LaunchDaemon",
-        actions: [bootout, bootstrap],
+        actions: [bootout, { ...bootstrap, retries: 5 }],
       });
-    } else if (restart) {
+    } else if (restart || !running) {
+      let title = "Restarted heel";
+      if (!running && !restart) title = "Started heel, which was stopped";
       steps.push({
         id: "start",
-        title: "Restarted heel",
+        title,
         actions: [run("/bin/launchctl", ["kickstart", "-k", target])],
       });
     } else {
@@ -177,12 +180,10 @@ export function servicePlan(
       title: "Started heel, and at every boot (systemd)",
       actions: [run("/bin/systemctl", ["enable", "--now", name])],
     });
-  } else if (changed || restart) {
-    steps.push({
-      id: "start",
-      title: "Restarted heel",
-      actions: [run("/bin/systemctl", ["restart", name])],
-    });
+  } else if (changed || restart || !running) {
+    let title = "Restarted heel";
+    if (!running && !changed && !restart) title = "Started heel, which was stopped";
+    steps.push({ id: "start", title, actions: [run("/bin/systemctl", ["restart", name])] });
   } else {
     found.push("heel, running under systemd");
   }

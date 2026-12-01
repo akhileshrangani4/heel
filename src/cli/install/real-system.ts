@@ -27,15 +27,12 @@ function ask(question: string): Promise<boolean> {
     .finally(() => rl.close());
 }
 
-export function realInstallSystem(
-  env: Readonly<Record<string, string | undefined>>,
-): InstallSystem {
-  // Programs run as root get a PATH of system folders and heel's own Node, never the caller's.
-  const childEnv = {
-    PATH: "/opt/heel/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-    HOME: env["HOME"] ?? "/",
-    LANG: "C",
-  };
+export function realInstallSystem(): InstallSystem {
+  // Programs run as root get system folders and heel's own Node on PATH, and root's own
+  // HOME: sudo can keep the caller's, whose dotfiles (an .npmrc, say) an agent could write.
+  let home = "/root";
+  if (process.platform === "darwin") home = "/var/root";
+  const childEnv = { PATH: "/opt/heel/bin:/usr/bin:/bin:/usr/sbin:/sbin", HOME: home, LANG: "C" };
   const system: InstallSystem = {
     platform: process.platform,
     arch: process.arch,

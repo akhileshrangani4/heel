@@ -3,7 +3,7 @@ import { HEEL_VERSION } from "../../version.ts";
 import { agentHostnameFor, isHostname } from "../cloudflare.ts";
 import { type CliIo, EXIT, parseOrUsage, RefusedError, UsageError } from "../common.ts";
 import { applyPlan } from "../install/apply.ts";
-import { layoutFor } from "../install/layout.ts";
+import { layoutFor, stopServiceLine } from "../install/layout.ts";
 import { planInstall } from "../install/plan.ts";
 import { probeInstall } from "../install/probe.ts";
 import { checkInstall, installScreen } from "../install/screen.ts";
@@ -115,7 +115,7 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
     io.stderr.write(`${errorPrefix(p)} ${applied.message}\n`);
     if (plan.mode === "migrate" && state.ownerHeel !== null) {
       io.stderr.write(
-        `Your heel in ${state.ownerHeel.dir} is untouched; heel start runs it again.\n`,
+        `Your heel in ${state.ownerHeel.dir} is untouched. To go back to it: ${stopServiceLine(layout)}, then heel start.\n`,
       );
     }
     return EXIT.failed;

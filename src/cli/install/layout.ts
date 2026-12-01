@@ -113,6 +113,12 @@ export function heelAs(layout: Layout, user: string, home: string, args: readonl
   };
 }
 
+/** What stops the system heel, so the old one in ~/.heel can start again. */
+export function stopServiceLine(layout: Layout): string {
+  if (layout.os === "macos") return `sudo launchctl bootout system/${layout.service.name}`;
+  return `sudo systemctl disable --now ${layout.service.name}`;
+}
+
 /** What the owner types to run a heel command as heel's user, from any folder. */
 export function adminLine(layout: Layout, args: string): string {
   return `(cd / && sudo -u ${layout.user} ${ENV} HEEL_HOME=${layout.home} PATH=${layout.prefix}/bin:/usr/bin:/bin heel ${args})`;

@@ -101,13 +101,19 @@ async function linuxAccounts(
   return accounts;
 }
 
-async function serviceLoaded(sys: InstallSystem, layout: Layout): Promise<boolean> {
+/** Whether launchd or systemd has heel's service, and whether heel is running under it. */
+async function serviceState(
+  sys: InstallSystem,
+  layout: Layout,
+): Promise<{ loaded: boolean; running: boolean }> {
+  const name = layout.service.name;
   if (layout.os === "macos") {
-    return (await sys.run("/bin/launchctl", ["print", `system/${layout.service.name}`])).code === 0;
+    const printed = await sys.run("/bin/launchctl", ["print", `system/${name}`]);
+    return { loaded: printed.code === 0, running: /\bstate = running\b/.test(printed.output) };
   }
-  return (
-    (await sys.run("/bin/systemctl", ["is-active", "--quiet", layout.service.name])).code === 0
-  );
+  const enabled = await sys.run("/bin/systemctl", ["is-enabled", "--quiet", name]);
+  const active = await sys.run("/bin/systemctl", ["is-active", "--quiet", name]);
+  return { loaded: enabled.code === 0, running: active.code === 0 };
 }
 
 /** The `version` in a package.json, or null for none or a broken file. */
@@ -133,12 +139,16 @@ export async function probeInstall(
   const { prefix, home } = layout;
   const homeStat = sys.stat(home);
   const uid = accounts.user?.uid;
-  const rootOwned = [prefix, `${prefix}/bin/node`, `${prefix}/lib/node_modules/useheel`].every(
-    (path) => {
-      const stat = sys.stat(path);
-      return stat === null || (stat.uid === 0 && !stat.symlink);
-    },
-  );
+  const rootOwned = [
+    prefix,
+    `${prefix}/bin`,
+    `${prefix}/bin/node`,
+    `${prefix}/bin/cloudflared`,
+    `${prefix}/lib/node_modules/useheel`,
+  ].every((path) => {
+    const stat = sys.stat(path);
+    return stat === null || (stat.uid === 0 && !stat.symlink);
+  });
   const heelPackage = sys.readText(`${prefix}/lib/node_modules/useheel/package.json`);
   const heelVersion = versionIn(heelPackage);
   let owner: InstallState["owner"] = null;
@@ -185,6 +195,6 @@ export async function probeInstall(
     },
     ownerHeel,
     cert: { owner: ownerCert, system: sys.stat(`${home}/.cloudflared/cert.pem`) !== null },
-    service: { text: sys.readText(layout.service.path), loaded: await serviceLoaded(sys, layout) },
+    service: { text: sys.readText(layout.service.path), ...(await serviceState(sys, layout)) },
   };
 }

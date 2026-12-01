@@ -16,7 +16,7 @@ export interface InstallState {
   /** Node in the install, from its headers: nothing there is run to find out. */
   node: { major: number; minor: number } | null;
   heelVersion: string | null;
-  /** Whether /opt/heel, its node and heel's package are root's (true when absent). */
+  /** Whether /opt/heel, its bin, node, cloudflared and heel's package are root's (true when absent). */
   installRootOwned: boolean;
   cloudflared: { installed: boolean; source: string | null };
   /** heel's data: the master key's SHA-256 (never shown), and what heel.yaml says. */
@@ -25,7 +25,8 @@ export interface InstallState {
   ownerHeel: { dir: string; key: string | null; tunnel: boolean } | null;
   /** cloudflared's login certificate, which `heel init --approve-from cloudflare` needs. */
   cert: { owner: string | null; system: boolean };
-  service: { text: string | null; loaded: boolean };
+  /** loaded: launchd or systemd has it; running: heel is up under it. */
+  service: { text: string | null; loaded: boolean; running: boolean };
 }
 
 /** Pure: `Key: value` from `dscl . -read`, or null. */
