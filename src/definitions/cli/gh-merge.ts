@@ -37,14 +37,16 @@ export async function pinMerge(
     return { ok: false, reason: "unsupported" };
   }
   const given = normalized.cli.flags["match-head-commit"];
-  // A flag given with no value, or twice, isn't a head heel can compare.
+  // Given twice, gh merges at the last one: not a single head heel can compare.
   if (given !== undefined && typeof given !== "string") return { ok: false, reason: "unsupported" };
   const api = new GitHubApi(credential, fetch);
   const read = await api.pullHead(repo, pull.number, signal);
   if (!read.ok) return { ok: false, reason: lookupDeny(read) };
   const { sha, base } = read.pull;
-  const expected = { sha: stringFlag(given), named: "--match-head-commit" };
-  const refused = pullMergeRefusal(read.pull, pull.number, expected);
+  const refused = pullMergeRefusal(read.pull, pull.number, {
+    sha: given,
+    named: "--match-head-commit",
+  });
   if (refused !== null) return { ok: false, reason: refused.reason, detail: refused.detail };
   // Merging lands its files on the base branch: a workflow among them is persistence (I-70).
   const files = await api.pullFiles(repo, pull.number, signal);
@@ -64,11 +66,6 @@ export async function pinMerge(
     base,
     persistence,
   };
-}
-
-function stringFlag(value: unknown): string | undefined {
-  if (typeof value === "string") return value;
-  return undefined;
 }
 
 /** `checks: passing` for a pinned merge: the pinned head's checks, as the base branch requires them. */

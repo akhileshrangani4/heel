@@ -40,7 +40,6 @@ export function fakeGitHub(
     /** Answers the merge in place of GitHub. */
     mergeAnswer?: () => Response;
     files?: { filename: string }[];
-    /** The pull request's state; open and unmerged unless set. */
     pull?: { state?: "open" | "closed"; merged?: boolean };
   } = {},
 ) {

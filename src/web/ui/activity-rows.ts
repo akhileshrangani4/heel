@@ -113,9 +113,8 @@ function ruleText(row: ActivityRow): string | null {
   return row.rule.name ?? `${row.rule.file}:${row.rule.line}`;
 }
 
-/** Reasons heel denies with while reading the call, before any rule runs. */
-const BEFORE_RULES: ReadonlySet<string> = new Set<string>(
-  HARD_DENY_REASONS.filter((reason) => !(DENY_REASONS as readonly string[]).includes(reason)),
+const BEFORE_RULES: ReadonlySet<string> = new Set<string>(HARD_DENY_REASONS).difference(
+  new Set(DENY_REASONS),
 );
 
 function ruleLine(rule: string | null, reason: string | null): Html {

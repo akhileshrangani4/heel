@@ -82,7 +82,6 @@ export const HARD_DENY_REASONS = [
   "sender_not_allowed",
   /** The definition has no such tool, or the call uses something it refuses (a CLI alias). */
   "unsupported",
-  /** A merge of a pull request that is already merged. */
   "already_merged",
   /** A merge of a pull request that is closed without being merged. */
   "not_open",

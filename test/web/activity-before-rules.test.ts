@@ -3,8 +3,6 @@ import type { ActivityRow } from "../../src/store/activity.ts";
 import { activityRow } from "../../src/web/ui/activity-rows.ts";
 import { toHtmlString } from "../../src/web/ui/html.ts";
 
-/** A deny heel makes while reading the call never reads as a rule's deny on Activity (#389). */
-
 function denyRow(reason: string): ActivityRow {
   return {
     id: 1,

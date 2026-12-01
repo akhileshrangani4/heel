@@ -48,7 +48,6 @@ export interface Prepared<P> {
   fields?: ProviderFields;
 }
 
-/** A deny before rules; `detail` is what the agent is told beside the reason. Never secret. */
 export type Preparation<P> = Prepared<P> | { deny: HardDenyReason; detail?: string };
 
 export interface ToolRow<M, S extends z.ZodType = z.ZodType, P = unknown, R = unknown> {

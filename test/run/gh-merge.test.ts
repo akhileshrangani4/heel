@@ -256,8 +256,19 @@ describe("gh pr merge", () => {
     });
     expect(answer).toMatchObject({ status: 403, body: { reason: "head_moved", rule: null } });
     expect(answer.body["message"]).toBe(
-      `PR #12's head moved: it isn't the --match-head-commit you passed. No rule was checked and nothing ran.`,
+      `PR #12's head isn't the --match-head-commit you passed. No rule was checked and nothing ran.`,
     );
+  });
+
+  it("refuses --match-head-commit given twice, since gh would merge at the last one", async () => {
+    const h = cliPipeline({ owner: MERGE_WHEN_GREEN, fetch: github({}).fetch });
+    const twice = ["--match-head-commit", HEAD, "--match-head-commit", "b".repeat(40)];
+    const answer = await h.run({
+      argv: ["gh", "pr", "merge", "12", "-R", "acme/web", ...twice],
+      cwd: h.repo,
+    });
+    expect(answer).toMatchObject({ status: 403, body: { reason: "unsupported" } });
+    expect(h.started).toEqual([]);
   });
 
   it("denies when GitHub can't be read", async () => {

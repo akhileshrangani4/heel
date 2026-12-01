@@ -4,13 +4,6 @@ import { decisionFor } from "../../src/gateway/mcp/results.ts";
 import { readAuditPage } from "../../src/store/audit.ts";
 import { fakeGitHub, HEAD, setUp } from "./github-setup.ts";
 
-/**
- * A merge heel won't send because of the pull request itself (#389):
- * already merged, closed, or its head moved. Each has its own reason and a
- * plain message, and none reads as a rule's deny.
- */
-
-/** A rule that would deny every merge: these refusals come before it. */
 const NEVER_MERGE = `rules:
   - name: never-merge
     match: { action: github.merge }
@@ -39,7 +32,6 @@ describe("merging a pull request heel can't merge", () => {
       rule: null,
       detail: `${says} ${NOTHING_RAN}`,
     });
-    // Refused on the read of the pull request: no file list, no merge.
     expect(h.sent.map((s) => s.path)).toEqual(["/repos/acme/web/pulls/12"]);
   });
 
@@ -53,7 +45,7 @@ describe("merging a pull request heel can't merge", () => {
     expect(result).toMatchObject({ status: "denied", reason: "already_merged" });
   });
 
-  it("names the head when it isn't the expected_sha", async () => {
+  it("refuses an expected_sha that isn't the head, without naming the head", async () => {
     const h = setUp(NEVER_MERGE);
     const result = await h.call("merge_pull_request", {
       repo: "acme/web",
@@ -64,7 +56,7 @@ describe("merging a pull request heel can't merge", () => {
       status: "denied",
       reason: "head_moved",
       rule: null,
-      detail: `PR #12's head moved: it isn't the expected_sha you passed. ${NOTHING_RAN}`,
+      detail: `PR #12's head isn't the expected_sha you passed. ${NOTHING_RAN}`,
     });
     expect(h.sent.some((s) => s.method === "PUT")).toBe(false);
   });
