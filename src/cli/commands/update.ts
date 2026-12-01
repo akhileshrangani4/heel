@@ -6,6 +6,7 @@ import {
   configFrom,
   EXIT,
   parseOrUsage,
+  stderrPaint,
   UsageError,
 } from "../common.ts";
 import { done, failed, paint, warn } from "../style.ts";
@@ -28,7 +29,9 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   const p = paint(io.color === true);
   const asked = await latestVersion();
   if (!asked.ok) {
-    io.stderr.write(`${failed(p, `Couldn't ask npm for the newest version: ${asked.message}`)}\n`);
+    io.stderr.write(
+      `${failed(stderrPaint(io), `Couldn't ask npm for the newest version: ${asked.message}`)}\n`,
+    );
     return EXIT.unavailable;
   }
   const latest = asked.version;
@@ -49,7 +52,7 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   const code = await runCommand(plan.command, plan.args);
   if (code !== 0) {
     io.stderr.write(
-      `${failed(p, `The update didn't finish (${plan.command} ${plan.args.join(" ")} exited ${code}). heel ${HEEL_VERSION} is unchanged.`)}\n`,
+      `${failed(stderrPaint(io), `The update didn't finish (${plan.command} ${plan.args.join(" ")} exited ${code}). heel ${HEEL_VERSION} is unchanged.`)}\n`,
     );
     return EXIT.failed;
   }

@@ -10,6 +10,7 @@ import {
   configFrom,
   EXIT,
   parseOrUsage,
+  stderrPaint,
   UsageError,
 } from "../common.ts";
 import { done, failed, fields, nextHint, type Paint, paint, warn } from "../style.ts";
@@ -51,7 +52,7 @@ export async function serveCommand(args: string[], io: CliIo): Promise<number> {
     watch: values.watch ?? false,
   });
   io.stderr.write(
-    startupBanner(config.publicUrl, heel.planes, config.agentPublicUrl, paint(io.color === true)),
+    startupBanner(config.publicUrl, heel.planes, config.agentPublicUrl, stderrPaint(io)),
   );
   const signal = await waitForShutdownSignal();
   log.info({ signal }, "shutting down");
@@ -106,11 +107,13 @@ export async function startCommand(args: string[], io: CliIo): Promise<number> {
         `${done(p, `${versioned(outcome.ping.version)} is already running${whereRunning(outcome.ping.background)}`)}\n`,
       );
       return EXIT.ok;
-    case "failed":
+    case "failed": {
+      const err = stderrPaint(io);
       io.stderr.write(
-        `${failed(p, `heel didn't start: ${outcome.reason}`)}\n${nextHint(p, ["heel logs"]).join("\n")}  ${p.dim(logs)}\n`,
+        `${failed(err, `heel didn't start: ${outcome.reason}`)}\n${nextHint(err, ["heel logs"]).join("\n")}  ${err.dim(logs)}\n`,
       );
       return EXIT.unavailable;
+    }
     case "started": {
       const agents = `http://${config.listen.agent.host}:${config.listen.agent.port}`;
       io.stdout.write(
@@ -149,7 +152,7 @@ export async function stopCommand(args: string[], io: CliIo): Promise<number> {
       io.stdout.write(`${done(p, `heel stopped ${p.dim(`(pid ${outcome.pid})`)}`)}\n`);
       return EXIT.ok;
     case "failed":
-      io.stderr.write(`${failed(p, `Couldn't stop heel: ${outcome.reason}`)}\n`);
+      io.stderr.write(`${failed(stderrPaint(io), `Couldn't stop heel: ${outcome.reason}`)}\n`);
       return EXIT.failed;
   }
 }
@@ -196,7 +199,7 @@ export async function logsCommand(args: string[], io: CliIo): Promise<number> {
     else io.stdout.write(`${formatLogLine(line)}\n`);
   };
   if (!existsSync(file)) {
-    const p = paint(io.color === true);
+    const p = stderrPaint(io);
     const ping = await pingHeel(config);
     if (ping !== null) {
       io.stderr.write(

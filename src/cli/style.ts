@@ -102,3 +102,8 @@ export function statusTone(p: Paint, text: string): string {
   if (/^(paused|pending|signed out|needs)\b/.test(text)) return p.amber(text);
   return text;
 }
+
+/** Pure: lines joined into one block, ending in a newline. */
+export function lines(...parts: readonly string[]): string {
+  return `${parts.join("\n")}\n`;
+}

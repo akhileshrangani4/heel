@@ -15,11 +15,14 @@ export const ACCOUNT_COMMANDS: Readonly<Record<string, CommandHelp>> = {
     summary: "Connect an account, a CLI or an MCP server",
     usage: [
       ["heel connect <provider> --as <alias>", "A service with a key, like github"],
-      ["heel connect gmail|google-calendar|outlook", "Its owner signs in from heel"],
-      ["heel connect mcp --url <url>", "A remote MCP server"],
-      ["heel connect mcp --command <path>", "A local MCP server, in heel's sandbox"],
-      ["heel connect http --base-url <url>", "An API behind /http/<alias>/"],
-      ["heel connect cli <command> --bin <path>", "A CLI agents use with heel run"],
+      ["heel connect gmail --as <alias>", "Or google-calendar, outlook; sign in from heel"],
+      ["heel connect mcp --as <alias> --url <url>", "A remote MCP server"],
+      ["heel connect mcp --as <alias> --command <path>", "A local MCP server, in heel's sandbox"],
+      [
+        "heel connect http --as <alias> --base-url <url> --openapi <file> --auth <how>",
+        "An API behind /http/<alias>/",
+      ],
+      ["heel connect cli <command> --as <alias> --bin <path>", "A CLI agents use with heel run"],
     ],
     examples: [
       ["gh auth token | heel connect github --as github --credential-stdin", "Connect GitHub"],
@@ -49,7 +52,7 @@ export const ACCOUNT_COMMANDS: Readonly<Record<string, CommandHelp>> = {
     usage: [
       ["heel account list", ""],
       ["heel account set <alias> --credential-stdin", "Replace its key or token"],
-      ["heel account set <alias> --credential-host", "Move its credential to heel's proxy"],
+      ["heel account set <alias> --credential-host <host>", "Move its credential to heel's proxy"],
       ["heel account set <alias> --bin <path>", "Point a CLI at its binary again"],
       ["heel account remove <alias>", "Delete it, its credential and its grants"],
       ["heel account share <alias> --user <name>", "Let their agents use it; or unshare"],

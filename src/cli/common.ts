@@ -26,7 +26,8 @@ export interface CliIo {
   color?: boolean;
   stdin: AsyncIterable<string | Buffer>;
   stdout: { write(text: string): unknown };
-  stderr: { write(text: string): unknown };
+  /** isTTY: whether stderr, too, is a terminal; colour reaches it only then. */
+  stderr: { write(text: string): unknown; isTTY?: boolean };
   /** HTTP for commands that call out (`heel rules draft`); the global `fetch` when absent. */
   fetch?: (input: string | URL, init?: RequestInit) => Promise<Response>;
   /** The current directory; `process.cwd()` when absent. */
@@ -107,6 +108,11 @@ export function onePositional(positionals: string[], what: string): string {
   if (value === undefined) throw new UsageError(`missing ${what}`);
   if (extra.length > 0) throw new UsageError(`unexpected argument "${extra[0]}"`);
   return value;
+}
+
+/** Colour for what goes to stderr: only when stderr, too, is a terminal. */
+export function stderrPaint(io: CliIo): Paint {
+  return paint(io.color === true && io.stderr.isTTY === true);
 }
 
 /** `--json`: the list commands print JSON instead of a table, for scripts. */

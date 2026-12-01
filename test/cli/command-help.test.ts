@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { EXIT, formatTable } from "../../src/cli/common.ts";
+import { type CliIo, EXIT, formatTable } from "../../src/cli/common.ts";
+import { main } from "../../src/cli/main.ts";
 import { paint, statusTone } from "../../src/cli/style.ts";
 import { usageFor, usageLines } from "../../src/cli/usage.ts";
 import { heelHome, run } from "./run-cli.ts";
@@ -59,6 +60,33 @@ describe("heel help <command>", () => {
     const coloured = usageFor("connect", paint(true)) ?? "";
     expect(coloured).toContain("\u001b[");
     expect(plain(coloured)).toBe(usageFor("connect"));
+  });
+});
+
+describe("colour on stderr", () => {
+  async function inTerminal(argv: string[], stderrIsTTY: boolean) {
+    let stdout = "";
+    let stderr = "";
+    const io: CliIo = {
+      env: {},
+      color: true,
+      stdin: (async function* () {})(),
+      stdout: { write: (text) => (stdout += text) },
+      stderr: { write: (text) => (stderr += text), isTTY: stderrIsTTY },
+    };
+    const code = await main(argv, io);
+    return { code, stdout, stderr };
+  }
+
+  it("colours an error only when stderr is a terminal too", async () => {
+    const piped = await inTerminal(["agent", "add", "--frob"], false);
+    expect(piped.code).toBe(EXIT.usage);
+    expect(piped.stderr).toMatch(/^heel: /);
+    expect(piped.stderr).not.toContain("\u001b[");
+    const terminal = await inTerminal(["agent", "add", "--frob"], true);
+    expect(terminal.stderr).toContain("\u001b[31mheel:");
+    const help = await inTerminal(["help", "agent"], false);
+    expect(help.stdout).toContain("\u001b[");
   });
 });
 

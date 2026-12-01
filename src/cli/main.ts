@@ -26,10 +26,10 @@ import { tuiCommand } from "./commands/tui.ts";
 import { updateCommand } from "./commands/update.ts";
 import { userCommand } from "./commands/user.ts";
 import { vaultCommand } from "./commands/vault.ts";
-import { type CliIo, ConfigError, EXIT, RefusedError, UsageError } from "./common.ts";
+import { type CliIo, ConfigError, EXIT, RefusedError, stderrPaint, UsageError } from "./common.ts";
 import { renderHelp } from "./help.ts";
 import { askHidden, type HiddenAnswer } from "./hidden-input.ts";
-import { paint } from "./style.ts";
+import { type Paint, paint } from "./style.ts";
 import { nearestCommand, usageFor, usageLines } from "./usage.ts";
 
 /** The binary (bin/heel.js) takes the process runner and Claude Code's settings path from here, beside `main`. */
@@ -59,9 +59,9 @@ function beforeDashes(args: readonly string[]): readonly string[] {
 }
 
 /** One command's usage lines, for after a usage error. */
-function usageOf(command: string | undefined, io: CliIo): string | null {
+function usageOf(command: string | undefined, p: Paint): string | null {
   if (command === undefined) return null;
-  return usageLines(command, paint(io.color === true));
+  return usageLines(command, p);
 }
 
 /** `. Did you mean heel account?` for a near miss of a command; else a pointer to the list. */
@@ -178,14 +178,15 @@ export async function main(given: string[], givenIo: CliIo): Promise<number> {
   const off = argv.length !== given.length;
   const io = { ...givenIo, color: givenIo.color === true && !off };
   // Errors go to stderr; `heel:` turns red where heel's output has colour.
-  const prefix = `${paint(io.color).red("heel:")} `;
+  const err = stderrPaint(io);
+  const prefix = `${err.red("heel:")} `;
   try {
     return await dispatch(argv, io);
   } catch (error) {
     if (error instanceof UsageError) {
       // Only the command's own usage; the whole list buries the one line that matters.
       const command = argv[0];
-      const usage = usageOf(command, io);
+      const usage = usageOf(command, err);
       if (usage !== null) {
         io.stderr.write(`${prefix}${error.message}\n${usage}`);
       } else {

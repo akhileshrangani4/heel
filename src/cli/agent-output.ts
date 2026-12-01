@@ -1,5 +1,5 @@
 import type { ClientResult } from "./clients.ts";
-import { done, fields, nextHint, type Paint, warn } from "./style.ts";
+import { done, fields, lines, nextHint, type Paint, warn } from "./style.ts";
 
 /**
  * What `heel agent` prints: short lines, the token and URL each whole on
@@ -11,10 +11,6 @@ export interface Issued {
   name: string;
   token: string;
   expiresAt: string | null;
-}
-
-function lines(...parts: readonly string[]): string {
-  return `${parts.join("\n")}\n`;
 }
 
 /** Pure: the token's value, or where it went when it went straight into an app. */

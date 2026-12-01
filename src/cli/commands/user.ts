@@ -11,7 +11,7 @@ import {
   shortTime,
   UsageError,
 } from "../common.ts";
-import { done, nextHint, paint, warn } from "../style.ts";
+import { done, lines, nextHint, paint, warn } from "../style.ts";
 
 const EnrollmentResult = z.object({
   url: z.string(),
@@ -20,10 +20,6 @@ const EnrollmentResult = z.object({
   subject: z.string().nullable().default(null),
   activeFrom: z.string().nullable().optional(),
 });
-
-function lines(...parts: readonly string[]): string {
-  return `${parts.join("\n")}\n`;
-}
 
 function signsInAs(subject: string | null): string {
   if (subject === null) return "";
