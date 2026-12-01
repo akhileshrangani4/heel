@@ -7,6 +7,9 @@ import { type HideGapAccount, hideGapMessage, hideGaps } from "../core/rules/hid
 import { BUILT_IN_ACTIONS } from "../drafting/draft.ts";
 import { hasErrnoCode } from "../util/errno.ts";
 import type { CliIo } from "./common.ts";
+import { errorPrefix, failLine, type Paint, paint, warnLine } from "./style.ts";
+
+const PLAIN = paint(false);
 
 /**
  * Reading the rules files and a cases file for `heel rules`, and what
@@ -20,8 +23,11 @@ import type { CliIo } from "./common.ts";
 export function loadOrReport(io: CliIo, home: string): LoadedRules | null {
   const { errors, failed: _failed, ...loaded } = loadRuleFiles(rulesPaths(home));
   if (errors.length === 0) return loaded;
-  io.stderr.write(formatInvalid("rules are invalid", errors));
-  for (const warning of loaded.warnings) io.stderr.write(`  warn  ${formatYamlIssue(warning)}\n`);
+  const p = paint(io.color === true);
+  io.stderr.write(formatInvalid("rules are invalid", errors, p));
+  for (const warning of loaded.warnings) {
+    io.stderr.write(`  ${warnLine(p, formatYamlIssue(warning))}\n`);
+  }
   return null;
 }
 
@@ -31,17 +37,18 @@ export function readCases(io: CliIo, path: string): RulesCase[] | null {
     source = readFileSync(path, "utf8");
   } catch (error) {
     if (!hasErrnoCode(error, "ENOENT")) throw error;
-    io.stderr.write(`heel: cases file not found: ${path}\n`);
+    io.stderr.write(`${errorPrefix(paint(io.color === true))} cases file not found: ${path}\n`);
     return null;
   }
   const read = parseYamlStrict(source, path, RulesCasesFile);
   if (read.ok) return read.data.cases;
-  io.stderr.write(formatInvalid("cases file is invalid", read.issues));
+  io.stderr.write(formatInvalid("cases file is invalid", read.issues, paint(io.color === true)));
   return null;
 }
 
-export function formatInvalid(what: string, issues: readonly YamlIssue[]): string {
-  return `heel: ${what} (${count(issues.length, "problem")}):\n${issues.map((issue) => `  ${formatYamlIssue(issue)}\n`).join("")}`;
+export function formatInvalid(what: string, issues: readonly YamlIssue[], p = PLAIN): string {
+  const lines = issues.map((issue) => `  ${failLine(p, formatYamlIssue(issue))}\n`);
+  return `${errorPrefix(p)} ${what} (${count(issues.length, "problem")}):\n${lines.join("")}`;
 }
 
 /**
@@ -88,51 +95,63 @@ export function unknownNames(set: RuleSet, accounts: ReadonlySet<string> | null)
 export function formatCheckReport(
   loaded: LoadedRules,
   accounts: readonly HideGapAccount[] | null = null,
+  p: Paint = PLAIN,
 ): string {
   const lines: string[] = [];
   if (loaded.files.length === 0) {
-    lines.push("No rules files: every call is denied.");
+    lines.push(warnLine(p, "No rules files, so every call is denied."));
   }
   for (const file of loaded.files) {
-    const who = whose(file);
-    lines.push(
-      `ok    ${file.file} (${who}): ${count(file.rules, "rule")}, ${count(file.hide, "hide entry", "hide entries")}`,
-    );
+    lines.push(`${p.green("✓")} ${file.file}  ${p.dim(fileCounts(file))}`);
   }
-  for (const warning of loaded.warnings) lines.push(`warn  ${formatYamlIssue(warning)}`);
+  for (const warning of loaded.warnings) lines.push(warnLine(p, formatYamlIssue(warning)));
   const aliases = accounts && new Set(accounts.map((a) => a.alias));
-  for (const line of unknownNames(loaded.set, aliases)) lines.push(`warn  ${line}`);
+  for (const line of unknownNames(loaded.set, aliases)) lines.push(warnLine(p, line));
   for (const gap of hideGaps(loaded.set, accounts ?? [])) {
-    lines.push(`warning: ${hideGapMessage(gap)}`);
+    const message = hideGapMessage(gap);
+    lines.push(warnLine(p, `${message.charAt(0).toUpperCase()}${message.slice(1)}`));
   }
   const namesAccounts = [loaded.set.org, ...loaded.set.owners.values()]
     .filter((file) => file !== null)
     .some((file) => file.rules.some((rule) => rule.names.accounts.size > 0));
   if (accounts === null && namesAccounts) {
-    lines.push("note  heel isn't running, so account names weren't checked");
+    lines.push(p.dim("  heel isn't running, so account names weren't checked"));
   }
   return `${lines.join("\n")}\n`;
 }
 
+/** Pure: a rules file's counts, leaving out hide entries when it has none. */
+function fileCounts(file: { rules: number; hide: number }): string {
+  const counts = [count(file.rules, "rule")];
+  if (file.hide > 0) counts.push(count(file.hide, "hide entry", "hide entries"));
+  return counts.join(", ");
+}
+
 /** Pure: what `heel rules test` prints, one line per case and a summary. */
-export function formatCaseResults(results: readonly CaseResult[]): string {
-  const lines = results.map(formatCaseLine);
+export function formatCaseResults(results: readonly CaseResult[], p: Paint = PLAIN): string {
+  const lines = results.map((result) => formatCaseLine(result, p));
   const passed = results.filter((result) => result.outcome === "pass").length;
   const failed = results.filter((result) => result.outcome === "fail").length;
   const errored = results.length - passed - failed;
-  const summary = [`${passed} passed`, `${failed} failed`];
-  if (errored > 0) summary.push(`${errored} could not run`);
+  const summary = [p.green(`${passed} passed`), toneIf(failed, p.red, `${failed} failed`)];
+  if (errored > 0) summary.push(p.amber(`${errored} could not run`));
   return `${lines.join("\n")}\n\n${summary.join(", ")}\n`;
 }
 
-function formatCaseLine(result: CaseResult): string {
+/** A count's text, coloured only when there is something to count. */
+function toneIf(n: number, tone: (text: string) => string, text: string): string {
+  if (n === 0) return text;
+  return tone(text);
+}
+
+function formatCaseLine(result: CaseResult, p: Paint): string {
   switch (result.outcome) {
     case "pass":
-      return `ok    ${result.name}: ${result.actual}`;
+      return `${p.green("✓")} ${result.name}  ${p.dim(result.actual)}`;
     case "fail":
-      return `FAIL  ${result.name}\n        expected: ${result.expected}\n        got:      ${result.actual}`;
+      return `${failLine(p, result.name)}\n    ${p.dim("expected")}  ${result.expected}\n    ${p.dim("got")}       ${result.actual}`;
     case "error":
-      return `ERROR ${result.name}: ${result.message}`;
+      return warnLine(p, `${result.name}  ${p.dim(`could not run: ${result.message}`)}`);
   }
 }
 
@@ -144,9 +163,4 @@ function count(n: number, one: string, many = `${one}s`): string {
 function accountsLine(known: readonly string[]): string {
   if (known.length === 0) return "No accounts are connected.";
   return `Accounts: ${known.join(", ")}`;
-}
-
-function whose(file: { layer: string; user?: string | null }): string {
-  if (file.layer === "org") return "org";
-  return `user ${file.user ?? "?"}`;
 }

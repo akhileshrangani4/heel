@@ -4,6 +4,7 @@ import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
 import type { HiddenAnswer } from "./hidden-input.ts";
+import { paint, paintedTable, type Tone } from "./style.ts";
 
 /** Exit codes, from sysexits(3). */
 export const EXIT = {
@@ -148,15 +149,31 @@ export async function admin<M extends AdminMethod>(
   return response.result;
 }
 
-/** A list command's output: the admin result as JSON with --json, else a table of its rows. */
+/**
+ * A list command's output: the admin result as JSON with --json, else a table
+ * of its rows. A table with `tint` gets dim headers and painted cells in a terminal.
+ */
 export function printList<T>(
   io: CliIo,
   json: boolean | undefined,
   listed: readonly T[],
-  table: { headers: string[]; row: (item: T) => string[]; empty: string },
+  table: {
+    headers: string[];
+    row: (item: T) => string[];
+    empty: string;
+    tint?: (column: number, cell: string) => Tone | null;
+  },
 ): number {
-  if (json === true) io.stdout.write(`${JSON.stringify(listed, null, 2)}\n`);
-  else io.stdout.write(formatTable(table.headers, listed.map(table.row), table.empty));
+  if (json === true) {
+    io.stdout.write(`${JSON.stringify(listed, null, 2)}\n`);
+    return EXIT.ok;
+  }
+  const rows = listed.map(table.row);
+  if (table.tint === undefined || rows.length === 0) {
+    io.stdout.write(formatTable(table.headers, rows, table.empty));
+    return EXIT.ok;
+  }
+  io.stdout.write(paintedTable(paint(io.color === true), table.headers, rows, table.tint));
   return EXIT.ok;
 }
 

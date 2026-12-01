@@ -64,13 +64,13 @@ describe("hide entries an account's responses can't take (I-46)", () => {
   it("I-46: heel rules check warns with the exact sentence, and with 1 operation in the singular", () => {
     const report = checkReport(HIDE, [account(FOUR_UNMAPPED)]);
     expect(report).toContain(
-      'warning: your hide: section can\'t hide anything from "my-api". 4 of its operations have no x-heel-hide mapping, so agents see those responses in full.\n',
+      '! Your hide: section can\'t hide anything from "my-api". 4 of its operations have no x-heel-hide mapping, so agents see those responses in full.\n',
     );
     const one = checkReport(HIDE, [
       account(httpSettings([{ method: "GET", template: "/items" }]), "one-api"),
     ]);
     expect(one).toContain(
-      'warning: your hide: section can\'t hide anything from "one-api". 1 of its operations has no x-heel-hide mapping, so agents see that response in full.\n',
+      '! Your hide: section can\'t hide anything from "one-api". 1 of its operations has no x-heel-hide mapping, so agents see that response in full.\n',
     );
   });
 

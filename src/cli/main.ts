@@ -29,7 +29,7 @@ import { vaultCommand } from "./commands/vault.ts";
 import { type CliIo, ConfigError, EXIT, RefusedError, UsageError } from "./common.ts";
 import { renderHelp } from "./help.ts";
 import { askHidden, type HiddenAnswer } from "./hidden-input.ts";
-import { paint } from "./style.ts";
+import { errorPrefix, paint } from "./style.ts";
 import { nearestCommand, usageFor } from "./usage.ts";
 
 /** The binary (bin/heel.js) takes the process runner and Claude Code's settings path from here, beside `main`. */
@@ -179,28 +179,29 @@ export async function main(given: string[], givenIo: CliIo): Promise<number> {
   try {
     return await dispatch(argv, io);
   } catch (error) {
+    const heel = errorPrefix(paint(io.color === true));
     if (error instanceof UsageError) {
       // Only the command's own usage; the whole list buries the one line that matters.
       const command = argv[0];
       const usage = usageOf(command);
       if (usage !== null) {
-        io.stderr.write(`heel: ${error.message}\n\n${usage}`);
+        io.stderr.write(`${heel} ${error.message}\n\n${usage}`);
       } else {
-        io.stderr.write(`heel: ${error.message}${didYouMean(command ?? "")}\n`);
+        io.stderr.write(`${heel} ${error.message}${didYouMean(command ?? "")}\n`);
       }
       return EXIT.usage;
     }
     if (error instanceof AdminClientError || error instanceof AdminSocketError) {
-      io.stderr.write(`heel: ${error.message}\n`);
+      io.stderr.write(`${heel} ${error.message}\n`);
       return EXIT.unavailable;
     }
     // A configured secret (an OAuth client's, say) that's missing or unsafe: the fix is the file.
     if (error instanceof ConfigError || error instanceof SecretFileError) {
-      io.stderr.write(`heel: ${error.message}\n`);
+      io.stderr.write(`${heel} ${error.message}\n`);
       return EXIT.config;
     }
     if (error instanceof RefusedError) {
-      io.stderr.write(`heel: ${error.message}\n`);
+      io.stderr.write(`${heel} ${error.message}\n`);
       return EXIT.failed;
     }
     // A file heel can't create or open: the fix is a path, not a bug report.
@@ -210,11 +211,11 @@ export async function main(given: string[], givenIo: CliIo): Promise<number> {
       "path" in error
     ) {
       io.stderr.write(
-        `heel: ${error.message}\nSet HEEL_HOME to a directory you own (for example ~/.heel), or point heel.yaml at one.\n`,
+        `${heel} ${error.message}\nSet HEEL_HOME to a directory you own (for example ~/.heel), or point heel.yaml at one.\n`,
       );
       return EXIT.failed;
     }
-    io.stderr.write(`heel: ${faultText(error)}\n`);
+    io.stderr.write(`${heel} ${faultText(error)}\n`);
     return EXIT.failed;
   }
 }

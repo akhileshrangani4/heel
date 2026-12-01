@@ -29,6 +29,7 @@ import {
   loadOrReport,
   readCases,
 } from "../rules-report.ts";
+import { errorPrefix, type Paint, paint, warnLine } from "../style.ts";
 
 /**
  * `heel rules check|test|schema`. They read the rules files from `$HEEL_HOME`
@@ -69,7 +70,7 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
       } catch {
         accounts = null;
       }
-      io.stdout.write(formatCheckReport(loaded, accounts));
+      io.stdout.write(formatCheckReport(loaded, accounts, paint(io.color === true)));
       return EXIT.ok;
     }
     case "test": {
@@ -78,7 +79,7 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
       if (loaded === null) return EXIT.dataErr;
       const defaultUser = pickDefaultUser(loaded.set, values.user);
       if (defaultUser.ok === false) {
-        io.stderr.write(`heel: ${defaultUser.message}\n`);
+        io.stderr.write(`${errorPrefix(paint(io.color === true))} ${defaultUser.message}\n`);
         return EXIT.dataErr;
       }
       const cases = readCases(io, casesPath);
@@ -86,7 +87,7 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
       const results = cases.map((testCase) =>
         runCase(loaded.set, testCase, defaultUser.user, readCommand),
       );
-      io.stdout.write(formatCaseResults(results));
+      io.stdout.write(formatCaseResults(results, paint(io.color === true)));
       if (results.every((result) => result.outcome === "pass")) return EXIT.ok;
       return EXIT.failed;
     }
@@ -142,6 +143,18 @@ function emptyOr(text: string, display: string): string {
   return display;
 }
 
+/** Pure: a line diff with added lines green and removed ones red. */
+function paintDiff(diff: string, p: Paint): string {
+  return diff
+    .split("\n")
+    .map((line) => {
+      if (line.startsWith("+")) return p.green(line);
+      if (line.startsWith("-")) return p.red(line);
+      return line;
+    })
+    .join("\n");
+}
+
 /** The environment variable that carries the drafting API key; it beats `api_key_file`. */
 export const DRAFTING_API_KEY_ENV = "HEEL_DRAFTING_API_KEY";
 
@@ -159,15 +172,17 @@ async function draftCommand(
   if (description.trim() === "")
     throw new UsageError('describe the rule: heel rules draft "<words>"');
   const config = configFrom(io, values.config);
+  const p = paint(io.color === true);
+  const heel = errorPrefix(p);
   if (config.drafting === null) {
-    io.stderr.write("heel: drafting is off; add a drafting: section to heel.yaml\n");
+    io.stderr.write(`${heel} drafting is off; add a drafting: section to heel.yaml\n`);
     return EXIT.config;
   }
   const loaded = loadOrReport(io, config.home);
   if (loaded === null) return EXIT.dataErr;
   const user = values.user ?? onlyUser(loaded.set);
   if (user === null) {
-    io.stderr.write("heel: name whose rules to draft with --user <user>\n");
+    io.stderr.write(`${heel} name whose rules to draft with --user <user>\n`);
     return EXIT.usage;
   }
   const env = io.env;
@@ -183,7 +198,9 @@ async function draftCommand(
         .map((a) => ({ alias: a.alias, provider: a.provider }));
     }
   } catch {
-    io.stderr.write("heel: heel isn't running, so the draft won't know your accounts\n");
+    io.stderr.write(
+      `${warnLine(p, "heel isn't running, so the draft won't know your accounts")}\n`,
+    );
   }
 
   const drafted = await requestDraft(
@@ -198,7 +215,7 @@ async function draftCommand(
     AbortSignal.timeout(120_000),
   );
   if (!drafted.ok) {
-    io.stderr.write(`heel: ${drafted.message}\n`);
+    io.stderr.write(`${heel} ${drafted.message}\n`);
     return EXIT.unavailable;
   }
   const { draft } = drafted;
@@ -207,13 +224,17 @@ async function draftCommand(
   io.stdout.write(`Draft for ${display}:\n\n${draft}\n`);
   const compiled = compileRulesText(draft, `${display} (draft)`, display, "owner");
   if (!compiled.ok) {
-    io.stderr.write(formatInvalid("the draft isn't a valid rules file", compiled.issues));
+    io.stderr.write(formatInvalid("the draft isn't a valid rules file", compiled.issues, p));
     return EXIT.dataErr;
   }
-  for (const warning of compiled.warnings) io.stdout.write(`warn  ${formatYamlIssue(warning)}\n`);
+  for (const warning of compiled.warnings) {
+    io.stdout.write(`${warnLine(p, formatYamlIssue(warning))}\n`);
+  }
   const path = join(config.home, display);
   const current = fileText(path);
-  io.stdout.write(`\nChanges from ${emptyOr(current, display)}:\n${lineDiff(current, draft)}`);
+  io.stdout.write(
+    `\nChanges from ${emptyOr(current, display)}:\n${paintDiff(lineDiff(current, draft), p)}`,
+  );
 
   let passed = true;
   if (values.cases !== undefined) {
@@ -224,10 +245,10 @@ async function draftCommand(
     const results = cases.map((testCase) =>
       runCase({ ...loaded.set, owners }, testCase, user, readCommand),
     );
-    io.stdout.write(`\nCases against the draft:\n${formatCaseResults(results)}`);
+    io.stdout.write(`\nCases against the draft:\n${formatCaseResults(results, p)}`);
     passed = results.every((result) => result.outcome === "pass");
   }
-  io.stdout.write(`\nNot saved. If it's right, save it as ${display} yourself.\n`);
+  io.stdout.write(`\n${p.amber("Not saved.")} If it's right, save it as ${display}.\n`);
   if (passed) return EXIT.ok;
   return EXIT.failed;
 }
