@@ -2,7 +2,11 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { chooseHome, initHome, STARTER_RULES } from "../../src/cli/init.ts";
-import { initSteps, initSummary as summaryOf } from "../../src/cli/init-screen.ts";
+import {
+  initSteps,
+  type SummaryInput,
+  initSummary as summaryOf,
+} from "../../src/cli/init-screen.ts";
 import { paint } from "../../src/cli/style.ts";
 import { compileRulesText } from "../../src/config/rules.ts";
 import { tempDir } from "../helpers/store.ts";
@@ -12,8 +16,15 @@ const initSummary = (
   home: string,
   steps: Parameters<typeof summaryOf>[1],
   found: boolean,
-  addresses: Parameters<typeof summaryOf>[3] = null,
-) => summaryOf(home, steps, found, addresses, null, plain);
+  addresses: SummaryInput["addresses"] = null,
+  more: Partial<SummaryInput> = {},
+) =>
+  summaryOf(
+    home,
+    steps,
+    { homeFromEnv: found, addresses, moved: null, cloudflare: false, restart: false, ...more },
+    plain,
+  );
 
 /** `heel init` (1.12): first-run setup that never overwrites anything. */
 describe("heel init", () => {
@@ -75,6 +86,34 @@ describe("heel init", () => {
     // On this computer: the token goes into Claude Code's config, and no key goes in a file.
     expect(local).toContain("heel agent add claude-code --client claude-code");
     expect(local).not.toContain("token.txt");
+  });
+
+  it("with approvals only through Cloudflare, adds agents here and points at Cloudflare Access (#384)", () => {
+    const approvalsOnly = { approvals: "https://heel.example.com", agents: null };
+    const summary = initSummary("/srv/heel", [], true, approvalsOnly, { cloudflare: true });
+    expect(summary).toMatch(/Approve +https:\/\/heel\.example\.com\n/);
+    expect(summary).toMatch(/Agents +on this computer only\n/);
+    expect(summary).toContain("open its link on your phone");
+    expect(summary).toContain("heel agent add claude-code --client claude-code");
+    expect(summary).not.toContain("claude mcp add");
+    expect(summary).toMatch(
+      /Add Cloudflare Access +useheel\.dev\/docs\/approvals#cloudflare-access\n +so only you can open heel\.example\.com\n/,
+    );
+    const tailnet = {
+      approvals: "https://box.tail.ts.net",
+      agents: "https://box.tail.ts.net:8443",
+    };
+    expect(initSummary("/srv/heel", [], true, tailnet)).not.toContain("Cloudflare Access");
+  });
+
+  it("says heel restart when a setup it changed reads addresses only at start (#384)", () => {
+    const at = { approvals: "https://heel.example.com", agents: null };
+    const changed = initSummary("/srv/heel", [], true, at, { cloudflare: true, restart: true });
+    expect(changed).toMatch(/Restart heel +heel restart\n/);
+    expect(changed).not.toContain("heel start");
+    expect(initSummary("/srv/heel", [], true, at, { cloudflare: true })).toMatch(
+      /Start heel +heel start\n/,
+    );
   });
 
   it("prints each step as one line, from heel's home, and says when nothing changed", () => {

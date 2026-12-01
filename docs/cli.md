@@ -11,6 +11,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Set heel up as its own user, so agents can't read its files (moves an existing `~/.heel`) | `sudo heel install` ([how](running.md#run-heel-as-its-own-user)) |
 | Set up heel as you, to try it: its home, key, config and starter rules | `heel init` |
 | Set up heel and where you approve from: this computer, your phone over Tailscale, or a Cloudflare tunnel on your domain | `heel init --approve-from tailscale`, or `heel init --approve-from cloudflare --hostname heel.example.com` |
+| Let agents on other machines reach a Cloudflare heel, or stop that | `heel init --approve-from cloudflare --hostname heel.example.com --agent-hostname heel-agents.example.com`, or the same with `--no-agent-hostname` instead, then `heel restart` ([how](approvals.md#approve-from-your-phone)) |
 | Start heel in the background | `heel start` (`--watch` to let calls through and only log) |
 | Watch its log live | `heel logs -f` (`-n 200` for more history, `--json` for raw lines) |
 | Stop or restart it | `heel stop`, `heel restart` |
@@ -68,7 +69,7 @@ Every command that changes something says which heel it changed:
   Scripts    nothing
 ```
 
-Anything you need to fix comes first, under **Needs you**: no passkey yet, notifications off, code mode or `heel run` unable to work, or a rule naming a tool its MCP server doesn't have (it never matches; `heel rules check` lists them all). **Passkeys** and **Devices** count only the ones that work at heel's address now; after a move, passkeys made for the old address show as retired, like `1 (1 retired)`. `heel` on its own shows a shorter version with the next commands to run.
+Anything you need to fix comes first, under **Needs you**: no passkey yet, notifications off, code mode or `heel run` unable to work, or a rule naming a tool its MCP server doesn't have (it never matches; `heel rules check` lists them all). **Passkeys** and **Devices** count only the ones that work at heel's address now; after a move, passkeys made for the old address show as retired, like `1 (1 retired)`. With a Cloudflare tunnel, heel also asks its own hostnames over the internet, the way anyone would: **Tunnel** says whether the approval page is behind [Cloudflare Access](approvals.md#cloudflare-access), and **Agent URL** says whether an agent hostname reaches heel. Without `agent_public_url`, it checks the name `heel init` would use (like `heel-agents.example.com`), and **Needs you** says so if that name still reaches heel. `heel` on its own shows a shorter version with the next commands to run.
 
 `heel tui` lists the same under **Requests**; Enter opens the page, where you decide with your passkey.
 

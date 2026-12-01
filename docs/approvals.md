@@ -59,7 +59,9 @@ Your phone needs heel's approval page at an HTTPS address, set before you create
 heel init --approve-from cloudflare --hostname heel.example.com
 ```
 
-heel creates a named tunnel and runs it with `heel start`. Use a name one level under your domain. Consider [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) in front of the approval page.
+heel creates a named tunnel and runs it with `heel start`. Use a name one level under your domain. The tunnel carries only the approval page: agents on heel's machine connect over `127.0.0.1`. If agents on other machines will connect too, add `--agent-hostname heel-agents.example.com`, a name beside the first (in a terminal, `heel init` asks). Then [put Cloudflare Access in front](#cloudflare-access) of the approval page.
+
+To change this later, run the same command with `--agent-hostname <name>` to add the agents' address or `--no-agent-hostname` to remove it, then `heel restart`. The approval address stays the same, so your passkey keeps working. `cloudflared` can't delete DNS records, so after a removal `heel init` names the CNAME record to delete in Cloudflare (your domain, **DNS**, **Records**). Until you delete it, that name reaches the tunnel, which answers 404.
 
 **By hand:** give port 7301 an HTTPS address (`tailscale serve --bg 7301`, a Cloudflare tunnel, or a reverse proxy with TLS), set it in `heel.yaml` and restart heel:
 
@@ -70,6 +72,17 @@ public_url: https://heel.example.com
 Then run `heel user enroll owner` and open the link on your phone.
 
 **Notifications:** add the page to your Home Screen (an iPhone only notifies for pages added this way), then turn on the switch under **Settings**, **Devices**. Email and Slack can notify too: see `notify` in [configuration](configuration.md). Each waiting request says under its buttons whether a notification reached you, and **Devices** lists each device with its last one, so you can remove one that stopped working. A browser that turns notifications on again replaces its old entry. If you change `public_url` later, create your passkey again: devices turned on at the old address are dropped, and passkeys made there are listed under **Devices** as from an old address, where you can remove them.
+
+### Cloudflare Access
+
+Anyone can reach a Cloudflare tunnel's hostname. Every decision still needs your passkey, but Cloudflare Access can stop everyone else from loading the page at all:
+
+1. In the Cloudflare dashboard, open **Zero Trust**, **Access controls**, **Applications**, and add a self-hosted application for your approval hostname, like `heel.example.com` ([Cloudflare's steps](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)).
+2. Give it an Allow policy with your own email.
+3. If you have an agent hostname, agents call some paths on the approval hostname directly and can't sign in to Access: everything under `/.well-known/`, plus `/oauth/register` and `/oauth/token`. Add a second application for those paths with a Bypass policy. Leave the agent hostname itself out of Access.
+4. Optionally, add a rate-limiting rule for the approval hostname under your domain's **Security**, **WAF**.
+
+`heel status` checks it: its **Tunnel** line says `approval page behind Cloudflare Access`. Its **Agent URL** line says whether an agent hostname reaches heel. It checks with a real request, so a wildcard DNS record can't hide one.
 
 ## Stop everything
 

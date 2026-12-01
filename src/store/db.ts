@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
 import { type BetterSQLite3Database, drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import type { Failure } from "../util/result.ts";
 
 export type HeelDb = BetterSQLite3Database;
 /** The handle inside `db.transaction((tx) => …)`. */
@@ -50,22 +51,30 @@ export function openStore(path: string): Store {
 
 /**
  * The relying-party id of every passkey in the database at `path`, read
- * without opening heel's store: read-only, no migrations. Null when the file
- * can't be read as heel's database.
+ * without opening heel's store: read-only, no migrations. A failure when the
+ * file can't be read as heel's database, with SQLite's reason.
  */
-export function passkeyRpIdsIn(path: string): (string | null)[] | null {
+export function passkeyRpIdsIn(
+  path: string,
+): { ok: true; rpIds: (string | null)[] } | Failure<"database_unreadable"> {
   try {
     const db = new Database(path, { readonly: true, fileMustExist: true });
     try {
-      return (
-        db.prepare("SELECT rp_id AS rpId FROM passkeys").all() as { rpId: string | null }[]
-      ).map((row) => row.rpId);
+      const rows = db.prepare("SELECT rp_id AS rpId FROM passkeys").all() as {
+        rpId: string | null;
+      }[];
+      return { ok: true, rpIds: rows.map((row) => row.rpId) };
     } finally {
       db.close();
     }
-  } catch {
-    return null;
+  } catch (error) {
+    return { ok: false, code: "database_unreadable", message: errorText(error) };
   }
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }
 
 const MAX_CAUSE_DEPTH = 5;

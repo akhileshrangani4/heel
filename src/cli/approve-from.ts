@@ -30,8 +30,11 @@ export function isApproveFrom(value: string): value is ApproveFrom {
 export interface PublicAddresses {
   /** The approval page: becomes `public_url`. */
   approvals: string;
-  /** The agent plane: becomes `agent_public_url`. */
-  agents: string;
+  /**
+   * The agent plane: becomes `agent_public_url`. Null when agents connect on
+   * this computer only, so heel.yaml has none.
+   */
+  agents: string | null;
 }
 
 export type SetupOutcome<Code extends string> =
@@ -80,7 +83,16 @@ function origin(text: string): string | null {
   }
 }
 
-/** Why heel.yaml can't take these addresses, or null when it can. Changes nothing. */
+/** Whether `before`, an address heel.yaml had, is `after`; never when it had none. */
+export function sameAddress(before: string | null, after: string): boolean {
+  return before !== null && origin(before) === origin(after);
+}
+
+/**
+ * Why heel.yaml can't take these addresses, or null when it can. Changes
+ * nothing. Dropping `agent_public_url` is fine: passkeys bind only to the
+ * approval address.
+ */
 export function addressProblem(configPath: string, addresses: PublicAddresses): string | null {
   const doc = parseDocument(readFileSync(configPath, "utf8"));
   if (!isMap(doc.contents)) return `${configPath} isn't a mapping`;
@@ -89,7 +101,7 @@ export function addressProblem(configPath: string, addresses: PublicAddresses): 
     ["agent_public_url", addresses.agents],
   ] as const) {
     const current = doc.get(key);
-    if (current === undefined || current === null) continue;
+    if (current === undefined || current === null || value === null) continue;
     if (origin(String(current)) !== origin(value)) {
       return `${configPath} already has ${key}: ${String(current)}, and a passkey only works where it was made. To move anyway, edit ${key} yourself and make your passkey again.`;
     }
@@ -100,7 +112,7 @@ export function addressProblem(configPath: string, addresses: PublicAddresses): 
 /**
  * Writes the addresses into heel.yaml, keeping everything else as it is.
  * Refuses to change an address already set: a passkey made on the old one
- * would stop working.
+ * would stop working. Agents null removes `agent_public_url`.
  */
 export function writeAddresses(
   configPath: string,
@@ -118,6 +130,13 @@ export function writeAddresses(
     ["public_url", addresses.approvals],
     ["agent_public_url", addresses.agents],
   ] as const) {
+    if (value === null) {
+      if (doc.has(key)) {
+        doc.delete(key);
+        changed = true;
+      }
+      continue;
+    }
     const current = doc.get(key);
     if (current === undefined || current === null) {
       doc.set(doc.createNode(key), value);
@@ -128,27 +147,45 @@ export function writeAddresses(
     const key = doc.contents.items.find(
       (pair) => isScalar(pair.key) && pair.key.value === "public_url",
     )?.key;
-    if (isScalar(key)) {
-      key.commentBefore =
-        " Where you approve, and where agents connect, set by heel init.\n A passkey only works on the address it was made on: don't change these lightly.";
-    }
+    if (isScalar(key)) key.commentBefore = addressComment(addresses.agents !== null);
   }
   if (changed) writeFileSync(configPath, doc.toString());
   return { ok: true, changed };
 }
 
+/** The comment heel.yaml's addresses get, without agents when they connect on this computer only. */
+function addressComment(agents: boolean): string {
+  const passkey = " A passkey only works on the address it was made on: don't change";
+  if (!agents) return ` Where you approve, set by heel init.\n${passkey} it lightly.`;
+  return ` Where you approve, and where agents connect, set by heel init.\n${passkey} these lightly.`;
+}
+
 /**
- * Why moving heel to these addresses would orphan a passkey, or null: a
- * passkey made for another address stops working once heel moves, so heel
- * moves only when told to (`--new-address`).
+ * Whether these addresses keep every passkey working: one made for another
+ * address stops working once heel moves, so heel moves only when told to
+ * (`--new-address`). A database heel can't read fails closed, since heel
+ * can't tell what a move would break.
  */
-export function passkeyProblem(databasePath: string, addresses: PublicAddresses): string | null {
-  if (!existsSync(databasePath)) return null;
+export function passkeyCheck(
+  databasePath: string,
+  addresses: PublicAddresses,
+): { ok: true } | Failure<"passkey_elsewhere" | "database_unreadable"> {
+  if (!existsSync(databasePath)) return { ok: true };
+  const read = passkeyRpIdsIn(databasePath);
+  if (!read.ok) {
+    return {
+      ok: false,
+      code: "database_unreadable",
+      message: `heel couldn't read its passkeys in ${databasePath}: ${read.message}. It changed nothing, since a passkey only works where it was made and heel can't check yours. If you upgraded heel and haven't started it since, run heel start once so it updates the database. Otherwise fix the database. Then run this again, or pass --new-address to make a new passkey anyway.`,
+    };
+  }
   const target = new URL(addresses.approvals).hostname;
-  const rpIds = passkeyRpIdsIn(databasePath);
-  if (rpIds === null) return null;
-  const elsewhere = rpIds.filter((rp) => rp !== target);
-  if (elsewhere.length === 0) return null;
+  const elsewhere = read.rpIds.filter((rp) => rp !== target);
+  if (elsewhere.length === 0) return { ok: true };
   const where = [...new Set(elsewhere.map((rp) => rp ?? "an earlier address"))].join(", ");
-  return `heel already has a passkey made for ${where}, and a passkey only works where it was made. To move to ${addresses.approvals} and make a new one, run this again with --new-address.`;
+  return {
+    ok: false,
+    code: "passkey_elsewhere",
+    message: `heel already has a passkey made for ${where}, and a passkey only works where it was made. To move to ${addresses.approvals} and make a new one, run this again with --new-address.`,
+  };
 }

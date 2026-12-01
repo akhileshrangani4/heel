@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import type { PublicAddresses } from "./approve-from.ts";
 import type { InitStep } from "./init.ts";
 import { type Paint, pad, warn } from "./style.ts";
 
@@ -8,8 +9,26 @@ import { type Paint, pad, warn } from "./style.ts";
  * Same look as `heel` on its own (home.ts).
  */
 
-type Addresses = { approvals: string; agents: string };
 type Step = { label: string; run: string; hint?: string };
+
+/** What heel init settled, for its closing screen. */
+export interface SummaryInput {
+  /** Every command finds this home without an export: it's HEEL_HOME already, or the default. */
+  homeFromEnv: boolean;
+  /** The HTTPS addresses guided setup gave heel; null when it stays on this computer. */
+  addresses: PublicAddresses | null;
+  /** The approval address this run moved heel to, when that leaves a passkey made at another address unusable; else null. */
+  moved: string | null;
+  /** Approvals go through a Cloudflare tunnel, so the page is on the internet: point at Cloudflare Access. */
+  cloudflare: boolean;
+  /** This run changed the addresses or tunnel of a heel that was set up already: heel reads them only when it starts. */
+  restart: boolean;
+}
+
+const LOCAL_AGENT: Step = {
+  label: "Add Claude Code",
+  run: "heel agent add claude-code --client claude-code",
+};
 
 function header(p: Paint): string[] {
   return ["", `  ${p.badge(" heel ")}  ${p.dim("access control for your ai agents")}`, ""];
@@ -53,35 +72,59 @@ export function initSteps(
 }
 
 /** Pure: the commands to run next, in order. */
-function nextSteps(home: string, homeFromEnv: boolean, addresses: Addresses | null): Step[] {
+function nextSteps(home: string, input: SummaryInput): Step[] {
   const steps: Step[] = [];
-  if (!homeFromEnv) {
+  if (!input.homeFromEnv) {
     steps.push({ label: "Add to your profile", run: `export HEEL_HOME=${home}` });
   }
-  steps.push({ label: "Start heel", run: "heel start" });
-  if (addresses === null) {
-    steps.push(
-      { label: "Get a passkey", run: "heel user enroll owner" },
-      { label: "Add Claude Code", run: "heel agent add claude-code --client claude-code" },
-    );
-  } else {
-    const mcp = `${addresses.agents}/mcp`;
-    steps.push(
-      {
-        label: "Get a passkey",
-        run: "heel user enroll owner",
-        hint: "open its link on your phone",
-      },
-      {
-        label: "Add Claude Code",
-        run: `claude mcp add --transport http --scope user heel ${mcp}`,
-        hint: "then /mcp, heel, Authenticate",
-      },
-      { label: "Add Codex", run: `codex mcp add heel --url ${mcp}` },
-    );
+  steps.push(startStep(input.restart), ...agentSteps(input.addresses));
+  if (input.cloudflare && input.addresses !== null) {
+    steps.push({
+      label: "Add Cloudflare Access",
+      run: "useheel.dev/docs/approvals#cloudflare-access",
+      hint: `so only you can open ${new URL(input.addresses.approvals).host}`,
+    });
   }
   steps.push({ label: "Connect GitHub", run: "heel connect github --as github" });
   return steps;
+}
+
+function startStep(restart: boolean): Step {
+  if (!restart) return { label: "Start heel", run: "heel start" };
+  return {
+    label: "Restart heel",
+    run: "heel restart",
+    hint: "it reads its addresses and tunnel only when it starts",
+  };
+}
+
+/** Pure: a passkey, then the first agent: on this computer, or over the agent plane's address. */
+function agentSteps(addresses: PublicAddresses | null): Step[] {
+  if (addresses === null) {
+    return [{ label: "Get a passkey", run: "heel user enroll owner" }, LOCAL_AGENT];
+  }
+  const passkey = {
+    label: "Get a passkey",
+    run: "heel user enroll owner",
+    hint: "open its link on your phone",
+  };
+  if (addresses.agents === null) return [passkey, LOCAL_AGENT];
+  const mcp = `${addresses.agents}/mcp`;
+  return [
+    passkey,
+    {
+      label: "Add Claude Code",
+      run: `claude mcp add --transport http --scope user heel ${mcp}`,
+      hint: "then /mcp, heel, Authenticate",
+    },
+    { label: "Add Codex", run: `codex mcp add heel --url ${mcp}` },
+  ];
+}
+
+/** Pure: where agents connect, as the Addresses block shows it. */
+function agentsLine(agents: string | null, p: Paint): string {
+  if (agents === null) return "on this computer only";
+  return p.cyan(`${agents}/mcp`);
 }
 
 function nextLines(steps: readonly Step[], p: Paint): string[] {
@@ -111,15 +154,16 @@ function headline(steps: readonly InitStep[], moved: string | null, p: Paint): s
 export function initSummary(
   home: string,
   steps: readonly InitStep[],
-  /** Every command finds this home without an export: it's HEEL_HOME already, or the default. */
-  homeFromEnv: boolean,
-  /** The HTTPS addresses guided setup gave heel; null when it stays on this computer. */
-  addresses: Addresses | null,
-  /** The approval address this run moved heel to, when that leaves a passkey made at another address unusable; else null. */
-  moved: string | null,
+  input: SummaryInput,
   p: Paint,
 ): string {
-  const lines = [...header(p), ...headline(steps, moved, p), ...stepLines(home, steps, p), ""];
+  const { addresses } = input;
+  const lines = [
+    ...header(p),
+    ...headline(steps, input.moved, p),
+    ...stepLines(home, steps, p),
+    "",
+  ];
   if (steps.some((s) => s.what.endsWith("master.key") && s.done === "created")) {
     lines.push(
       `  ${p.amber("!")} Back up master.key off this machine. Without it, stored credentials can't be read.`,
@@ -130,12 +174,12 @@ export function initSummary(
     lines.push(
       `  ${p.bold("Addresses")}`,
       `    ${p.dim("Approve")}  ${p.cyan(addresses.approvals)}`,
-      `    ${p.dim("Agents ")}  ${p.cyan(`${addresses.agents}/mcp`)}`,
+      `    ${p.dim("Agents ")}  ${agentsLine(addresses.agents, p)}`,
       "",
     );
   }
   lines.push(
-    ...nextLines(nextSteps(home, homeFromEnv, addresses), p),
+    ...nextLines(nextSteps(home, input), p),
     "",
     `  heel tui  ${p.dim("·")}  useheel.dev/docs`,
     "",

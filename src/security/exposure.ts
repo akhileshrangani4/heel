@@ -29,8 +29,12 @@ export interface ExposureFacts {
    * the ports is decided by `docker run -p`, which heel can't see.
    */
   container: boolean;
-  /** heel runs a Cloudflare tunnel: both planes are on the public internet. */
-  publicTunnel?: boolean;
+  /**
+   * What heel's Cloudflare tunnel puts on the public internet: the approval
+   * page, and the agent plane too when `agent_public_url` names it. Absent
+   * without a tunnel.
+   */
+  publicTunnel?: "approval_page" | "both_planes";
 }
 
 export interface ExposureWarning {
@@ -120,14 +124,17 @@ function inside(path: string, dir: string): boolean {
   return path.startsWith(`${dir}/`);
 }
 
+const TUNNEL_WARNING: Record<NonNullable<ExposureFacts["publicTunnel"]>, string> = {
+  approval_page:
+    "heel's approval page is on the public internet through its Cloudflare tunnel; agents connect on this computer only. Every decision still needs a passkey, but anyone can reach the page: consider Cloudflare Access in front of its hostname, and a rate-limit rule.",
+  both_planes:
+    "heel's approval page and agent plane are on the public internet through its Cloudflare tunnel. Every agent call still needs a token and every decision a passkey, but anyone can reach them: consider Cloudflare Access in front of the approval page's hostname, and a rate-limit rule.",
+};
+
 export function exposureWarnings(facts: ExposureFacts): ExposureWarning[] {
   const warnings: ExposureWarning[] = [];
-  if (facts.publicTunnel === true) {
-    warnings.push({
-      code: "public_tunnel",
-      message:
-        "heel's approval page and agent plane are on the public internet through its Cloudflare tunnel. Every agent call still needs a token and every decision a passkey, but anyone can reach them: consider Cloudflare Access in front of the approval page's hostname, and a rate-limit rule.",
-    });
+  if (facts.publicTunnel !== undefined) {
+    warnings.push({ code: "public_tunnel", message: TUNNEL_WARNING[facts.publicTunnel] });
   }
   const { agent, human } = facts.listen;
   // In the image, 0.0.0.0 is required and the -p flag decides exposure, so a
