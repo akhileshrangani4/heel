@@ -14,6 +14,7 @@ import {
   readCredential,
   UsageError,
 } from "../common.ts";
+import { okLine, paint, type Tone, warnLine } from "../style.ts";
 
 const ConfiguredAccountResult = z.object({
   alias: z.string(),
@@ -32,6 +33,7 @@ const ConfiguredAccountResult = z.object({
  * (no principals clears that scope), `heel account sharing <alias>`.
  */
 const SHARE_METHOD = { share: "account.share", unshare: "account.unshare" } as const;
+const SHARE_DONE = { share: "Shared", unshare: "Stopped sharing" } as const;
 
 /** A CLI account whose binary is gone reads as that, whatever its sign-in. */
 function accountStatus(account: { status: string; binaryMissing?: string | null }): string {
@@ -45,6 +47,13 @@ export function binaryMissing(accounts: readonly { binaryMissing?: string | null
     if (typeof a.binaryMissing === "string") return [a.binaryMissing];
     return [];
   });
+}
+
+/** Pure: a status cell's colour: ready is green, anything waiting on you amber. */
+function statusTone(column: number, cell: string): Tone | null {
+  if (column !== 3) return null;
+  if (cell === "ready") return "green";
+  return "amber";
 }
 
 function statusWord(status: string): string {
@@ -80,6 +89,9 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
     ...(values.group ?? []).map((name) => ({ kind: "group" as const, name })),
   ];
   const print = (result: unknown) => io.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  // What people read goes to stderr; stdout keeps the JSON scripts read.
+  const p = paint(io.color === true);
+  const say = (line: string) => io.stderr.write(`${line}\n`);
   switch (subcommand) {
     case "list":
       if (alias !== undefined) throw new UsageError(`unexpected argument "${alias}"`);
@@ -88,10 +100,11 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         printList(io, values.json, listed, {
           headers: ["alias", "provider", "owner", "status", "credential"],
           row: (a) => [a.alias, a.provider, a.owner, accountStatus(a), a.credentialDelivery ?? ""],
-          empty: "No accounts yet. Connect one: heel connect <provider> --as <alias>",
+          empty: "No accounts yet. Connect one: heel connect <service> --as <name>",
+          tint: statusTone,
         });
         if (values.json !== true) {
-          for (const message of binaryMissing(listed)) io.stderr.write(`${message}\n`);
+          for (const message of binaryMissing(listed)) say(warnLine(p, message));
         }
         return EXIT.ok;
       }
@@ -107,7 +120,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           throw new UsageError("give --bin on its own");
         }
         print(await admin(config, { method: "account.bin", params: { alias, bin: values.bin } }));
-        io.stderr.write(`"${alias}" now runs ${values.bin}.\n`);
+        say(okLine(p, `${alias} now runs ${values.bin}`));
         return EXIT.ok;
       }
       const credentialHosts = values["credential-host"] ?? [];
@@ -126,9 +139,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
             params: { alias, credential: { type: "static", value } },
           }),
         );
-        io.stderr.write(
-          `Stored the new credential for "${alias}". Revoke the old one with the provider.\n`,
-        );
+        say(okLine(p, `New key stored for ${alias}. Revoke the old one with the provider.`));
         return EXIT.ok;
       }
       if (credentialHosts.length === 0 && delivery !== "env") {
@@ -156,17 +167,21 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         }),
       );
       print(configured);
+      say(okLine(p, `Updated ${alias}`));
       if (configured.rotate) {
-        io.stderr.write(
-          `Until now the program held this credential in its environment, where anything it ran could copy it. ` +
-            `Rotate it with the provider, then give heel the new one: ` +
-            `heel account set ${alias} --credential-host ... --credential-stdin\n`,
+        say(
+          warnLine(
+            p,
+            `The program could read this key until now. Rotate it, then: heel account set ${alias} --credential-host ... --credential-stdin`,
+          ),
         );
       }
       if (configured.credentialDelivery === "env") {
-        io.stderr.write(
-          `The program now gets the credential itself, in its environment, where anything it runs can read it. ` +
-            `heel warns about this account at every start.\n`,
+        say(
+          warnLine(
+            p,
+            "The program now reads the key from its environment, and so can anything it runs.",
+          ),
         );
       }
       return EXIT.ok;
@@ -175,10 +190,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       if (alias === undefined) throw new UsageError("missing account alias");
       const removed = await admin(config, { method: "account.remove", params: { alias } });
       print(removed);
-      io.stderr.write(
-        `Removed "${alias}" and its stored credential. Agents can no longer use it; ` +
-          "revoke the credential with the provider too.\n",
-      );
+      say(okLine(p, `Removed ${alias} and its key. Revoke the key with the provider too.`));
       return EXIT.ok;
     }
     case "share":
@@ -194,6 +206,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           params: { alias, ...principal },
         }),
       );
+      say(okLine(p, `${SHARE_DONE[subcommand]} ${alias} with ${principal.kind} ${principal.name}`));
       return EXIT.ok;
     }
     case "approvers":
@@ -204,6 +217,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           params: { alias, repo: values.repo ?? null, approvers: principals },
         }),
       );
+      say(okLine(p, `Set who approves ${alias}`));
       return EXIT.ok;
     case "sharing":
       if (alias === undefined) throw new UsageError("missing account alias");

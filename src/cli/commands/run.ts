@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { RUN_ID_ENV } from "../../core/run-id.ts";
 import type { CliIo } from "../common.ts";
 import { parseOrUsage, UsageError } from "../common.ts";
+import { type Paint, paint } from "../style.ts";
 
 /**
  * `heel run [--account <alias>] [--reason <text>] [--json] -- <cmd> [args...]`.
@@ -90,7 +91,7 @@ export async function runCommand(args: string[], io: CliIo, deps: RunDeps): Prom
     if (typeof code === "number" && Number.isInteger(code)) return code;
     return RUN_EXIT.error;
   }
-  if (values.json !== true) io.stderr.write(refusalLine(answer));
+  if (values.json !== true) io.stderr.write(refusalLine(answer, paint(io.color === true)));
   // heel refused the request itself: the command line or the account choice, not a rule.
   const reason = answer["reason"];
   if (status === "denied" && (reason === "invalid_request" || reason === "account_ambiguous")) {
@@ -110,12 +111,18 @@ export async function runCommand(args: string[], io: CliIo, deps: RunDeps): Prom
   }
 }
 
-/** Pure: the stderr line for a command that didn't run. A host that can't run it at all says so in words. */
-function refusalLine(answer: Record<string, unknown>): string {
+/**
+ * Pure: the stderr line for a command that didn't run. Agents read it, so
+ * colour (a terminal only) touches just its `heel:`: amber while it waits,
+ * red when it won't run. A host that can't run it at all says so in words.
+ */
+function refusalLine(answer: Record<string, unknown>, p: Paint): string {
+  let heel = p.red("heel:");
+  if (answer["status"] === "pending" || answer["status"] === "busy") heel = p.amber("heel:");
   if (answer["reason"] === "sandbox_unavailable") {
-    return "heel: sandbox_unavailable: heel's machine can't run its sandbox right now, so heel run is off there. heel status on that machine says why and how to fix it.\n";
+    return `${heel} sandbox_unavailable: heel's machine can't run its sandbox, so heel run is off there. Run heel status on that machine to see why.\n`;
   }
-  return `heel: ${JSON.stringify(answer)}\n`;
+  return `${heel} ${JSON.stringify(answer)}\n`;
 }
 
 /** heel's agent plane with a trailing slash, so `run` resolves under it. */

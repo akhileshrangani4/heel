@@ -1,7 +1,7 @@
 /**
- * Colour for the CLI's own screens (`heel`, `heel help`, `heel status`).
- * Only the `heel` binary turns it on, and only for a terminal without
- * NO_COLOR, so piped output and tests stay plain text.
+ * Colour and marks for what the CLI prints for people. Only the `heel`
+ * binary turns colour on, and only for a terminal without NO_COLOR, so piped
+ * output and tests stay plain text. The marks (✓ ! ✗) print either way.
  */
 
 const CODES = {
@@ -64,4 +64,62 @@ export function wrapText(text: string, width: number): string[] {
   }
   if (line !== "") lines.push(line);
   return lines;
+}
+
+/** Pure: a line that says something worked, behind a green check. */
+export function okLine(p: Paint, text: string): string {
+  return `${p.green("✓")} ${text}`;
+}
+
+/** Pure: a line that needs a look, behind an amber mark. */
+export function warnLine(p: Paint, text: string): string {
+  return `${p.amber("!")} ${text}`;
+}
+
+/** Pure: a line that failed, behind a red cross. */
+export function failLine(p: Paint, text: string): string {
+  return `${p.red("✗")} ${text}`;
+}
+
+/** Pure: an error's `heel:` prefix, red in a terminal; scripts match the plain text. */
+export function errorPrefix(p: Paint): string {
+  return p.red("heel:");
+}
+
+/** Pure: a dim label and what to run or open next, indented under the line it follows. */
+export function hint(p: Paint, label: string, text: string): string {
+  return `  ${p.dim(label)}  ${text}`;
+}
+
+/**
+ * Pure: the same columns `formatTable` (common.ts) draws, with dim headers and
+ * each cell painted by `tint`. Only the text is painted, never the padding,
+ * so without colour the output is byte for byte formatTable's.
+ */
+export function paintedTable(
+  p: Paint,
+  headers: readonly string[],
+  rows: readonly (readonly string[])[],
+  tint: (column: number, cell: string) => Tone | null = () => null,
+): string {
+  const widths = headers.map((header, i) =>
+    Math.max(header.length, ...rows.map((row) => (row[i] ?? "").length)),
+  );
+  const line = (cells: readonly string[], color: (i: number, cell: string) => string) =>
+    cells
+      .map((cell, i) => color(i, cell) + " ".repeat((widths[i] ?? 0) - cell.length))
+      .join("  ")
+      .trimEnd();
+  const head = line(
+    headers.map((h) => h.toUpperCase()),
+    (_, cell) => p.dim(cell),
+  );
+  const body = rows.map((row) =>
+    line(row, (i, cell) => {
+      const tone = tint(i, cell);
+      if (tone === null) return cell;
+      return p[tone](cell);
+    }),
+  );
+  return `${[head, ...body].join("\n")}\n`;
 }
