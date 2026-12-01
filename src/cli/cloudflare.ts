@@ -104,7 +104,8 @@ export async function setUpCloudflare(
   ]);
   let tunnelId: string | undefined;
   try {
-    tunnelId = (JSON.parse(created.output) as { id?: string }).id;
+    // cloudflared logs to stderr too, so only stdout is the JSON (#370).
+    tunnelId = (JSON.parse(created.stdout ?? created.output) as { id?: string }).id;
   } catch {
     tunnelId = undefined;
   }
