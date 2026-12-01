@@ -1,3 +1,5 @@
+import { quoteName } from "../util/quote.ts";
+
 /**
  * Code mode's type stubs. Each account an agent may
  * use becomes one Python module, named after its alias with `-` turned into
@@ -195,12 +197,12 @@ function functionStub(
 /**
  * When the Python name differs from the tool's own, the name rules match on,
  * as a comment: `list-projects` is `list_projects` in Python, and a rule
- * naming `list_projects` never matches. Quoted as JSON, so a name can't end
- * the comment line.
+ * naming `list_projects` never matches. Quoted, so a name can't end the
+ * comment line.
  */
 function ruleNameNote(name: string, tool: string): string {
   if (name === tool) return "";
-  return `  # rule tool name: ${JSON.stringify(tool)}`;
+  return `  # rule tool name: ${quoteName(tool)}`;
 }
 
 export function accountModule(
@@ -267,10 +269,10 @@ export function accountModule(
   };
 }
 
-/** Said once, when any function's Python name isn't its tool's name. */
+/** Said once, when any tool's Python name isn't its own. */
 function ruleNamesNote(functions: ReadonlyMap<string, string>): string {
-  if ([...functions].every(([name, tool]) => name === tool || name === `${tool}_async`)) return "";
-  return " A rule names a tool by its own name, given after a def whose name differs.";
+  if ([...functions.values()].every((tool) => functionName(tool) === tool)) return "";
+  return " Rules name a tool as the server does: a def whose name differs ends with that name.";
 }
 
 function twinsNote(twins: number): string {

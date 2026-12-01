@@ -1,8 +1,6 @@
 import { parseArgs } from "node:util";
-import { adminCall } from "../../admin/client.ts";
 import type { AdminResults } from "../../admin/protocol.ts";
 import { sandboxOffText } from "../../admin/sandbox-state.ts";
-import type { HeelConfig } from "../../config/resolve.ts";
 import { loadRuleFiles, rulesPaths } from "../../config/rules.ts";
 import { toolNameWarnings } from "../../core/rules/tool-names.ts";
 import {
@@ -14,6 +12,7 @@ import {
   parseOrUsage,
   UsageError,
 } from "../common.ts";
+import { listedTools } from "../rules-report.ts";
 import { type Paint, pad, paint, wrapText } from "../style.ts";
 import { binaryMissing } from "./account.ts";
 
@@ -118,10 +117,7 @@ function needsYou(input: StatusInput): string[] {
 /** Pure: the first rules that never match for a tool name, and where to see the rest. */
 function toolNeeds(warnings: readonly string[]): string[] {
   const shown = warnings.slice(0, 3);
-  if (warnings.length > 3)
-    shown.push(
-      `${warnings.length - 3} more rules name a tool their account lacks: heel rules check`,
-    );
+  if (warnings.length > 3) shown.push(`And ${warnings.length - 3} more: heel rules check`);
   return shown;
 }
 
@@ -198,16 +194,6 @@ export function renderStatus(input: StatusInput, p: Paint): string {
   return `${lines.join("\n")}\n`;
 }
 
-/**
- * The rules files on disk checked against the MCP tool names heel last
- * listed; none from a heel too old to say.
- */
-async function toolWarningsOf(config: HeelConfig): Promise<string[]> {
-  const listed = await adminCall(config.adminSocketPath, { method: "account.tools" });
-  if (!listed.ok || listed.result.length === 0) return [];
-  return toolNameWarnings(loadRuleFiles(rulesPaths(config.home)).set, listed.result);
-}
-
 /** `heel status`: the same picture as the TUI's header. */
 export async function statusCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
@@ -225,7 +211,10 @@ export async function statusCommand(args: string[], io: CliIo): Promise<number> 
     pauses: await admin(config, { method: "pause.list" }),
     proposals: await admin(config, { method: "proposals.list" }),
     scripts: await admin(config, { method: "scripts.list" }),
-    toolWarnings: await toolWarningsOf(config),
+    toolWarnings: toolNameWarnings(
+      loadRuleFiles(rulesPaths(config.home)).set,
+      await listedTools(config.adminSocketPath),
+    ),
   };
   io.stdout.write(renderStatus(input, paint(io.color === true)));
   return EXIT.ok;

@@ -17,13 +17,13 @@ describe("stubs say the name rules match on", () => {
       'def list_projects() -> Any:  # rule tool name: "list-projects"',
     );
     expect(module?.stubs).toContain("def get_bucket() -> Any:\n");
-    expect(module?.stubs).toContain("A rule names a tool by its own name");
+    expect(module?.stubs).toContain("Rules name a tool as the server does");
   });
 
   it("not at all when every name is already Python", () => {
     const module = accountModule("railway", [TOOLS[1] as (typeof TOOLS)[number]]);
     expect(module?.stubs).not.toContain("rule tool name");
-    expect(module?.stubs).not.toContain("A rule names a tool");
+    expect(module?.stubs).not.toContain("Rules name a tool");
   });
 
   it("quoted, so a name with a line break can't add a line to the stubs", () => {
@@ -32,6 +32,14 @@ describe("stubs say the name rules match on", () => {
     ]);
     expect(module?.stubs).toContain('# rule tool name: "a\\ndef injected() -> Any: ..."');
     expect(module?.stubs).not.toMatch(/^def injected/m);
+  });
+
+  it("escaped, so a line separator or bidi control in a name reaches the agent as text", () => {
+    const module = accountModule("evil", [
+      { name: "a\u2028b\u202ec\u0085", inputSchema: { type: "object" } },
+    ]);
+    expect(module?.stubs).toContain('# rule tool name: "a\\u2028b\\u202ec\\u0085"');
+    expect(module?.stubs).not.toMatch(/[\u2028\u202e\u0085]/);
   });
 
   it("still type-checks and runs, calling the tool by its own name", async () => {

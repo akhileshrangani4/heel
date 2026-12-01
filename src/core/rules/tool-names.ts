@@ -1,5 +1,6 @@
 import { functionName } from "../../codemode/stubs.ts";
 import { editDistance } from "../../util/edit-distance.ts";
+import { quoteName } from "../../util/quote.ts";
 import type { CompiledRule } from "./compile.ts";
 import type { RuleSet } from "./evaluate.ts";
 import { type Condition, evalCondition } from "./match.ts";
@@ -26,16 +27,12 @@ export interface ListedTools {
   tools: readonly string[] | null;
 }
 
-/** Pure: every account, with its tool names when it is an MCP server heel has listed since it started. */
+/** Pure: every account, with the tool names heel last listed for it (only MCP servers are ever listed). */
 export function listedAccounts(
   accounts: readonly { id: string; alias: string; provider: string }[],
   listed: (accountId: string) => readonly string[] | null,
 ): ListedTools[] {
-  return accounts.map((account) => {
-    let tools: readonly string[] | null = null;
-    if (account.provider.startsWith("mcp:")) tools = listed(account.id);
-    return { alias: account.alias, provider: account.provider, tools };
-  });
+  return accounts.map((a) => ({ alias: a.alias, provider: a.provider, tools: listed(a.id) }));
 }
 
 const single = (value: string) => ({ kind: "single", value }) as const;
@@ -63,11 +60,13 @@ function python(tool: string): string {
 }
 
 /** Pure: the tools a mistyped name most likely meant: its stub spelling first, then a near miss. */
-export function nearestTools(typed: string, tools: readonly string[]): string[] {
+function nearestTools(typed: string, tools: readonly string[]): string[] {
   const same = tools.filter((t) => t !== typed && python(t) === python(typed));
   if (same.length > 0) return same;
   let best: { tool: string; d: number } | null = null;
   for (const tool of tools) {
+    // Never within 2 edits, and the server picks the length: skip it before building the table.
+    if (Math.abs(tool.length - typed.length) > 2) continue;
     const d = editDistance(typed, tool);
     if (d <= 2 && d < typed.length && (best === null || d < best.d)) best = { tool, d };
   }
@@ -75,7 +74,7 @@ export function nearestTools(typed: string, tools: readonly string[]): string[] 
   return [best.tool];
 }
 
-const quoted = (names: readonly string[]) => names.map((n) => JSON.stringify(n)).join(" or ");
+const quoted = (names: readonly string[]) => names.map(quoteName).join(" or ");
 
 /** `railway has`, or `railway and infra have`. */
 function have(accounts: readonly ListedTools[]): string {
@@ -110,14 +109,13 @@ export function toolNameProblem(
   const fromStubs = all.find((t) => t !== python(t) && holds(tool, python(t)));
   let hint = "";
   if (fromStubs !== undefined) {
-    hint = ` Rules match the server's own names, like ${JSON.stringify(fromStubs)}, not the names in heel_stubs.`;
+    hint = ` Rules match the server's own names, like ${quoteName(fromStubs)}, not the names in heel_stubs.`;
   }
   return `The tool condition matches no tool ${have(reach)}, so this rule never matches.${hint}`;
 }
 
 /** Pure: each rule in the set whose tool names a listed account doesn't have, as `file:line: problem`. */
 export function toolNameWarnings(set: RuleSet, accounts: readonly ListedTools[]): string[] {
-  if (accounts.length === 0) return [];
   const files = [set.org, ...set.owners.values()].filter((file) => file !== null);
   const lines: string[] = [];
   for (const file of files) {

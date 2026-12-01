@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  type ListedTools,
-  listedAccounts,
-  nearestTools,
-  toolNameWarnings,
-} from "../../src/core/rules/tool-names.ts";
+import { type ListedTools, toolNameWarnings } from "../../src/core/rules/tool-names.ts";
 import { compileRules, OWNER_FILE, oneRule } from "../helpers/pipeline.ts";
 
 /** #395: a rule naming a tool its MCP account doesn't have never matches; heel says so. */
@@ -32,10 +27,19 @@ describe("rules naming an MCP tool the account doesn't have", () => {
 
   it("list every tool a stub name could mean when two share it", () => {
     const twins = { ...RAILWAY, tools: ["list-projects", "list.projects"] };
-    expect(nearestTools("list_projects", twins.tools)).toEqual(["list-projects", "list.projects"]);
     expect(warningsFor("{ account: railway, tool: list_projects }", [twins])[0]).toContain(
       'Did you mean "list-projects" or "list.projects"?',
     );
+  });
+
+  it("escape a server's name, so a bidi control or line separator in it can't reorder or split the line", () => {
+    const hostile = { ...RAILWAY, tools: ["deploy\u202e", "list\u2028.*"] };
+    expect(warningsFor("{ account: railway, tool: deploy }", [hostile])[0]).toContain(
+      'Did you mean "deploy\\u202e"?',
+    );
+    const [line] = warningsFor('{ account: railway, tool: { matches: "list_.*" } }', [hostile]);
+    expect(line).toContain('like "list\\u2028.*"');
+    expect(line).not.toMatch(/[\u202e\u2028]/);
   });
 
   it("say only that part never matches when another listed name is right", () => {
@@ -85,26 +89,5 @@ describe("rules heel leaves alone", () => {
 
   it("a rule with no tool condition", () => {
     expect(warningsFor("{ account: railway }")).toEqual([]);
-  });
-});
-
-describe("the accounts checked", () => {
-  it("are every account, with tool names only for MCP servers heel has listed", () => {
-    const listed = listedAccounts(
-      [
-        { id: "a1", alias: "railway", provider: "mcp:railway" },
-        { id: "a2", alias: "notes", provider: "mcp:notes" },
-        { id: "a3", alias: "gmail", provider: "gmail" },
-      ],
-      (id) => {
-        if (id === "a2") return null;
-        return ["x"];
-      },
-    );
-    expect(listed).toEqual([
-      { alias: "railway", provider: "mcp:railway", tools: ["x"] },
-      { alias: "notes", provider: "mcp:notes", tools: null },
-      { alias: "gmail", provider: "gmail", tools: null },
-    ]);
   });
 });

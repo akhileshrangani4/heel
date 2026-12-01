@@ -42,7 +42,8 @@ describe("heel status", () => {
   });
 
   it("shows three and points at heel rules check for the rest", () => {
-    const screen = renderStatus(input([DEAD, DEAD, DEAD, DEAD, DEAD]), paint(false));
-    expect(screen).toContain("2 more rules name a tool their account lacks: heel rules check");
+    const screen = renderStatus(input([DEAD, DEAD, DEAD, DEAD]), paint(false));
+    expect(screen.split(`${OWNER_FILE}:2:`)).toHaveLength(4);
+    expect(screen).toContain("And 1 more: heel rules check");
   });
 });
