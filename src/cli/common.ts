@@ -105,12 +105,17 @@ export function configFrom(io: CliIo, configFlag: string | undefined): HeelConfi
   throw new ConfigError(loaded.message);
 }
 
+/** Pure: which heel this is, by its home and address. */
+export function heelAt(config: Pick<HeelConfig, "home" | "publicUrl">): string {
+  return `heel at ${config.home} (${config.publicUrl.origin})`;
+}
+
 /**
  * Pure: which heel a command changed, under the line saying what it did, so
- * a change never lands on another heel unnoticed (`--config`, HEEL_HOME).
+ * a change never lands on another heel unnoticed.
  */
 export function changedHeel(p: Paint, config: Pick<HeelConfig, "home" | "publicUrl">): string {
-  return hint(p, "On", `heel at ${config.home} (${config.publicUrl.origin})`);
+  return hint(p, "On", heelAt(config));
 }
 
 export function onePositional(positionals: string[], what: string): string {

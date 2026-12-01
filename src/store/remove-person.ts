@@ -6,11 +6,6 @@ import { pushSubscriptions } from "./schema/notifications.ts";
 import { enrollments, passkeys, type UserRole, users } from "./schema/org.ts";
 import { sessions, webauthnChallenges } from "./schema/sign-in.ts";
 
-/**
- * `heel user list` and `heel user remove`, from the host. The web app's
- * People page has neither: removing someone is an operator's job.
- */
-
 export interface PersonPasskey {
   /** The address it signs for; null for one made before heel recorded it. */
   rpId: string | null;
@@ -33,7 +28,6 @@ function iso(date: Date | null): string | null {
   return date.toISOString();
 }
 
-/** The latest of some times, as ISO; null when there are none. */
 function newest(times: readonly (Date | null)[]): string | null {
   const known = times.filter((t): t is Date => t !== null).map((t) => t.getTime());
   if (known.length === 0) return null;
@@ -135,12 +129,14 @@ export function removePerson(
     tx.delete(enrollments).where(eq(enrollments.userId, person.id)).run();
     tx.delete(webauthnChallenges).where(eq(webauthnChallenges.userId, person.id)).run();
     tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, person.id)).run();
-    let outcome: RemovedPerson["outcome"] = "disabled";
-    if (person.oidcSubject === null && deleteUnnamed(tx, person.id)) outcome = "deleted";
-    if (outcome === "disabled" && person.disabledAt === null) {
+    const signInWouldRecreate = person.oidcSubject !== null;
+    if (!signInWouldRecreate && deleteUnnamed(tx, person.id)) {
+      return { ok: true, name, outcome: "deleted", passkeys: keys, sessions: live };
+    }
+    if (person.disabledAt === null) {
       tx.update(users).set({ disabledAt: now }).where(eq(users.id, person.id)).run();
     }
-    return { ok: true, name, outcome, passkeys: keys, sessions: live };
+    return { ok: true, name, outcome: "disabled", passkeys: keys, sessions: live };
   });
 }
 

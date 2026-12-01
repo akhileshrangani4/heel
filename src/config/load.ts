@@ -26,7 +26,7 @@ export interface ConfigSource {
   home: string;
   file: string;
   explicit: boolean;
-  /** Why this config can't be used: `--config` names a file outside an explicit HEEL_HOME. */
+  /** Why this config can't be used: `--config` names a file outside heel's home. */
   conflict?: string;
 }
 
@@ -35,40 +35,34 @@ export interface ConfigSource {
  * HEEL_CONFIG, which beats `$HEEL_HOME/heel.yaml`. Without HEEL_HOME, the
  * home is `fallbackHome` (`defaultHeelHome()` unless a test passes one).
  *
- * `--config` also decides which heel a command reaches: without HEEL_HOME,
- * the home (and so the admin socket and database) is the config file's
- * folder. With a HEEL_HOME the file isn't in, the source carries a
- * `conflict` and loading it fails, rather than quietly changing another
- * heel. HEEL_CONFIG keeps its own folder, as the OCI image sets it.
+ * `--config` never moves the home, which holds the database, master key and
+ * admin socket: a file outside it gives a `conflict`, and loading fails,
+ * rather than reach another heel or start a fresh one beside the file.
+ * HEEL_CONFIG may sit outside the home, as the OCI image sets it.
  */
 export function resolveConfigSource(
   env: Readonly<Record<string, string | undefined>>,
   configFlag?: string,
   fallbackHome: () => string = defaultHeelHome,
 ): ConfigSource {
-  const envHome = env["HEEL_HOME"];
+  const home = resolve(env["HEEL_HOME"] ?? fallbackHome());
   const named = env["HEEL_CONFIG"];
-  if (configFlag !== undefined && configFlag !== "") {
+  if (configFlag) {
     const file = resolve(configFlag);
-    if (envHome === undefined || envHome === "") {
-      return { home: dirname(file), file, explicit: true };
-    }
-    const home = resolve(envHome);
-    if (agrees(file, home, named)) return { home, file, explicit: true };
+    if (belongsToHome(file, home, named)) return { home, file, explicit: true };
+    const dir = dirname(file);
     return {
       home,
       file,
       explicit: true,
-      conflict: `--config ${file} is not in HEEL_HOME (${home}), so it's unclear which heel to use. Unset HEEL_HOME, or set it to ${dirname(file)}.`,
+      conflict: `--config ${file} isn't in heel's home, ${home}, which holds its database and master key. To reach the heel in ${dir}, set HEEL_HOME=${dir}. To run the heel in ${home} with this file, set HEEL_CONFIG=${file} instead of --config.`,
     };
   }
-  const home = resolve(envHome ?? fallbackHome());
   if (named) return { home, file: resolve(named), explicit: true };
   return { home, file: join(home, "heel.yaml"), explicit: false };
 }
 
-/** Whether a `--config` file belongs to this HEEL_HOME: in its folder, or the HEEL_CONFIG it already uses. */
-function agrees(file: string, home: string, envConfig: string | undefined): boolean {
+function belongsToHome(file: string, home: string, envConfig: string | undefined): boolean {
   if (realPath(dirname(file)) === realPath(home)) return true;
   return (
     envConfig !== undefined && envConfig !== "" && realPath(file) === realPath(resolve(envConfig))

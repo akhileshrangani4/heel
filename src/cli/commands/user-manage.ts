@@ -7,6 +7,7 @@ import {
   changedHeel,
   configFrom,
   EXIT,
+  heelAt,
   JSON_OPTION,
   onePositional,
   parseOrUsage,
@@ -15,8 +16,6 @@ import {
   UsageError,
 } from "../common.ts";
 import { done, lines, paint } from "../style.ts";
-
-/** `heel user list` and `heel user remove`. */
 
 type Person = AdminResults["user.list"][number];
 
@@ -81,12 +80,13 @@ export async function userRemoveCommand(args: string[], io: CliIo): Promise<numb
   );
   const name = onePositional(positionals.slice(1), "user name");
   const config = configFrom(io, values.config);
-  const where = `heel at ${config.home} (${config.publicUrl.origin})`;
   if (values.yes !== true) {
     if (io.askYes === undefined) {
       throw new UsageError("heel user remove asks first; pass --yes to run it without a terminal");
     }
-    const sure = await io.askYes(`Remove "${name}", their passkeys and sessions, from ${where}?`);
+    const sure = await io.askYes(
+      `Remove "${name}", their passkeys and sessions, from ${heelAt(config)}?`,
+    );
     if (!sure) {
       io.stderr.write("Nothing was removed.\n");
       return EXIT.ok;

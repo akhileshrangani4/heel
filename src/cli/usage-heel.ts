@@ -17,7 +17,10 @@ export interface CommandHelp {
 }
 
 /** The `--config` row, for the commands that read heel.yaml. */
-export const CONFIG_ROW: Row = ["--config <file>", "heel.yaml to use, and the heel in its folder"];
+export const CONFIG_ROW: Row = [
+  "--config <file>",
+  "heel.yaml to use (default $HEEL_HOME/heel.yaml)",
+];
 
 export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
   init: {
@@ -161,7 +164,7 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
     examples: [
       ["heel user enroll owner", "Also adds a device or recovers a passkey"],
       ["heel user add sam && heel user enroll sam", ""],
-      ["heel user add sam --config /tmp/test/heel.yaml", "The heel in /tmp/test, not yours"],
+      ["HEEL_HOME=/tmp/test heel user add sam", "The heel in /tmp/test, not yours"],
     ],
     flags: [
       ["--clear", "With email: remove the address"],

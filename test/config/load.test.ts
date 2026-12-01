@@ -1,5 +1,5 @@
 import { symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultHeelHome, loadConfig, resolveConfigSource } from "../../src/config/load.ts";
 import { humanPlaneUrlProblem, parseListenAddress } from "../../src/config/schema.ts";
@@ -134,29 +134,36 @@ describe("heel.yaml loader", () => {
     expect(resolveConfigSource({ HEEL_HOME: home, HEEL_CONFIG: "/etc/heel.yaml" }).file).toBe(
       "/etc/heel.yaml",
     );
-    expect(resolveConfigSource({}, "/opt/heel.yaml").file).toBe("/opt/heel.yaml");
+    expect(
+      resolveConfigSource({ HEEL_HOME: home, HEEL_CONFIG: "/etc/heel.yaml" }, "/opt/heel.yaml")
+        .file,
+    ).toBe("/opt/heel.yaml");
   });
 });
 
-describe("--config decides which heel a command reaches", () => {
-  it("without HEEL_HOME, the config's folder is the home, so its admin socket and database", () => {
-    const other = tempDir("heel-other-");
-    writeFileSync(join(other, "heel.yaml"), "database: test.db\n");
-    const config = loaded(loadConfig(resolveConfigSource({}, join(other, "heel.yaml"))));
-    expect(config.home).toBe(other);
-    expect(config.adminSocketPath).toBe(join(other, "admin.sock"));
-    expect(config.databasePath).toBe(join(other, "test.db"));
-  });
+describe("--config never moves heel's home (#385)", () => {
+  function elsewhere(): string {
+    const file = join(tempDir("heel-other-"), "heel.yaml");
+    writeFileSync(file, "");
+    return file;
+  }
 
-  it("refuses a --config outside an explicit HEEL_HOME rather than change the wrong heel", () => {
-    const other = tempDir("heel-other-");
-    writeFileSync(join(other, "heel.yaml"), "");
-    const result = loadConfig(resolveConfigSource({ HEEL_HOME: home }, join(other, "heel.yaml")));
+  it("refuses a --config outside the default home, so an install never starts on a new database or key", () => {
+    const file = elsewhere();
+    const result = loadConfig(resolveConfigSource({}, file, () => home));
     expect(result).toMatchObject({ ok: false, code: "config_home_mismatch" });
     if (!result.ok) {
-      expect(result.message).toContain(other);
-      expect(result.message).toContain(home);
+      expect(result.message).toContain(`isn't in heel's home, ${home}`);
+      expect(result.message).toContain(`set HEEL_HOME=${dirname(file)}`);
+      expect(result.message).toContain(`set HEEL_CONFIG=${file}`);
     }
+    const inside = writeConfig("");
+    expect(loaded(loadConfig(resolveConfigSource({}, inside, () => home))).home).toBe(home);
+  });
+
+  it("refuses a --config outside HEEL_HOME rather than change the wrong heel", () => {
+    const result = loadConfig(resolveConfigSource({ HEEL_HOME: home }, elsewhere()));
+    expect(result).toMatchObject({ ok: false, code: "config_home_mismatch" });
   });
 
   it("takes a --config inside HEEL_HOME, through a symlink too", () => {

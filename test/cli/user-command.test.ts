@@ -5,7 +5,6 @@ import { type CliIo, EXIT } from "../../src/cli/common.ts";
 import { main } from "../../src/cli/main.ts";
 import { heelHome, run, serveIn } from "./run-cli.ts";
 
-/** `run`, with a terminal that answers a yes or no question. */
 async function runAsking(argv: string[], env: Record<string, string>, answer: boolean) {
   let stdout = "";
   let stderr = "";
@@ -25,25 +24,7 @@ async function runAsking(argv: string[], env: Record<string, string>, answer: bo
 }
 
 describe("heel user with --config (#385)", () => {
-  it("--config reaches the heel in that file's folder, and says which heel changed", async () => {
-    const mine = heelHome();
-    const test = heelHome();
-    await serveIn(mine);
-    await serveIn(test);
-    // No HEEL_HOME: the config's folder is the home. Its admin_socket is relative, so a
-    // wrong home could only miss, never reach another heel.
-    const added = await run(["user", "add", "perf2", "--config", join(test, "heel.yaml")], {});
-    expect(added.code).toBe(EXIT.ok);
-    expect(added.stdout).toContain(
-      `✓ Added "perf2"\n  On  heel at ${test} (http://localhost:7301)`,
-    );
-    const listed = async (home: string) =>
-      (await run(["user", "list", "--json"], { HEEL_HOME: home })).stdout;
-    expect(await listed(test)).toContain('"perf2"');
-    expect(await listed(mine)).not.toContain('"perf2"');
-  });
-
-  it("refuses a --config outside HEEL_HOME and changes neither heel", async () => {
+  it("refuses a --config outside heel's home and changes neither heel", async () => {
     const mine = heelHome();
     const test = heelHome();
     await serveIn(mine);
@@ -52,7 +33,7 @@ describe("heel user with --config (#385)", () => {
       HEEL_HOME: mine,
     });
     expect(refused.code).toBe(EXIT.config);
-    expect(refused.stderr).toContain(`is not in HEEL_HOME (${mine})`);
+    expect(refused.stderr).toContain(`isn't in heel's home, ${mine}`);
     for (const home of [mine, test]) {
       const people = (await run(["user", "list", "--json"], { HEEL_HOME: home })).stdout;
       expect(people).not.toContain("perf3");

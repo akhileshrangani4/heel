@@ -18,7 +18,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Watch it live | `heel tui` |
 | Create your passkey | `heel user enroll owner` |
 | Add a person (no sign-in provider) | `heel user add <name>`, then `heel user enroll <name>` for their passkey link (or **Settings**, **People**) |
-| See everyone, their passkeys and when they last approved | `heel user list` |
+| See everyone, their passkeys and when they last used one | `heel user list` |
 | Remove a person, their passkeys and sessions | `heel user remove <name>` (asks first; `--yes` doesn't). Someone whose agents, accounts or history name them is disabled instead, and the last admin can't be removed |
 | Connect an account | `heel connect <service> --as <alias>` ([all of them](connect.md)) |
 | Add an agent | `heel agent add <name>` |
@@ -34,7 +34,7 @@ Resuming after a pause needs your passkey, so it happens in the web app (**Setti
 
 ## Which heel a command changes
 
-A command reaches the heel in `HEEL_HOME`, or `~/.heel` when that isn't set. With `--config <file>`, it reaches the heel in that file's folder instead. If `HEEL_HOME` is set to a different folder, the command stops and changes nothing.
+A command reaches the heel in `HEEL_HOME`, or `~/.heel` when that isn't set. To reach a heel in another folder, set `HEEL_HOME` to it. A `--config <file>` outside that folder stops the command, and it changes nothing.
 
 Every command that changes something says which heel it changed:
 

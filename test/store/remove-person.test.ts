@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { authenticateAgent } from "../../src/gateway/agent-tokens.ts";
 import { addAgent } from "../../src/gateway/agents.ts";
 import { addPerson } from "../../src/store/people.ts";
 import { listPersonDetails, removePerson } from "../../src/store/remove-person.ts";
@@ -83,10 +84,10 @@ describe("heel user remove", () => {
     expect(addPerson(t.db, t.orgId, "perf2", NOW).ok).toBe(true);
   });
 
-  it("disables a person their agents still name, and ends their sign-in", () => {
+  it("disables a person their agents still name, ends their sign-in and refuses their agents", () => {
     const t = testStore();
     const sam = member(t, "sam");
-    addAgent(t.db, { orgId: t.orgId, ownerId: sam, name: "sams-agent" }, NOW);
+    const { token } = addAgent(t.db, { orgId: t.orgId, ownerId: sam, name: "sams-agent" }, NOW);
     passkey(t, sam, "localhost", NOW);
     session(t, sam, "sess-sam");
     const removed = removePerson(t.db, t.orgId, "sam", NOW);
@@ -96,6 +97,10 @@ describe("heel user remove", () => {
     expect(findLiveSession(t.db, "sess-sam", NOW)).toBeNull();
     expect(t.db.select().from(passkeys).where(eq(passkeys.userId, sam)).all()).toEqual([]);
     expect(listPersonDetails(t.db, t.orgId).find((p) => p.name === "sam")?.disabled).toBe(true);
+    expect(authenticateAgent(t.db, `Bearer ${token}`)).toMatchObject({
+      ok: false,
+      code: "revoked",
+    });
   });
 
   it("disables, never deletes, someone a sign-in provider knows, so they can't come back", () => {
