@@ -1,0 +1,46 @@
+/**
+ * The plan's steps as data: what to run and write, in order. apply.ts is
+ * the only thing that carries them out.
+ */
+
+/** A program run by absolute path, with no shell. */
+export interface RunAction {
+  kind: "run";
+  command: string;
+  args: readonly string[];
+  cwd?: string;
+  /** When the output says this, nothing changed, and the step says `say` instead. */
+  unchanged?: { when: string; say: string };
+}
+
+export type Action =
+  | RunAction
+  | { kind: "write"; path: string; text: string; mode: number }
+  /** Node from nodejs.org's latest-v26.x, checked against SHASUMS256.txt, unpacked into `prefix`. */
+  | { kind: "node"; os: string; arch: string; prefix: string; tar: string; mkdir: string }
+  /** Each file that mentions `from` has it replaced with `to`; files that don't are left alone. */
+  | { kind: "rewrite"; files: readonly string[]; from: string; to: string };
+
+export interface Step {
+  /** Stable, for tests and for telling steps apart. */
+  id: string;
+  /** What the step did, as the report says it. */
+  title: string;
+  actions: readonly Action[];
+}
+
+/** Waits for heel to answer, as its own user, before anything old is deleted. */
+export interface VerifyAction {
+  check: RunAction;
+  tries: number;
+}
+
+/** Deleting the owner's old ~/.heel, asked first unless --yes. */
+export interface Cleanup {
+  path: string;
+  rm: string;
+}
+
+export function run(command: string, args: readonly string[]): RunAction {
+  return { kind: "run", command, args };
+}

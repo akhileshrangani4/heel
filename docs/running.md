@@ -11,12 +11,60 @@ heel only controls an agent that has to go through it. An agent that can read he
 | Where | Agents on the same machine | Good for |
 | --- | --- | --- |
 | **Another machine** (a VPS, a Mac mini). Recommended | See only the ports you share | Daily use: [one heel for every machine](#one-heel-for-every-machine) |
-| **Its own OS user, or Docker** | Can't read its files without `sudo` or `docker` | Daily use on one machine ([on a Mac](#run-heel-as-its-own-user-on-a-mac)) |
-| **Your own user** (`~/.heel`) | Can read and change everything | Trying heel out |
+| **Its own OS user, or Docker** | Can't read its files without `sudo` or `docker` | Daily use on one machine: [`sudo heel install`](#run-heel-as-its-own-user) |
+| **Your own user** (`~/.heel`) | Can read and change everything | Trying heel out ([with npm](#with-npm)) |
 
 heel warns at startup when its files are in your home folder or a port is open beyond this machine.
 
+## Run heel as its own user
+
+On a Mac or Linux machine you use every day, run heel as a user of its own. Your agents run as you, so they can't read its master key, change its rules or replace the Node it runs. You need an administrator account for `sudo`.
+
+1. Install heel:
+   ```sh
+   npm install -g useheel
+   ```
+2. Set it up as its own user:
+   ```sh
+   sudo heel install
+   ```
+   If `sudo` can't find `heel` (with nvm, for example), run `heel install` without `sudo`: it prints the exact line to run. To approve from your phone on your own domain, add `--approve-from cloudflare --hostname heel.example.com` (run `cloudflared tunnel login` first).
+3. Create your passkey. heel's admin commands run as heel's user:
+   ```sh
+   (cd / && sudo -u _heel /usr/bin/env HEEL_HOME=/var/heel PATH=/opt/heel/bin:/usr/bin:/bin heel user enroll owner)
+   ```
+   Open the link it prints.
+
+`heel install` asks before it starts, then says what it did and what was already there:
+
+```text
+✓ Created the _heel group (GID 450)
+✓ Created the _heel user (UID 450), hidden from the login window
+✓ Made /var/heel, which only _heel can open
+✓ Installed Node 26 in /opt/heel, checked against nodejs.org's SHA-256
+✓ Installed heel 0.2.21 in /opt/heel
+✓ Made /opt/heel root's, so agents can't change what heel runs
+✓ Set heel up in /var/heel (heel init, as _heel)
+✓ Wrote /Library/LaunchDaemons/dev.useheel.heel.plist
+✓ Started heel, and at every boot (launchd)
+✓ heel answers, as _heel
+
+   heel   heel runs as its own user
+
+  ✓ Runs as _heel
+  ✓ Your user can't read /var/heel, so neither can your agents
+
+  Approve at  http://localhost:7301
+```
+
+- **Already running heel in `~/.heel`?** `heel install` stops it, copies it to heel's home, points paths in `heel.yaml` and `cloudflared.yml` at the new place, starts heel and checks it answers. Agents, accounts and passkeys carry over. Then it asks to delete `~/.heel`, since your agents can still read that copy's master key. `--yes` deletes it without asking. If it isn't deleted, heel says so in bold.
+- **Run it again any time.** It finds what's there and only does what's missing, such as moving `/opt/heel` to the heel you just installed with npm.
+- **On Linux** heel's user is `heel`, its home is `/var/lib/heel`, and systemd starts it (`/etc/systemd/system/heel.service`).
+- The approval page stays at `http://localhost:7301`. Add agents as yourself, not with `--client`, which would set up the agent app for heel's user ([step 7 below](#run-heel-as-its-own-user-on-a-mac)).
+
 ## With npm
+
+To try heel out as your own user. For daily use, [run it as its own user](#run-heel-as-its-own-user).
 
 1. Install heel:
    ```sh
@@ -99,6 +147,8 @@ What to know:
 - **If the server is down, every call fails.** Keep it on a machine that stays up.
 
 ## Run heel as its own user on a Mac
+
+`sudo heel install` [does all of this for you](#run-heel-as-its-own-user). These are the same steps by hand, for reference.
 
 On a Mac you use every day, run heel as a hidden macOS user of its own, started at boot. Your agents run as you, so they can't read heel's files, and heel's sandbox can't see your programs' environments ([why](security.md#the-sandbox-on-macos)). You need an administrator account for `sudo`. The steps use the user `_heel`, heel's files in `/var/heel` and its install in `/opt/heel`.
 
@@ -230,7 +280,12 @@ The first lets `_heel` change the files that are there and the ones added later.
 
 ### Upgrade heel in /opt/heel
 
-Install the newest heel and restart it (`heel update` can't write to `/opt/heel`):
+`heel update` can't write to `/opt/heel`. Update your own heel, then rerun `sudo heel install`, which moves `/opt/heel` to the same version and restarts heel:
+```sh
+npm install -g useheel@latest
+sudo heel install
+```
+Or by hand:
 ```sh
 sudo /opt/heel/bin/node /opt/heel/bin/npm install -g --prefix /opt/heel useheel@latest
 sudo chown -R root:wheel /opt/heel

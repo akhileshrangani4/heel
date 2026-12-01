@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import { EXIT } from "../../src/cli/common.ts";
+import { LINUX, MACOS } from "../../src/cli/install/layout.ts";
+import { planInstall } from "../../src/cli/install/plan.ts";
+import { probeInstall } from "../../src/cli/install/probe.ts";
+import { HEEL_VERSION } from "../../src/version.ts";
+import { FakeMachine } from "./fake-machine.ts";
+import { ids, install } from "./install-helpers.ts";
+
+const OPTIONS = {
+  layout: MACOS,
+  version: HEEL_VERSION,
+  arch: "arm64",
+  approveFrom: null,
+  hostname: null,
+};
+
+describe("sudo heel install on a Mac with no heel yet", () => {
+  it("plans every step in order: accounts, home, Node, heel, init, then the LaunchDaemon", async () => {
+    const machine = new FakeMachine();
+    const plan = planInstall(await probeInstall(machine.system(), MACOS, "avi"), OPTIONS);
+    expect(ids(plan)).toEqual([
+      "group",
+      "user",
+      "home",
+      "node",
+      "heel",
+      "own-install",
+      "init",
+      "service-file",
+      "start",
+    ]);
+    // Probing only reads: dscl and launchctl print, nothing else.
+    expect(machine.calls.filter((call) => !/dscl|launchctl$/.test(call[0] ?? ""))).toEqual([]);
+    expect(
+      machine.calls.every((call) =>
+        ["-read", "-list", "print"].some((verb) => call.includes(verb)),
+      ),
+    ).toBe(true);
+  });
+
+  it("installs, starts heel as _heel, and ends with the checks and the passkey step", async () => {
+    const machine = new FakeMachine();
+    const result = await install(["--yes"], machine.system());
+    expect(result.stderr).toBe("");
+    expect(result.code).toBe(EXIT.ok);
+    expect(machine.ran("dseditgroup -o create -i 450 -r heel _heel")).toBe(true);
+    expect(
+      machine.ran("sysadminctl -addUser _heel -fullName heel -UID 450 -GID 450 -roleAccount"),
+    ).toBe(true);
+    expect(machine.ran(`npm install -g --prefix /opt/heel useheel@${HEEL_VERSION}`)).toBe(true);
+    expect(machine.ran("chown -R -h root:wheel /opt/heel")).toBe(true);
+    expect(machine.ran("init --yes --approve-from this-computer")).toBe(true);
+    expect(machine.ran("plutil -lint /Library/LaunchDaemons/dev.useheel.heel.plist")).toBe(true);
+    expect(machine.ran("bootstrap system /Library/LaunchDaemons/dev.useheel.heel.plist")).toBe(
+      true,
+    );
+    // heel init runs as _heel, from /, with heel's home.
+    const init = machine.calls.find((call) => call.includes("init")) ?? [];
+    expect(init.slice(0, 5)).toEqual([
+      "/usr/bin/sudo",
+      "-u",
+      "_heel",
+      "/usr/bin/env",
+      "HEEL_HOME=/var/heel",
+    ]);
+    expect(init).toContain("HOME=/var/heel");
+    expect(machine.files.get("/opt/heel/bin/node")?.uid).toBe(0);
+    expect(machine.files.get("/var/heel")?.mode).toBe(0o700);
+    expect(result.stdout).toContain("✓ Created the _heel user (UID 450)");
+    expect(result.stdout).toContain("✓ Runs as _heel");
+    expect(result.stdout).toContain("✓ Your user can't read /var/heel, so neither can your agents");
+    expect(result.stdout).toContain("Approve at  http://localhost:7301");
+    expect(result.stdout).toContain("heel user enroll owner");
+  });
+
+  it("finds everything there on a rerun, changes nothing and says so", async () => {
+    const machine = new FakeMachine();
+    await install(["--yes"], machine.system());
+    const plan = planInstall(await probeInstall(machine.system(), MACOS, "avi"), OPTIONS);
+    expect(ids(plan)).toEqual([]);
+    const again = await install(["--yes"], machine.system());
+    expect(again.code).toBe(EXIT.ok);
+    expect(again.stdout).toContain("· The _heel user (UID 450) (already there)");
+    expect(again.stdout).toContain("nothing needed changing");
+    expect(again.stdout).not.toContain("✓ Created");
+  });
+
+  it("moves to the running version, and says it changed", async () => {
+    const machine = new FakeMachine();
+    await install(["--yes"], machine.system());
+    machine.file("/opt/heel/lib/node_modules/useheel/package.json", '{"version":"0.0.1"}', 0);
+    const again = await install(["--yes"], machine.system());
+    expect(again.stdout).toContain(`✓ Moved heel in /opt/heel from 0.0.1 to ${HEEL_VERSION}`);
+    expect(again.stdout).toContain("✓ Restarted heel");
+    expect(again.stdout).not.toContain("nothing needed changing");
+  });
+
+  it("reinstalls Node an agent could have replaced", async () => {
+    const machine = new FakeMachine();
+    await install(["--yes"], machine.system());
+    (machine.files.get("/opt/heel/bin/node") as { uid: number }).uid = 501;
+    const plan = planInstall(await probeInstall(machine.system(), MACOS, "avi"), OPTIONS);
+    expect(ids(plan)).toEqual(["node", "heel", "own-install", "start"]);
+  });
+
+  it("stops at the first step that fails, and runs nothing after it", async () => {
+    const machine = new FakeMachine();
+    machine.failOn = "sysadminctl";
+    const result = await install(["--yes"], machine.system());
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stdout).toContain("✓ Created the _heel group (GID 450)");
+    expect(result.stdout).toContain("✗ Created the _heel user");
+    expect(result.stderr).toContain("it broke");
+    expect(machine.ran("tar")).toBe(false);
+    expect(machine.ran("bootstrap")).toBe(false);
+  });
+
+  it("unpacks nothing when the download doesn't match nodejs.org's SHA-256", async () => {
+    const machine = new FakeMachine();
+    machine.sums = `${"f".repeat(64)}  node-v26.14.0-darwin-arm64.tar.gz\n`;
+    const result = await install(["--yes"], machine.system());
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stderr).toContain("doesn't match nodejs.org's SHA-256");
+    expect(machine.ran("/usr/bin/tar")).toBe(false);
+    expect(machine.files.has("/tmp/heel-install-1")).toBe(false);
+  });
+});
+
+describe("sudo heel install with Cloudflare", () => {
+  const flags = ["--yes", "--approve-from", "cloudflare", "--hostname", "heel.example.com"];
+
+  it("stops before changing anything when cloudflared isn't signed in", async () => {
+    const machine = new FakeMachine();
+    machine.file("/opt/homebrew/bin/cloudflared", "cloudflared", 501, 0o755);
+    const result = await install(flags, machine.system());
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stderr).toContain("cloudflared tunnel login");
+    expect(machine.ran("dseditgroup")).toBe(false);
+  });
+
+  it("gives _heel the login and a root-owned cloudflared, then runs init with the hostname", async () => {
+    const machine = new FakeMachine();
+    machine.file("/opt/homebrew/bin/cloudflared", "cloudflared", 501, 0o755);
+    machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
+    const result = await install(flags, machine.system());
+    expect(result.code).toBe(EXIT.ok);
+    expect(machine.files.get("/opt/heel/bin/cloudflared")?.uid).toBe(0);
+    expect(machine.files.get("/var/heel/.cloudflared/cert.pem")?.uid).toBe(450);
+    expect(machine.ran("init --yes --approve-from cloudflare --hostname heel.example.com")).toBe(
+      true,
+    );
+  });
+
+  it("refuses when there's no cloudflared to copy", async () => {
+    const machine = new FakeMachine();
+    machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
+    const result = await install(flags, machine.system());
+    expect(result.stderr).toContain("needs cloudflared");
+    expect(machine.ran("dseditgroup")).toBe(false);
+  });
+});
+
+describe("sudo heel install on Linux", () => {
+  it("makes a heel system user, /var/lib/heel and a systemd unit", async () => {
+    const machine = new FakeMachine("linux");
+    machine.sums = machine.sums.replace("darwin-arm64", "linux-arm64");
+    const plan = planInstall(await probeInstall(machine.system(), LINUX, "avi"), {
+      ...OPTIONS,
+      layout: LINUX,
+    });
+    expect(ids(plan)).toEqual([
+      "group",
+      "user",
+      "home",
+      "node",
+      "heel",
+      "own-install",
+      "init",
+      "service-file",
+      "start",
+    ]);
+    const result = await install(["--yes"], machine.system());
+    expect(result.stderr).toBe("");
+    expect(
+      machine.ran(
+        "useradd --system --gid heel --home-dir /var/lib/heel --no-create-home --shell /usr/sbin/nologin heel",
+      ),
+    ).toBe(true);
+    expect(machine.ran("chown -R -h root:root /opt/heel")).toBe(true);
+    expect(machine.files.get("/etc/systemd/system/heel.service")?.text).toContain(
+      "ExecStart=/opt/heel/bin/node /opt/heel/bin/heel serve",
+    );
+    expect(machine.ran("systemctl enable --now heel")).toBe(true);
+    expect(result.stdout).toContain("✓ Runs as heel");
+  });
+});

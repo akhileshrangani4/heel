@@ -1,0 +1,144 @@
+import type { Failure } from "../../util/result.ts";
+import { done, failed, type Paint, warn } from "../style.ts";
+import type { Action, Cleanup, RunAction, VerifyAction } from "./actions.ts";
+import { installNode, rewriteHomePath } from "./node.ts";
+import type { InstallPlan } from "./plan.ts";
+import type { InstallSystem } from "./system.ts";
+
+/**
+ * Carries out a plan, one step at a time, saying what each did as it goes.
+ * The first step that fails stops everything after it. The old ~/.heel is
+ * deleted only once the new heel answers, and only when the owner says so.
+ */
+
+type ActionResult = { ok: true; said?: string } | Failure<string>;
+
+async function runAction(sys: InstallSystem, action: RunAction): Promise<ActionResult> {
+  const result = await sys.run(action.command, action.args, { cwd: action.cwd ?? "/" });
+  if (result.code !== 0) {
+    const what = [action.command, ...action.args].join(" ");
+    return {
+      ok: false,
+      code: "command_failed",
+      message: `${what} failed (exit ${result.code}): ${result.output.trim().slice(0, 400)}`,
+    };
+  }
+  if (action.unchanged !== undefined && result.output.includes(action.unchanged.when)) {
+    return { ok: true, said: action.unchanged.say };
+  }
+  return { ok: true };
+}
+
+async function apply(sys: InstallSystem, action: Action): Promise<ActionResult> {
+  switch (action.kind) {
+    case "run":
+      return runAction(sys, action);
+    case "write":
+      return sys.writeText(action.path, action.text, action.mode);
+    case "node":
+      return installNode(sys, action);
+    case "rewrite": {
+      const changed: string[] = [];
+      for (const file of action.files) {
+        const text = sys.readText(file);
+        if (text === null) continue;
+        const next = rewriteHomePath(text, action.from, action.to);
+        if (next === text) continue;
+        const written = sys.writeText(file, next, 0o600);
+        if (!written.ok) return written;
+        changed.push(file.split("/").pop() ?? file);
+      }
+      if (changed.length === 0) return { ok: true, said: `No paths into ${action.from} to fix` };
+      return { ok: true, said: `Pointed ${changed.join(" and ")} at ${action.to}` };
+    }
+  }
+}
+
+async function verify(sys: InstallSystem, check: VerifyAction): Promise<boolean> {
+  for (let i = 0; i < check.tries; i++) {
+    const result = await sys.run(check.check.command, check.check.args, { cwd: "/" });
+    if (result.code === 0) return true;
+    await sys.sleep(1_000);
+  }
+  return false;
+}
+
+export interface Applied {
+  ok: true;
+  /** How many steps changed something. */
+  changed: number;
+  /** Whether the old ~/.heel was deleted; null when there was none to delete. */
+  deleted: boolean | null;
+}
+
+/** The loud warning for an old ~/.heel left in place. */
+export function leftoverWarning(p: Paint, path: string, rm: string): string[] {
+  return [
+    warn(p, p.bold(`${path} is still there.`)),
+    `  ${p.amber("Your agents can read its master.key and decrypt every account heel holds.")}`,
+    `  Delete it once you're sure the new heel works:  sudo ${rm} -rf ${path}`,
+  ];
+}
+
+async function removeOld(
+  sys: InstallSystem,
+  cleanup: Cleanup,
+  yes: boolean,
+  out: (line: string) => void,
+  p: Paint,
+): Promise<boolean> {
+  // Only ever a `.heel` folder in someone's home: nothing broader can reach rm -rf.
+  if (!/^\/.+\/\.heel$/.test(cleanup.path)) return false;
+  let go = yes;
+  if (!go && sys.confirm !== undefined) {
+    go = await sys.confirm(
+      `Delete ${cleanup.path} now? heel runs from its copy, and agents can read this one's master key.`,
+    );
+  }
+  if (!go) return false;
+  const result = await sys.run(cleanup.rm, ["-rf", "--", cleanup.path]);
+  if (result.code !== 0 || sys.stat(cleanup.path) !== null) {
+    out(failed(p, `Couldn't delete ${cleanup.path}: ${result.output.trim().slice(0, 300)}`));
+    return false;
+  }
+  out(done(p, `Deleted ${cleanup.path} (rm, not the Trash)`));
+  return true;
+}
+
+export async function applyPlan(
+  plan: InstallPlan,
+  sys: InstallSystem,
+  options: { yes: boolean; user: string; logFile: string; out: (line: string) => void; p: Paint },
+): Promise<Applied | Failure<"step_failed" | "not_answering">> {
+  const { out, p } = options;
+  for (const found of plan.found) out(`${p.dim("·")} ${found} ${p.dim("(already there)")}`);
+  let changed = 0;
+  for (const step of plan.steps) {
+    let said: string | undefined;
+    for (const action of step.actions) {
+      const result = await apply(sys, action);
+      if (!result.ok) {
+        out(failed(p, step.title));
+        return { ok: false, code: "step_failed", message: result.message };
+      }
+      said = result.said ?? said;
+    }
+    if (said === undefined) changed++;
+    out(done(p, said ?? step.title));
+  }
+  for (const note of plan.notes) out(warn(p, note));
+  if (!(await verify(sys, plan.verify))) {
+    out(failed(p, `heel isn't answering as ${options.user}`));
+    return {
+      ok: false,
+      code: "not_answering",
+      message: `heel didn't answer as ${options.user}. Its log is ${options.logFile}. Nothing old was deleted.`,
+    };
+  }
+  out(done(p, `heel answers, as ${options.user}`));
+  if (plan.cleanup === null) return { ok: true, changed, deleted: null };
+  const deleted = await removeOld(sys, plan.cleanup, options.yes, out, p);
+  if (!deleted)
+    for (const line of leftoverWarning(p, plan.cleanup.path, plan.cleanup.rm)) out(line);
+  return { ok: true, changed, deleted };
+}

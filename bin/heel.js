@@ -15,8 +15,15 @@ function entryPoint() {
   }
   return new URL("../dist/cli/main.js", import.meta.url);
 }
-const { main, runProgram, checkKeyOnline, askKeyInTerminal, claudeSettingsPath, wantsColor } =
-  await import(entryPoint().href);
+const {
+  main,
+  runProgram,
+  checkKeyOnline,
+  askKeyInTerminal,
+  claudeSettingsPath,
+  wantsColor,
+  realInstallSystem,
+} = await import(entryPoint().href);
 
 function settingsFile(path) {
   if (path === undefined) return {};
@@ -31,6 +38,8 @@ process.exitCode = await main(process.argv.slice(2), {
   stderr: process.stderr,
   exec: runProgram,
   checkKey: checkKeyOnline,
+  // Only `sudo heel install` uses it: the real machine, which no test gets.
+  install: realInstallSystem(process.env),
   ...settingsFile(claudeSettingsPath(process.env)),
   // A key typed or pasted into a terminal is asked for without echo; a pipe is read as is.
   ...(process.stdin.isTTY === true && { askSecret: askKeyInTerminal }),

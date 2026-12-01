@@ -28,6 +28,7 @@ describe("heel help <command>", () => {
       audit: "audit",
       pause: "pause",
       init: "init",
+      install: "install",
       run: "run",
       logs: "serve",
     };
