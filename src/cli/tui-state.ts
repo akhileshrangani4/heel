@@ -55,6 +55,8 @@ export type PauseItem = Pick<AdminResults["pause.list"][number], "scope" | "targ
 
 export interface TuiData {
   version: string | null;
+  /** Where the web app is, for the header. */
+  url: string | null;
   approvals: readonly ApprovalItem[];
   activity: readonly ActivityItem[];
   agents: readonly AgentItem[];
