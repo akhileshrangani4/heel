@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.20](https://github.com/akhileshrangani4/heel/compare/v0.2.19...v0.2.20) (2026-12-01)
+
+
+### Features
+
+* **cli:** heel on its own shows where heel stands and what to run next, with colour ([#374](https://github.com/akhileshrangani4/heel/issues/374)) ([46a4d0c](https://github.com/akhileshrangani4/heel/commit/46a4d0c4dccad29f1bc850ed58dfba178b160704))
+* **cli:** restyle init, every command's output and help, and the TUI ([#375](https://github.com/akhileshrangani4/heel/issues/375)) ([e4f2b6d](https://github.com/akhileshrangani4/heel/commit/e4f2b6d490dcb634092ced80e50755704916f0eb))
+
+
+### Bug Fixes
+
+* **init:** read cloudflared's tunnel id from stdout, not stdout and stderr together ([#372](https://github.com/akhileshrangani4/heel/issues/372)) ([5ce8b15](https://github.com/akhileshrangani4/heel/commit/5ce8b157674c183284a69c04d754868679d43932))
+* **web:** a hidden tab holds no live stream, so pages don't wait for a free connection ([#371](https://github.com/akhileshrangani4/heel/issues/371)) ([1386e39](https://github.com/akhileshrangani4/heel/commit/1386e399b2fe4273919e03ba26c20efb9bdce186))
+* **web:** a page that answers a post, or has a passkey prompt open, never reloads itself; a shorter Google sign-in page ([#376](https://github.com/akhileshrangani4/heel/issues/376)) ([f62b621](https://github.com/akhileshrangani4/heel/commit/f62b621d57cce8d6e873a71e5db1fd11a64349c5))
+
 ## [0.2.19](https://github.com/akhileshrangani4/heel/compare/v0.2.18...v0.2.19) (2026-12-01)
 
 
