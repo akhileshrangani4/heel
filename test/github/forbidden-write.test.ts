@@ -4,12 +4,6 @@ import { forbiddenWrite } from "../../src/definitions/github/forbidden.ts";
 import { KeyLacksAccessError, UpstreamError } from "../../src/gateway/pipeline/ports.ts";
 import { oneRule, pipelineHarness } from "../helpers/pipeline.ts";
 
-/**
- * #390: a fine-grained key that leaves out the repository, or has Issues
- * read-only, gets a 403 on the first approved write. The agent hears what
- * the key likely misses and how to fix it, not a bare error.
- */
-
 const KEY = "github_pat_secret-value";
 const token = async (): Promise<string> => KEY;
 const signal = new AbortController().signal;
@@ -50,7 +44,6 @@ describe("a GitHub write the key can't make", () => {
     expect(needs("/repos/a/b/contents/.github/workflows/ci.yml")).toContain(
       "give it Workflows: write",
     );
-    // A path heel can't read a permission from keeps the plain error.
     expect(needs("/user")).toBeNull();
     expect(needs("/repos/a/b/releases")).toBeNull();
   });

@@ -1,16 +1,19 @@
 import { pageFold } from "./approval-shell.ts";
 import { type Html, html } from "./html.ts";
 
-/** GitHub leads with the owner's gh login (#390); other services have none. */
-function loginLine(login: string | undefined): Html | "" {
-  if (login === undefined) return "";
-  return html`<p>${login}</p>`;
+/** For a service that uses a key: what key it takes and where to make it. */
+export interface KeyPrompt {
+  what: string;
+  url: string;
+  permissions: string;
+  tradeoff: string;
+  login?: string;
 }
 
-/** With a gh login offered first, the key is the option for finer control. */
-function keyIntro(login: string | undefined): string {
-  if (login === undefined) return "";
-  return "For finer control at GitHub: ";
+function makeOne(key: KeyPrompt): Html {
+  const line = html`${key.what}. <a href="${key.url}" target="_blank" rel="noopener noreferrer">Make one</a>.`;
+  if (key.login === undefined) return html`<p>${line}</p>`;
+  return html`<p>${key.login}</p><p>For finer control at GitHub: ${line}</p>`;
 }
 
 /**
@@ -18,24 +21,14 @@ function keyIntro(login: string | undefined): string {
  * request's page. The key rides with the passkey answer and goes only to
  * heel's vault; the agent never sees it.
  */
-export function keyField(
-  open: boolean,
-  key: {
-    what: string;
-    url: string;
-    permissions: string;
-    tradeoff: string;
-    login?: string;
-  } | null,
-  service: string,
-): Html | "" {
+export function keyField(open: boolean, key: KeyPrompt | null, service: string): Html | "" {
   if (!open || key === null) return "";
   return html`<fieldset id="request-key" class="ap-key-field">
     <div class="ap-key-head">
       <label for="request-key-input">${service} key</label>
       ${pageFold(
         "Where do I get this key?",
-        html`${loginLine(key.login)}<p>${keyIntro(key.login)}${key.what}. <a href="${key.url}" target="_blank" rel="noopener noreferrer">Make one</a>.</p>
+        html`${makeOne(key)}
           <p>${key.permissions}</p>
           <p>${key.tradeoff}</p>
           <p>Only heel keeps it. The agent never sees it.</p>`,

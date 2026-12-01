@@ -47,21 +47,21 @@ describe("heel_request_connection key help", () => {
       arguments: { service: "github", alias: "github" },
     });
     const answer = result.structuredContent as Record<string, unknown>;
-    const help = answer["keyHelp"] as Record<string, unknown>;
-    expect(Object.keys(help)[0]).toBe("login");
-    expect(KEY_HELP.github.login).toContain("nothing to make, and heel's rules decide");
-    expect(KEY_HELP.github.login).toContain("revoking GitHub CLI on GitHub does");
-    expect(KEY_HELP.github.tradeoff).toContain("lets GitHub itself limit");
+    const help = answer["keyHelp"] as { login: { note: string }; tradeoff: string };
+    expect(help.login.note).toContain("nothing to make, and heel's rules decide");
+    expect(help.login.note).toContain("revoking GitHub CLI on GitHub does");
+    expect(help.tradeoff).toContain("lets GitHub itself limit");
     expect(answer["message"]).toMatch(/^With keyHelp\.login \(GitHub\), offer that first/);
     expect(answer["message"]).toContain("never --show-token");
 
-    // Every other key service has no gh login to offer.
     const slack = await client.callTool({
       name: "heel_request_connection",
       arguments: { service: "slack", alias: "slack" },
     });
-    const slackHelp = (slack.structuredContent as Record<string, unknown>)["keyHelp"];
-    expect(slackHelp).not.toHaveProperty("login");
+    const slackAnswer = slack.structuredContent as Record<string, unknown>;
+    expect(slackAnswer["keyHelp"]).not.toHaveProperty("login");
+    expect(slackAnswer["message"]).toMatch(/^Tell your owner where to make the key/);
+    expect(slackAnswer["message"]).not.toContain("keyHelp.login");
   });
 
   it("gives no key help for a service people sign in to, and no page without a public URL", async () => {

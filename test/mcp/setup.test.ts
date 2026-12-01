@@ -110,7 +110,6 @@ describe("the setup prompt", () => {
       "paste the key on heel's page (approveAt), or pipe it into keyHelp.command",
     );
     expect(text).toContain("pbpaste | heel connect github --as github --credential-stdin");
-    // #390: GitHub leads with the owner's gh login; a fine-grained key is for finer control.
     expect(text).toContain("For GitHub, lead with my gh login (keyHelp.login)");
     expect(text).toContain("gh auth token | heel connect github --as github --credential-stdin");
     expect(text).toContain("never --show-token");

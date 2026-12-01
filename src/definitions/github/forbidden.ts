@@ -1,9 +1,5 @@
 import { KeyLacksAccessError } from "../../gateway/pipeline/ports.ts";
 
-/**
- * What a write needs from a fine-grained key, by the path it goes to. A
- * merge needs Contents; a commit to a workflow file needs Workflows.
- */
 function permissionFor(rest: string): { permission: string; what: string } | null {
   if (/^pulls\/\d+\/merge$/.test(rest)) return { permission: "Contents", what: "merge" };
   if (rest.startsWith("contents/.github/workflows/")) {
@@ -24,15 +20,14 @@ function rateLimited(body: unknown): boolean {
 
 /**
  * Pure: a 403 GitHub gave a write, as a hint on what the key likely misses
- * (#390), or null when heel can't tell. Most often a fine-grained key that
- * leaves out the repository or has the permission read-only. Only the
- * path's repository and heel's fixed text: never a credential (I-02).
+ * (#390), or null when heel can't tell. Only the path's repository and
+ * heel's fixed text: never a credential (I-02).
  */
 export function forbiddenWrite(path: string, body: unknown): KeyLacksAccessError | null {
   if (rateLimited(body)) return null;
   const match = /^\/repos\/([^/]+\/[^/]+)\/(.+)$/.exec(path);
   if (match === null) return null;
-  const repo = decodeURIComponent(match[1] ?? "");
+  const repo = match[1] ?? "";
   const needs = permissionFor(match[2] ?? "");
   if (needs === null) return null;
   return new KeyLacksAccessError(

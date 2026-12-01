@@ -58,7 +58,6 @@ export const KEY_HELP: Readonly<
   >
 > = {
   github: {
-    // A gh login first (#390): nothing to make, and heel's rules decide every call.
     login:
       "Already logged in to gh? Use its token, what gh auth token prints: nothing to make, and heel's rules decide what agents can do. Logging gh out later doesn't affect heel; revoking GitHub CLI on GitHub does.",
     key: "A fine-grained personal access token",
@@ -98,7 +97,6 @@ export const KEY_HELP: Readonly<
 };
 
 export interface KeyHelp {
-  /** GitHub only: the owner's gh login, offered first. */
   login?: { command: string; note: string };
   url: string;
   permissions: string;
