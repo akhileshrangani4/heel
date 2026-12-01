@@ -1,6 +1,6 @@
 import type { Cleanup, RunAction, Step } from "./actions.ts";
 import { run } from "./actions.ts";
-import { heelAs, type Layout, serviceText } from "./layout.ts";
+import { heelAs, type Layout, serviceText, staging } from "./layout.ts";
 import type { InstallOptions, InstallState } from "./state.ts";
 
 /**
@@ -33,31 +33,66 @@ function stopOwnerHeel(layout: Layout, owner: string, dir: string): Step {
   return { id: "stop-old", title: `Stopped your heel in ${dir}`, actions: [stop] };
 }
 
-function makePrivate(layout: Layout): Step {
-  const { bin, home, user } = layout;
-  return {
-    id: "own-data",
-    title: `Made everything in ${home} ${user}'s alone`,
-    actions: [
-      run(bin.chown, ["-R", "-h", `${user}:${user}`, home]),
-      run(bin.chmod, ["-R", "go-rwx", home]),
-    ],
-  };
+/** Everything in `dir`, heel's user's alone. */
+function privateTo(layout: Layout, dir: string): RunAction[] {
+  const { bin, user } = layout;
+  return [
+    run(bin.chown, ["-R", "-h", `${user}:${user}`, dir]),
+    run(bin.chmod, ["-R", "go-rwx", dir]),
+  ];
 }
 
-function rewrite(layout: Layout, from: string): Step {
+/** Paths into `from` in `dir`'s heel.yaml and cloudflared.yml, pointed at heel's home. */
+function rewrite(layout: Layout, dir: string, from: string): Step {
   return {
     id: "rewrite",
     title: `Pointed heel.yaml and cloudflared.yml at ${layout.home} instead of ${from}`,
     actions: [
       {
         kind: "rewrite",
-        files: [`${layout.home}/heel.yaml`, `${layout.home}/cloudflared.yml`],
+        files: [`${dir}/heel.yaml`, `${dir}/cloudflared.yml`],
         from,
         to: layout.home,
       },
     ],
   };
+}
+
+/**
+ * ~/.heel, copied into a root-only folder beside heel's home, checked for
+ * symlinks, pointed at the home and handed to heel's user there, then
+ * renamed into place. The master key reaches heel's home only with
+ * everything else, so a run that stops partway is a `migrate` again next
+ * time, never a `leftover` whose old copy gets deleted.
+ */
+function moveIn(layout: Layout, from: string): Step[] {
+  const { bin, home, user } = layout;
+  const stage = staging(home);
+  return [
+    {
+      id: "copy",
+      title: `Copied ${from} to ${home}`,
+      actions: [
+        run(bin.rm, ["-rf", "--", stage]),
+        run(bin.mkdir, ["-m", "700", stage]),
+        // -P: a symlink is copied as a link, never followed, and then refused.
+        run(bin.cp, ["-R", "-P", `${from}/.`, `${stage}/`]),
+        { kind: "no-links", dir: stage, from, find: bin.find },
+      ],
+    },
+    rewrite(layout, stage, from),
+    {
+      id: "own-data",
+      title: `Made everything in ${home} ${user}'s alone`,
+      actions: [
+        run(bin.mkdir, ["-p", `${stage}/logs`]),
+        ...privateTo(layout, stage),
+        // heel's home has no master key (or this would be a leftover), so nothing in it is heel's yet.
+        run(bin.rm, ["-rf", "--", home]),
+        run(bin.mv, [stage, home]),
+      ],
+    },
+  ];
 }
 
 export function dataPlan(
@@ -86,7 +121,10 @@ export function dataPlan(
     }
     const args = ["init", "--yes", "--approve-from", options.approveFrom ?? "this-computer"];
     if (options.hostname !== null) args.push("--hostname", options.hostname);
-    if (steps.length > 0) steps.push(makePrivate(layout));
+    if (steps.length > 0) {
+      const title = `Made everything in ${home} ${user}'s alone`;
+      steps.push({ id: "own-data", title, actions: privateTo(layout, home) });
+    }
     steps.push({
       id: "init",
       title: `Set heel up in ${home} (heel init, as ${user})`,
@@ -95,16 +133,8 @@ export function dataPlan(
   }
   if (old !== null && owner !== null && (mode === "migrate" || mode === "leftover")) {
     steps.push(stopOwnerHeel(layout, owner.name, old.dir));
-    if (mode === "migrate") {
-      steps.push({
-        id: "copy",
-        title: `Copied ${old.dir} to ${home}`,
-        // -P: a symlink is copied as a link, never followed.
-        actions: [run(bin.cp, ["-R", "-P", `${old.dir}/.`, `${home}/`])],
-      });
-    }
-    if (mode === "migrate" || state.system.mentionsOwner) steps.push(rewrite(layout, old.dir));
-    if (mode === "migrate") steps.push(makePrivate(layout));
+    if (mode === "migrate") steps.push(...moveIn(layout, old.dir));
+    else if (state.system.mentionsOwner) steps.push(rewrite(layout, home, old.dir));
     cleanup = { path: old.dir, rm: bin.rm };
   }
   if (mode !== "new" && mode !== "migrate") found.push(`heel's data in ${home}`);

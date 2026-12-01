@@ -118,7 +118,7 @@ describe("sudo heel install: before it changes anything", () => {
     const machine = new FakeMachine();
     const noTerminal = await install([], machine.system());
     expect(noTerminal.code).toBe(EXIT.usage);
-    const declined = await install([], machine.system({ confirm: async () => false }));
+    const declined = await install([], machine.system(), async () => false);
     expect(declined.stderr).toContain("Nothing was changed.");
     expect(machine.calls).toEqual([]);
   });

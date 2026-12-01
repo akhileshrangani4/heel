@@ -5,7 +5,7 @@ import { planInstall } from "../../src/cli/install/plan.ts";
 import { probeInstall } from "../../src/cli/install/probe.ts";
 import { HEEL_VERSION } from "../../src/version.ts";
 import { FakeMachine } from "./fake-machine.ts";
-import { ids, install } from "./install-helpers.ts";
+import { ids, install, keepOldCopy } from "./install-helpers.ts";
 
 const OPTIONS = {
   layout: MACOS,
@@ -97,13 +97,10 @@ describe("sudo heel install with a heel in ~/.heel", () => {
   it("asks before deleting, and warns loudly when the old copy stays", async () => {
     const machine = withOldHeel();
     let asked = "";
-    const sys = machine.system({
-      confirm: async (question) => {
-        asked = question;
-        return !question.includes("Delete");
-      },
+    const result = await install([], machine.system(), async (question) => {
+      asked = question;
+      return keepOldCopy(question);
     });
-    const result = await install([], sys);
     expect(result.code).toBe(EXIT.ok);
     expect(asked).toContain("Delete /Users/avi/.heel now?");
     expect(machine.ran("/bin/rm -rf -- /Users/avi/.heel")).toBe(false);
@@ -126,11 +123,38 @@ describe("sudo heel install with a heel in ~/.heel", () => {
 
   it("on a rerun after a kept copy, only offers the delete again", async () => {
     const machine = withOldHeel();
-    await install([], machine.system({ confirm: async (q) => !q.includes("Delete") }));
+    await install([], machine.system(), keepOldCopy);
     const plan = planInstall(await probeInstall(machine.system(), MACOS, "avi"), OPTIONS);
     expect(ids(plan)).toEqual(["stop-old"]);
     expect(plan.ok && plan.mode).toBe("leftover");
     expect(plan.ok && plan.cleanup?.path).toBe("/Users/avi/.heel");
+  });
+
+  it("puts nothing in /var/heel when the move stops partway, so a rerun moves it again instead of deleting ~/.heel", async () => {
+    const machine = withOldHeel();
+    // After the copy, before it's _heel's: the old way, master.key was already in /var/heel.
+    machine.failOn = "chown -R -h _heel:_heel /var/heel.incoming";
+    const failed = await install(["--yes"], machine.system());
+    expect(failed.code).toBe(EXIT.failed);
+    expect(machine.files.has("/var/heel/master.key")).toBe(false);
+    machine.failOn = null;
+    const again = await install(["--yes"], machine.system());
+    expect(again.code).toBe(EXIT.ok);
+    expect(again.stdout).toContain("✓ Copied /Users/avi/.heel to /var/heel");
+    expect(machine.files.get("/var/heel/heel.db")).toMatchObject({ text: "db", uid: 450 });
+    expect(machine.files.has("/Users/avi/.heel/master.key")).toBe(false);
+  });
+
+  it("refuses to move a symlink, which would point heel's user at files your agents can change", async () => {
+    const machine = withOldHeel();
+    machine.link("/Users/avi/.heel/rules");
+    const result = await install(["--yes"], machine.system());
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stderr).toContain("doesn't move symlinks");
+    expect(result.stderr).toContain("/Users/avi/.heel/rules");
+    expect(machine.files.has("/var/heel/master.key")).toBe(false);
+    expect(machine.files.get("/Users/avi/.heel/master.key")?.text).toBe("old key");
+    expect(machine.ran("bootstrap")).toBe(false);
   });
 
   it("leaves two different heels alone, and says why", async () => {

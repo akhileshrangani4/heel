@@ -9,7 +9,8 @@ export type PlanCode =
   | "user_without_group"
   | "no_free_id"
   | "no_cloudflared"
-  | "cloudflared_not_signed_in";
+  | "cloudflared_not_signed_in"
+  | "install_parent_unsafe";
 
 /** Pure: the lowest ID from 450 to 499 that no user and no group has, or null. */
 export function freeRoleId(taken: InstallState["takenIds"], from = 450): number | null {

@@ -74,9 +74,12 @@ export async function installNode(
         message: `${tarball.file} doesn't match nodejs.org's SHA-256, so heel install didn't use it. Run this again; if it keeps happening, something between you and nodejs.org is changing the download.`,
       };
     }
+    // --no-same-owner: the archive's files belong to its builder (501 on a Mac, 1000 on
+    // Linux), often the owner's own ID. Root runs this Node next, so it's root's from the start.
+    const untar = ["-xzf", dest, "-C", action.prefix, "--strip-components", "1", "--no-same-owner"];
     for (const [command, args] of [
       [action.mkdir, ["-p", action.prefix]],
-      [action.tar, ["-xzf", dest, "-C", action.prefix, "--strip-components", "1"]],
+      [action.tar, untar],
     ] as const) {
       const result = await sys.run(command, args);
       if (result.code !== 0) {

@@ -1,19 +1,13 @@
 import { createHash } from "node:crypto";
 import type { FileStat, InstallSystem, RunResult } from "../../src/cli/install/system.ts";
 import { dscl, getent } from "./fake-accounts.ts";
+import { type Entry, type Files, fileCommand, under } from "./fake-files.ts";
 
 /**
  * A pretend Mac or Linux box for `sudo heel install`: users, groups, files
  * and a service, changed by the same commands the real one would run. No
  * test ever touches the real machine.
  */
-
-interface Entry {
-  text: string | null;
-  uid: number;
-  mode: number;
-  directory: boolean;
-}
 
 /** 0 when `ok`, else `failure`. */
 function code(ok: boolean, failure: number): number {
@@ -26,7 +20,7 @@ export const TARBALL = "node-v26.14.0-darwin-arm64.tar.gz";
 export const TARBALL_TEXT = "pretend node";
 
 export class FakeMachine {
-  files = new Map<string, Entry>();
+  files: Files = new Map<string, Entry>();
   users = new Map<string, { uid: number; gid: number; home: string }>();
   groups = new Map<string, number>();
   loaded = false;
@@ -34,6 +28,8 @@ export class FakeMachine {
   answers = true;
   calls: string[][] = [];
   failOn: string | null = null;
+  /** Who owned the Node that npm ran with, each time root ran npm. */
+  npmNodeOwners: (number | undefined)[] = [];
   sums = `${SHA(TARBALL_TEXT)}  ${TARBALL}\n${"0".repeat(64)}  node-v26.14.0-linux-x64.tar.gz\n`;
 
   readonly os: "macos" | "linux";
@@ -54,12 +50,16 @@ export class FakeMachine {
     this.files.set(path, { text, uid, mode, directory: false });
   }
 
+  link(path: string, uid = 501): void {
+    this.files.set(path, { text: null, uid, mode: 0o755, directory: false, link: true });
+  }
+
   uidOf(name: string): number {
     return this.users.get(name)?.uid ?? Number.NaN;
   }
 
   under(path: string): string[] {
-    return [...this.files.keys()].filter((p) => p === path || p.startsWith(`${path}/`));
+    return under(this.files, path);
   }
 
   ran(command: string): boolean {
@@ -82,7 +82,7 @@ export class FakeMachine {
           gid: 0,
           mode: entry.mode,
           directory: entry.directory,
-          symlink: false,
+          symlink: entry.link === true,
         };
       },
       readText: (path) => this.files.get(path)?.text ?? null,
@@ -114,9 +114,19 @@ export class FakeMachine {
     if (this.failOn !== null && [command, ...args].join(" ").includes(this.failOn)) {
       return { code: 1, output: "it broke" };
     }
+    return this.dispatch(command, args);
+  }
+
+  private dispatch(command: string, args: string[]): RunResult {
     const ok = (output = ""): RunResult => ({ code: 0, output });
-    const name = command.split("/").pop();
+    const name = command.split("/").pop() ?? "";
+    const changed = fileCommand(this.files, name, args, (user) => this.uidOf(user));
+    if (changed !== null) return changed;
     switch (name) {
+      case "env": {
+        const program = args.findIndex((a) => !/^\w+=/.test(a));
+        return this.dispatch(args[program] ?? "", args.slice(program + 1));
+      }
       case "dscl":
         return dscl(this.users, this.groups, args);
       case "getent":
@@ -137,63 +147,26 @@ export class FakeMachine {
       case "useradd":
         this.users.set(args.at(-1) ?? "", { uid: 990, gid: 990, home: args[4] ?? "" });
         return ok();
-      case "mkdir":
-        for (const path of args.slice(1)) {
-          const parts = path.split("/");
-          for (let i = 2; i <= parts.length; i++) {
-            const p = parts.slice(0, i).join("/");
-            if (!this.files.has(p)) this.dir(p);
-          }
-        }
-        return ok();
-      case "chown": {
-        const [owner = "", path = ""] = args.filter((a) => !a.startsWith("-"));
-        const uid = this.uidOf(owner.split(":")[0] ?? "");
-        for (const p of this.under(path)) (this.files.get(p) as Entry).uid = uid;
+      case "tar": {
+        const dir = args[args.indexOf("-C") + 1] ?? "";
+        // Like nodejs.org's Mac tarball, its files are 501's unless tar is told otherwise.
+        let uid = 501;
+        if (args.includes("--no-same-owner")) uid = 0;
+        this.file(`${dir}/bin/node`, "node", uid, 0o755);
+        this.file(`${dir}/bin/npm`, "npm", uid, 0o755);
+        const header = "#define NODE_MAJOR_VERSION 26\n#define NODE_MINOR_VERSION 14\n";
+        this.file(`${dir}/include/node/node_version.h`, header, uid, 0o644);
         return ok();
       }
-      case "chmod": {
-        const recursive = args[0] === "-R";
-        const [how = "", ...paths] = args.filter((a) => a !== "-R");
-        for (const path of paths) {
-          let paths = [path];
-          if (recursive) paths = this.under(path);
-          for (const p of paths) {
-            const entry = this.files.get(p);
-            if (entry === undefined) continue;
-            if (how === "700") entry.mode = 0o700;
-            if (how === "go-rwx") entry.mode &= 0o700;
-            if (how === "go-w") entry.mode &= ~0o022;
-          }
-        }
+      case "node": {
+        const prefix = args[args.indexOf("--prefix") + 1] ?? "";
+        this.npmNodeOwners.push(this.files.get(`${prefix}/bin/node`)?.uid);
+        const version = (args.find((a) => a.startsWith("useheel@")) ?? "").split("@")[1];
+        const pkg = `${prefix}/lib/node_modules/useheel/package.json`;
+        this.file(pkg, JSON.stringify({ version }), 0, 0o644);
+        this.file(`${prefix}/bin/heel`, "heel", 0, 0o755);
         return ok();
       }
-      case "cp":
-        return this.cp(args);
-      case "rm":
-        for (const p of this.under(args.at(-1) ?? "")) this.files.delete(p);
-        return ok();
-      case "tar":
-        this.dir("/opt/heel", 501);
-        this.file("/opt/heel/bin/node", "node", 501, 0o755);
-        this.file("/opt/heel/bin/npm", "npm", 501, 0o755);
-        this.file(
-          "/opt/heel/include/node/node_version.h",
-          "#define NODE_MAJOR_VERSION 26\n#define NODE_MINOR_VERSION 14\n",
-          501,
-        );
-        return ok();
-      case "node":
-        this.file(
-          "/opt/heel/lib/node_modules/useheel/package.json",
-          JSON.stringify({
-            version: (args.find((a) => a.startsWith("useheel@")) ?? "").split("@")[1],
-          }),
-          0,
-          0o644,
-        );
-        this.file("/opt/heel/bin/heel", "heel", 0, 0o755);
-        return ok();
       case "sudo":
         return this.sudo(args);
       case "launchctl":
@@ -221,21 +194,6 @@ export class FakeMachine {
       default:
         return ok();
     }
-  }
-
-  private cp(args: string[]): RunResult {
-    const [source = "", dest = ""] = args.filter((a) => !a.startsWith("-"));
-    if (source.endsWith("/.")) {
-      const from = source.slice(0, -2);
-      const to = dest.replace(/\/$/, "");
-      for (const p of this.under(from)) {
-        if (p === from) continue;
-        this.files.set(`${to}${p.slice(from.length)}`, { ...(this.files.get(p) as Entry) });
-      }
-      return { code: 0, output: "" };
-    }
-    this.files.set(dest, { ...(this.files.get(source) as Entry), uid: 0 });
-    return { code: 0, output: "" };
   }
 
   private sudo(args: string[]): RunResult {

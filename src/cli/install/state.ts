@@ -16,8 +16,13 @@ export interface InstallState {
   /** Node in the install, from its headers: nothing there is run to find out. */
   node: { major: number; minor: number } | null;
   heelVersion: string | null;
-  /** Whether /opt/heel, its bin, node, cloudflared and heel's package are root's (true when absent). */
+  /**
+   * Whether /opt/heel, its bin, node, cloudflared and heel's package are root's (true when
+   * absent). A sample, not every file: heel install makes each one root's from the start.
+   */
   installRootOwned: boolean;
+  /** Whether only root can change /opt, which holds the install (true when absent). */
+  installParentRootOnly: boolean;
   cloudflared: { installed: boolean; source: string | null };
   /** heel's data: the master key's SHA-256 (never shown), and what heel.yaml says. */
   system: { key: string | null; tunnel: boolean; mentionsOwner: boolean };

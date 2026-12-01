@@ -1,9 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, lstatSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createInterface } from "node:readline/promises";
 import type { FileStat, InstallSystem, RunResult } from "./system.ts";
 
 /**
@@ -19,21 +16,14 @@ function exitCode(error: (Error & { code?: unknown }) | null): number {
   return 1;
 }
 
-function ask(question: string): Promise<boolean> {
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  return rl
-    .question(`  ? ${question} [y/N] `)
-    .then((answer) => ["y", "yes"].includes(answer.trim().toLowerCase()))
-    .finally(() => rl.close());
-}
-
 export function realInstallSystem(): InstallSystem {
-  // Programs run as root get system folders and heel's own Node on PATH, and root's own
-  // HOME: sudo can keep the caller's, whose dotfiles (an .npmrc, say) an agent could write.
+  // Programs run as root get only system folders on PATH (a step that needs heel's Node
+  // says so itself), and root's own HOME: sudo can keep the caller's, whose dotfiles
+  // (an .npmrc, say) an agent could write.
   let home = "/root";
   if (process.platform === "darwin") home = "/var/root";
-  const childEnv = { PATH: "/opt/heel/bin:/usr/bin:/bin:/usr/sbin:/sbin", HOME: home, LANG: "C" };
-  const system: InstallSystem = {
+  const childEnv = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HOME: home, LANG: "C" };
+  return {
     platform: process.platform,
     arch: process.arch,
     uid: process.getuid?.() ?? -1,
@@ -111,14 +101,14 @@ export function realInstallSystem(): InstallSystem {
     },
     tempDir: () => {
       try {
-        // mkdtemp makes it 700 with a random name: nobody else can open it or guess it.
-        return mkdtempSync(join(tmpdir(), "heel-install-"));
+        // mkdtemp makes it 700 with a random name: nobody else can open it or guess it. /tmp,
+        // not $TMPDIR: sudo -E keeps the owner's, whose parent an agent could rename, swapping
+        // the folder between the checksum and tar. /tmp is sticky, so only root can.
+        return mkdtempSync("/tmp/heel-install-");
       } catch {
         return null;
       }
     },
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
-  if (process.stdin.isTTY === true) system.confirm = ask;
-  return system;
 }

@@ -58,7 +58,33 @@ async function apply(sys: InstallSystem, action: Action): Promise<ActionResult> 
       }
       return { ok: true, said: `Pointed ${changed.join(" and ")} at ${action.to}` };
     }
+    case "no-links":
+      return noLinks(sys, action);
   }
+}
+
+async function noLinks(
+  sys: InstallSystem,
+  action: Extract<Action, { kind: "no-links" }>,
+): Promise<ActionResult> {
+  const listed = await sys.run(action.find, [action.dir, "-type", "l"]);
+  if (listed.code !== 0) {
+    return {
+      ok: false,
+      code: "command_failed",
+      message: `${action.find} ${action.dir} failed (exit ${listed.code}): ${listed.output.trim().slice(0, 400)}`,
+    };
+  }
+  const links = listed.output
+    .split("\n")
+    .filter((line) => line.startsWith(`${action.dir}/`))
+    .map((line) => `${action.from}${line.slice(action.dir.length)}`);
+  if (links.length === 0) return { ok: true };
+  return {
+    ok: false,
+    code: "symlink_in_copy",
+    message: `heel install doesn't move symlinks, since heel's user would follow them to files your agents can change: ${links.join(", ")}. Replace each with the file it points to, or delete it, then run this again.`,
+  };
 }
 
 async function verify(sys: InstallSystem, check: VerifyAction): Promise<boolean> {
@@ -87,18 +113,26 @@ export function leftoverWarning(p: Paint, path: string, rm: string): string[] {
   ];
 }
 
+interface ApplyOptions {
+  yes: boolean;
+  /** Asks a yes or no question in a terminal (`CliIo.askYes`); undefined without one. */
+  askYes: ((question: string) => Promise<boolean>) | undefined;
+  user: string;
+  logFile: string;
+  out: (line: string) => void;
+  p: Paint;
+}
+
 async function removeOld(
   sys: InstallSystem,
   cleanup: Cleanup,
-  yes: boolean,
-  out: (line: string) => void,
-  p: Paint,
+  { yes, askYes, out, p }: ApplyOptions,
 ): Promise<boolean> {
   // Only ever a `.heel` folder in someone's home: nothing broader can reach rm -rf.
   if (!/^\/.+\/\.heel$/.test(cleanup.path)) return false;
   let go = yes;
-  if (!go && sys.confirm !== undefined) {
-    go = await sys.confirm(
+  if (!go && askYes !== undefined) {
+    go = await askYes(
       `Delete ${cleanup.path} now? heel runs from its copy, and agents can read this one's master key.`,
     );
   }
@@ -115,7 +149,7 @@ async function removeOld(
 export async function applyPlan(
   plan: InstallPlan,
   sys: InstallSystem,
-  options: { yes: boolean; user: string; logFile: string; out: (line: string) => void; p: Paint },
+  options: ApplyOptions,
 ): Promise<Applied | Failure<"step_failed" | "not_answering">> {
   const { out, p } = options;
   for (const found of plan.found) out(`${p.dim("·")} ${found} ${p.dim("(already there)")}`);
@@ -146,7 +180,7 @@ export async function applyPlan(
   }
   out(done(p, `heel answers, as ${options.user}`));
   if (plan.cleanup === null) return { ok: true, changed, deleted: null };
-  const deleted = await removeOld(sys, plan.cleanup, options.yes, out, p);
+  const deleted = await removeOld(sys, plan.cleanup, options);
   if (!deleted) {
     for (const line of leftoverWarning(p, plan.cleanup.path, plan.cleanup.rm)) out(line);
     return { ok: true, changed, deleted };

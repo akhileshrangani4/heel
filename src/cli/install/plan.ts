@@ -1,6 +1,6 @@
 import type { Failure } from "../../util/result.ts";
-import { type Action, type Cleanup, run, type Step, type VerifyAction } from "./actions.ts";
-import { heelAs, nodeBin } from "./layout.ts";
+import { type Cleanup, type RunAction, run, type Step, type VerifyAction } from "./actions.ts";
+import { ENV, heelAs, parentOf, staging } from "./layout.ts";
 import { accountSteps, type PlanCode } from "./plan-accounts.ts";
 import { type DataMode, dataMode, dataPlan, servicePlan } from "./plan-data.ts";
 import type { InstallOptions, InstallState } from "./state.ts";
@@ -29,10 +29,42 @@ export interface InstallPlan {
 export type { PlanCode };
 
 /** Node 26.13 or newer: heel's `engines`. */
-export function nodeOk(node: InstallState["node"]): boolean {
+export function nodeOk(node: InstallState["node"]): node is NonNullable<InstallState["node"]> {
   return node !== null && node.major === 26 && node.minor >= 13;
 }
 
+/** npm, run by the Node in `dir`, puts heel `version` there. */
+function npmInstall(dir: string, version: string): RunAction {
+  return {
+    ...run(ENV, [
+      // Install scripts find `node` on PATH: this one, never a Node an agent could change.
+      `PATH=${dir}/bin:/usr/bin:/bin:/usr/sbin:/sbin`,
+      `${dir}/bin/node`,
+      `${dir}/bin/npm`,
+      "install",
+      "-g",
+      "--prefix",
+      dir,
+      `useheel@${version}`,
+      // Root's npm reads no one's .npmrc, so nobody else picks the registry or the package.
+      "--userconfig",
+      "/dev/null",
+      "--globalconfig",
+      "/dev/null",
+      "--registry",
+      "https://registry.npmjs.org/",
+      "--cache",
+      `${dir}/.npm-cache`,
+    ]),
+    cwd: "/",
+  };
+}
+
+/**
+ * Node, heel and cloudflared in /opt/heel, all root's. A new Node means a
+ * new /opt/heel, built beside it and renamed into place: root never runs
+ * a half-unpacked one, and a run that stops partway starts over.
+ */
 function installSteps(
   state: InstallState,
   options: InstallOptions,
@@ -42,69 +74,34 @@ function installSteps(
 ): Failure<PlanCode> | null {
   const { layout } = options;
   const { prefix, bin } = layout;
-  const trusted = state.installRootOwned;
-  const node = state.node;
-  if (nodeOk(node) && trusted && node !== null) {
+  const { node, installRootOwned: trusted } = state;
+  const before = steps.length;
+  let dir = prefix;
+  if (nodeOk(node) && trusted) {
     found.push(`Node ${node.major}.${node.minor} in ${prefix}`);
   } else {
-    let title = `Installed Node 26 in ${prefix}, checked against nodejs.org's SHA-256`;
-    const actions: Action[] = [];
-    if (!trusted) {
-      // Something there wasn't root's, so anything in it could be planted: it all goes.
-      title = `Replaced ${prefix} with Node 26 from nodejs.org: it wasn't root's, so it can't be trusted`;
-      actions.push(run(bin.rm, ["-rf", "--", prefix]));
-    }
+    dir = staging(prefix);
+    let title = "Downloaded Node 26 from nodejs.org, checked against its SHA-256";
+    // Something in it wasn't root's, so anything there could be planted: all of it is replaced.
+    if (!trusted) title = `${title}, to replace ${prefix}, which wasn't root's`;
+    const unpack = { kind: "node", os: layout.nodeOs, arch: options.arch, prefix: dir } as const;
     steps.push({
       id: "node",
       title,
-      actions: [
-        ...actions,
-        {
-          kind: "node",
-          os: layout.nodeOs,
-          arch: options.arch,
-          prefix,
-          tar: bin.tar,
-          mkdir: bin.mkdir,
-        },
-      ],
+      actions: [run(bin.rm, ["-rf", "--", dir]), { ...unpack, tar: bin.tar, mkdir: bin.mkdir }],
     });
   }
-  if (state.heelVersion === options.version && trusted) {
+  const rebuild = dir !== prefix;
+  if (!rebuild && state.heelVersion === options.version) {
     found.push(`heel ${options.version} in ${prefix}`);
   } else {
     let title = `Installed heel ${options.version} in ${prefix}`;
     if (state.heelVersion !== null && state.heelVersion !== options.version) {
       title = `Moved heel in ${prefix} from ${state.heelVersion} to ${options.version}`;
     }
-    steps.push({
-      id: "heel",
-      title,
-      actions: [
-        {
-          ...run(nodeBin(layout), [
-            `${prefix}/bin/npm`,
-            "install",
-            "-g",
-            "--prefix",
-            prefix,
-            `useheel@${options.version}`,
-            // Root's npm reads no one's .npmrc, so nobody else picks the registry or the package.
-            "--userconfig",
-            "/dev/null",
-            "--globalconfig",
-            "/dev/null",
-            "--registry",
-            "https://registry.npmjs.org/",
-            "--cache",
-            `${prefix}/.npm-cache`,
-          ]),
-          cwd: "/",
-        },
-      ],
-    });
+    steps.push({ id: "heel", title, actions: [npmInstall(dir, options.version)] });
   }
-  if (tunnel && (!state.cloudflared.installed || !trusted)) {
+  if (tunnel && (rebuild || !state.cloudflared.installed)) {
     const source = state.cloudflared.source;
     if (source === null) {
       return {
@@ -116,17 +113,24 @@ function installSteps(
     steps.push({
       id: "cloudflared",
       title: `Copied cloudflared into ${prefix}/bin, so heel runs a copy agents can't replace`,
-      actions: [run(bin.cp, [source, `${prefix}/bin/cloudflared`])],
+      actions: [run(bin.cp, [source, `${dir}/bin/cloudflared`])],
     });
   }
-  if (steps.some((s) => ["node", "heel", "cloudflared"].includes(s.id)) || !trusted) {
+  const own = [
+    run(bin.chown, ["-R", "-h", `root:${layout.rootGroup}`, dir]),
+    run(bin.chmod, ["-R", "go-w", dir]),
+  ];
+  if (rebuild) {
+    steps.push({
+      id: "own-install",
+      title: `Put Node and heel in ${prefix}, root's, so agents can't change what heel runs`,
+      actions: [...own, run(bin.rm, ["-rf", "--", prefix]), run(bin.mv, [dir, prefix])],
+    });
+  } else if (steps.length > before) {
     steps.push({
       id: "own-install",
       title: `Made ${prefix} root's, so agents can't change what heel runs`,
-      actions: [
-        run(bin.chown, ["-R", "-h", `root:${layout.rootGroup}`, prefix]),
-        run(bin.chmod, ["-R", "go-w", prefix]),
-      ],
+      actions: own,
     });
   } else {
     found.push(`${prefix}, owned by root`);
@@ -140,6 +144,13 @@ export function planInstall(
   options: InstallOptions,
 ): InstallPlan | Failure<PlanCode> {
   const { layout } = options;
+  if (!state.installParentRootOnly) {
+    return {
+      ok: false,
+      code: "install_parent_unsafe",
+      message: `${parentOf(layout.prefix)} isn't a folder only root can change, so your agents could swap ${layout.prefix} for one of their own. Make it root's, with no write access for anyone else, then run this again.`,
+    };
+  }
   const steps: Step[] = [];
   const found: string[] = [];
   const notes: string[] = [];

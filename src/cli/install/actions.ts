@@ -21,7 +21,12 @@ export type Action =
   /** Node from nodejs.org's latest-v26.x, checked against SHASUMS256.txt, unpacked into `prefix`. */
   | { kind: "node"; os: string; arch: string; prefix: string; tar: string; mkdir: string }
   /** Each file that mentions `from` has it replaced with `to`; files that don't are left alone. */
-  | { kind: "rewrite"; files: readonly string[]; from: string; to: string };
+  | { kind: "rewrite"; files: readonly string[]; from: string; to: string }
+  /**
+   * Fails, naming each one, when `find` lists a symlink in `dir`, a copy of
+   * `from`: heel's user would follow it to a file your agents can change.
+   */
+  | { kind: "no-links"; dir: string; from: string; find: string };
 
 export interface Step {
   /** Stable, for tests and for telling steps apart. */

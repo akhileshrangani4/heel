@@ -20,7 +20,9 @@ export interface Layout {
   service: { path: string; name: string };
   /** nodejs.org's name for this OS in a Node tarball. */
   nodeOs: string;
-  bin: Readonly<Record<"chown" | "chmod" | "mkdir" | "cp" | "rm" | "tar" | "ps" | "ls", string>>;
+  bin: Readonly<
+    Record<"chown" | "chmod" | "mkdir" | "cp" | "mv" | "rm" | "find" | "tar" | "ps" | "ls", string>
+  >;
 }
 
 export const MACOS: Layout = {
@@ -36,7 +38,9 @@ export const MACOS: Layout = {
     chmod: "/bin/chmod",
     mkdir: "/bin/mkdir",
     cp: "/bin/cp",
+    mv: "/bin/mv",
     rm: "/bin/rm",
+    find: "/usr/bin/find",
     tar: "/usr/bin/tar",
     ps: "/bin/ps",
     ls: "/bin/ls",
@@ -56,7 +60,9 @@ export const LINUX: Layout = {
     chmod: "/bin/chmod",
     mkdir: "/bin/mkdir",
     cp: "/bin/cp",
+    mv: "/bin/mv",
     rm: "/bin/rm",
+    find: "/usr/bin/find",
     tar: "/bin/tar",
     ps: "/bin/ps",
     ls: "/bin/ls",
@@ -72,6 +78,20 @@ export function layoutFor(platform: string): Layout | null {
 
 export const SUDO = "/usr/bin/sudo";
 export const ENV = "/usr/bin/env";
+
+/**
+ * Where heel install builds a new /opt/heel or heel's home before renaming
+ * it into place, so a run that stops partway leaves the old one (or none),
+ * never half of one. A rerun starts this folder over.
+ */
+export function staging(path: string): string {
+  return `${path}.incoming`;
+}
+
+/** The folder holding `path`: whoever can write to it can swap `path` for their own. */
+export function parentOf(path: string): string {
+  return path.slice(0, path.lastIndexOf("/"));
+}
 
 export function nodeBin(layout: Layout): string {
   return `${layout.prefix}/bin/node`;

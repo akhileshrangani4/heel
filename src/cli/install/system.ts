@@ -42,9 +42,7 @@ export interface InstallSystem {
   download(url: string, dest: string): Promise<boolean>;
   /** A file's SHA-256 in hex, or null when it can't be read. */
   sha256(path: string): string | null;
-  /** A new folder only root can open, for the Node download. */
+  /** A new folder only root can open, in a folder only root can rename, for the Node download. */
   tempDir(): string | null;
   sleep(ms: number): Promise<void>;
-  /** Asks a yes or no question in a terminal; absent without one. */
-  confirm?: (question: string) => Promise<boolean>;
 }

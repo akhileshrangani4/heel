@@ -1,5 +1,5 @@
 import { parseDocument } from "yaml";
-import type { Layout } from "./layout.ts";
+import { type Layout, parentOf } from "./layout.ts";
 import {
   dsclValue,
   getentFields,
@@ -149,6 +149,7 @@ export async function probeInstall(
     const stat = sys.stat(path);
     return stat === null || (stat.uid === 0 && !stat.symlink);
   });
+  const parent = sys.stat(parentOf(prefix));
   const heelPackage = sys.readText(`${prefix}/lib/node_modules/useheel/package.json`);
   const heelVersion = versionIn(heelPackage);
   let owner: InstallState["owner"] = null;
@@ -183,6 +184,8 @@ export async function probeInstall(
     node: nodeVersionFromHeader(sys.readText(`${prefix}/include/node/node_version.h`)),
     heelVersion,
     installRootOwned: rootOwned,
+    installParentRootOnly:
+      parent === null || (parent.uid === 0 && !parent.symlink && (parent.mode & 0o022) === 0),
     cloudflared: {
       installed: sys.stat(`${prefix}/bin/cloudflared`) !== null,
       source: CLOUDFLARED_SOURCES.find((path) => sys.stat(path) !== null) ?? null,

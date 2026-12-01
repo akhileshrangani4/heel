@@ -78,12 +78,12 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
   }
   const owner = sudoOwner(io.env);
   if (values.yes !== true) {
-    if (sys.confirm === undefined) {
+    if (io.askYes === undefined) {
       throw new UsageError(
         "heel install asks before changing anything; pass --yes to run it without a terminal",
       );
     }
-    const ok = await sys.confirm(
+    const ok = await io.askYes(
       `Set heel up as its own user, ${layout.user}, with its data in ${layout.home}?`,
     );
     if (!ok) {
@@ -106,6 +106,7 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
   }
   const applied = await applyPlan(plan, sys, {
     yes: values.yes === true,
+    askYes: io.askYes,
     user: layout.user,
     logFile: `${layout.home}/logs/heel.log`,
     out: (line) => io.stdout.write(`${line}\n`),

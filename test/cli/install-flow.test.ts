@@ -48,8 +48,10 @@ describe("sudo heel install on a Mac with no heel yet", () => {
     expect(
       machine.ran("sysadminctl -addUser _heel -fullName heel -UID 450 -GID 450 -roleAccount"),
     ).toBe(true);
-    expect(machine.ran(`npm install -g --prefix /opt/heel useheel@${HEEL_VERSION}`)).toBe(true);
-    expect(machine.ran("chown -R -h root:wheel /opt/heel")).toBe(true);
+    expect(machine.files.get("/opt/heel/lib/node_modules/useheel/package.json")).toMatchObject({
+      text: JSON.stringify({ version: HEEL_VERSION }),
+      uid: 0,
+    });
     expect(machine.ran("init --yes --approve-from this-computer")).toBe(true);
     expect(machine.ran("plutil -lint /Library/LaunchDaemons/dev.useheel.heel.plist")).toBe(true);
     expect(machine.ran("bootstrap system /Library/LaunchDaemons/dev.useheel.heel.plist")).toBe(
