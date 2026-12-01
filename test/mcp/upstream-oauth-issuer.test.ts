@@ -87,7 +87,6 @@ describe("an authorization server that names itself on the way back (RFC 9207)",
     expect(setup.h.logs()).toContain("IssuerMismatchError");
     const railway = findAccount(setup.h.t.db, setup.h.t.orgId, "railway");
     expect(railway?.status).toBe("sign_in_needed");
-    // Its owner's agent is told why, by the error's name only, and that retrying won't help.
     expect(setup.h.signIns.lastFailure(railway?.id ?? "")).toEqual({
       reason: "IssuerMismatchError",
       retryHelps: false,

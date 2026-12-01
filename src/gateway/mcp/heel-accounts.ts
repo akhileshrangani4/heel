@@ -39,12 +39,10 @@ import {
  * what it asked for that still waits, held open with `wait: true`.
  */
 export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext): HeelTool {
-  /** How an account's last sign-in failed, if one did. */
   function lastFailure(accountId: string): LastFailedSignIn | null {
     return deps.signIns?.lastFailure(accountId) ?? null;
   }
 
-  /** The accounts this agent asked for that still wait for their owner's first sign-in. */
   function signInsWaiting(
     agent: AuthenticatedAgent,
     usable: ReturnType<typeof accountsUsableBy>,
@@ -125,8 +123,8 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
   }
 
   /**
-   * The note an account this agent asked for carries once it works, until a
-   * call by this agent on it has run: "just once" holds.
+   * The `next` note on a key this agent asked for, shown until a call by
+   * this agent on that account runs, so the note's "just once" holds.
    */
   function keyNote(
     agent: AuthenticatedAgent,

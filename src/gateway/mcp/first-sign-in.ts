@@ -20,8 +20,9 @@ export interface FirstSignIn {
 
 /**
  * Pure: of the accounts the agent may use, those it asked for that still
- * wait for their first sign-in. One whose sign-in failed a check trying
- * again won't fix no longer waits, nor one approved too long ago.
+ * wait for their first sign-in. One stops waiting once its last sign-in
+ * failed in a way retrying won't fix, or once it was approved more than
+ * FIRST_SIGN_IN_WAIT_MS ago.
  */
 export function firstSignInsWaiting(
   accounts: readonly { id: string; alias: string; provider: string; status: string }[],

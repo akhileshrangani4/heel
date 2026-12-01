@@ -19,7 +19,6 @@ export type HomeState =
       devices: number;
       agents: number;
       accounts: number;
-      /** Accounts to sign in to for the first time, and to reconnect. */
       needs: AccountNeeds;
       waiting: number;
       toDecide: number;

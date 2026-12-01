@@ -240,7 +240,6 @@ export function callCountsByDay(
 /** Kinds whose call ran: allowed, approved and executed, or let through by watch mode. */
 const RAN_KINDS: AuditKind[] = ["allow", "executed", "would_allow", "would_ask", "would_deny"];
 
-/** Whether a call by this agent on the named account ran after `since`. */
 export function agentCallRanSince(
   db: HeelDb,
   input: { orgId: string; agentId: string; account: string; since: Date },

@@ -52,8 +52,7 @@ export function accountState(
 
 /**
  * Its sign-in couldn't be refreshed: calls on it stop until its owner
- * reconnects. The only status change besides storing a credential, which
- * makes an account active.
+ * reconnects.
  * Any org's: its callers hold an account id already resolved in its org.
  */
 export function markReconnectRequired(db: HeelDb, accountId: string): void {

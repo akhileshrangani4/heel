@@ -175,7 +175,6 @@ class DecisionPipeline implements Pipeline {
       );
       return { status: "paused", scope };
     }
-    // Fail closed: only an active account runs calls.
     const need = accountNeed(account.status);
     if (need !== null) return this.#deny(call, identityHash, need, ACCOUNT_NEED_DETAIL[need]);
     const definition = this.#deps.definitions.forAccount(account);

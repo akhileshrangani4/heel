@@ -1,7 +1,7 @@
 /**
  * What an account needs from its owner before calls on it run: a first
  * sign-in (`sign_in_needed`), or a reconnect (`reconnect_required`: a
- * sign-in that expired or was revoked, or a key that isn't stored). Pure.
+ * sign-in that expired or was revoked, or a key that isn't stored).
  */
 export type AccountNeed = "sign_in_needed" | "reconnect_required";
 

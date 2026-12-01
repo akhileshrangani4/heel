@@ -98,7 +98,6 @@ describe("Gmail sign-in", () => {
     const outcome = await signIn(h, google, owner);
     expect(outcome.get("failed")).toContain("no refresh token");
     expect(account(h)?.status).toBe("sign_in_needed");
-    // Its owner's agent is told why, by code; trying again can help.
     expect(h.signIns.lastFailure(account(h)?.id ?? "")).toEqual({
       reason: "no_refresh_token",
       retryHelps: true,

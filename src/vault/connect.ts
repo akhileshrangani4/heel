@@ -87,9 +87,8 @@ function settingsFor(passthrough: Passthrough | null, input: ConnectInput): Chec
 }
 
 /**
- * A built-in provider needs its credential first; an MCP server may need none,
- * unless its owner still has to sign in to it (OAuth). One its owner signs
- * in to has never been signed in yet, which isn't a reconnect.
+ * An MCP server without OAuth is ready as it is. One its owner signs in to
+ * waits for that sign-in, and any other account waits for its key.
  */
 function firstStatus(
   passthrough: Passthrough | null,
@@ -126,10 +125,10 @@ export interface ConnectedAccount {
 }
 
 /**
- * Registers an account. Without a credential it stays `sign_in_needed` or `reconnect_required`,
- * so every call on it is denied until one is stored. A credential needs an
- * open vault; with no master key, nothing is written. A refusal writes
- * nothing either.
+ * Registers an account. One that needs a credential starts
+ * `sign_in_needed` or `reconnect_required`, so every call on it is denied
+ * until one is stored. A credential needs an open vault; with no master
+ * key, nothing is written. A refusal writes nothing either.
  */
 export function connectAccount(
   db: HeelDb,

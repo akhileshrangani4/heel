@@ -92,7 +92,6 @@ export class UpstreamSignIns implements SignInOutcomes {
     this.#failures.set(accountId, { ...failure, count });
   }
 
-  /** A sign-in that worked clears what the last one said. */
   succeeded(accountId: string): void {
     this.#failures.delete(accountId);
   }
