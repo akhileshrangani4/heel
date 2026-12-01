@@ -6,7 +6,7 @@ import {
   startUpstreamSignIn,
   UPSTREAM_CALLBACK_PATH,
 } from "../../definitions/mcp/upstream-oauth.ts";
-import { signInFailureCode, wontWorkOnRetry } from "../../definitions/mcp/upstream-sign-ins.ts";
+import { failedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { finishSignIn, type ProviderSignIn, startSignIn } from "../../definitions/sign-in.ts";
 import { accountsOwnedBy } from "../../store/directory.ts";
 import { errorShape } from "../../util/error-shape.ts";
@@ -149,10 +149,10 @@ export function connectionSignInRoutes(
         { account: alias, error: errorShape(error) },
         "upstream sign-in couldn't start",
       );
-      const stuck = wontWorkOnRetry(error);
-      oauth.signIns.failed(account.id, signInFailureCode(error), stuck);
+      const failure = failedSignIn(error);
+      oauth.signIns.failed(account.id, failure);
       let message = "heel couldn't reach the server's sign-in.";
-      if (stuck) message = WONT_WORK_ON_RETRY;
+      if (!failure.retryHelps) message = WONT_WORK_ON_RETRY;
       return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
     }
   });
@@ -178,10 +178,10 @@ export function connectionSignInRoutes(
     } catch (error) {
       // The error's name only: its message can carry what the callback sent.
       deps.log.warn({ account: alias, error: errorShape(error) }, "upstream sign-in failed");
-      const stuck = wontWorkOnRetry(error);
-      oauth.signIns.failed(pending.accountId, signInFailureCode(error), stuck);
+      const failure = failedSignIn(error);
+      oauth.signIns.failed(pending.accountId, failure);
       let message = "The server didn't accept the sign-in.";
-      if (stuck) message = WONT_WORK_ON_RETRY;
+      if (!failure.retryHelps) message = WONT_WORK_ON_RETRY;
       return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
     }
     oauth.signIns.succeeded(pending.accountId);
@@ -285,7 +285,7 @@ export function connectionSignInRoutes(
           { account: account.alias, error: errorShape(error) },
           `${provider.label} sign-in failed`,
         );
-        oauth.signIns.failed(account.id, signInFailureCode(error), false);
+        oauth.signIns.failed(account.id, failedSignIn(error));
         const failed = failures.add(account.alias, `${provider.label} didn't accept the sign-in.`);
         return done(account.alias, { failed });
       }
@@ -294,7 +294,7 @@ export function connectionSignInRoutes(
           { account: account.alias, code: finished.code },
           `${provider.label} sign-in failed`,
         );
-        oauth.signIns.failed(account.id, finished.code, false);
+        oauth.signIns.failed(account.id, { reason: finished.code, retryHelps: true });
         const failed = failures.add(account.alias, finished.message);
         return done(account.alias, { failed });
       }

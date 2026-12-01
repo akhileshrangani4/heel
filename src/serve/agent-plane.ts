@@ -61,7 +61,7 @@ export interface AgentPlaneInput {
   env: Readonly<Record<string, string | undefined>>;
   handles: AgentPlaneHandles;
   /** How owners' sign-ins ended, from the Connections page: heel_accounts reports a failed one. */
-  signIns?: SignInOutcomes;
+  signIns: SignInOutcomes;
   closers: Closer[];
 }
 
@@ -187,7 +187,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
     // The setup prompt tells the owner where to approve.
     approvalsUrl: new URL("/approvals", config.publicUrl).href,
     connectionsUrl: new URL("/connections", config.publicUrl).href,
-    ...(input.signIns !== undefined && { signIns: input.signIns }),
+    signIns: input.signIns,
     pipeline,
     definitions,
     log,

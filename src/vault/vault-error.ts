@@ -1,3 +1,5 @@
+import type { AccountNeed } from "../core/account-needs.ts";
+
 export type VaultErrorCode =
   /** The configured master key is not the one this database was sealed with. */
   | "key_mismatch"
@@ -5,10 +7,8 @@ export type VaultErrorCode =
   | "no_credential"
   /** The stored credential failed to open or parse. */
   | "unreadable"
-  /** Its owner hasn't signed in to the account yet. */
-  | "sign_in_needed"
-  /** Refresh failed or the grant was revoked; the owner must reconnect. */
-  | "reconnect_required"
+  /** The account isn't active, or its refresh failed: its owner must sign in or reconnect. */
+  | AccountNeed
   /** The provider couldn't be reached to refresh; the account is unchanged. */
   | "refresh_unavailable";
 

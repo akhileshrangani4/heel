@@ -1,21 +1,34 @@
 /**
- * What a person's accounts need from them, counted: a first sign-in
- * (`sign_in_needed`), or a reconnect (`reconnect_required`: a sign-in that
- * expired or was revoked, or a key that isn't stored). Pure.
+ * What an account needs from its owner before calls on it run: a first
+ * sign-in (`sign_in_needed`), or a reconnect (`reconnect_required`: a
+ * sign-in that expired or was revoked, or a key that isn't stored). Pure.
  */
+export type AccountNeed = "sign_in_needed" | "reconnect_required";
+
+/**
+ * What an account with this status needs, or null for an active one. Calls
+ * run only on an active account, so any other status, even one heel doesn't
+ * know, fails closed as needing a reconnect.
+ */
+export function accountNeed(status: string): AccountNeed | null {
+  if (status === "active") return null;
+  if (status === "sign_in_needed") return "sign_in_needed";
+  return "reconnect_required";
+}
+
 export interface AccountNeeds {
   signIn: number;
   reconnect: number;
 }
 
 export function accountNeeds(accounts: readonly { status: string }[]): AccountNeeds {
-  let signIn = 0;
-  let reconnect = 0;
+  const needs = { signIn: 0, reconnect: 0 };
   for (const account of accounts) {
-    if (account.status === "sign_in_needed") signIn += 1;
-    else if (account.status !== "active") reconnect += 1;
+    const need = accountNeed(account.status);
+    if (need === "sign_in_needed") needs.signIn += 1;
+    if (need === "reconnect_required") needs.reconnect += 1;
   }
-  return { signIn, reconnect };
+  return needs;
 }
 
 /** "1 to sign in, 2 to reconnect"; empty when nothing needs the person. */

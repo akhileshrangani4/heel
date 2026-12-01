@@ -1,3 +1,4 @@
+import type { AccountNeed } from "../../core/account-needs.ts";
 import type { AdapterDenyReason } from "../../core/adapters.ts";
 import type { PauseScope, RuleRef } from "../../core/call.ts";
 import type { DenyReason } from "../../core/rules/evaluate.ts";
@@ -15,10 +16,8 @@ export type PipelineDenyReason =
   | "approval_needed"
   /** The account doesn't exist, or the agent's owner may not use it. */
   | "account_unavailable"
-  /** The account was approved, but its owner hasn't signed in to it yet. */
-  | "sign_in_needed"
-  /** The account's OAuth grant needs reconnecting. */
-  | "reconnect_required"
+  /** The account isn't active: it needs a first sign-in, or a reconnect. */
+  | AccountNeed
   /** heel has no definition for the account's provider. */
   | "provider_unavailable"
   /** A person denied this exact call and its TTL hasn't run out. */
@@ -62,6 +61,9 @@ export type PipelineResult =
   /** The request may have reached the upstream; heel never retries a write by itself. */
   | { status: "upstream_outcome_unknown" };
 
-/** What a call on an account its owner hasn't signed in to yet tells the agent. */
-export const SIGN_IN_FIRST =
-  "Your owner approved this account but hasn't signed in to it yet. They sign in on heel's Connections page; heel_accounts with wait: true tells you when it's ready.";
+/** What a call on an account that isn't active tells the agent, beyond the reason. */
+export const ACCOUNT_NEED_DETAIL: Record<AccountNeed, string | undefined> = {
+  sign_in_needed:
+    "Your owner approved this account but hasn't signed in to it yet. They sign in on heel's Connections page; heel_accounts with wait: true tells you when it's ready.",
+  reconnect_required: undefined,
+};

@@ -6,8 +6,9 @@ import {
 } from "@modelcontextprotocol/client";
 
 /**
- * Sign-ins to remote MCP servers in progress, held in memory for ten
- * minutes. A restart in the middle just means signing in again.
+ * Sign-ins in progress, held in memory for ten minutes, and how each
+ * account's last one failed. A restart in the middle just means signing in
+ * again.
  */
 
 const SIGN_IN_TTL_MS = 10 * 60_000;
@@ -28,45 +29,41 @@ export interface PendingSignIn {
   expiresAt: number;
 }
 
-/**
- * A sign-in that failed a check of who the authorization server is: its
- * metadata names another issuer, or the callback came from another one.
- * Trying again gets the same answer until the server changes.
- */
-export function wontWorkOnRetry(error: unknown): boolean {
-  return (
-    IssuerMismatchError.isInstance(error) || AuthorizationServerMismatchError.isInstance(error)
-  );
-}
-
-/** The code an agent sees for a failed sign-in: the error's class name, never its message. */
-export function signInFailureCode(error: unknown): string {
-  if (IssuerMismatchError.isInstance(error)) return "IssuerMismatchError";
-  if (AuthorizationServerMismatchError.isInstance(error)) return "AuthorizationServerMismatchError";
-  if (error instanceof Error) return error.name;
-  return "sign_in_failed";
-}
-
-/** How an account's last sign-in failed, for its owner's agent. */
-export interface SignInFailure {
+/** How a sign-in failed, as its owner's agent sees it. */
+export interface FailedSignIn {
   /** A code or an error's class name, never what the server or callback sent. */
   reason: string;
-  /** False when it failed a check of who the server is: trying again gets the same answer. */
+  /**
+   * False when it failed a check of who the authorization server is: its
+   * metadata names another issuer, or the callback came from another one.
+   * Trying again gets the same answer until the server changes.
+   */
   retryHelps: boolean;
-  /** How many sign-ins have failed so far, so a repeat failure still reads as a change. */
-  count: number;
 }
+
+/** Pure: how a sign-in that threw failed, by the error's class and never its message. */
+export function failedSignIn(error: unknown): FailedSignIn {
+  if (IssuerMismatchError.isInstance(error)) {
+    return { reason: "IssuerMismatchError", retryHelps: false };
+  }
+  if (AuthorizationServerMismatchError.isInstance(error)) {
+    return { reason: "AuthorizationServerMismatchError", retryHelps: false };
+  }
+  if (error instanceof Error) return { reason: error.name, retryHelps: true };
+  return { reason: "sign_in_failed", retryHelps: true };
+}
+
+/** An account's last failed sign-in, and how many have failed, so a repeat still reads as a change. */
+export type LastFailedSignIn = FailedSignIn & { count: number };
 
 /** How accounts' last sign-ins ended, as heel_accounts reads them. */
 export interface SignInOutcomes {
-  lastFailure(accountId: string): SignInFailure | null;
+  lastFailure(accountId: string): LastFailedSignIn | null;
 }
 
-/** Sign-ins in progress, by their OAuth `state`, and how each account's last one ended. */
 export class UpstreamSignIns implements SignInOutcomes {
   readonly #byState = new Map<string, PendingSignIn>();
-  /** Accounts whose last sign-in failed, and how. */
-  readonly #failures = new Map<string, SignInFailure>();
+  readonly #failures = new Map<string, LastFailedSignIn>();
 
   open(input: Omit<PendingSignIn, "expiresAt" | "verifier">, now: Date): string {
     for (const [state, pending] of this.#byState) {
@@ -90,10 +87,9 @@ export class UpstreamSignIns implements SignInOutcomes {
     return pending;
   }
 
-  /** Records a failed sign-in: its code, and whether trying again could help. */
-  failed(accountId: string, reason: string, stuck: boolean): void {
+  failed(accountId: string, failure: FailedSignIn): void {
     const count = (this.#failures.get(accountId)?.count ?? 0) + 1;
-    this.#failures.set(accountId, { reason, retryHelps: !stuck, count });
+    this.#failures.set(accountId, { ...failure, count });
   }
 
   /** A sign-in that worked clears what the last one said. */
@@ -101,12 +97,7 @@ export class UpstreamSignIns implements SignInOutcomes {
     this.#failures.delete(accountId);
   }
 
-  lastFailure(accountId: string): SignInFailure | null {
+  lastFailure(accountId: string): LastFailedSignIn | null {
     return this.#failures.get(accountId) ?? null;
-  }
-
-  /** The account's last sign-in failed in a way trying again won't fix. */
-  stuck(accountId: string): boolean {
-    return this.#failures.get(accountId)?.retryHelps === false;
   }
 }

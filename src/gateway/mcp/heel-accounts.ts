@@ -3,7 +3,7 @@ import {
   ProtocolError,
   ProtocolErrorCode,
 } from "@modelcontextprotocol/server";
-import type { SignInFailure } from "../../definitions/mcp/upstream-sign-ins.ts";
+import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { accountsUsableBy } from "../../store/account-access.ts";
 import { agentCallRanSince } from "../../store/activity.ts";
 import {
@@ -20,7 +20,6 @@ import { CONNECTED_NOTE_MS, connectedKeyNote } from "./connected.ts";
 import {
   FIRST_SIGN_IN_WAIT_MS,
   type FirstSignIn,
-  firstSignInKey,
   firstSignInsWaiting,
   signInNotes,
 } from "./first-sign-in.ts";
@@ -41,7 +40,7 @@ import {
  */
 export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext): HeelTool {
   /** How an account's last sign-in failed, if one did. */
-  function lastFailure(accountId: string): SignInFailure | null {
+  function lastFailure(accountId: string): LastFailedSignIn | null {
     return deps.signIns?.lastFailure(accountId) ?? null;
   }
 
@@ -61,7 +60,8 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
    * waits (a request, or an account's first sign-in), and each account it
    * can use with its status. An account its owner connects another way
    * (`heel connect` for a key, which closes the request), signs in to, or
-   * reconnects changes it too, and so does a failed sign-in.
+   * reconnects changes it too, and so does a failed sign-in, even one that
+   * fails the same way again.
    */
   function watched(agent: AuthenticatedAgent): { waiting: string; key: string } {
     const at = now();
@@ -69,7 +69,7 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
     // Read-only and narrow, as it runs every poll; marking rows expired is left to heelAccounts.
     const waiting = [
       ...waitingAskIds(deps.db, agent.orgId, agent.agentId, at),
-      ...signInsWaiting(agent, usable, at).map(firstSignInKey),
+      ...signInsWaiting(agent, usable, at).map((s) => s.accountId),
     ]
       .sort()
       .join(",");
@@ -146,6 +146,12 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
     return { next };
   }
 
+  /** Where the agent's owner signs in to an account: their Connections page lists only their own. */
+  function signInAt(agent: AuthenticatedAgent, account: { ownerId: string }): string | undefined {
+    if (account.ownerId !== agent.ownerId) return undefined;
+    return deps.connectionsUrl;
+  }
+
   /** The agent's accounts and what it asked for that still waits. Names only. */
   function heelAccounts(agent: AuthenticatedAgent, wait?: AccountsWait): CallToolResult {
     const at = now();
@@ -160,7 +166,7 @@ export function heelAccountsTool({ deps, now, hold, canHold }: HeelToolsContext)
       accounts: usable.map((a) => {
         const entry = { alias: a.alias, service: serviceOf(a.provider), status: a.status };
         if (a.status === "sign_in_needed") {
-          return { ...entry, ...signInNotes(lastFailure(a.id), deps.connectionsUrl) };
+          return { ...entry, ...signInNotes(lastFailure(a.id), signInAt(agent, a)) };
         }
         // A key it asked for, now working: what the owner can do with other copies of it.
         if (a.status !== "active") return entry;

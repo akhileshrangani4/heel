@@ -94,6 +94,7 @@ function tile(p: TileProps): Html {
 function tiles(p: HomeProps): Html {
   const g = p.agents;
   const c = p.connections;
+  const accountsNeed = accountNeedsText(c.needs);
   const r = p.rules;
   const waiting = waitingTotal(p.waiting.counts);
   const listed = p.waiting.items.length > 0;
@@ -111,9 +112,7 @@ function tiles(p: HomeProps): Html {
       href: "/connections",
       title: "Connections",
       big: c.total,
-      ...(accountNeedsText(c.needs) !== "" && {
-        alert: { line: accountNeedsText(c.needs), tone: "warn" as const },
-      }),
+      ...(accountsNeed !== "" && { alert: { line: accountsNeed, tone: "warn" as const } }),
     }),
     tile({
       href: "/rules",

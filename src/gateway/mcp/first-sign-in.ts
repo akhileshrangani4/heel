@@ -1,4 +1,4 @@
-import type { SignInFailure } from "../../definitions/mcp/upstream-sign-ins.ts";
+import type { FailedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 
 /**
  * An account an agent asked for that its owner approved but hasn't signed in
@@ -16,8 +16,6 @@ export interface FirstSignIn {
   provider: string;
   /** When heel stops waiting on it. */
   until: Date;
-  /** How its last sign-in failed, if one did; one trying again can fix keeps it waiting. */
-  failure: SignInFailure | null;
 }
 
 /**
@@ -28,7 +26,7 @@ export interface FirstSignIn {
 export function firstSignInsWaiting(
   accounts: readonly { id: string; alias: string; provider: string; status: string }[],
   connected: readonly { accountId: string; connectedAt: Date }[],
-  lastFailure: (accountId: string) => SignInFailure | null,
+  lastFailure: (accountId: string) => FailedSignIn | null,
   at: Date,
 ): FirstSignIn[] {
   const connectedAt = new Map(connected.map((c) => [c.accountId, c.connectedAt]));
@@ -36,16 +34,10 @@ export function firstSignInsWaiting(
     const since = connectedAt.get(account.id);
     if (account.status !== "sign_in_needed" || since === undefined) return [];
     const until = new Date(since.getTime() + FIRST_SIGN_IN_WAIT_MS);
-    const failure = lastFailure(account.id);
-    if (until <= at || failure?.retryHelps === false) return [];
+    if (until <= at || lastFailure(account.id)?.retryHelps === false) return [];
     const { alias, provider } = account;
-    return [{ accountId: account.id, alias, provider, until, failure }];
+    return [{ accountId: account.id, alias, provider, until }];
   });
-}
-
-/** Pure: a first sign-in as the wait's key sees it, so a repeat failure still reads as a change. */
-export function firstSignInKey(signIn: FirstSignIn): string {
-  return `${signIn.accountId}:${signIn.failure?.count ?? 0}`;
 }
 
 /**
@@ -53,11 +45,11 @@ export function firstSignInKey(signIn: FirstSignIn): string {
  * its owner signs in, and how the last sign-in failed, if it did.
  */
 export function signInNotes(
-  failure: SignInFailure | null,
-  connectionsUrl: string | undefined,
-): { signInAt?: string; signInFailed?: { reason: string; retryHelps: boolean } } {
+  failure: FailedSignIn | null,
+  signInAt: string | undefined,
+): { signInAt?: string; signInFailed?: FailedSignIn } {
   return {
-    ...(connectionsUrl !== undefined && { signInAt: connectionsUrl }),
+    ...(signInAt !== undefined && { signInAt }),
     ...(failure !== null && {
       signInFailed: { reason: failure.reason, retryHelps: failure.retryHelps },
     }),

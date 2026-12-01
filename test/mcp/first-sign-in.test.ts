@@ -3,9 +3,11 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { UpstreamSignIns } from "../../src/definitions/mcp/upstream-sign-ins.ts";
 import { FIRST_SIGN_IN_WAIT_MS } from "../../src/gateway/mcp/first-sign-in.ts";
+import { newId } from "../../src/store/ids.ts";
 import { auditLog } from "../../src/store/schema/audit.ts";
-import { accounts } from "../../src/store/schema/org.ts";
+import { accounts, users } from "../../src/store/schema/org.ts";
 import { agentRequests } from "../../src/store/schema/proposals.ts";
+import { shareAccount } from "../../src/store/sharing.ts";
 import { connectRequested, mcpHarness } from "../helpers/mcp.ts";
 import { RULES, wait } from "./wait-setup.ts";
 
@@ -115,7 +117,7 @@ describe("an account approved but not signed in to yet", () => {
     const first = callWaiting(client);
     await sleep(200);
     expect(first.state.answered).toBe(false);
-    signIns.failed(accountId, "cancelled", false);
+    signIns.failed(accountId, { reason: "cancelled", retryHelps: true });
     const result = await first.answer;
     expect(result.wait).toMatchObject({ outcome: "changed" });
     expect(granola(result)).toMatchObject({
@@ -128,7 +130,7 @@ describe("an account approved but not signed in to yet", () => {
     const second = callWaiting(client);
     await sleep(200);
     expect(second.state.answered).toBe(false);
-    signIns.failed(accountId, "cancelled", false);
+    signIns.failed(accountId, { reason: "cancelled", retryHelps: true });
     expect((await second.answer).wait).toMatchObject({ outcome: "changed" });
   });
 
@@ -137,7 +139,7 @@ describe("an account approved but not signed in to yet", () => {
     const { state, answer } = callWaiting(client);
     await sleep(200);
     expect(state.answered).toBe(false);
-    signIns.failed(accountId, "IssuerMismatchError", true);
+    signIns.failed(accountId, { reason: "IssuerMismatchError", retryHelps: false });
     const result = await answer;
     expect(result.wait).toMatchObject({ outcome: "changed" });
     expect(granola(result)).toMatchObject({
@@ -161,6 +163,37 @@ describe("an account approved but not signed in to yet", () => {
     );
     expect(result.wait).toMatchObject({ outcome: "nothing_waiting" });
     expect(granola(result)).toMatchObject({ status: "sign_in_needed" });
+  });
+
+  it("names no sign-in page for one shared with its owner: their Connections page doesn't list it", async () => {
+    const h = await mcpHarness({ owner: RULES, connectionsUrl: CONNECTIONS_URL });
+    const now = new Date();
+    const bea = newId("user");
+    h.t.db
+      .insert(users)
+      .values({ id: bea, orgId: h.t.orgId, name: "bea", role: "member", createdAt: now })
+      .run();
+    h.t.db
+      .insert(accounts)
+      .values({
+        id: newId("account"),
+        orgId: h.t.orgId,
+        ownerId: bea,
+        alias: "bea-calendar",
+        provider: "google-calendar",
+        settings: {},
+        status: "sign_in_needed",
+        createdAt: now,
+      })
+      .run();
+    shareAccount(h.t.db, h.t.orgId, "bea-calendar", { kind: "user", name: "owner" }, now);
+    const client = await h.connect("/mcp/notes");
+    const answer = answerOf(await client.callTool({ name: "heel_accounts", arguments: {} }));
+    expect(answer.accounts.find((a) => a.alias === "bea-calendar")).toEqual({
+      alias: "bea-calendar",
+      service: "google-calendar",
+      status: "sign_in_needed",
+    });
   });
 });
 
