@@ -20,10 +20,7 @@ import { tempDir } from "../helpers/store.ts";
 const TUNNEL_ID = "6ff42ae2-765d-4adf-8112-31c55c1551ef";
 
 function fakeCloudflared(
-  overrides: {
-    version?: number;
-    create?: { code: number; output: string; stdout?: string };
-  } = {},
+  overrides: { version?: number; create?: { code: number; output: string; stdout?: string } } = {},
 ) {
   const calls: string[][] = [];
   const exec: NonNullable<CliIo["exec"]> = async (command, args) => {
