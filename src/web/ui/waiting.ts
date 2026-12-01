@@ -104,7 +104,6 @@ export function liveScript(options: {
   let version = CONFIG.version;
   let stale = false;
   let freshAt = Date.now();
-  let hiddenAt = 0;
   let source = null;
   const baseTitle = document.title.replace(/^\\(\\d+\\) /, "");
   const icon = document.querySelector('link[rel="icon"]');
@@ -218,7 +217,7 @@ export function liveScript(options: {
   };
 
   const connect = () => {
-    if (!CONFIG.stream || !window.EventSource) return;
+    if (!CONFIG.stream || !window.EventSource || document.hidden) return;
     if (source) source.close();
     source = new EventSource("/waiting/stream");
     source.addEventListener("waiting", onEvent);
@@ -228,13 +227,21 @@ export function liveScript(options: {
     };
   };
 
+  const disconnect = () => {
+    if (source) source.close();
+    source = null;
+  };
+  // Chrome allows 6 connections to heel, so several tabs each holding a
+  // stream would leave the next page waiting. Only a page you're looking at
+  // holds one: a hidden tab or a page you left closes it, and it reopens
+  // when you're back (its first event catches up at once).
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (document.hidden) { disconnect(); return; }
     if (stale && CONFIG.live && !busy()) { location.reload(); return; }
-    // Back after more than a few seconds: the stream may have slept with the tab.
-    if (hiddenAt && Date.now() - hiddenAt > 5000) connect();
+    connect();
   });
-  window.addEventListener("pageshow", (event) => { if (event.persisted) connect(); });
+  window.addEventListener("pagehide", disconnect);
+  window.addEventListener("pageshow", (event) => { if (event.persisted && !document.hidden) connect(); });
   let wasOffline = false;
   window.addEventListener("offline", () => { wasOffline = true; showStamp("offline"); });
   window.addEventListener("online", () => {
@@ -251,7 +258,7 @@ export function liveScript(options: {
   }
 
   if (shown > 0) apply(shown);
-  connect();
+  if (!document.hidden) connect();
 })();
 `;
 }
