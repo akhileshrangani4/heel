@@ -45,13 +45,18 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
     examples: [
       ["heel init", "Asks where you'll approve from"],
       ["heel init --yes --approve-from tailscale", "No questions; approve over your tailnet"],
+      [
+        "heel init --yes --approve-from cloudflare --hostname heel.example.com",
+        "Approve from anywhere; agents connect on this computer",
+      ],
     ],
     flags: [
       ["--home <dir>", "Where heel keeps its files"],
       ["-y, --yes", "Take the defaults, ask nothing"],
       ["--approve-from <where>", "this-computer, tailscale or cloudflare"],
       ["--hostname <host>", "The approval address, for cloudflare"],
-      ["--agent-hostname <host>", "The agents' address, for cloudflare"],
+      ["--agent-hostname <host>", "Let agents on other machines connect here (cloudflare)"],
+      ["--no-agent-hostname", "Stop routing agents through the tunnel"],
       ["--new-address", "Move to a new address; old passkeys stop working"],
     ],
   },

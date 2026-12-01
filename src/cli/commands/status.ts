@@ -15,6 +15,7 @@ import {
 } from "../common.ts";
 import { listedTools } from "../rules-report.ts";
 import { type Paint, pad, paint, wrapText } from "../style.ts";
+import { checkTunnel, type TunnelStatus } from "../tunnel-check.ts";
 import { binaryMissing } from "./account.ts";
 
 /** What `heel status` says about code mode: ping's `codeMode`, from heel's startup check. */
@@ -95,6 +96,8 @@ export interface StatusInput {
   scripts: AdminResults["scripts.list"];
   /** Rules naming a tool their MCP account doesn't have, as `file:line: problem` (#395). */
   toolWarnings?: readonly string[];
+  /** What the Cloudflare tunnel exposes, when heel runs one (#384). */
+  tunnel?: TunnelStatus;
 }
 
 /** Pure: the things you need to do something about, most urgent first. */
@@ -112,6 +115,7 @@ function needsYou(input: StatusInput): string[] {
   if (ping.notifiedDevices === 0 && ping.passkeys !== 0) {
     needs.push(`Turn on notifications to approve from your phone: ${url}/settings`);
   }
+  needs.push(...(input.tunnel?.problems ?? []));
   needs.push(...binaryMissing(input.accounts));
   needs.push(...toolNeeds(input.toolWarnings ?? []));
   for (const status of [codeModeStatus(ping.codeMode), heelRunStatus(ping.sandbox)]) {
@@ -167,6 +171,7 @@ export function renderStatus(input: StatusInput, p: Paint): string {
     ["Paused", nothingOr(input.pauses.length, p.amber(input.pauses.map(pauseName).join(", ")))],
     ["Passkeys", passkeyWords(ping)],
     ["Devices", String(ping.notifiedDevices ?? "?")],
+    ...(input.tunnel?.rows ?? []),
   ];
   const code = codeModeStatus(ping.codeMode);
   if (code !== null) rows.push(["Code mode", code.value]);
@@ -228,6 +233,9 @@ export async function statusCommand(args: string[], io: CliIo): Promise<number> 
       loadRuleFiles(rulesPaths(config.home)).set,
       await listedTools(config.adminSocketPath),
     ),
+    ...(config.tunnel.cloudflare !== null && {
+      tunnel: await checkTunnel(config, io.fetch ?? fetch),
+    }),
   };
   io.stdout.write(renderStatus(input, paint(io.color === true)));
   return EXIT.ok;

@@ -82,8 +82,14 @@ function exposureFacts(config: HeelConfig): ExposureFacts {
     homeOwnerUid,
     userHome: homedir(),
     container: process.env["HEEL_CONTAINER"] === "1",
-    publicTunnel: config.tunnel.cloudflare !== null,
+    ...(config.tunnel.cloudflare !== null && { publicTunnel: tunnelPlanes(config) }),
   };
+}
+
+/** What the tunnel routes: the agent plane only when `agent_public_url` names an address for it. */
+function tunnelPlanes(config: HeelConfig): NonNullable<ExposureFacts["publicTunnel"]> {
+  if (config.agentPublicUrl === null) return "approval_page";
+  return "both_planes";
 }
 
 /**

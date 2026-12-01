@@ -130,7 +130,7 @@ Run one heel on an always-on machine and point the agents on every computer at i
    ```sh
    heel init --approve-from tailscale
    ```
-   (or `--approve-from cloudflare --hostname heel.example.com`). By hand, put HTTPS in front of 7301 and 7300 and set both in `heel.yaml`, then restart:
+   (or `--approve-from cloudflare --hostname heel.example.com --agent-hostname heel-agents.example.com`; without `--agent-hostname`, the tunnel carries only the approval page). By hand, put HTTPS in front of 7301 and 7300 and set both in `heel.yaml`, then restart:
    ```yaml
    public_url: https://heel-box.your-tailnet.ts.net              # the approval page
    agent_public_url: https://heel-box.your-tailnet.ts.net:8443   # where agents connect
