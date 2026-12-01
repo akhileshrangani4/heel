@@ -30,7 +30,13 @@ export interface ProposalPageProps {
   /** The file the rules go into, relative to heel's home: `rules/alice.yaml`. */
   file: string;
   /** Each rule as heel will write it, and in plain words. */
-  rules: readonly { yaml: string; words: string; why: string | null }[];
+  rules: readonly {
+    yaml: string;
+    words: string;
+    why: string | null;
+    /** A tool its MCP account doesn't have, so it never matches (#395); null when none. */
+    problem?: string | null;
+  }[];
   /** Hide entries, added to the end of the file's `hide:` list. */
   hide: readonly { yaml: string; words: string; why: string | null }[];
   /**
@@ -241,13 +247,19 @@ function itemWhy(props: ProposalPageProps, why: string | null): Html | "" {
   return html`<p class="req-reason"><span class="muted">The agent says:</span> ${why}</p>`;
 }
 
+/** A warning under a rule that can't match as written; adding it is still allowed. */
+function ruleProblem(item: { words: string; problem?: string | null }): Html | "" {
+  if (item.problem === undefined || item.problem === null) return "";
+  return html`<p class="ap-warn" role="note">${item.problem}</p>`;
+}
+
 /** The content: each rule and hide entry in words with its why, and each workdir. */
 function changesView(props: ProposalPageProps): Html {
   const items = [...props.rules, ...props.hide];
   const words =
     items.length !== 0 &&
     html`<ul class="ap-items" aria-label="Proposed rules">
-          ${items.map((r) => html`<li><p class="rule-words">${r.words}</p>${itemWhy(props, r.why)}</li>`)}
+          ${items.map((r) => html`<li><p class="rule-words">${r.words}</p>${itemWhy(props, r.why)}${ruleProblem(r)}</li>`)}
         </ul>`;
   const workdirs =
     props.workdirs.length !== 0 &&

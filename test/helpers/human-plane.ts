@@ -122,6 +122,8 @@ export function humanPlaneHarness(
     learning?: HumanPlaneDeps["learning"];
     /** Where hidden messages' senders and subjects are read (ADR 0010), with the harness vault. */
     hiddenFetch?: FetchLike;
+    /** The tool names each MCP account's server listed last (#395), as the agent plane hands them over. */
+    listedTools?: HumanPlaneDeps["listedTools"];
   } = {},
 ): HumanPlaneHarness {
   const h = approvalHarness(options);
@@ -163,6 +165,7 @@ export function humanPlaneHarness(
     ...(options.checkKey !== undefined && { checkKey: options.checkKey }),
     ...(options.background !== undefined && { background: options.background }),
     ...(options.learning !== undefined && { learning: options.learning }),
+    ...(options.listedTools !== undefined && { listedTools: options.listedTools }),
     ...(options.hiddenFetch !== undefined && {
       hiddenLookup: { vault, fetch: options.hiddenFetch },
     }),

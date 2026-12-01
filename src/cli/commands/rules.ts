@@ -26,6 +26,7 @@ import {
   formatCaseResults,
   formatCheckReport,
   formatInvalid,
+  listedTools,
   loadOrReport,
   readCases,
 } from "../rules-report.ts";
@@ -70,7 +71,8 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
       } catch {
         accounts = null;
       }
-      io.stdout.write(formatCheckReport(loaded, accounts, paint(io.color === true)));
+      const tools = await listedTools(config.adminSocketPath);
+      io.stdout.write(formatCheckReport(loaded, accounts, paint(io.color === true), tools));
       return EXIT.ok;
     }
     case "test": {

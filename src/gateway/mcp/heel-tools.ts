@@ -3,6 +3,7 @@ import type { BackgroundRunner } from "../../codemode/background.ts";
 import { LEARNING_WINDOW_DAYS } from "../../core/learning.ts";
 import { rulesNaming } from "../../proposals/names-account.ts";
 import { ProposeRulesInput, proposeRules } from "../../proposals/rules.ts";
+import { proposalToolWarnings } from "../../proposals/tool-names.ts";
 import { keyHelp, RequestConnectionInput, requestConnection } from "../../requests/connection.ts";
 import { findRequest, waitingConnectionRequests } from "../../store/agent-requests.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
@@ -165,12 +166,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
         problems: input.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`),
       });
     }
-    const outcome = proposeRules(
-      deps.db,
-      { orgId: agent.orgId, ownerId: agent.ownerId, agentId: agent.agentId },
-      input.data,
-      now(),
-    );
+    const outcome = proposeRules(deps.db, agent, input.data, now());
     if (!outcome.ok) return refuse({ status: "invalid", problems: outcome.problems });
     deps.log.info({ agent: agent.agentName, proposal: outcome.proposalId }, "rules proposed");
     deps.onRuleProposal?.(outcome.proposalId);
@@ -187,6 +183,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
       ...(page !== undefined && { withConnection: page.id }),
       expiresAt: outcome.expiresAt.toISOString(),
       message: proposedMessage(page?.details.alias),
+      ...proposalToolWarnings(deps.db, agent, rules, deps.listedTools),
     };
     return jsonResult(answer);
   }

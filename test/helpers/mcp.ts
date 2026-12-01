@@ -189,6 +189,7 @@ export async function mcpHarness(options: {
     pipeline,
     definitions,
     log: logger,
+    listedTools: (accountId) => pool.listedTools(accountId),
     ...(options.codeWorker !== undefined && { codeWorker: options.codeWorker }),
     ...(options.slots !== undefined && { slots: options.slots }),
     ...(options.parking === true && { parking: { sealer: vault } }),
