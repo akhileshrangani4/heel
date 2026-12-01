@@ -1,20 +1,11 @@
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { parseDocument } from "yaml";
 import { defaultHeelHome } from "../../config/load.ts";
-import type { Failure } from "../../util/result.ts";
 import type { ApproveFrom, PublicAddresses } from "../approve-from.ts";
 import { type CliIo, EXIT, parseOrUsage, stderrPaint, UsageError } from "../common.ts";
 import { type InitStep, touched } from "../init.ts";
 import { paint } from "../style.ts";
-
-function cloudflareFailure(set: { ok: true } | Failure<string>): string {
-  if (set.ok) return "cloudflared gave no tunnel";
-  return set.message;
-}
 
 /** `heel init`: a home, a master key, a small heel.yaml and starter rules (src/cli/init.ts). */
 export async function initCommand(args: string[], io: CliIo): Promise<number> {
@@ -46,8 +37,6 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     passkeyProblem,
     writeAddresses,
   } = await import("../approve-from.ts");
-  const { agentHostnameFor, sameParent, isHostname, setUpCloudflare, writeTunnelConfig } =
-    await import("../cloudflare.ts");
   const { setUpTailscale } = await import("../tailscale.ts");
   const flag = values["approve-from"];
   if (flag !== undefined && !isApproveFrom(flag)) {
@@ -100,84 +89,23 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     }
     return screen.initSummary(home, steps, found, addresses, moved, p);
   };
-  let addresses: { approvals: string; agents: string } | null = null;
+  let addresses: PublicAddresses | null = null;
   if (approveFrom === "cloudflare") {
-    const hostname = values.hostname?.toLowerCase();
-    if (hostname === undefined || !isHostname(hostname)) {
-      throw new UsageError(
-        "--approve-from cloudflare needs --hostname, the address on your Cloudflare domain to approve at, like heel.example.com",
-      );
-    }
-    const agentHostname = (
-      values["agent-hostname"] ??
-      agentHostnameFor(hostname) ??
-      ""
-    ).toLowerCase();
-    if (agentHostname === "") {
-      throw new UsageError(
-        `--hostname ${hostname} is a bare domain: use a name under it, like heel.${hostname}, so the agent plane can sit beside it`,
-      );
-    }
-    if (!isHostname(agentHostname) || !sameParent(hostname, agentHostname)) {
-      throw new UsageError(
-        "--agent-hostname must sit beside --hostname under the same parent domain, like heel.example.com and heel-agents.example.com",
-      );
-    }
-    const ports = listenPorts(readFileSync(configPath, "utf8"));
-    if (io.exec === undefined) {
-      throw new UsageError(
-        "heel init --approve-from cloudflare runs cloudflared, which this heel can't",
-      );
-    }
-    // Checked before cloudflared creates anything: heel.yaml's addresses, and a passkey it would orphan.
-    const want = { approvals: `https://${hostname}`, agents: `https://${agentHostname}` };
-    const blocked = addressProblem(configPath, want) ?? orphaned(want);
-    if (blocked !== null) {
-      io.stdout.write(initSteps(steps, "Cloudflare tunnel"));
-      io.stderr.write(`heel: ${blocked}\n`);
-      return EXIT.failed;
-    }
-    // Already set up for these hostnames: nothing to make again.
-    const existing = parseDocument(readFileSync(configPath, "utf8"));
-    if (
-      existing.getIn(["tunnel", "cloudflare", "config"]) !== undefined &&
-      String(existing.get("public_url") ?? "").replace(/\/$/, "") === want.approvals &&
-      String(existing.get("agent_public_url") ?? "").replace(/\/$/, "") === want.agents
-    ) {
-      io.stdout.write(initSummary(want));
-      return EXIT.ok;
-    }
-    // cloudflared won't make the folder its credentials go in.
-    mkdirSync(join(home, "cloudflared"), { recursive: true, mode: 0o700 });
-    const set = await setUpCloudflare(io.exec, {
+    const { initCloudflare } = await import("../cloudflare-init.ts");
+    const set = await initCloudflare(io, {
       home,
-      hostname,
-      agentHostname,
-      ports,
-      loggedIn: [
-        io.env["TUNNEL_ORIGIN_CERT"],
-        join(homedir(), ".cloudflared", "cert.pem"),
-        join(homedir(), ".cloudflare-warp", "cert.pem"),
-        "/etc/cloudflared/cert.pem",
-      ].some((path) => path !== undefined && existsSync(path)),
-      suffix: randomBytes(3).toString("hex"),
+      configPath,
+      steps,
+      hostname: values.hostname,
+      agentHostname: values["agent-hostname"],
+      // Checked before cloudflared creates anything: heel.yaml's addresses, and a passkey it would orphan.
+      precheck: (want) => addressProblem(configPath, want) ?? orphaned(want),
     });
-    if (!set.ok || set.addresses === null || set.config === undefined) {
+    if (!set.ok) {
       io.stdout.write(initSteps(steps, "Cloudflare tunnel"));
-      io.stderr.write(`heel: ${cloudflareFailure(set)}\n`);
+      io.stderr.write(`heel: ${set.message}\n`);
       return EXIT.failed;
     }
-    const written = writeAddresses(configPath, set.addresses);
-    if (!written.ok) {
-      io.stderr.write(`heel: ${written.message}\n`);
-      return EXIT.failed;
-    }
-    const tunnelFile = join(home, "cloudflared.yml");
-    if (existsSync(tunnelFile)) steps.push({ what: tunnelFile, done: "kept" });
-    writeFileSync(tunnelFile, set.config, { mode: 0o600 });
-    writeTunnelConfig(configPath, "cloudflared.yml");
-    touched(steps, tunnelFile);
-    touched(steps, configPath);
     addresses = set.addresses;
   }
   if (approveFrom === "tailscale") {
