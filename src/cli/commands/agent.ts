@@ -17,6 +17,7 @@ import {
   admin,
   type CliIo,
   CONFIG_OPTION,
+  changedHeel,
   configFrom,
   EXIT,
   JSON_OPTION,
@@ -187,6 +188,7 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       const issued = IssuedAgentResult.parse(await admin(config, { method: "agent.add", params }));
       const client = await clientStep(io, config, values.client, issued, false);
       io.stdout.write(addedText(p, issued, targetOf(config).mcpUrl, client));
+      io.stdout.write(`${changedHeel(p, config)}\n`);
       return EXIT.ok;
     }
     case "workdir": {
@@ -197,7 +199,9 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       }
       const request = workdirsRequest(name, roots, values.clear === true);
       const { workRoots } = WorkRootsResult.parse(await admin(config, request));
-      io.stdout.write(workdirText(p, name, workRoots, request.method === "agent.workdirs"));
+      const set = request.method === "agent.workdirs";
+      io.stdout.write(workdirText(p, name, workRoots, set));
+      if (set) io.stdout.write(`${changedHeel(p, config)}\n`);
       return EXIT.ok;
     }
     case "rotate": {
@@ -208,6 +212,7 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       const client = await clientStep(io, config, values.client, issued, true);
       const forgot = await forgetOldTokenUnlessSet(io, config, issued.name, client);
       io.stdout.write(rotatedText(p, issued, client) + forgot);
+      io.stdout.write(`${changedHeel(p, config)}\n`);
       return EXIT.ok;
     }
     case "revoke": {
@@ -215,7 +220,7 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       await admin(config, { method: "agent.revoke", params: { name } });
       const forgot = await forgetOldToken(io, config, name, "its revoked token");
       io.stdout.write(
-        `${done(p, `Revoked agent "${name}". Its next call is refused.`)}\n${forgot}`,
+        `${done(p, `Revoked agent "${name}". Its next call is refused.`)}\n${changedHeel(p, config)}\n${forgot}`,
       );
       return EXIT.ok;
     }
@@ -227,6 +232,7 @@ export async function agentCommand(args: string[], io: CliIo): Promise<number> {
       if (extra.length > 0) throw new UsageError(`unexpected argument "${extra[0]}"`);
       await admin(config, { method: "agent.rename", params: { name: from, to } });
       io.stdout.write(renamedText(p, from, to));
+      io.stdout.write(`${changedHeel(p, config)}\n`);
       return EXIT.ok;
     }
     case "list": {

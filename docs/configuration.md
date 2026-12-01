@@ -2,11 +2,11 @@
 
 Every `heel.yaml` key, where rules files live, and what heel prints when it starts.
 
-heel keeps everything in one folder, `HEEL_HOME`: config, master key, database, rules and admin socket. Without `HEEL_HOME`, `heel` uses `/var/lib/heel` if it exists (a server install as its own user, admin socket at `/run/heel/admin.sock`), otherwise `~/.heel`, where `heel init` puts it. If you use another folder, set `HEEL_HOME` in every shell.
+heel keeps everything in one folder, `HEEL_HOME`: config, master key, database, rules and admin socket. Without `HEEL_HOME`, `heel` uses `/var/lib/heel` if it exists (a server install as its own user, admin socket at `/run/heel/admin.sock`), otherwise `~/.heel`, where `heel init` puts it. If you use another folder, set `HEEL_HOME` in every shell, or pass `--config <folder>/heel.yaml`: without `HEEL_HOME`, the folder `--config` names is heel's home. A `--config` outside an explicit `HEEL_HOME` is refused, so a command never changes a different heel than the one you named.
 
 ## heel.yaml
 
-heel reads `$HEEL_HOME/heel.yaml`, or the file named by `HEEL_CONFIG` or `--config`. Every key is optional, and relative paths resolve against `HEEL_HOME`. The ones you're most likely to set:
+heel reads `$HEEL_HOME/heel.yaml`, or the file named by `--config` or `HEEL_CONFIG`. Every key is optional, and relative paths resolve against `HEEL_HOME`. The ones you're most likely to set:
 
 | Key | Default | What it's for |
 | --- | --- | --- |

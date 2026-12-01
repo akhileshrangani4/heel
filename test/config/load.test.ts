@@ -1,9 +1,10 @@
-import { writeFileSync } from "node:fs";
+import { symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultHeelHome, loadConfig, resolveConfigSource } from "../../src/config/load.ts";
 import { humanPlaneUrlProblem, parseListenAddress } from "../../src/config/schema.ts";
 import { publicUrlPortProblem } from "../../src/serve/warnings.ts";
+import { tempDir } from "../helpers/store.ts";
 import { home, loaded, useConfigHome, validationIssues, writeConfig } from "./config-home.ts";
 
 useConfigHome();
@@ -133,10 +134,47 @@ describe("heel.yaml loader", () => {
     expect(resolveConfigSource({ HEEL_HOME: home, HEEL_CONFIG: "/etc/heel.yaml" }).file).toBe(
       "/etc/heel.yaml",
     );
-    expect(
-      resolveConfigSource({ HEEL_HOME: home, HEEL_CONFIG: "/etc/heel.yaml" }, "/opt/heel.yaml")
-        .file,
-    ).toBe("/opt/heel.yaml");
+    expect(resolveConfigSource({}, "/opt/heel.yaml").file).toBe("/opt/heel.yaml");
+  });
+});
+
+describe("--config decides which heel a command reaches", () => {
+  it("without HEEL_HOME, the config's folder is the home, so its admin socket and database", () => {
+    const other = tempDir("heel-other-");
+    writeFileSync(join(other, "heel.yaml"), "database: test.db\n");
+    const config = loaded(loadConfig(resolveConfigSource({}, join(other, "heel.yaml"))));
+    expect(config.home).toBe(other);
+    expect(config.adminSocketPath).toBe(join(other, "admin.sock"));
+    expect(config.databasePath).toBe(join(other, "test.db"));
+  });
+
+  it("refuses a --config outside an explicit HEEL_HOME rather than change the wrong heel", () => {
+    const other = tempDir("heel-other-");
+    writeFileSync(join(other, "heel.yaml"), "");
+    const result = loadConfig(resolveConfigSource({ HEEL_HOME: home }, join(other, "heel.yaml")));
+    expect(result).toMatchObject({ ok: false, code: "config_home_mismatch" });
+    if (!result.ok) {
+      expect(result.message).toContain(other);
+      expect(result.message).toContain(home);
+    }
+  });
+
+  it("takes a --config inside HEEL_HOME, through a symlink too", () => {
+    writeConfig("");
+    const linked = join(tempDir("heel-link-"), "home");
+    symlinkSync(home, linked);
+    const config = loaded(
+      loadConfig(resolveConfigSource({ HEEL_HOME: linked }, join(home, "heel.yaml"))),
+    );
+    expect(config.home).toBe(linked);
+  });
+
+  it("keeps HEEL_CONFIG in its own folder, as the OCI image sets it, and a --config naming it", () => {
+    const etc = tempDir("heel-etc-");
+    writeFileSync(join(etc, "heel.yaml"), "");
+    const env = { HEEL_HOME: home, HEEL_CONFIG: join(etc, "heel.yaml") };
+    expect(loaded(loadConfig(resolveConfigSource(env))).home).toBe(home);
+    expect(loaded(loadConfig(resolveConfigSource(env, join(etc, "heel.yaml")))).home).toBe(home);
   });
 });
 

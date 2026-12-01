@@ -15,8 +15,15 @@ function entryPoint() {
   }
   return new URL("../dist/cli/main.js", import.meta.url);
 }
-const { main, runProgram, checkKeyOnline, askKeyInTerminal, claudeSettingsPath, wantsColor } =
-  await import(entryPoint().href);
+const {
+  main,
+  runProgram,
+  checkKeyOnline,
+  askKeyInTerminal,
+  askYesInTerminal,
+  claudeSettingsPath,
+  wantsColor,
+} = await import(entryPoint().href);
 
 function settingsFile(path) {
   if (path === undefined) return {};
@@ -33,5 +40,8 @@ process.exitCode = await main(process.argv.slice(2), {
   checkKey: checkKeyOnline,
   ...settingsFile(claudeSettingsPath(process.env)),
   // A key typed or pasted into a terminal is asked for without echo; a pipe is read as is.
-  ...(process.stdin.isTTY === true && { askSecret: askKeyInTerminal }),
+  ...(process.stdin.isTTY === true && {
+    askSecret: askKeyInTerminal,
+    askYes: (question) => askYesInTerminal(question, wantsColor(process.stderr.isTTY, process.env)),
+  }),
 });

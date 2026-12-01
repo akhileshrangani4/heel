@@ -19,7 +19,9 @@ describe("heel CLI", () => {
       [`${secret}\n`],
     );
     expect(connected.code).toBe(EXIT.ok);
-    expect(connected.stdout).toBe("✓ Connected github as gh-work\n");
+    expect(connected.stdout).toBe(
+      `✓ Connected github as gh-work\n  On  heel at ${home} (http://localhost:7301)\n`,
+    );
     expect(connected.stdout + connected.stderr).not.toContain(secret);
 
     const withoutCredential = await run(["connect", "slack", "--as", "slack-work"], {
@@ -111,7 +113,7 @@ describe("heel CLI", () => {
     expect(gmail.stdout).toContain("Connected gmail as gmail-work");
     expect(gmail.stdout).toContain("providers.google");
     expect(gmail.stdout).toContain("https://useheel.dev/docs/connect#google-sign-in");
-    expect(gmail.stdout.trimEnd().split("\n")).toHaveLength(2);
+    expect(gmail.stdout.trimEnd().split("\n")).toHaveLength(3);
 
     const calendar = await run(["connect", "google-calendar", "--as", "cal"], { HEEL_HOME: home });
     expect(calendar.stdout).toContain("https://useheel.dev/docs/connect#google-sign-in");

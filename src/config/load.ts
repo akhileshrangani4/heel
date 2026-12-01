@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { hasErrnoCode } from "../util/errno.ts";
 import type { Failure } from "../util/result.ts";
 import { type HeelConfig, resolveConfig, SERVER_HOME } from "./resolve.ts";
@@ -26,22 +26,62 @@ export interface ConfigSource {
   home: string;
   file: string;
   explicit: boolean;
+  /** Why this config can't be used: `--config` names a file outside an explicit HEEL_HOME. */
+  conflict?: string;
 }
 
 /**
  * Picks $HEEL_HOME and the config file. A `--config` flag beats
  * HEEL_CONFIG, which beats `$HEEL_HOME/heel.yaml`. Without HEEL_HOME, the
  * home is `fallbackHome` (`defaultHeelHome()` unless a test passes one).
+ *
+ * `--config` also decides which heel a command reaches: without HEEL_HOME,
+ * the home (and so the admin socket and database) is the config file's
+ * folder. With a HEEL_HOME the file isn't in, the source carries a
+ * `conflict` and loading it fails, rather than quietly changing another
+ * heel. HEEL_CONFIG keeps its own folder, as the OCI image sets it.
  */
 export function resolveConfigSource(
   env: Readonly<Record<string, string | undefined>>,
   configFlag?: string,
   fallbackHome: () => string = defaultHeelHome,
 ): ConfigSource {
-  const home = resolve(env["HEEL_HOME"] ?? fallbackHome());
-  const named = configFlag ?? env["HEEL_CONFIG"];
+  const envHome = env["HEEL_HOME"];
+  const named = env["HEEL_CONFIG"];
+  if (configFlag !== undefined && configFlag !== "") {
+    const file = resolve(configFlag);
+    if (envHome === undefined || envHome === "") {
+      return { home: dirname(file), file, explicit: true };
+    }
+    const home = resolve(envHome);
+    if (agrees(file, home, named)) return { home, file, explicit: true };
+    return {
+      home,
+      file,
+      explicit: true,
+      conflict: `--config ${file} is not in HEEL_HOME (${home}), so it's unclear which heel to use. Unset HEEL_HOME, or set it to ${dirname(file)}.`,
+    };
+  }
+  const home = resolve(envHome ?? fallbackHome());
   if (named) return { home, file: resolve(named), explicit: true };
   return { home, file: join(home, "heel.yaml"), explicit: false };
+}
+
+/** Whether a `--config` file belongs to this HEEL_HOME: in its folder, or the HEEL_CONFIG it already uses. */
+function agrees(file: string, home: string, envConfig: string | undefined): boolean {
+  if (realPath(dirname(file)) === realPath(home)) return true;
+  return (
+    envConfig !== undefined && envConfig !== "" && realPath(file) === realPath(resolve(envConfig))
+  );
+}
+
+/** A path with its symlinks followed (macOS's /tmp is /private/tmp); as given when it isn't there. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
 }
 
 /**
@@ -52,7 +92,13 @@ export function resolveConfigSource(
  */
 export function loadConfig(
   source: ConfigSource,
-): { ok: true; config: HeelConfig } | InvalidYaml | Failure<"config_not_found"> {
+):
+  | { ok: true; config: HeelConfig }
+  | InvalidYaml
+  | Failure<"config_not_found" | "config_home_mismatch"> {
+  if (source.conflict !== undefined) {
+    return { ok: false, code: "config_home_mismatch", message: source.conflict };
+  }
   let text: string;
   try {
     text = readFileSync(source.file, "utf8");
