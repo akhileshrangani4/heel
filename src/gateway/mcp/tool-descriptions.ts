@@ -223,7 +223,9 @@ export const RUN_CODE_TOOL: Tool = {
     "Run a Python script (Monty's subset) that calls your accounts as modules: `import gmail_work` then " +
     "`gmail_work.send(...)`. The script's last expression comes back as `output`, beside what it printed. " +
     "Reads of heel's built-in accounts have `_async` twins: `await asyncio.gather(...)` runs several at once. " +
-    "Every call is checked by heel on its own. A denial raises PermissionError " +
+    "Every call is checked by heel on its own. Each entry in `calls` says who decided it: `allow` (a rule, " +
+    "named in `rule` when it has a name), `approved` (your owner, `approvalId`), `deny` (a rule or heel), " +
+    "`denied` (your owner). A denial raises PermissionError " +
     "at the call. If a call needs approval, the script waits there for the decision and carries on by itself. " +
     "Only if no one decides in time is the result `pending`, with the approval id and a `resume` id; once " +
     "heel_status says the approval is decided, call run_code with `resume` (no code) and the script carries " +
