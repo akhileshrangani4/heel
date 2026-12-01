@@ -202,7 +202,7 @@ describe("the code-mode helper", () => {
         return {
           status: "allowed",
           result: { body: "x".repeat(17 * 1024 * 1024) },
-          via: { kind: "rule", rule: RULE, standingApprovalId: null },
+          via: { kind: "rule", rule: RULE },
         };
       },
     };
