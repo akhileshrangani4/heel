@@ -15,7 +15,9 @@ const path = (r: Request) => new URL(r.url()).pathname;
 describe("live streams in background tabs", () => {
   it("closes them when the tab is hidden and opens them when it's shown", async () => {
     const { publicUrl, page } = await shell.signedIn();
-    // Only this page's streams: the page before it may still be closing its own.
+    // Leave the signed-in page first: its stream can open after it loads, so
+    // listening from there would count it as one of /activity's.
+    await page.goto("about:blank");
     const streams: Request[] = [];
     const closed: string[] = [];
     page.on("request", (r) => {
