@@ -61,7 +61,8 @@ const env = {
   HEEL_CONFIG: config,
   HEEL_MASTER_KEY: randomBytes(32).toString("base64"),
 };
-const server = spawn(heel, ["serve"], { env, stdio: ["ignore", "inherit", "inherit"] });
+// --as-me: CI runs as a person's own account, which heel refuses otherwise.
+const server = spawn(heel, ["serve", "--as-me"], { env, stdio: ["ignore", "inherit", "inherit"] });
 const exited = new Promise<number | null>((resolve) => server.once("exit", resolve));
 
 async function status(url: string): Promise<number | null> {

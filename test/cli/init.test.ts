@@ -22,7 +22,15 @@ const initSummary = (
   summaryOf(
     home,
     steps,
-    { homeFromEnv: found, addresses, moved: null, cloudflare: false, restart: false, ...more },
+    {
+      homeFromEnv: found,
+      addresses,
+      moved: null,
+      cloudflare: false,
+      restart: false,
+      asMe: "",
+      ...more,
+    },
     plain,
   );
 

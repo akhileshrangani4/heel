@@ -9,13 +9,13 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Task | Command |
 | --- | --- |
 | Set heel up as its own user, so agents can't read its files (moves an existing `~/.heel`) | `sudo heel install` ([how](running.md#run-heel-as-its-own-user)) |
-| Set up heel as you, to try it: its home, key, config and starter rules | `heel init` |
+| Set up heel as you, to try it: its home, key, config and starter rules | `heel init`, then start it with `--as-me` |
 | Set up heel and where you approve from: this computer, your phone over Tailscale, or a Cloudflare tunnel on your domain | `heel init --approve-from tailscale`, or `heel init --approve-from cloudflare --hostname heel.example.com` |
 | Let agents on other machines reach a Cloudflare heel, or stop that | `heel init --approve-from cloudflare --hostname heel.example.com --agent-hostname heel-agents.example.com`, or the same with `--no-agent-hostname` instead, then `heel restart` ([how](approvals.md#approve-from-your-phone)) |
-| Start heel in the background | `heel start` (`--watch` to let calls through and only log) |
+| Start heel in the background | `heel start`, which asks launchd or systemd where heel runs as its own user. A heel of your own needs `heel start --as-me`: without it, heel won't run as your account (`--watch` to let calls through and only log) |
 | Watch its log live | `heel logs -f` (`-n 200` for more history, `--json` for raw lines) |
 | Stop or restart it | `heel stop`, `heel restart` |
-| Run it in this terminal instead | `heel serve` (Ctrl-C stops it) |
+| Run it in this terminal instead | `heel serve --as-me` (Ctrl-C stops it) |
 | See what's going on | `heel status` |
 | Watch it live | `heel tui` |
 | Create your passkey | `heel user enroll owner` |

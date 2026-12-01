@@ -13,6 +13,7 @@ const OPTIONS = {
   arch: "arm64",
   approveFrom: null,
   hostname: null,
+  agentHostname: null,
 };
 
 describe("sudo heel install on a Mac with no heel yet", () => {
@@ -155,6 +156,20 @@ describe("sudo heel install with Cloudflare", () => {
     expect(machine.ran("init --yes --approve-from cloudflare --hostname heel.example.com")).toBe(
       true,
     );
+  });
+
+  it("gives init the agents' address too, for agents on other computers", async () => {
+    const machine = new FakeMachine();
+    machine.file("/opt/homebrew/bin/cloudflared", "cloudflared", 501, 0o755);
+    machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
+    const result = await install(
+      [...flags, "--agent-hostname", "Heel-Agents.example.com"],
+      machine.system(),
+    );
+    expect(result.code).toBe(EXIT.ok);
+    expect(
+      machine.ran("--hostname heel.example.com --agent-hostname heel-agents.example.com"),
+    ).toBe(true);
   });
 
   it("refuses when there's no cloudflared to copy", async () => {

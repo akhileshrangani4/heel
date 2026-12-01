@@ -46,9 +46,9 @@ Your phone needs heel's approval page at an HTTPS address, set before you create
    heel init --approve-from tailscale
    ```
    The approval page goes on port 443 and the agent plane on 8443. If Tailscale already serves something else on one of them, heel leaves it alone, uses a free port from 7443 up, and says which.
-2. Start heel and make your passkey link:
+2. Start heel and make your passkey link. `sudo heel install` doesn't set Tailscale up yet, so this heel runs as you (`--as-me`); keep it on a machine where no agent runs as you, such as a server:
    ```sh
-   heel start
+   heel start --as-me
    heel user enroll owner
    ```
 3. Open the link on your phone, create the passkey, and turn on notifications on the welcome page.
@@ -59,7 +59,7 @@ Your phone needs heel's approval page at an HTTPS address, set before you create
 heel init --approve-from cloudflare --hostname heel.example.com
 ```
 
-heel creates a named tunnel and runs it with `heel start`. Use a name one level under your domain. The tunnel carries only the approval page: agents on heel's machine connect over `127.0.0.1`. If agents on other machines will connect too, add `--agent-hostname heel-agents.example.com`, a name beside the first (in a terminal, `heel init` asks). Then [put Cloudflare Access in front](#cloudflare-access) of the approval page.
+heel creates a named tunnel and runs it with `heel start`. To run heel as its own user instead, `sudo heel install --approve-from cloudflare --hostname heel.example.com` does the same and starts it (it takes `--agent-hostname` too). Use a name one level under your domain. The tunnel carries only the approval page: agents on heel's machine connect over `127.0.0.1`. If agents on other machines will connect too, add `--agent-hostname heel-agents.example.com`, a name beside the first (in a terminal, `heel init` asks). Then [put Cloudflare Access in front](#cloudflare-access) of the approval page.
 
 To change this later, run the same command with `--agent-hostname <name>` to add the agents' address or `--no-agent-hostname` to remove it, then `heel restart`. The approval address stays the same, so your passkey keeps working. `cloudflared` can't delete DNS records, so after a removal `heel init` names the CNAME record to delete in Cloudflare (your domain, **DNS**, **Records**). Until you delete it, that name reaches the tunnel, which answers 404.
 

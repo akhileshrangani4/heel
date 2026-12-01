@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { defaultHeelHome } from "../../config/load.ts";
 import type { ApproveFrom, PublicAddresses } from "../approve-from.ts";
+import { asMeFlag } from "../as-me.ts";
 import { type CliIo, EXIT, parseOrUsage, stderrPaint, UsageError } from "../common.ts";
 import { type InitStep, touched } from "../init.ts";
 import { paint } from "../style.ts";
@@ -106,7 +107,8 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
     addresses: PublicAddresses | null,
     tunnel: { cloudflare: boolean; restart: boolean },
   ) => {
-    const input = { homeFromEnv: found, addresses, moved: movedTo(addresses), ...tunnel };
+    const asMe = asMeFlag(io);
+    const input = { homeFromEnv: found, addresses, moved: movedTo(addresses), asMe, ...tunnel };
     return screen.initSummary(home, steps, input, p);
   };
   if (approveFrom === "cloudflare") {

@@ -16,10 +16,11 @@ It asks where heel should run: on a server you use (the safest place), on a serv
 
 You do this:
 
-1. **Make your passkey.** Open the link the agent gives you and choose **Create a passkey** (Touch ID, Windows Hello or a security key).
-2. **Load heel in your agent.** In Claude Code, run `/mcp` or restart. With heel on a server, pick heel in `/mcp`, choose **Authenticate** (or run `claude mcp login heel` in a terminal) and confirm with your passkey. If you restart, give it the same line again; it picks up where it left off.
-3. **Approve what it asks for** on heel's approval page. A connection whose account your agent's proposed rules name shows those rules too, and one passkey can connect it and add them; then each other connection (sign in, or paste the service's key on heel's page).
-4. **Remove the old keys** with it, one change at a time.
+1. **On this computer, run the lines it gives you** in your own terminal: one `sudo heel install`, which sets heel up as its own user so your agents can't read its files, then `heel user enroll owner` and `heel agent add`, which ask for your password. The agent can't run `sudo`.
+2. **Make your passkey.** Open the link heel gives you and choose **Create a passkey** (Touch ID, Windows Hello or a security key).
+3. **Load heel in your agent.** In Claude Code, run `/mcp` or restart. With heel on a server, pick heel in `/mcp`, choose **Authenticate** (or run `claude mcp login heel` in a terminal) and confirm with your passkey. If you restart, give it the same line again; it picks up where it left off.
+4. **Approve what it asks for** on heel's approval page. A connection whose account your agent's proposed rules name shows those rules too, and one passkey can connect it and add them; then each other connection (sign in, or paste the service's key on heel's page).
+5. **Remove the old keys** with it, one change at a time.
 
 Already connected to heel? In Claude Code run `/mcp__heel__setup` (other agents: heel's `setup` prompt) to start at finding your services.
 
@@ -47,17 +48,20 @@ Rules for the whole task:
 
 2. If heel --version fails, install heel: npm install -g useheel
 
-3. Ask me where I'll approve from: this computer only; my phone and other devices over Tailscale (Tailscale installed and signed in here); or anywhere through a Cloudflare tunnel on a domain I have on Cloudflare (cloudflared installed and cloudflared tunnel login done here; ask me for the hostname, like heel.example.com). Don't install either yourself: if what I pick isn't there, say so and offer this computer for now. Then set heel up and start it: heel init --yes --approve-from this-computer (or --approve-from tailscale, or --approve-from cloudflare --hostname <hostname>), then heel start. With Cloudflare, the tunnel carries only the approval page, so also ask me whether agents on my other computers will connect to heel (they will if heel runs on a server); if so, add --agent-hostname <a name beside the hostname, like heel-agents.example.com>. If heel init stops with a problem, tell me what it says. After a Cloudflare setup, tell me its next step about Cloudflare Access. Run heel status to check it's running.
+3. Ask me where I'll approve from: this computer only; my phone and other devices over Tailscale (Tailscale installed and signed in here); or anywhere through a Cloudflare tunnel on a domain I have on Cloudflare (cloudflared installed and cloudflared tunnel login done here; ask me for the hostname, like heel.example.com). Don't install either yourself: if what I pick isn't there, say so and offer this computer for now. With Cloudflare, the tunnel carries only the approval page, so also ask me whether agents on my other computers will connect to heel (they will if heel runs on a server); if so, add --agent-hostname <a name beside the hostname, like heel-agents.example.com> to the line below.
+   - On this computer, heel runs as a user of its own, so you and my other agents can't read its files. That needs sudo, which you can't run, and Tailscale isn't offered for it: if I picked Tailscale, offer this computer only or Cloudflare. Give me this one line to run in my own terminal, and wait until I say it's done: sudo heel install (or sudo heel install --approve-from cloudflare --hostname <hostname>). If sudo can't find heel, I run heel install without sudo, and it prints the exact line. It ends by checking heel answers; if it stops with a problem, ask me what it says. From then on heel's admin commands ask for my password, so I run steps 4 and 5 myself.
+   - On a server: heel init --yes --approve-from tailscale (or --approve-from cloudflare --hostname <hostname>), then heel start --as-me. heel then runs as my login user there, so tell me to keep other agents off that user. If heel init stops with a problem, tell me what it says. Run heel status to check it's running.
+   After a Cloudflare setup, tell me its next step about Cloudflare Access.
 
-4. My passkey: run heel user enroll owner and give me the link it prints. Ask me to open it (on my phone, if I chose Tailscale or Cloudflare) and choose Create a passkey, then turn on the notifications switch on the welcome page that follows. Wait until I say I'm done, then run heel status and check that Passkeys is 1 or more.
+4. My passkey. On this computer, ask me to run heel user enroll owner in my own terminal; on a server, run it yourself and give me the link it prints. Ask me to open the link (on my phone, if I chose Tailscale or Cloudflare) and choose Create a passkey, then turn on the notifications switch on the welcome page that follows. Wait until I say I'm done; on a server, then run heel status and check that Passkeys is 1 or more.
 
 5. Add yourself as an agent.
-   - If heel runs on this computer: heel agent add <a short name for you, like claude-code> --client claude-code. heel adds itself to Claude Code for every project, and the token goes straight into Claude Code's config, and into its settings as HEEL_TOKEN for heel run, so you never see it. If heel says it couldn't, run the command it prints instead. For Codex, use --client codex and run the commands it prints. For any other app, leave out --client and tell me the MCP URL to add, with the token as a bearer token.
+   - If heel runs on this computer: ask me to run heel agent add <a short name for you, like claude-code> --client claude-code in my own terminal. heel adds itself to Claude Code for every project, and the token goes straight into Claude Code's config, and into its settings as HEEL_TOKEN for heel run, so you never see it. If heel says it couldn't, I run the command it prints instead. For Codex, it's --client codex, and I run the commands it prints. For any other app, I leave out --client and add the MCP URL and token heel prints myself.
    - If heel runs on a server: there's no token. Use heel's agent address, the one heel init printed next to "Agents"; it ends in /mcp, so use it as it is (ask me for it if you don't have it). Add it as a remote MCP server that signs in: heel names the agent after your app, and I confirm on heel's sign-in page with Connect with a passkey (if my passkey is on my phone, the browser offers a QR code). In Claude Code: claude mcp add --transport http --scope user heel <address>. You can't sign in yourself, so ask me to pick heel in /mcp and choose Authenticate, or to run claude mcp login heel in my own terminal (with no browser there: claude mcp login heel --no-browser, open the link it prints and paste back where the browser lands). Then check that claude mcp list no longer says Needs authentication for heel. In Codex: codex mcp add heel --url <address>; it opens heel's sign-in page itself, and only if it doesn't, run codex mcp login heel.
 
 6. This session doesn't have heel's tools yet. Ask me to reload it (in Claude Code, /mcp) or to start a new session and give it this same line. Then check that heel's tools are there, such as heel_accounts.
 
-If heel runs on this computer, it runs as me, so you could still read its files. When we're done, tell me that heel is safest under its own user or on a server, and point me to https://useheel.dev/docs/running. If you set heel up on a server over ssh, remind me that you can still read heel's files there until I move heel under its own user or take your ssh access away.
+If you set heel up on a server over ssh, remind me when we're done that you can still read heel's files there until I move heel under its own user (sudo heel install there) or take your ssh access away, and point me to https://useheel.dev/docs/running.
 
 Once heel's tools are loaded, carry on:
 
@@ -104,21 +108,17 @@ Finish with a short summary: what's behind heel now, what's still waiting, and w
 
 ## By hand
 
-You need Node 26.13 or later and a GitHub token (`gh auth token` prints yours). This runs heel on your own computer; for daily use, put it on a server every computer can share: see [Running heel](running.md).
+You need Node 26.13 or later, an administrator account for `sudo`, and a GitHub token (`gh auth token` prints yours). This runs heel on your own computer, as a user of its own; to share one heel between computers, see [Running heel](running.md).
 
-1. Install heel and create its home folder (`~/.heel`, with a master key, a config file and starter rules that let reads run and ask for everything else). Back up `~/.heel/master.key` off this machine: without it heel can't read the credentials it stores.
-
-   ```sh
-   npm install -g useheel && heel init
-   ```
-
-2. Start heel in the background. It prints where to approve (`http://localhost:7301`) and where agents connect (`http://127.0.0.1:7300/mcp`). `heel logs -f` follows its log.
+1. Install heel and set it up as its own user (`_heel` on a Mac, `heel` on Linux), with its home in `/var/heel` (`/var/lib/heel` on Linux): a master key, a config file and starter rules that let reads run and ask for everything else. Your agents run as you, so they can't read its files. It starts heel now and at every boot, and prints where to approve (`http://localhost:7301`).
 
    ```sh
-   heel start
+   npm install -g useheel && sudo heel install
    ```
 
-3. Create your passkey. Open the link it prints, choose **Create a passkey**, and turn on notifications on the welcome page.
+   If `sudo` can't find `heel`, run `heel install` without it: it prints the exact line. Back up the master key off this machine (`sudo cat /var/heel/master.key`): without it heel can't read the credentials it stores.
+
+2. From here on, heel's commands ask for your password and run as heel's user; `heel logs -f` follows its log. Create your passkey. Open the link it prints, choose **Create a passkey**, and turn on notifications on the welcome page.
 
    ```sh
    heel user enroll owner
@@ -128,13 +128,13 @@ You need Node 26.13 or later and a GitHub token (`gh auth token` prints yours). 
 
    ![Your passkey is ready: add heel to your Home Screen and turn on notifications](images/welcome.png)
 
-4. Connect GitHub. `github` is the alias your agent sees; it never sees the token.
+3. Connect GitHub. `github` is the alias your agent sees; it never sees the token.
 
    ```sh
    gh auth token | heel connect github --as github --credential-stdin
    ```
 
-5. Add your agent. For Claude Code, heel adds itself and puts the token straight into Claude Code's config. For other agents, see [Connect your agent](agents.md).
+4. Add your agent. For Claude Code, heel adds itself and puts the token straight into Claude Code's config. For other agents, see [Connect your agent](agents.md).
 
    ```sh
    heel agent add my-agent --client claude-code
@@ -142,7 +142,7 @@ You need Node 26.13 or later and a GitHub token (`gh auth token` prints yours). 
 
    Then remove the agent's own GitHub access (its GitHub MCP server or `gh` login), or it can go around heel.
 
-6. Approve your first request. Ask your agent to merge a pull request: reads run straight away, writes wait for you. Open **Approvals** at http://localhost:7301, open the request, choose **Approve once** and confirm with your passkey.
+5. Approve your first request. Ask your agent to merge a pull request: reads run straight away, writes wait for you. Open **Approvals** at http://localhost:7301, open the request, choose **Approve once** and confirm with your passkey.
 
    ![Two requests waiting: a pull request merge and an email](images/approvals.png)
 

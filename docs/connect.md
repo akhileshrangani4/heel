@@ -184,7 +184,7 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 
 - `workdir_not_allowed`: the directory isn't inside a workdir.
 - `workdir_missing`: the directory doesn't exist on heel's machine.
-- `workdir_unreadable`: heel's user can't open the directory, as when heel runs as [its own user on a Mac](running.md#run-heel-as-its-own-user-on-a-mac) and the project is in `~/Documents`. Give heel's user access, or move the project.
+- `workdir_unreadable`: heel's user can't open the directory, as when heel runs as its own user and the project is in `~/Documents`, or in a home folder closed to other users ([let heel run work in a project](running.md#let-heel-run-work-in-a-project)). Give heel's user access, or move the project.
 - `unknown_endpoint`: no CLI account for that command, or `HEEL_URL` ends in a path such as `/mcp`.
 - `unknown_host`: `HEEL_URL` uses a name heel doesn't serve. Use `127.0.0.1`, or set `listen.agent` to that name in heel.yaml.
 - `unsupported`: heel can't check the command. For gh, add `-R <owner>/<repo>`.

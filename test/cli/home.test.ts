@@ -44,9 +44,16 @@ describe("heel on its own", () => {
     ).toContain("Accounts need you: 1 to sign in, 2 to reconnect.");
   });
 
-  it("suggests init before anything else, and start when heel is stopped", () => {
-    expect(nextSteps({ kind: "not_set_up" }).map((s) => s.run)).toEqual(["heel init"]);
-    expect(nextSteps({ kind: "stopped", url: "http://localhost:7301" })[0]?.run).toBe("heel start");
+  it("suggests heel's own user before anything else, and start when heel is stopped", () => {
+    const runs = (state: HomeState) => nextSteps(state).map((s) => s.run);
+    expect(runs({ kind: "not_set_up" })).toEqual(["sudo heel install"]);
+    expect(runs({ kind: "not_set_up", named: true })).toEqual(["heel init"]);
+    expect(runs({ kind: "stopped", url: "http://localhost:7301" })[0]).toBe("heel start");
+    expect(runs({ kind: "stopped", url: "http://localhost:7301", asMe: true })).toEqual([
+      "sudo heel install",
+      "heel start --as-me",
+      "heel logs",
+    ]);
   });
 
   it("says when heel runs as its own user, and never suggests init for one", () => {

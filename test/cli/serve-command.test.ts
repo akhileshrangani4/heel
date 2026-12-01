@@ -1,8 +1,9 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { isPersonUid } from "../../src/cli/as-me.ts";
 import { codeModeStatus } from "../../src/cli/commands/status.ts";
 import { EXIT } from "../../src/cli/common.ts";
 import { encodeMasterKey, MASTER_KEY_ENV } from "../../src/vault/key.ts";
@@ -75,7 +76,8 @@ describe("heel CLI", () => {
       HEEL_HOME: home,
       [MASTER_KEY_ENV]: encodeMasterKey(randomBytes(32)),
     };
-    const child = spawn(process.execPath, [join(REPO_ROOT, "bin", "heel.js"), "serve"], {
+    // --as-me: this test runs as a person's own account, which heel refuses otherwise.
+    const child = spawn(process.execPath, [join(REPO_ROOT, "bin", "heel.js"), "serve", "--as-me"], {
       env,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -115,4 +117,31 @@ describe("heel CLI", () => {
     expect(await exited).toBe(0);
     expect(existsSync(join(home, "run", "admin.sock"))).toBe(false);
   });
+
+  it("I-84: bin/heel.js start --as-me hands the flag to the heel it starts; without it, a person's account is refused", async () => {
+    const home = heelHome();
+    const env = {
+      PATH: process.env["PATH"],
+      HEEL_HOME: home,
+      [MASTER_KEY_ENV]: encodeMasterKey(randomBytes(32)),
+    };
+    const heel = (args: string[]) =>
+      spawnSync(process.execPath, [join(REPO_ROOT, "bin", "heel.js"), ...args], {
+        env,
+        encoding: "utf8",
+      });
+    if (isPersonUid(process.platform, process.getuid?.() ?? 0)) {
+      const refused = heel(["start"]);
+      expect(refused.status).toBe(EXIT.failed);
+      expect(refused.stderr).toContain("heel start --as-me");
+      expect(existsSync(join(home, "run", "admin.sock"))).toBe(false);
+    }
+    const started = heel(["start", "--as-me"]);
+    onTestFinished(() => {
+      heel(["stop"]);
+    });
+    expect(started.stdout + started.stderr).toContain("heel is running in the background");
+    expect(started.status).toBe(EXIT.ok);
+    expect(heel(["stop"]).status).toBe(EXIT.ok);
+  }, 60_000);
 });

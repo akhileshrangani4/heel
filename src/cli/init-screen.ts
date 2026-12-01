@@ -23,6 +23,8 @@ export interface SummaryInput {
   cloudflare: boolean;
   /** This run changed the addresses or tunnel of a heel that was set up already: heel reads them only when it starts. */
   restart: boolean;
+  /** ` --as-me` when heel would run as the person who typed this (as-me.ts), else "". */
+  asMe: string;
 }
 
 const LOCAL_AGENT: Step = {
@@ -77,7 +79,7 @@ function nextSteps(home: string, input: SummaryInput): Step[] {
   if (!input.homeFromEnv) {
     steps.push({ label: "Add to your profile", run: `export HEEL_HOME=${home}` });
   }
-  steps.push(startStep(input.restart), ...agentSteps(input.addresses));
+  steps.push(startStep(input.restart, input.asMe), ...agentSteps(input.addresses));
   if (input.cloudflare && input.addresses !== null) {
     steps.push({
       label: "Add Cloudflare Access",
@@ -89,11 +91,11 @@ function nextSteps(home: string, input: SummaryInput): Step[] {
   return steps;
 }
 
-function startStep(restart: boolean): Step {
-  if (!restart) return { label: "Start heel", run: "heel start" };
+function startStep(restart: boolean, asMe: string): Step {
+  if (!restart) return { label: "Start heel", run: `heel start${asMe}` };
   return {
     label: "Restart heel",
-    run: "heel restart",
+    run: `heel restart${asMe}`,
     hint: "it reads its addresses and tunnel only when it starts",
   };
 }

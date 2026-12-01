@@ -38,7 +38,7 @@ Rules live in `$HEEL_HOME/rules/<user>.yaml`, one file per user. A single-user i
 
 ## What heel prints when it starts
 
-`heel start` runs heel in the background and prints where to go once it answers:
+`heel start --as-me` runs a heel of your own in the background and prints where to go once it answers (where heel runs as its own user, launchd or systemd starts it):
 
 ```text
 ✓ heel is running in the background (pid 4821)
@@ -49,6 +49,6 @@ Rules live in `$HEEL_HOME/rules/<user>.yaml`, one file per user. A single-user i
   Stop        heel stop
 ```
 
-`heel serve` runs it in the terminal instead: its JSON log lines, then the same addresses, and Ctrl-C stops it.
+`heel serve --as-me` runs it in the terminal instead: its JSON log lines, then the same addresses, and Ctrl-C stops it.
 
 If the approval page or the agent port couldn't start, its line says `off` and why (for example a `public_url` that isn't `https://`, or no master key).

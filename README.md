@@ -44,9 +44,10 @@ Or by hand:
 
 ```sh
 npm install -g useheel          # Node 26.13 or later
-heel init                       # master key, heel.yaml and starter rules
-heel start                      # runs in the background: agents on :7300, approvals on :7301
+sudo heel install               # heel as its own user: key, heel.yaml, starter rules, started at boot
 ```
+
+Your agents run as you, so they can't read heel's files. Agents connect on :7300 and you approve on :7301. To try heel as your own user instead: `heel init`, then `heel start --as-me`.
 
 Then create your passkey, connect GitHub and point your agent at heel: the **[Quickstart](docs/quickstart.md)** takes about 10 minutes. heel also runs in Docker: `ghcr.io/akhileshrangani4/heel` ([Running heel](docs/running.md)).
 
