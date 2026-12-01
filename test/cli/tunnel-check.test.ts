@@ -97,6 +97,13 @@ describe("heel status checks what the Cloudflare tunnel exposes (#384)", () => {
         problems: [],
       });
     }
+    expect(await check(ACCESS).status).toEqual({
+      rows: [
+        ["Tunnel", "approval page behind Cloudflare Access"],
+        ["Agent URL", "this computer only (heel-agents.example.com is behind Cloudflare Access)"],
+      ],
+      problems: [],
+    });
   });
 
   it("approvals only: says to restart when the agent hostname still reaches heel", async () => {
@@ -117,6 +124,13 @@ describe("heel status checks what the Cloudflare tunnel exposes (#384)", () => {
       rows: [
         ["Tunnel", "approval page behind Cloudflare Access"],
         ["Agent URL", "https://heel-agents.example.com/mcp"],
+      ],
+      problems: [],
+    });
+    expect(await check(ACCESS, { agentPublicUrl: AGENT_URL }).status).toMatchObject({
+      rows: [
+        ["Tunnel", "approval page behind Cloudflare Access"],
+        ["Agent URL", "https://heel-agents.example.com/mcp, behind Cloudflare Access"],
       ],
       problems: [],
     });
