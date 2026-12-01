@@ -6,6 +6,7 @@ import {
   startUpstreamSignIn,
   UPSTREAM_CALLBACK_PATH,
 } from "../../definitions/mcp/upstream-oauth.ts";
+import { wontWorkOnRetry } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { finishSignIn, type ProviderSignIn, startSignIn } from "../../definitions/sign-in.ts";
 import { accountsOwnedBy } from "../../store/directory.ts";
 import { errorShape } from "../../util/error-shape.ts";
@@ -20,6 +21,7 @@ import {
 } from "../http.ts";
 import { LoopbackRedirects } from "../loopback.ts";
 import type { SessionView } from "../sessions.ts";
+import { WONT_WORK_ON_RETRY } from "../ui/connections.ts";
 import { loopbackSignInPage } from "../ui/loopback-sign-in.ts";
 import { back, type FailureNotes } from "./connection-notices.ts";
 
@@ -165,13 +167,11 @@ export function connectionSignInRoutes(
         { account: alias, error: errorShape(error) },
         "upstream sign-in couldn't start",
       );
-      return c.redirect(
-        back({
-          account: alias,
-          failed: failures.add(alias, "heel couldn't reach the server's sign-in."),
-        }),
-        303,
-      );
+      const stuck = wontWorkOnRetry(error);
+      oauth.signIns.ended(account.id, stuck);
+      let message = "heel couldn't reach the server's sign-in.";
+      if (stuck) message = WONT_WORK_ON_RETRY;
+      return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
     }
   });
 
@@ -194,15 +194,15 @@ export function connectionSignInRoutes(
     try {
       await finishUpstreamSignIn(oauthDeps, { state, pending }, params);
     } catch (error) {
+      // The error's name only: its message can carry what the callback sent.
       deps.log.warn({ account: alias, error: errorShape(error) }, "upstream sign-in failed");
-      return c.redirect(
-        back({
-          account: alias,
-          failed: failures.add(alias, "The server didn't accept the sign-in."),
-        }),
-        303,
-      );
+      const stuck = wontWorkOnRetry(error);
+      oauth.signIns.ended(pending.accountId, stuck);
+      let message = "The server didn't accept the sign-in.";
+      if (stuck) message = WONT_WORK_ON_RETRY;
+      return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
     }
+    oauth.signIns.ended(pending.accountId, false);
     deps.log.info({ account: alias, by: session.userId }, "signed in to an upstream MCP server");
     return c.redirect(back({ account: alias, connected: "1" }), 303);
   });

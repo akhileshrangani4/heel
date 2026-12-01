@@ -10,7 +10,7 @@ import { rulesPaths } from "./config/rules.ts";
 import type { RulesHolder } from "./config/rules-reload.ts";
 import { heelStatePaths } from "./config/state-paths.ts";
 import { builtInGoogleClient } from "./definitions/google/builtin.ts";
-import { UpstreamSignIns } from "./definitions/mcp/upstream-oauth.ts";
+import { UpstreamSignIns } from "./definitions/mcp/upstream-sign-ins.ts";
 import { superviseTunnel } from "./gateway/tunnel.ts";
 import type { Logger } from "./log.ts";
 import { logAdminAlerts } from "./notify/admin-alerts.ts";

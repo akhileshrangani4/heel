@@ -4,7 +4,7 @@ import type { Hono } from "hono";
 import { loadRuleSet, rulesPaths } from "../../src/config/rules.ts";
 import type { BuiltInGoogleClient } from "../../src/definitions/google/builtin.ts";
 import type { GoogleClient } from "../../src/definitions/google/oauth.ts";
-import { UpstreamSignIns } from "../../src/definitions/mcp/upstream-oauth.ts";
+import { UpstreamSignIns } from "../../src/definitions/mcp/upstream-sign-ins.ts";
 import type { MicrosoftClient } from "../../src/definitions/microsoft/oauth.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
 import type { OidcDiscovery } from "../../src/teams/oidc.ts";
@@ -50,6 +50,8 @@ export interface HumanPlaneHarness extends ApprovalHarness {
   vault: Vault;
   /** Sign-ins to OAuth upstreams in progress (D5c). */
   signIns: UpstreamSignIns;
+  /** What heel logged, as JSON lines. */
+  logs(): string;
   /** A request from heel's own origin, carrying a browser's cookie and CSRF header if given. */
   fetch(path: string, init?: RequestInit & { as?: Browser; csrf?: boolean }): Promise<Response>;
   /** Enrolls a passkey for `userName` through `/enroll/<token>`. */
@@ -125,7 +127,7 @@ export function humanPlaneHarness(
   const h = approvalHarness(options);
   const vault = Vault.open(h.t.db, { bytes: randomBytes(KEY_BYTES), source: "test" });
   const signIns = new UpstreamSignIns();
-  const { logger } = captureLogger();
+  const { logger, output } = captureLogger();
   const passkeys = new Passkeys(h.t.db, relyingPartyFor(PUBLIC_URL));
   const app = createHumanApp({
     db: h.t.db,
@@ -189,6 +191,7 @@ export function humanPlaneHarness(
     app,
     vault,
     signIns,
+    logs: output,
     fetch: fetchAs,
 
     async enroll(userName = LOCAL_OWNER_NAME) {
