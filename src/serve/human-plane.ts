@@ -58,9 +58,8 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     log.error({ reason: urlProblem }, "human plane refused");
     return { state: "refused", reason: urlProblem };
   }
-  // After an address move, browsers subscribed at the old address would still be notified.
-  const moved = dropPushSubscriptionsMadeElsewhere(db, config.publicUrl.origin);
-  if (moved > 0) log.info({ devices: moved }, "dropped devices subscribed at an old address");
+  const dropped = dropPushSubscriptionsMadeElsewhere(db, config.publicUrl.origin);
+  if (dropped > 0) log.info({ devices: dropped }, "dropped devices subscribed at an old address");
   const humanApp = createHumanApp({
     db,
     orgId,

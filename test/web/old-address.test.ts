@@ -19,7 +19,6 @@ function retire(h: Harness, key: SoftAuthenticator): void {
   h.t.db.update(passkeys).set({ rpId: "localhost" }).where(eq(passkeys.id, key.id)).run();
 }
 
-/** What `heel status` reads: the admin socket's ping. */
 function ping(h: Harness) {
   const handle = createAdminHandler({
     db: h.t.db,
@@ -64,7 +63,6 @@ describe("passkeys from an old address", () => {
   it("keeps a passkey from before heel recorded its address working, and never retires it", async () => {
     const h = humanPlaneHarness();
     const key = await h.enroll();
-    // Passkeys enrolled before heel stored a relying party have none; an upgrade must not lock them out.
     h.t.db.update(passkeys).set({ rpId: null }).where(eq(passkeys.id, key.id)).run();
 
     const owner = await h.signIn(key);

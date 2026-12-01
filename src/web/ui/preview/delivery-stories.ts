@@ -68,7 +68,6 @@ const devices = () =>
     )}
     ${addDeviceControl()}`;
 
-/** After `heel init --new-address`: passkeys made for the old address, which can't be used. */
 const oldAddress = () =>
   html`<h1>Devices</h1>
     ${pushControl({

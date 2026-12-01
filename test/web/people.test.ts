@@ -98,7 +98,6 @@ describe("people in the web app (2.9)", () => {
       .run();
     const page = await (await h.fetch("/people", { as: owner })).text();
     expect(page).toContain("Make a recovery link");
-    // Counted as `heel status` counts it: none that works here, one retired.
     expect(page).toContain("0 passkeys (1 retired).");
     const done = await people(h, owner, { op: "link", name: "pat" });
     const { next } = (await done.json()) as { next: string };

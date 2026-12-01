@@ -25,8 +25,7 @@ export function anyPasskeyEnrolled(db: HeelDb, orgId: string, rpId: string): boo
 
 /**
  * A person's passkeys that work at relying party `rpId`: the ones an
- * assertion may use, and the ones enrolling must not repeat. A passkey made
- * for an old address is retired and never offered.
+ * assertion may use, and the ones enrolling must not repeat.
  */
 export function userPasskeys(
   db: HeelDb,
@@ -97,8 +96,7 @@ export interface StoredPasskey {
 
 /**
  * The passkey with credential id `id` in the org, with its person's disabled
- * time; null if none, or if it was made for another relying party than `rpId`
- * (retired by an address move: it never answers a challenge again).
+ * time; null if none, or if it was made for another relying party than `rpId`.
  */
 export function findPasskey(
   db: HeelDb,

@@ -8,12 +8,7 @@ function lastUsed(passkey: RetiredPasskey, now: Date): string {
   return `Last used ${formatRelative(passkey.lastUsedAt, now)}.`;
 }
 
-/**
- * The person's passkeys made for an old address. A passkey signs only for
- * the address it was made at, so after heel moves these can never be used;
- * heel doesn't offer or accept them. Removing one is confirmed with a
- * passkey that works here, like other changes in Settings.
- */
+/** The person's passkeys made for an old address, each with a Remove confirmed by a passkey that works here. */
 export function retiredPasskeyList(passkeys: readonly RetiredPasskey[], now: Date): Html | "" {
   if (passkeys.length === 0) return "";
   return html`<section aria-labelledby="old-passkeys-heading" class="old-passkeys">

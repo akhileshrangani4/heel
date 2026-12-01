@@ -53,7 +53,7 @@ export interface PersonView {
   disabled: boolean;
   /** Passkeys that work at heel's address now. */
   passkeys: number;
-  /** Passkeys made for an old address, as `heel status` counts them. */
+  /** Passkeys made for an old address. */
   retiredPasskeys: number;
 }
 

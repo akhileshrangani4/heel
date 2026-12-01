@@ -186,8 +186,6 @@ export function pushRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       userId: session.userId,
       ...subscription,
       label: deviceLabel(c.req.header("user-agent")),
-      // The same browser subscribing again replaces its row; one made at
-      // another address is dropped when heel moves (see dropPushSubscriptionsMadeElsewhere).
       deviceId: deviceIdFrom(body),
       origin: deps.publicUrl.origin,
       now: deps.now(),

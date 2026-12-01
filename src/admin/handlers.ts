@@ -28,7 +28,6 @@ function handlersFor(deps: AdminDeps, now: Date) {
       pid: process.pid,
       background: deps.background ?? false,
       // For `heel status`, and an agent setting heel up: whether anyone can approve yet.
-      // Passkeys and devices made at an old address can't be used here: only the rest count.
       ...passkeyCounts(db, orgId, relyingPartyFor(deps.publicUrl).id),
       notifiedDevices: countPushDevices(db, orgId, deps.publicUrl.origin),
       // For `heel status`: a heel whose code mode can't run says so, not just "running".
