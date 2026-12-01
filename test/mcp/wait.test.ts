@@ -170,12 +170,39 @@ describe("a call that needs approval waits for the decision (2.12)", () => {
       stdout: "before\nafter\n",
       output: "done",
     });
-    const calls = (result.structuredContent as { calls: { tool: string }[] }).calls;
-    expect(calls.map((c) => [c.tool, (c as { decision?: string }).decision])).toEqual([
-      ["search_notes", "allow"],
-      ["delete_note", "allow"],
+    const approvalId = h.t.db.select().from(approvals).get()?.id;
+    expect((result.structuredContent as { calls: unknown[] }).calls).toEqual([
+      { account: "notes", tool: "search_notes", decision: "allow" },
+      { account: "notes", tool: "delete_note", decision: "approved", approvalId },
     ]);
     expect(h.upstream.calls.map((c) => c.name)).toEqual(["search_notes", "delete_note"]);
+  });
+
+  it("reports a call the owner denied while the script waited as denied, not a rule's deny", async () => {
+    const h = await mcpHarness({
+      owner: RULES,
+      codeWorker: () => new MontyWorker(),
+      parking: true,
+      approvalWait: wait(10_000),
+    });
+    const client = await h.connect("/mcp");
+    const code = [
+      "import notes",
+      "try:",
+      '    notes.delete_note(id="n1")',
+      "except PermissionError:",
+      '    print("refused")',
+    ].join("\n");
+    const [result] = await Promise.all([
+      client.callTool({ name: "run_code", arguments: { code } }),
+      decideWhenAsked(h, "deny"),
+    ]);
+    const approvalId = h.t.db.select().from(approvals).get()?.id;
+    expect(result.structuredContent).toMatchObject({ status: "completed", stdout: "refused\n" });
+    expect((result.structuredContent as { calls: unknown[] }).calls).toEqual([
+      { account: "notes", tool: "delete_note", decision: "denied", approvalId },
+    ]);
+    expect(h.upstream.calls).toEqual([]);
   });
 
   it("heel_accounts with wait answers once a requested key is connected, with the note for the owner", async () => {

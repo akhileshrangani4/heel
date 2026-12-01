@@ -4,8 +4,9 @@ import {
   ProtocolErrorCode,
 } from "@modelcontextprotocol/server";
 import { BackgroundRunner } from "../../codemode/background.ts";
+import type { CallRecord } from "../../codemode/call-record.ts";
 import { type ClaimedScript, modulesHash, openParked } from "../../codemode/parking.ts";
-import { type CallRecord, runScript } from "../../codemode/run.ts";
+import { runScript } from "../../codemode/run.ts";
 import { accountModule } from "../../codemode/stubs.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
 import type { HeelDb } from "../../store/db.ts";

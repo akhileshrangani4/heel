@@ -85,9 +85,12 @@ export function settle(
         },
         at,
       );
+      if (standingApprovalId === null) {
+        return { kind: "execute", via: { kind: "rule", rule: verdict.rule.ref } };
+      }
       return {
         kind: "execute",
-        via: { kind: "rule", rule: verdict.rule.ref, standingApprovalId },
+        via: { kind: "standing", rule: verdict.rule.ref, standingApprovalId },
       };
     }
     case "deny": {

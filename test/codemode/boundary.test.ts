@@ -175,11 +175,7 @@ describe("the worker process, without its sandbox", () => {
     run: async () => ({
       status: "allowed",
       result: { ok: true },
-      via: {
-        kind: "rule",
-        rule: { name: null, file: "rules/owner.yaml", line: 1 },
-        standingApprovalId: null,
-      },
+      via: { kind: "rule", rule: { name: null, file: "rules/owner.yaml", line: 1 } },
     }),
   };
 

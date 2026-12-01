@@ -4,7 +4,8 @@
  * much of their results it hands back. run.ts drives it.
  */
 
-import type { CallRecord, RunScriptInput, ScriptResult } from "./run.ts";
+import { type CallRecord, callOutcome } from "./call-record.ts";
+import type { RunScriptInput, ScriptResult } from "./run.ts";
 import type { FutureResult } from "./worker.ts";
 
 /** How many of a script's parallel calls heel runs at once. */
@@ -91,17 +92,14 @@ export async function settleFutures(
       scriptId,
       noAsk: true,
     });
-    const record = (decision: CallRecord["decision"]) =>
-      calls.push({ account: call.account, tool: call.tool, decision });
+    calls.push({ account: call.account, tool: call.tool, ...callOutcome(result) });
     const plain = call.fn.replace(/_async$/, "");
     switch (result.status) {
       case "allowed":
-        record("allow");
         // JSON drops `undefined`; null reaches the script as None either way.
         results.push({ callId, value: result.result ?? null });
         return;
       case "denied":
-        record("deny");
         if (result.executed === true) {
           stop ??= {
             status: "error",
@@ -117,7 +115,6 @@ export async function settleFutures(
         return;
       case "expired":
       case "pending":
-        record("deny");
         results.push({
           callId,
           errorType: "PermissionError",
@@ -125,7 +122,6 @@ export async function settleFutures(
         });
         return;
       case "upstream_error":
-        record("error");
         results.push({
           callId,
           errorType: "RuntimeError",
@@ -135,11 +131,9 @@ export async function settleFutures(
         });
         return;
       case "paused":
-        record("paused");
         stop ??= { status: "paused", error: null };
         return;
       case "upstream_outcome_unknown":
-        record("unknown");
         stop ??= {
           status: "error",
           error: `heel doesn't know whether ${call.tool} on ${call.account} took effect; the script was stopped`,
