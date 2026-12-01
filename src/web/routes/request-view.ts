@@ -124,6 +124,6 @@ function outcomeOf(
 
 function keyPrompt(provider: string): RequestPageProps["key"] {
   if (!needsKey(provider)) return null;
-  const { key, url, permissions, tradeoff } = KEY_HELP[provider as KeyService];
-  return { what: key, url, permissions, tradeoff };
+  const { key, url, permissions, tradeoff, login } = KEY_HELP[provider as KeyService];
+  return { what: key, url, permissions, tradeoff, ...(login !== undefined && { login }) };
 }

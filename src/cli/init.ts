@@ -37,7 +37,15 @@ rules:
 
 export interface InitStep {
   what: string;
-  done: "created" | "kept";
+  /** `updated`: a file heel init found and then changed, like heel.yaml getting addresses. */
+  done: "created" | "kept" | "updated";
+}
+
+/** Records that this run wrote `what`: a kept step becomes updated, and one not in `steps` is added as created. */
+export function touched(steps: InitStep[], what: string): void {
+  const step = steps.find((s) => s.what === what);
+  if (step === undefined) steps.push({ what, done: "created" });
+  else if (step.done === "kept") step.done = "updated";
 }
 
 /** Pure where it can be: does each step in `home`, returning what it did. */

@@ -2,6 +2,7 @@ import { CredentialRejectedError, UpstreamError } from "../../gateway/pipeline/p
 import { parseJson } from "../decode.ts";
 import type { FetchFn } from "../sign-in.ts";
 import { NotFoundError } from "../tool-table.ts";
+import { forbiddenWrite } from "./forbidden.ts";
 export const GITHUB_API = "https://api.github.com";
 
 /**
@@ -65,6 +66,7 @@ export class GitHubClient {
     }
     // A 4xx means GitHub refused it and nothing happened; a 5xx may have done it.
     if (response.status >= 400 && response.status < 500) {
+      if (response.status === 403) throw forbiddenWrite(path, body) ?? new UpstreamError(403, body);
       throw new UpstreamError(response.status, body);
     }
     throw new Error(`GitHub answered ${response.status} for a write; the outcome is unknown`);
