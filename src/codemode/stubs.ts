@@ -104,9 +104,9 @@ export function pythonType(schema: unknown): string {
   if (typeof schema !== "object" || schema === null) return "Any";
   const s = schema as Schema;
   if (Array.isArray(s["enum"]) && s["enum"].every((v) => typeof v === "string")) {
-    return `Literal[${(s["enum"] as string[]).map((v) => JSON.stringify(v)).join(", ")}]`;
+    return `Literal[${(s["enum"] as string[]).map(quoteName).join(", ")}]`;
   }
-  if (typeof s["const"] === "string") return `Literal[${JSON.stringify(s["const"])}]`;
+  if (typeof s["const"] === "string") return `Literal[${quoteName(s["const"])}]`;
   const variants = (s["anyOf"] ?? s["oneOf"]) as unknown;
   if (Array.isArray(variants)) {
     const types = [...new Set(variants.map(pythonType))];
