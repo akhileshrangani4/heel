@@ -152,17 +152,25 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
     ],
   },
   user: {
-    summary: "Add people and their passkeys",
+    summary: "People and their passkeys",
     usage: [
+      ["heel user list", "Everyone, with passkeys and last use"],
       ["heel user add <name>", "Add a person by name"],
       ["heel user enroll <user>", "A one-time passkey link, 15 minutes"],
       ["heel user email <user> <address>", "Where their notifications go"],
       ["heel user email <user> --clear", "Stop emailing them"],
+      ["heel user remove <user>", "Remove them, their passkeys and sessions"],
     ],
     examples: [
       ["heel user enroll owner", "Also adds a device or recovers a passkey"],
       ["heel user add sam && heel user enroll sam", ""],
+      ["HEEL_HOME=/tmp/test heel user add sam", "The heel in /tmp/test, not yours"],
     ],
-    flags: [["--clear", "With email: remove the address"], CONFIG_ROW],
+    flags: [
+      ["--clear", "With email: remove the address"],
+      ["--json", "With list: JSON, for scripts"],
+      ["-y, --yes", "With remove: don't ask first"],
+      CONFIG_ROW,
+    ],
   },
 };

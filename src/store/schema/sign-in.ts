@@ -17,6 +17,7 @@ export const CHALLENGE_PURPOSES = [
   "manage",
   "account",
   "people",
+  "passkey",
 ] as const;
 export type ChallengePurpose = (typeof CHALLENGE_PURPOSES)[number];
 

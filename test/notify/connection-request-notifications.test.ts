@@ -5,7 +5,7 @@ import { noticeText } from "../../src/notify/message.ts";
 import { Notifier } from "../../src/notify/notifier.ts";
 import { requestConnection } from "../../src/requests/connection.ts";
 import { findRequest, rejectRequest } from "../../src/store/agent-requests.ts";
-import { savePushSubscription } from "../../src/store/notifications.ts";
+import { savePushSubscription } from "../../src/store/push-devices.ts";
 import { notificationDeliveries } from "../../src/store/schema/notifications.ts";
 import { agents } from "../../src/store/schema/org.ts";
 import { agentRequests } from "../../src/store/schema/proposals.ts";

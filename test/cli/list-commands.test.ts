@@ -179,8 +179,8 @@ describe("heel list commands: a table, or the admin result with --json", () => {
     // The list is newest first; a later clock keeps that order from resting on a tie.
     h.clock.advance(60_000);
     const revoked = await standing("rule", "Q4");
-    expect(await out("approvals", "revoke", revoked)).toBe(
-      `✓ Revoked standing approval ${idOf("sta")}\n`,
+    expect(await out("approvals", "revoke", revoked)).toMatch(
+      new RegExp(`^✓ Revoked standing approval ${idOf("sta")}\n {2}On {2}heel at .+\n$`),
     );
 
     expect(await out("approvals", "list")).toBe(

@@ -65,7 +65,7 @@ export async function registrationOptions(
     challenge: new Uint8Array(issued.bytes),
     attestationType: "none",
     timeout: 120_000,
-    excludeCredentials: userPasskeys(db, enrollment.orgId, enrollment.userId).map((p) => ({
+    excludeCredentials: userPasskeys(db, enrollment.orgId, enrollment.userId, rp.id).map((p) => ({
       id: p.id,
       transports: p.transports,
     })),

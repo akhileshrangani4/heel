@@ -18,6 +18,8 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Watch it live | `heel tui` |
 | Create your passkey | `heel user enroll owner` |
 | Add a person (no sign-in provider) | `heel user add <name>`, then `heel user enroll <name>` for their passkey link (or **Settings**, **People**) |
+| See everyone, their passkeys and when they last used one | `heel user list` |
+| Remove a person, their passkeys and sessions | `heel user remove <name>` (asks first; `--yes` doesn't). Someone whose agents, accounts or history name them is disabled instead, and the last admin can't be removed |
 | Connect an account | `heel connect <service> --as <alias>` ([all of them](connect.md)) |
 | Add an agent | `heel agent add <name>` |
 | New token for an agent | `heel agent rotate <name>` |
@@ -29,6 +31,18 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Update heel | `heel update` (`--check` to only look) ([how](running.md#upgrading)) |
 
 Resuming after a pause needs your passkey, so it happens in the web app (**Settings**, **Pause**), not in the CLI.
+
+## Which heel a command changes
+
+A command reaches the heel in `HEEL_HOME`, or `~/.heel` when that isn't set. To reach a heel in another folder, set `HEEL_HOME` to it. A `--config <file>` outside that folder stops the command, and it changes nothing.
+
+Every command that changes something says which heel it changed:
+
+```text
+✓ Added "sam"
+  On  heel at /Users/you/.heel (https://heel.example.com)
+  Next  heel user enroll sam
+```
 
 ## heel status
 
@@ -53,7 +67,7 @@ Resuming after a pause needs your passkey, so it happens in the web app (**Setti
   Scripts    nothing
 ```
 
-Anything you need to fix comes first, under **Needs you**: no passkey yet, notifications off, or code mode or `heel run` unable to work. `heel` on its own shows a shorter version with the next commands to run.
+Anything you need to fix comes first, under **Needs you**: no passkey yet, notifications off, or code mode or `heel run` unable to work. **Passkeys** and **Devices** count only the ones that work at heel's address now; after a move, passkeys made for the old address show as retired, like `1 (1 retired)`. `heel` on its own shows a shorter version with the next commands to run.
 
 `heel tui` lists the same under **Requests**; Enter opens the page, where you decide with your passkey.
 
@@ -77,7 +91,7 @@ Set `NO_COLOR` for no colour.
 
 ## Lists
 
-`heel agent list`, `heel account list`, `heel pause list` and `heel approvals list` print a table:
+`heel user list`, `heel agent list`, `heel account list`, `heel pause list` and `heel approvals list` print a table:
 
 ```text
 NAME      OWNER  STATUS  TOKEN EXPIRES (UTC)  ADDED (UTC)

@@ -195,7 +195,9 @@ describe("heel CLI", () => {
 
     const set = await run(["agent", "workdir", "coder", a, `${b}/`], env);
     expect(set.code).toBe(EXIT.ok);
-    expect(set.stdout).toBe(`✓ "coder" may run commands in:\n  ${a}\n  ${b}\n`);
+    expect(set.stdout).toMatch(
+      new RegExp(`^✓ "coder" may run commands in:\n  ${a}\n  ${b}\n  On  heel at .+\n$`),
+    );
 
     // Listing doesn't change them.
     const listed = await run(["agent", "workdir", "coder"], env);

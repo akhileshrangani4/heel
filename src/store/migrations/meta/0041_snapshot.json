@@ -1,8 +1,8 @@
 {
-  "id": "62a56597-5740-4134-8016-0ead0b0055af",
-  "prevId": "123f7400-c8da-4aa2-8feb-332663cc403f",
   "version": "6",
   "dialect": "sqlite",
+  "id": "a4d4ffb3-dea5-44c7-8d8a-38b0b2d2d086",
+  "prevId": "123f7400-c8da-4aa2-8feb-332663cc403f",
   "tables": {
     "approval_hints": {
       "name": "approval_hints",
@@ -55,15 +55,15 @@
         "approval_hints_approval_id_approvals_id_fk": {
           "name": "approval_hints_approval_id_approvals_id_fk",
           "tableFrom": "approval_hints",
+          "tableTo": "approvals",
           "columnsFrom": [
             "approval_id"
           ],
-          "tableTo": "approvals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -247,8 +247,8 @@
           "columns": [
             "call_hash"
           ],
-          "where": "status = 'pending'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "status = 'pending'"
         },
         "approvals_status_expires": {
           "name": "approvals_status_expires",
@@ -263,54 +263,54 @@
         "approvals_org_id_orgs_id_fk": {
           "name": "approvals_org_id_orgs_id_fk",
           "tableFrom": "approvals",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "approvals_agent_id_agents_id_fk": {
           "name": "approvals_agent_id_agents_id_fk",
           "tableFrom": "approvals",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "approvals_owner_id_users_id_fk": {
           "name": "approvals_owner_id_users_id_fk",
           "tableFrom": "approvals",
+          "tableTo": "users",
           "columnsFrom": [
             "owner_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "approvals_decided_by_users_id_fk": {
           "name": "approvals_decided_by_users_id_fk",
           "tableFrom": "approvals",
+          "tableTo": "users",
           "columnsFrom": [
             "decided_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -361,15 +361,15 @@
         "fold_preferences_user_id_users_id_fk": {
           "name": "fold_preferences_user_id_users_id_fk",
           "tableFrom": "fold_preferences",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -472,54 +472,54 @@
         "grants_org_id_orgs_id_fk": {
           "name": "grants_org_id_orgs_id_fk",
           "tableFrom": "grants",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "grants_agent_id_agents_id_fk": {
           "name": "grants_agent_id_agents_id_fk",
           "tableFrom": "grants",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "grants_created_by_users_id_fk": {
           "name": "grants_created_by_users_id_fk",
           "tableFrom": "grants",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "grants_revoked_by_users_id_fk": {
           "name": "grants_revoked_by_users_id_fk",
           "tableFrom": "grants",
+          "tableTo": "users",
           "columnsFrom": [
             "revoked_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -656,67 +656,67 @@
         "standing_approvals_org_id_orgs_id_fk": {
           "name": "standing_approvals_org_id_orgs_id_fk",
           "tableFrom": "standing_approvals",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "standing_approvals_agent_id_agents_id_fk": {
           "name": "standing_approvals_agent_id_agents_id_fk",
           "tableFrom": "standing_approvals",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "standing_approvals_approval_id_approvals_id_fk": {
           "name": "standing_approvals_approval_id_approvals_id_fk",
           "tableFrom": "standing_approvals",
+          "tableTo": "approvals",
           "columnsFrom": [
             "approval_id"
           ],
-          "tableTo": "approvals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "standing_approvals_created_by_users_id_fk": {
           "name": "standing_approvals_created_by_users_id_fk",
           "tableFrom": "standing_approvals",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "standing_approvals_revoked_by_users_id_fk": {
           "name": "standing_approvals_revoked_by_users_id_fk",
           "tableFrom": "standing_approvals",
+          "tableTo": "users",
           "columnsFrom": [
             "revoked_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -932,15 +932,15 @@
         "audit_log_org_id_orgs_id_fk": {
           "name": "audit_log_org_id_orgs_id_fk",
           "tableFrom": "audit_log",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1001,15 +1001,15 @@
         "siem_cursors_org_id_orgs_id_fk": {
           "name": "siem_cursors_org_id_orgs_id_fk",
           "tableFrom": "siem_cursors",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1099,28 +1099,28 @@
         "count_events_org_id_orgs_id_fk": {
           "name": "count_events_org_id_orgs_id_fk",
           "tableFrom": "count_events",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "count_events_agent_id_agents_id_fk": {
           "name": "count_events_agent_id_agents_id_fk",
           "tableFrom": "count_events",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1194,15 +1194,15 @@
         "mode_changes_org_id_orgs_id_fk": {
           "name": "mode_changes_org_id_orgs_id_fk",
           "tableFrom": "mode_changes",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1253,15 +1253,15 @@
         "modes_org_id_orgs_id_fk": {
           "name": "modes_org_id_orgs_id_fk",
           "tableFrom": "modes",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1325,15 +1325,15 @@
         "pauses_org_id_orgs_id_fk": {
           "name": "pauses_org_id_orgs_id_fk",
           "tableFrom": "pauses",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1470,41 +1470,41 @@
         "hidden_messages_org_id_orgs_id_fk": {
           "name": "hidden_messages_org_id_orgs_id_fk",
           "tableFrom": "hidden_messages",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "hidden_messages_owner_id_users_id_fk": {
           "name": "hidden_messages_owner_id_users_id_fk",
           "tableFrom": "hidden_messages",
+          "tableTo": "users",
           "columnsFrom": [
             "owner_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "hidden_messages_account_id_accounts_id_fk": {
           "name": "hidden_messages_account_id_accounts_id_fk",
           "tableFrom": "hidden_messages",
+          "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1670,67 +1670,67 @@
         "notification_deliveries_org_id_orgs_id_fk": {
           "name": "notification_deliveries_org_id_orgs_id_fk",
           "tableFrom": "notification_deliveries",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_deliveries_approval_id_approvals_id_fk": {
           "name": "notification_deliveries_approval_id_approvals_id_fk",
           "tableFrom": "notification_deliveries",
+          "tableTo": "approvals",
           "columnsFrom": [
             "approval_id"
           ],
-          "tableTo": "approvals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_deliveries_proposal_id_rule_proposals_id_fk": {
           "name": "notification_deliveries_proposal_id_rule_proposals_id_fk",
           "tableFrom": "notification_deliveries",
+          "tableTo": "rule_proposals",
           "columnsFrom": [
             "proposal_id"
           ],
-          "tableTo": "rule_proposals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_deliveries_request_id_agent_requests_id_fk": {
           "name": "notification_deliveries_request_id_agent_requests_id_fk",
           "tableFrom": "notification_deliveries",
+          "tableTo": "agent_requests",
           "columnsFrom": [
             "request_id"
           ],
-          "tableTo": "agent_requests",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_deliveries_user_id_users_id_fk": {
           "name": "notification_deliveries_user_id_users_id_fk",
           "tableFrom": "notification_deliveries",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1795,6 +1795,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "device_id": {
+          "name": "device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -1810,34 +1824,42 @@
             "user_id"
           ],
           "isUnique": false
+        },
+        "push_subscriptions_device": {
+          "name": "push_subscriptions_device",
+          "columns": [
+            "user_id",
+            "device_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
         "push_subscriptions_org_id_orgs_id_fk": {
           "name": "push_subscriptions_org_id_orgs_id_fk",
           "tableFrom": "push_subscriptions",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "push_subscriptions_user_id_users_id_fk": {
           "name": "push_subscriptions_user_id_users_id_fk",
           "tableFrom": "push_subscriptions",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1918,28 +1940,28 @@
         "accounts_org_id_orgs_id_fk": {
           "name": "accounts_org_id_orgs_id_fk",
           "tableFrom": "accounts",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "accounts_owner_id_users_id_fk": {
           "name": "accounts_owner_id_users_id_fk",
           "tableFrom": "accounts",
+          "tableTo": "users",
           "columnsFrom": [
             "owner_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2034,28 +2056,28 @@
         "agent_tokens_org_id_orgs_id_fk": {
           "name": "agent_tokens_org_id_orgs_id_fk",
           "tableFrom": "agent_tokens",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "agent_tokens_agent_id_agents_id_fk": {
           "name": "agent_tokens_agent_id_agents_id_fk",
           "tableFrom": "agent_tokens",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2137,28 +2159,28 @@
         "agents_org_id_orgs_id_fk": {
           "name": "agents_org_id_orgs_id_fk",
           "tableFrom": "agents",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "agents_owner_id_users_id_fk": {
           "name": "agents_owner_id_users_id_fk",
           "tableFrom": "agents",
+          "tableTo": "users",
           "columnsFrom": [
             "owner_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2245,28 +2267,28 @@
         "credentials_org_id_orgs_id_fk": {
           "name": "credentials_org_id_orgs_id_fk",
           "tableFrom": "credentials",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "credentials_account_id_accounts_id_fk": {
           "name": "credentials_account_id_accounts_id_fk",
           "tableFrom": "credentials",
+          "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2346,28 +2368,28 @@
         "enrollments_org_id_orgs_id_fk": {
           "name": "enrollments_org_id_orgs_id_fk",
           "tableFrom": "enrollments",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "enrollments_user_id_users_id_fk": {
           "name": "enrollments_user_id_users_id_fk",
           "tableFrom": "enrollments",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2485,28 +2507,28 @@
         "passkeys_org_id_orgs_id_fk": {
           "name": "passkeys_org_id_orgs_id_fk",
           "tableFrom": "passkeys",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "passkeys_user_id_users_id_fk": {
           "name": "passkeys_user_id_users_id_fk",
           "tableFrom": "passkeys",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2559,28 +2581,28 @@
         "retired_agent_names_org_id_orgs_id_fk": {
           "name": "retired_agent_names_org_id_orgs_id_fk",
           "tableFrom": "retired_agent_names",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "retired_agent_names_agent_id_agents_id_fk": {
           "name": "retired_agent_names_agent_id_agents_id_fk",
           "tableFrom": "retired_agent_names",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2683,15 +2705,15 @@
         "users_org_id_orgs_id_fk": {
           "name": "users_org_id_orgs_id_fk",
           "tableFrom": "users",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2846,67 +2868,67 @@
         "agent_requests_org_id_orgs_id_fk": {
           "name": "agent_requests_org_id_orgs_id_fk",
           "tableFrom": "agent_requests",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "agent_requests_owner_id_users_id_fk": {
           "name": "agent_requests_owner_id_users_id_fk",
           "tableFrom": "agent_requests",
+          "tableTo": "users",
           "columnsFrom": [
             "owner_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "agent_requests_agent_id_agents_id_fk": {
           "name": "agent_requests_agent_id_agents_id_fk",
           "tableFrom": "agent_requests",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "agent_requests_decided_by_users_id_fk": {
           "name": "agent_requests_decided_by_users_id_fk",
           "tableFrom": "agent_requests",
+          "tableTo": "users",
           "columnsFrom": [
             "decided_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "agent_requests_account_id_accounts_id_fk": {
           "name": "agent_requests_account_id_accounts_id_fk",
           "tableFrom": "agent_requests",
+          "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3048,54 +3070,54 @@
         "rule_proposals_org_id_orgs_id_fk": {
           "name": "rule_proposals_org_id_orgs_id_fk",
           "tableFrom": "rule_proposals",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rule_proposals_owner_id_users_id_fk": {
           "name": "rule_proposals_owner_id_users_id_fk",
           "tableFrom": "rule_proposals",
+          "tableTo": "users",
           "columnsFrom": [
             "owner_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rule_proposals_agent_id_agents_id_fk": {
           "name": "rule_proposals_agent_id_agents_id_fk",
           "tableFrom": "rule_proposals",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rule_proposals_decided_by_users_id_fk": {
           "name": "rule_proposals_decided_by_users_id_fk",
           "tableFrom": "rule_proposals",
+          "tableTo": "users",
           "columnsFrom": [
             "decided_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3141,15 +3163,15 @@
         "learning_dismissals_user_id_users_id_fk": {
           "name": "learning_dismissals_user_id_users_id_fk",
           "tableFrom": "learning_dismissals",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3245,54 +3267,54 @@
         "rule_changes_org_id_orgs_id_fk": {
           "name": "rule_changes_org_id_orgs_id_fk",
           "tableFrom": "rule_changes",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rule_changes_user_id_users_id_fk": {
           "name": "rule_changes_user_id_users_id_fk",
           "tableFrom": "rule_changes",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rule_changes_proposal_id_rule_proposals_id_fk": {
           "name": "rule_changes_proposal_id_rule_proposals_id_fk",
           "tableFrom": "rule_changes",
+          "tableTo": "rule_proposals",
           "columnsFrom": [
             "proposal_id"
           ],
-          "tableTo": "rule_proposals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rule_changes_decided_by_users_id_fk": {
           "name": "rule_changes_decided_by_users_id_fk",
           "tableFrom": "rule_changes",
+          "tableTo": "users",
           "columnsFrom": [
             "decided_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3444,49 +3466,49 @@
           "columns": [
             "agent_id"
           ],
-          "where": "\"status\" IN ('running', 'parked')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"status\" IN ('running', 'parked')"
         }
       },
       "foreignKeys": {
         "background_scripts_org_id_orgs_id_fk": {
           "name": "background_scripts_org_id_orgs_id_fk",
           "tableFrom": "background_scripts",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "background_scripts_agent_id_agents_id_fk": {
           "name": "background_scripts_agent_id_agents_id_fk",
           "tableFrom": "background_scripts",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "background_scripts_owner_id_users_id_fk": {
           "name": "background_scripts_owner_id_users_id_fk",
           "tableFrom": "background_scripts",
+          "tableTo": "users",
           "columnsFrom": [
             "owner_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3607,28 +3629,28 @@
         "parked_scripts_org_id_orgs_id_fk": {
           "name": "parked_scripts_org_id_orgs_id_fk",
           "tableFrom": "parked_scripts",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "parked_scripts_agent_id_agents_id_fk": {
           "name": "parked_scripts_agent_id_agents_id_fk",
           "tableFrom": "parked_scripts",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3711,28 +3733,28 @@
         "account_approvers_org_id_orgs_id_fk": {
           "name": "account_approvers_org_id_orgs_id_fk",
           "tableFrom": "account_approvers",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "account_approvers_account_id_accounts_id_fk": {
           "name": "account_approvers_account_id_accounts_id_fk",
           "tableFrom": "account_approvers",
+          "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3800,28 +3822,28 @@
         "account_shares_org_id_orgs_id_fk": {
           "name": "account_shares_org_id_orgs_id_fk",
           "tableFrom": "account_shares",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "account_shares_account_id_accounts_id_fk": {
           "name": "account_shares_account_id_accounts_id_fk",
           "tableFrom": "account_shares",
+          "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3872,15 +3894,15 @@
         "oauth_clients_org_id_orgs_id_fk": {
           "name": "oauth_clients_org_id_orgs_id_fk",
           "tableFrom": "oauth_clients",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3959,41 +3981,41 @@
         "oauth_codes_org_id_orgs_id_fk": {
           "name": "oauth_codes_org_id_orgs_id_fk",
           "tableFrom": "oauth_codes",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "oauth_codes_client_id_oauth_clients_id_fk": {
           "name": "oauth_codes_client_id_oauth_clients_id_fk",
           "tableFrom": "oauth_codes",
+          "tableTo": "oauth_clients",
           "columnsFrom": [
             "client_id"
           ],
-          "tableTo": "oauth_clients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "oauth_codes_agent_id_agents_id_fk": {
           "name": "oauth_codes_agent_id_agents_id_fk",
           "tableFrom": "oauth_codes",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4125,28 +4147,28 @@
         "sessions_org_id_orgs_id_fk": {
           "name": "sessions_org_id_orgs_id_fk",
           "tableFrom": "sessions",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "sessions_user_id_users_id_fk": {
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4240,28 +4262,28 @@
         "webauthn_challenges_org_id_orgs_id_fk": {
           "name": "webauthn_challenges_org_id_orgs_id_fk",
           "tableFrom": "webauthn_challenges",
+          "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
           ],
-          "tableTo": "orgs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "webauthn_challenges_user_id_users_id_fk": {
           "name": "webauthn_challenges_user_id_users_id_fk",
           "tableFrom": "webauthn_challenges",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4272,9 +4294,9 @@
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {}

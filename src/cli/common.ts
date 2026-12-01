@@ -4,7 +4,7 @@ import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
 import type { HiddenAnswer } from "./hidden-input.ts";
-import { type Paint, paint, paintedTable, statusTone, type Tone } from "./style.ts";
+import { hint, type Paint, paint, paintedTable, statusTone, type Tone } from "./style.ts";
 
 /** Exit codes, from sysexits(3). */
 export const EXIT = {
@@ -50,6 +50,8 @@ export interface CliIo {
    * stdin is a terminal; when absent, `--credential-stdin` reads stdin to its end.
    */
   askSecret?: (prompt: string) => Promise<HiddenAnswer>;
+  /** Asks a yes or no question, no by default. The `heel` binary passes one only when stdin is a terminal. */
+  askYes?: (question: string) => Promise<boolean>;
 }
 
 /**
@@ -101,6 +103,19 @@ export function configFrom(io: CliIo, configFlag: string | undefined): HeelConfi
   if (loaded.ok) return loaded.config;
   if (loaded.code === "invalid_yaml") throw new ConfigError(`invalid config:\n${loaded.message}`);
   throw new ConfigError(loaded.message);
+}
+
+/** Pure: which heel this is, by its home and address. */
+export function heelAt(config: Pick<HeelConfig, "home" | "publicUrl">): string {
+  return `heel at ${config.home} (${config.publicUrl.origin})`;
+}
+
+/**
+ * Pure: which heel a command changed, under the line saying what it did, so
+ * a change never lands on another heel unnoticed.
+ */
+export function changedHeel(p: Paint, config: Pick<HeelConfig, "home" | "publicUrl">): string {
+  return hint(p, "On", heelAt(config));
 }
 
 export function onePositional(positionals: string[], what: string): string {

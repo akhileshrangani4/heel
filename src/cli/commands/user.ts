@@ -4,6 +4,7 @@ import {
   admin,
   type CliIo,
   CONFIG_OPTION,
+  changedHeel,
   configFrom,
   EXIT,
   onePositional,
@@ -12,6 +13,7 @@ import {
   UsageError,
 } from "../common.ts";
 import { done, lines, nextHint, paint, warn } from "../style.ts";
+import { userListCommand, userRemoveCommand } from "./user-manage.ts";
 
 const EnrollmentResult = z.object({
   url: z.string(),
@@ -45,16 +47,21 @@ async function userEmailCommand(args: string[], io: CliIo): Promise<number> {
   await admin(config, { method: "user.email", params: { name, email: address ?? null } });
   const p = paint(io.color === true);
   if (address === undefined) {
-    io.stdout.write(`${done(p, `Cleared the email for "${name}"`)}\n`);
+    io.stdout.write(lines(done(p, `Cleared the email for "${name}"`), changedHeel(p, config)));
   } else {
-    io.stdout.write(`${done(p, `Notifications for "${name}" go to ${address}`)}\n`);
+    io.stdout.write(
+      lines(done(p, `Notifications for "${name}" go to ${address}`), changedHeel(p, config)),
+    );
   }
   return EXIT.ok;
 }
 
 export async function userCommand(args: string[], io: CliIo): Promise<number> {
   // Each subcommand has its own options, so dispatch before parsing them.
-  if (args.find((arg) => !arg.startsWith("-")) === "email") return userEmailCommand(args, io);
+  const sub = args.find((arg) => !arg.startsWith("-"));
+  if (sub === "email") return userEmailCommand(args, io);
+  if (sub === "list") return userListCommand(args, io);
+  if (sub === "remove") return userRemoveCommand(args, io);
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({ args, options: CONFIG_OPTION, allowPositionals: true, strict: true }),
   );
@@ -62,9 +69,14 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
   const p = paint(io.color === true);
   if (subcommand === "add") {
     const name = onePositional(rest, "name");
-    await admin(configFrom(io, values.config), { method: "user.add", params: { name } });
+    const config = configFrom(io, values.config);
+    await admin(config, { method: "user.add", params: { name } });
     io.stdout.write(
-      lines(done(p, `Added "${name}"`), ...nextHint(p, [`heel user enroll ${name}`])),
+      lines(
+        done(p, `Added "${name}"`),
+        changedHeel(p, config),
+        ...nextHint(p, [`heel user enroll ${name}`]),
+      ),
     );
     return EXIT.ok;
   }
@@ -81,6 +93,7 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
     io.stdout.write(
       lines(
         warn(p, `"${name}" already has a passkey, so this is a recovery link`),
+        changedHeel(p, config),
         "",
         `  ${enrollment.url}`,
         "",
@@ -93,6 +106,7 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
   io.stdout.write(
     lines(
       done(p, `Passkey link for "${name}"${signsInAs(enrollment.subject)}`),
+      changedHeel(p, config),
       "",
       `  ${enrollment.url}`,
       "",

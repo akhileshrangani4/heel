@@ -83,7 +83,9 @@ describe("heel CLI", () => {
     expect(invalid.code).toBe(EXIT.config);
     expect(invalid.stderr).toContain("expected host:port");
 
-    const missing = await run(["agent", "list", "--config", join(home, "absent.yaml")], {});
+    const missing = await run(["agent", "list", "--config", join(home, "absent.yaml")], {
+      HEEL_HOME: home,
+    });
     expect(missing.code).toBe(EXIT.config);
     expect(missing.stderr).toContain("config file not found");
   });

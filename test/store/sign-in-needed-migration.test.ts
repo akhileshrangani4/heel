@@ -8,7 +8,7 @@ import { MIGRATIONS_DIR, openStore } from "../../src/store/db.ts";
 import { tempDir } from "../helpers/store.ts";
 
 /**
- * Migration 0041 (issue #394): an account that signs in and never stored a
+ * Migration 0042 (issue #394): an account that signs in and never stored a
  * credential was approved but never signed in to, so it reads
  * `sign_in_needed`. One that had a credential, or holds a key, stays
  * `reconnect_required`.
@@ -26,12 +26,12 @@ function migrationsThrough(lastTag: string): string {
   return dir;
 }
 
-describe("migration 0041: sign_in_needed", () => {
+describe("migration 0042: sign_in_needed", () => {
   it("marks only never-signed-in sign-in accounts", () => {
     const path = join(tempDir(), "heel.db");
     const old = new Database(path);
     old.pragma("foreign_keys = ON");
-    migrate(drizzle(old), { migrationsFolder: migrationsThrough("0040_proposal_request") });
+    migrate(drizzle(old), { migrationsFolder: migrationsThrough("0041_push_device_ids") });
     old.prepare("INSERT INTO orgs (id, name, created_at) VALUES ('org', 'default', 0)").run();
     old
       .prepare(

@@ -137,7 +137,12 @@ export function homeRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         connections: { total: accounts.length, needs },
         rules: rulesSummary(set, session.userId, stopped),
         setup: {
-          passkey: userHasPasskey(deps.db, deps.orgId, session.userId, null),
+          passkey: userHasPasskey(
+            deps.db,
+            deps.orgId,
+            session.userId,
+            deps.passkeys.relyingParty.id,
+          ),
           notifications: pushSubscriptionsOf(deps.db, deps.orgId, session.userId).length > 0,
           account: accounts.length > 0,
           agent: agents.length > 0,

@@ -1,6 +1,7 @@
 import { oidcSubjectOf } from "../store/directory.ts";
 import { setUserEmail } from "../store/notifications.ts";
 import { addPerson } from "../store/people.ts";
+import { listPersonDetails, type RemovedPerson, removePerson } from "../store/remove-person.ts";
 import { createEnrollment, type EnrollmentFailure } from "../web/enrollments.ts";
 import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
 import type { AdminErrorCode } from "./protocol.ts";
@@ -8,6 +9,11 @@ import type { AdminErrorCode } from "./protocol.ts";
 const ENROLLMENT_ERROR_CODES: Record<EnrollmentFailure["code"], AdminErrorCode> = {
   unknown_user: "not_found",
   user_disabled: "conflict",
+};
+
+const REMOVE_ERROR_CODES: Record<"not_found" | "last_admin", AdminErrorCode> = {
+  not_found: "not_found",
+  last_admin: "conflict",
 };
 
 /** `heel user`. */
@@ -52,6 +58,15 @@ export function userMethods(deps: AdminDeps, now: Date) {
         activeFrom: enrollment.activeFrom?.toISOString() ?? null,
         subject,
       };
+    },
+    "user.list": () => listPersonDetails(db, orgId),
+    "user.remove": (request): Omit<RemovedPerson, "ok"> | Refusal => {
+      const removed = removePerson(db, orgId, request.params.name, now);
+      if (!removed.ok) {
+        return { ok: false, code: REMOVE_ERROR_CODES[removed.code], message: removed.message };
+      }
+      const { ok: _ok, ...result } = removed;
+      return result;
     },
     "user.email": (request): { name: string; email: string | null } | Refusal => {
       const { name, email } = request.params;

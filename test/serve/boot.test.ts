@@ -69,6 +69,7 @@ describe("heel serve", () => {
         pid: process.pid,
         background: false,
         passkeys: 0,
+        retiredPasskeys: 0,
         notifiedDevices: 0,
         // No agent plane, so no code mode or sandbox to check.
         codeMode: null,
