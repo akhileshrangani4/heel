@@ -148,6 +148,18 @@ describe("before normalizing", () => {
     expect(h.provider.normalized).toEqual([]);
   });
 
+  it("denies an account whose status heel doesn't know, as one that needs reconnecting", async () => {
+    const h = pipelineHarness({ owner: oneRule("{}") });
+    h.t.store.sqlite
+      .prepare("UPDATE accounts SET status = 'paused' WHERE alias = 'gmail-work'")
+      .run();
+
+    const result = await h.call({ args: SEND });
+
+    expect(result).toMatchObject({ status: "denied", reason: "reconnect_required" });
+    expect(h.provider.normalized).toEqual([]);
+  });
+
   it("denies an account whose OAuth grant needs reconnecting", async () => {
     const h = pipelineHarness({ owner: oneRule("{}") });
     markReconnectRequired(h, "gmail-work");
