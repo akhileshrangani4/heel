@@ -176,7 +176,7 @@ export function passkeyCheck(
     return {
       ok: false,
       code: "database_unreadable",
-      message: `heel couldn't read its passkeys in ${databasePath}: ${read.message}. It changed nothing, since a passkey only works where it was made and heel can't check yours. Fix the database and run this again, or pass --new-address to make a new passkey anyway.`,
+      message: `heel couldn't read its passkeys in ${databasePath}: ${read.message}. It changed nothing, since a passkey only works where it was made and heel can't check yours. If you upgraded heel and haven't started it since, run heel start once so it updates the database. Otherwise fix the database. Then run this again, or pass --new-address to make a new passkey anyway.`,
     };
   }
   const target = new URL(addresses.approvals).hostname;
