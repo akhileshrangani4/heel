@@ -86,13 +86,19 @@ describe("oidc and audit sections", () => {
     expect(validationIssues(load)[0]?.message).toMatch(/https/);
   });
 
-  it("turns on web push alone by default, keyed in HEEL_HOME, with the public URL as contact", () => {
+  it("turns on web push alone by default, keyed in HEEL_HOME, with heel's site as contact on localhost", () => {
     const config = loaded(load());
+    expect(config.publicUrl.origin).toBe("http://localhost:7301");
     expect(config.notify).toEqual({
-      webPush: { keyFile: join(home, "vapid.json"), subject: config.publicUrl.origin },
+      webPush: { keyFile: join(home, "vapid.json"), subject: "https://useheel.dev" },
       email: null,
       slack: null,
     });
+  });
+
+  it("uses an https public URL as the web push contact", () => {
+    writeConfig("public_url: https://heel.example.com\n");
+    expect(loaded(load()).notify.webPush.subject).toBe("https://heel.example.com");
   });
 
   it("resolves notify.email and notify.slack with their secret files", () => {

@@ -120,7 +120,10 @@ const NotifySectionSchema = z.strictObject({
     .strictObject({
       /** The VAPID key pair, created on first boot. Relative to $HEEL_HOME. */
       key_file: z.string().min(1).default("vapid.json"),
-      /** A `mailto:` or `https:` contact push services can reach; defaults to the public URL. */
+      /**
+       * A `mailto:` or `https:` contact push services can reach. Defaults to the
+       * public URL, or heel's site when that is `http:` or localhost.
+       */
       subject: z
         .string()
         .regex(/^(mailto:|https:\/\/)/, "expected a mailto: or https:// contact")

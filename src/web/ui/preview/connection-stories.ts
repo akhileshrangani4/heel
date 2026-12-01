@@ -1,4 +1,4 @@
-import { type ConnectionRow, connectionsPage } from "../connections.ts";
+import { type ConnectionRow, connectionsPage, WONT_WORK_ON_RETRY } from "../connections.ts";
 import { connectChoices, NOW } from "./fixtures.ts";
 
 import { ago, form, LONG_ALIAS, pageStory, type Story } from "./story.ts";
@@ -71,6 +71,12 @@ export const CONNECTION_STORIES: readonly Story[] = [
     kind: "connected",
     alias: "gmail-work",
   }),
+  connections(
+    "sign-in-stuck",
+    "A sign-in that failed a security check",
+    [conn("railway", "mcp", { signsIn: true, status: "reconnect_required", signInStuck: true })],
+    { kind: "failed", alias: "railway", message: WONT_WORK_ON_RETRY },
+  ),
   connections("empty", "Nothing connected yet", []),
   connections(
     "connect-open",

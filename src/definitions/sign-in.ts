@@ -6,7 +6,7 @@ import type { AccountRecord } from "../store/directory.ts";
 import type { Failure } from "../util/result.ts";
 import type { OAuthTokens } from "../vault/refresh.ts";
 import type { Vault } from "../vault/vault.ts";
-import type { PendingSignIn, UpstreamSignIns } from "./mcp/upstream-oauth.ts";
+import type { PendingSignIn, UpstreamSignIns } from "./mcp/upstream-sign-ins.ts";
 
 /**
  * Signing a built-in mail account in from the Connections page: Gmail with

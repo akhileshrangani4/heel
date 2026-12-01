@@ -9,7 +9,7 @@ import { type Browser, chromium, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { rulesPaths } from "../../src/config/rules.ts";
-import { UpstreamSignIns } from "../../src/definitions/mcp/upstream-oauth.ts";
+import { UpstreamSignIns } from "../../src/definitions/mcp/upstream-sign-ins.ts";
 import { proposeRules } from "../../src/proposals/rules.ts";
 import { requestConnection } from "../../src/requests/connection.ts";
 import { findProposal } from "../../src/store/proposals.ts";

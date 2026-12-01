@@ -4,7 +4,7 @@ import type { LearningThreshold } from "../core/learning.ts";
 import type { ApiDeps } from "../definitions/api-deps.ts";
 import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
 import type { GoogleClient } from "../definitions/google/oauth.ts";
-import type { UpstreamSignIns } from "../definitions/mcp/upstream-oauth.ts";
+import type { UpstreamSignIns } from "../definitions/mcp/upstream-sign-ins.ts";
 import type { MicrosoftClient } from "../definitions/microsoft/oauth.ts";
 import type { RulesSource } from "../gateway/pipeline/context.ts";
 import type { Logger } from "../log.ts";

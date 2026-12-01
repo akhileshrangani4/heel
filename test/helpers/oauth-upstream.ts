@@ -11,12 +11,20 @@ import { createMcpHandler, Server } from "@modelcontextprotocol/server";
  *   and a token endpoint that checks PKCE and rotates refresh tokens;
  * - https://mcp.upstream.test/mcp: an MCP server that answers 401 without a
  *   valid access token, with `echo_auth` echoing the Authorization header.
+ *
+ * `iss` makes the authorization server behave like Railway's: its metadata
+ * advertises RFC 9207's `authorization_response_iss_parameter_supported`
+ * and its redirect back carries `iss`, the issuer (or another value, to
+ * play a mix-up). `null` leaves `iss` off a redirect that should carry it.
  */
 
-export const UPSTREAM_MCP_URL = "https://mcp.upstream.test/mcp";
-const AUTH = "https://auth.upstream.test";
+/** The authorization server's issuer: another host than the MCP server, like Railway's. */
+export const UPSTREAM_AUTH_ISSUER = "https://auth.upstream.test";
 
-export function oauthUpstream() {
+export const UPSTREAM_MCP_URL = "https://mcp.upstream.test/mcp";
+const AUTH = UPSTREAM_AUTH_ISSUER;
+
+export function oauthUpstream(options: { iss?: string | null } = {}) {
   const clients = new Map<string, string[]>();
   const codes = new Map<string, { challenge: string; clientId: string }>();
   const accessTokens = new Set<string>();
@@ -89,6 +97,9 @@ export function oauthUpstream() {
           grant_types_supported: ["authorization_code", "refresh_token"],
           code_challenge_methods_supported: ["S256"],
           token_endpoint_auth_methods_supported: ["none"],
+          ...(options.iss !== undefined && {
+            authorization_response_iss_parameter_supported: true,
+          }),
         });
       case "/register": {
         const body = (await request.json()) as { redirect_uris: string[] };
@@ -106,6 +117,7 @@ export function oauthUpstream() {
         const back = new URL(redirect);
         back.searchParams.set("code", code);
         back.searchParams.set("state", url.searchParams.get("state") ?? "");
+        if (typeof options.iss === "string") back.searchParams.set("iss", options.iss);
         return Response.redirect(back.toString(), 302);
       }
       case "/token": {

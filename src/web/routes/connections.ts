@@ -89,6 +89,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       status: account.status,
       signsIn:
         providers.has(account.provider) || (oauth !== null && isOAuthUpstream(account.settings)),
+      signInStuck: oauth?.signIns.stuck(account.id) ?? false,
       // From the config, not `providers`: that's also empty when the vault is closed.
       holdsKey: needsKey(account.provider),
       sharing: sharingById(deps.db, session.orgId, account.id),

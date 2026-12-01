@@ -3,7 +3,7 @@ import type { RulesHolder } from "../config/rules-reload.ts";
 import { humanPlaneUrlProblem } from "../config/schema.ts";
 import { heelStatePaths } from "../config/state-paths.ts";
 import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
-import type { UpstreamSignIns } from "../definitions/mcp/upstream-oauth.ts";
+import type { UpstreamSignIns } from "../definitions/mcp/upstream-sign-ins.ts";
 import { agentMcpUrl } from "../gateway/mcp-url.ts";
 import type { ApprovalAdapter } from "../gateway/pipeline/ports.ts";
 import type { Logger } from "../log.ts";
