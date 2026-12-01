@@ -1,6 +1,6 @@
-import { and, asc, count, eq, isNotNull, ne, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, type SQL } from "drizzle-orm";
 import type { HeelDb } from "./db.ts";
-import { madeFor } from "./passkeys.ts";
+import { madeFor, retiredAt } from "./passkeys.ts";
 import { passkeys } from "./schema/org.ts";
 
 /**
@@ -10,24 +10,19 @@ import { passkeys } from "./schema/org.ts";
  * from an old address, until their person removes them.
  */
 
-/** Made for another relying party than `rpId`. */
-function retiredAt(rpId: string) {
-  return and(isNotNull(passkeys.rpId), ne(passkeys.rpId, rpId));
-}
-
 /** How many passkeys in the org work at `rpId`, and how many are retired. */
 export function passkeyCounts(
   db: HeelDb,
   orgId: string,
   rpId: string,
-): { usable: number; retired: number } {
+): { passkeys: number; retiredPasskeys: number } {
   const n = (where: SQL | undefined) =>
     db
       .select({ n: count() })
       .from(passkeys)
       .where(and(eq(passkeys.orgId, orgId), where))
       .get()?.n ?? 0;
-  return { usable: n(madeFor(rpId)), retired: n(retiredAt(rpId)) };
+  return { passkeys: n(madeFor(rpId)), retiredPasskeys: n(retiredAt(rpId)) };
 }
 
 /** One of a person's passkeys made for an old address. */

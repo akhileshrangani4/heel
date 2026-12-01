@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import type { Failure } from "../util/result.ts";
 import type { HeelDb } from "./db.ts";
 import { enrollments, passkeys, users } from "./schema/org.ts";
@@ -68,6 +68,11 @@ export function userHasPasskey(
 export function madeFor(rpId: string | null) {
   if (rpId === null) return undefined;
   return or(isNull(passkeys.rpId), eq(passkeys.rpId, rpId));
+}
+
+/** Made for another relying party than `rpId`: retired by an address move. */
+export function retiredAt(rpId: string) {
+  return and(isNotNull(passkeys.rpId), ne(passkeys.rpId, rpId));
 }
 
 /** Every passkey in the org that works at relying party `rpId`, for the sign-in options. */

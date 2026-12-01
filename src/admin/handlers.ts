@@ -16,12 +16,6 @@ function vaultState(deps: AdminDeps): "open" | "unavailable" {
   return "unavailable";
 }
 
-/** How many passkeys work at heel's address now, and how many an address move retired. */
-function usablePasskeys(deps: AdminDeps): { passkeys: number; retiredPasskeys: number } {
-  const counts = passkeyCounts(deps.db, deps.orgId, relyingPartyFor(deps.publicUrl).id);
-  return { passkeys: counts.usable, retiredPasskeys: counts.retired };
-}
-
 /** One function per admin method; what each returns is that method's result (`AdminResults`). */
 function handlersFor(deps: AdminDeps, now: Date) {
   const { db, orgId } = deps;
@@ -35,7 +29,7 @@ function handlersFor(deps: AdminDeps, now: Date) {
       background: deps.background ?? false,
       // For `heel status`, and an agent setting heel up: whether anyone can approve yet.
       // Passkeys and devices made at an old address can't be used here: only the rest count.
-      ...usablePasskeys(deps),
+      ...passkeyCounts(db, orgId, relyingPartyFor(deps.publicUrl).id),
       notifiedDevices: countPushDevices(db, orgId, deps.publicUrl.origin),
       // For `heel status`: a heel whose code mode can't run says so, not just "running".
       codeMode: deps.codeMode?.() ?? null,

@@ -18,7 +18,7 @@ export function retiredPasskeyList(passkeys: readonly RetiredPasskey[], now: Dat
   if (passkeys.length === 0) return "";
   return html`<section aria-labelledby="old-passkeys-heading" class="old-passkeys">
     <h2 id="old-passkeys-heading" class="settings-row-title">Passkeys from an old address</h2>
-    <p class="muted" id="old-passkeys-help">heel moved, so these can't be used anymore. Confirm with this passkey to remove one.</p>
+    <p class="muted" id="old-passkeys-help">heel moved to a new address, so these can't be used anymore. Remove one with a passkey that works here.</p>
     <ul class="pause-rows" aria-label="Passkeys from an old address">
       ${passkeys.map(
         (p) => html`<li class="pause-row">

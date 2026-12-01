@@ -30,6 +30,7 @@ const PEOPLE = [
     email: "dana@example.com",
     disabled: false,
     passkeys: 2,
+    retiredPasskeys: 0,
   },
   {
     id: "usr_alice",
@@ -38,6 +39,7 @@ const PEOPLE = [
     email: null,
     disabled: false,
     passkeys: 1,
+    retiredPasskeys: 0,
   },
   {
     id: "usr_bo",
@@ -46,6 +48,7 @@ const PEOPLE = [
     email: "bo@example.com",
     disabled: true,
     passkeys: 0,
+    retiredPasskeys: 0,
   },
 ];
 

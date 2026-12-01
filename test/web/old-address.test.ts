@@ -19,6 +19,18 @@ function retire(h: Harness, key: SoftAuthenticator): void {
   h.t.db.update(passkeys).set({ rpId: "localhost" }).where(eq(passkeys.id, key.id)).run();
 }
 
+/** What `heel status` reads: the admin socket's ping. */
+function ping(h: Harness) {
+  const handle = createAdminHandler({
+    db: h.t.db,
+    orgId: h.t.orgId,
+    vault: null,
+    version: "test",
+    publicUrl: PUBLIC_URL,
+  });
+  return handle({ method: "ping" });
+}
+
 function passkeyIds(h: Harness): string[] {
   return h.t.db
     .select({ id: passkeys.id })
@@ -47,6 +59,31 @@ describe("passkeys from an old address", () => {
       "/devices/confirm",
     );
     expect(confirm.status).toBe(400);
+  });
+
+  it("keeps a passkey from before heel recorded its address working, and never retires it", async () => {
+    const h = humanPlaneHarness();
+    const key = await h.enroll();
+    // Passkeys enrolled before heel stored a relying party have none; an upgrade must not lock them out.
+    h.t.db.update(passkeys).set({ rpId: null }).where(eq(passkeys.id, key.id)).run();
+
+    const owner = await h.signIn(key);
+    const confirm = await h.ceremony(
+      owner,
+      { url: "/devices/challenge", body: {} },
+      "/devices/confirm",
+    );
+    expect(confirm.status).toBe(200);
+    const page = await (await h.fetch("/devices", { as: owner })).text();
+    expect(page).not.toContain("Passkeys from an old address");
+    const removed = await h.ceremony(
+      owner,
+      { url: "/devices/passkeys/challenge", body: { passkeyId: key.id } },
+      "/devices/passkeys/remove",
+    );
+    expect(removed.status).toBe(404);
+    expect(passkeyIds(h)).toEqual([key.id]);
+    expect(await ping(h)).toMatchObject({ result: { passkeys: 1, retiredPasskeys: 0 } });
   });
 
   it("lists it on Devices as from an old address, and removes it after a passkey that works here", async () => {
@@ -108,15 +145,8 @@ describe("passkeys from an old address", () => {
     const h = humanPlaneHarness();
     retire(h, await h.enroll());
     await h.enroll();
-    const handle = createAdminHandler({
-      db: h.t.db,
-      orgId: h.t.orgId,
-      vault: null,
-      version: "test",
-      publicUrl: PUBLIC_URL,
-    });
 
-    expect(await handle({ method: "ping" })).toMatchObject({
+    expect(await ping(h)).toMatchObject({
       ok: true,
       result: { passkeys: 1, retiredPasskeys: 1 },
     });

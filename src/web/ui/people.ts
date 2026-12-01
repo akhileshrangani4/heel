@@ -40,9 +40,12 @@ function emailForm(person: PersonView, key: string): Html {
   </div>`;
 }
 
-/** Someone with a passkey gets a recovery link, which waits a day; anyone else a passkey link. */
+/**
+ * Someone with a passkey, even one from an old address, gets a recovery link,
+ * which waits a day (see `anyPasskeyIsRecovery`); anyone else a passkey link.
+ */
 function linkWords(person: PersonView): { note: string; label: string } {
-  if (person.passkeys > 0) {
+  if (person.passkeys + person.retiredPasskeys > 0) {
     return {
       note: "They have a passkey already, so this is a recovery link: it works a day from now.",
       label: "Make a recovery link",
@@ -70,9 +73,13 @@ function linkButton(person: PersonView, key: string): Html {
 
 const ROLE_TONE: Record<PersonView["role"], Tone> = { admin: "warn", member: "ok" };
 
-function passkeyWords(passkeys: number): string {
-  if (passkeys === 0) return "No passkey yet.";
-  return `${plural(passkeys, "passkey")}.`;
+/** Like `heel status`: the passkeys that work here, and how many an address move retired. */
+function passkeyWords(person: PersonView): string {
+  if (person.retiredPasskeys > 0) {
+    return `${plural(person.passkeys, "passkey")} (${person.retiredPasskeys} retired).`;
+  }
+  if (person.passkeys === 0) return "No passkey yet.";
+  return `${plural(person.passkeys, "passkey")}.`;
 }
 
 function emailWords(email: string | null): string {
@@ -93,7 +100,7 @@ function personRow(
       ${badge(person.role, ROLE_TONE[person.role])}
       ${person.disabled && badge("disabled", "error")}
     </td>
-    <td class="person-meta muted">${passkeyWords(person.passkeys)} ${emailWords(person.email)}</td>
+    <td class="person-meta muted">${passkeyWords(person)} ${emailWords(person.email)}</td>
     <td class="person-manage">${
       !person.disabled &&
       html`<details class="set-menu">
