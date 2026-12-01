@@ -102,6 +102,24 @@ export function resolveMicrosoft(
   };
 }
 
+/**
+ * The VAPID contact when the public URL can't be one. Push services take
+ * only an `https:` or `mailto:` subject (RFC 8292), and Apple's also refuses
+ * a loopback host, so an approval page on `http://localhost` would fail every
+ * push. heel's project site stands in, as the people to contact about it.
+ */
+export const FALLBACK_PUSH_SUBJECT = "https://useheel.dev";
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** The public URL's origin when a push service accepts it as a contact, else heel's site. */
+export function defaultPushSubject(publicUrl: URL): string {
+  if (publicUrl.protocol !== "https:") return FALLBACK_PUSH_SUBJECT;
+  const host = publicUrl.hostname;
+  if (LOOPBACK_HOSTS.has(host) || host.endsWith(".localhost")) return FALLBACK_PUSH_SUBJECT;
+  return publicUrl.origin;
+}
+
 export function resolveNotify(
   notify: HeelConfigFile["notify"],
   publicUrl: URL,
@@ -110,7 +128,7 @@ export function resolveNotify(
   return {
     webPush: {
       keyFile: fromHome(notify.web_push.key_file),
-      subject: notify.web_push.subject ?? publicUrl.origin,
+      subject: notify.web_push.subject ?? defaultPushSubject(publicUrl),
     },
     email: resolveEmail(notify.email, fromHome),
     slack: resolveSlack(notify.slack, fromHome),

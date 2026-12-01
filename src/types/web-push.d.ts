@@ -34,9 +34,29 @@ declare module "web-push" {
     headers: Record<string, string>;
     body: string;
     endpoint: string;
+    constructor(
+      message: string,
+      statusCode: number,
+      headers: Record<string, string>,
+      body: string,
+      endpoint: string,
+    );
+  }
+
+  /** The request `sendNotification` would make, without sending it. */
+  export interface RequestDetails {
+    method: string;
+    headers: Record<string, string | number>;
+    body: Buffer | null;
+    endpoint: string;
   }
 
   export function generateVAPIDKeys(): VapidKeys;
+  export function generateRequestDetails(
+    subscription: PushSubscription,
+    payload: string,
+    options?: SendOptions,
+  ): RequestDetails;
   export function sendNotification(
     subscription: PushSubscription,
     payload: string,
