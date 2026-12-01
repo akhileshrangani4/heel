@@ -30,8 +30,11 @@ export function isApproveFrom(value: string): value is ApproveFrom {
 export interface PublicAddresses {
   /** The approval page: becomes `public_url`. */
   approvals: string;
-  /** The agent plane: becomes `agent_public_url`. */
-  agents: string;
+  /**
+   * The agent plane: becomes `agent_public_url`. Null when agents connect on
+   * this computer only, so heel.yaml has none.
+   */
+  agents: string | null;
 }
 
 export type SetupOutcome<Code extends string> =
@@ -80,7 +83,16 @@ function origin(text: string): string | null {
   }
 }
 
-/** Why heel.yaml can't take these addresses, or null when it can. Changes nothing. */
+/** Whether `before`, an address heel.yaml had, is `after`; never when it had none. */
+export function sameAddress(before: string | null, after: string): boolean {
+  return before !== null && origin(before) === origin(after);
+}
+
+/**
+ * Why heel.yaml can't take these addresses, or null when it can. Changes
+ * nothing. Dropping `agent_public_url` is fine: passkeys bind only to the
+ * approval address.
+ */
 export function addressProblem(configPath: string, addresses: PublicAddresses): string | null {
   const doc = parseDocument(readFileSync(configPath, "utf8"));
   if (!isMap(doc.contents)) return `${configPath} isn't a mapping`;
@@ -89,7 +101,7 @@ export function addressProblem(configPath: string, addresses: PublicAddresses): 
     ["agent_public_url", addresses.agents],
   ] as const) {
     const current = doc.get(key);
-    if (current === undefined || current === null) continue;
+    if (current === undefined || current === null || value === null) continue;
     if (origin(String(current)) !== origin(value)) {
       return `${configPath} already has ${key}: ${String(current)}, and a passkey only works where it was made. To move anyway, edit ${key} yourself and make your passkey again.`;
     }
@@ -100,7 +112,7 @@ export function addressProblem(configPath: string, addresses: PublicAddresses): 
 /**
  * Writes the addresses into heel.yaml, keeping everything else as it is.
  * Refuses to change an address already set: a passkey made on the old one
- * would stop working.
+ * would stop working. Agents null removes `agent_public_url`.
  */
 export function writeAddresses(
   configPath: string,
@@ -118,6 +130,13 @@ export function writeAddresses(
     ["public_url", addresses.approvals],
     ["agent_public_url", addresses.agents],
   ] as const) {
+    if (value === null) {
+      if (doc.has(key)) {
+        doc.delete(key);
+        changed = true;
+      }
+      continue;
+    }
     const current = doc.get(key);
     if (current === undefined || current === null) {
       doc.set(doc.createNode(key), value);

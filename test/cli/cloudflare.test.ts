@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   agentHostnameFor,
+  cloudflaredConfig,
   isHostname,
   sameParent,
   setUpCloudflare,
@@ -63,13 +64,13 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
       home: "/heel",
       hostname: "heel.example.com",
       agentHostname: "heel-agents.example.com",
-      ports: PORTS,
       loggedIn: true,
       suffix: "abc123",
     });
-    expect(set.ok && set.addresses).toEqual({
-      approvals: "https://heel.example.com",
-      agents: "https://heel-agents.example.com",
+    expect(set).toEqual({
+      ok: true,
+      tunnelId: TUNNEL_ID,
+      credentialsFile: "/heel/cloudflared/heel-abc123.json",
     });
     expect(calls.slice(1)).toEqual([
       [
@@ -85,9 +86,12 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
       ["cloudflared", "tunnel", "route", "dns", TUNNEL_ID, "heel.example.com"],
       ["cloudflared", "tunnel", "route", "dns", TUNNEL_ID, "heel-agents.example.com"],
     ]);
-    expect(set.ok && set.config).toContain(`tunnel: ${TUNNEL_ID}`);
-    expect(set.ok && set.config).toContain("service: http://127.0.0.1:7301");
-    expect(set.ok && set.config).toContain("service: http_status:404");
+    if (!set.ok) throw new Error(set.message);
+    const hostnames = { hostname: "heel.example.com", agentHostname: "heel-agents.example.com" };
+    // The same bytes heel has always written, so a setup from before reruns as kept.
+    expect(cloudflaredConfig({ ...set, ...hostnames, ports: PORTS })).toBe(
+      `# Written by heel init --approve-from cloudflare. heel runs this tunnel itself.\ntunnel: ${TUNNEL_ID}\ncredentials-file: "/heel/cloudflared/heel-abc123.json"\ningress:\n  - hostname: heel.example.com\n    service: http://127.0.0.1:7301\n  - hostname: heel-agents.example.com\n    service: http://127.0.0.1:7300\n  - service: http_status:404\n`,
+    );
   });
 
   it("reads the tunnel's id from stdout when cloudflared also logs to stderr (#370)", async () => {
@@ -100,7 +104,6 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
       home: "/heel",
       hostname: "heel.example.com",
       agentHostname: "heel-agents.example.com",
-      ports: PORTS,
       loggedIn: true,
       suffix: "abc123",
     });
@@ -121,7 +124,6 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
         home: "/heel",
         hostname: "heel.example.com",
         agentHostname: "heel-agents.example.com",
-        ports: PORTS,
         loggedIn,
         suffix: "x",
       });
@@ -132,7 +134,7 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
     expect(await problem(0, false)).toMatch(/cloudflared tunnel login/);
   });
 
-  it("heel init --approve-from cloudflare writes the tunnel config and both addresses, and heel loads them", async () => {
+  it("with --agent-hostname, heel init writes the tunnel config and both addresses, and heel loads them", async () => {
     const home = join(tempDir("heel-init-cf-"), "home");
     let stdout = "";
     let stderr = "";
@@ -145,14 +147,12 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
     };
     expect(await main(["init", "--yes", "--approve-from", "cloudflare"], io)).toBe(EXIT.usage);
     stderr = "";
-    expect(
-      await main(
-        ["init", "--yes", "--approve-from", "cloudflare", "--hostname", "Heel.Example.com"],
-        io,
-      ),
-    ).toBe(EXIT.ok);
+    const cloudflare = ["--approve-from", "cloudflare", "--hostname", "Heel.Example.com"];
+    const agents = ["--agent-hostname", "heel-agents.example.com"];
+    expect(await main(["init", "--yes", ...cloudflare, ...agents], io)).toBe(EXIT.ok);
     expect(stderr).not.toMatch(/heel:/);
     expect(stdout).toMatch(/Approve +https:\/\/heel\.example\.com\n/);
+    expect(stdout).toMatch(/Agents +https:\/\/heel-agents\.example\.com\/mcp\n/);
     expect(readFileSync(join(home, "cloudflared.yml"), "utf8")).toContain(
       "hostname: heel-agents.example.com",
     );
@@ -160,6 +160,7 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
     if (!loaded.ok) throw new Error(loaded.message);
     const config = loaded.config;
     expect(String(config.publicUrl)).toBe("https://heel.example.com/");
+    expect(String(config.agentPublicUrl)).toBe("https://heel-agents.example.com/");
     expect(config.tunnel.cloudflare?.config).toBe(join(home, "cloudflared.yml"));
   });
 
@@ -251,12 +252,9 @@ describe("approving through a Cloudflare tunnel (2.7)", () => {
       stderr: { write: (t) => (stderr += t) },
       exec,
     };
-    expect(
-      await main(
-        ["init", "--yes", "--approve-from", "cloudflare", "--hostname", "heel.example.com"],
-        io,
-      ),
-    ).toBe(EXIT.failed);
+    const cloudflare = ["--approve-from", "cloudflare", "--hostname", "heel.example.com"];
+    const agents = ["--agent-hostname", "heel-agents.example.com"];
+    expect(await main(["init", "--yes", ...cloudflare, ...agents], io)).toBe(EXIT.failed);
     expect(folderThere).toBe(true);
     expect(stderr).toMatch(/routed heel-agents\.example\.com\.other\.org rather than/);
     expect(calls.at(-1)).toEqual(["cloudflared", "tunnel", "delete", "--force", TUNNEL_ID]);

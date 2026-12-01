@@ -85,7 +85,7 @@ describe("heel init moving to a new address (#391)", () => {
     const { home, io, out, cloudflared } = await setUp();
     openStoreWithPasskey(home, "localhost").close();
     expect(await main([...CLOUDFLARE, "--new-address"], io)).toBe(EXIT.ok);
-    expect(cloudflared.made()).toBe(3);
+    expect(cloudflared.made()).toBe(2);
     expect(out.stdout).toContain(
       "Moved to https://heel.example.com. Old passkeys stop working: enroll with heel user enroll owner.",
     );
@@ -100,7 +100,7 @@ describe("heel init moving to a new address (#391)", () => {
     expect(await main([...CLOUDFLARE, "--new-address"], io)).toBe(EXIT.ok);
     out.stdout = "";
     expect(await main([...CLOUDFLARE, "--new-address"], io)).toBe(EXIT.ok);
-    expect(cloudflared.made()).toBe(3);
+    expect(cloudflared.made()).toBe(2);
     expect(out.stdout).toContain("Already set up. Nothing changed.");
     expect(out.stdout).not.toContain("Moved to");
   });
@@ -111,7 +111,9 @@ describe("heel init moving to a new address (#391)", () => {
       openStoreWithPasskey(home, "localhost").close();
       const config = `${key}: https://elsewhere.example.com\n`;
       writeFileSync(join(home, "heel.yaml"), config);
-      expect(await main([...CLOUDFLARE, "--new-address"], io)).toBe(EXIT.failed);
+      // Without --agent-hostname, heel init would keep heel.yaml's agent address.
+      const agents = ["--agent-hostname", "heel-agents.example.com"];
+      expect(await main([...CLOUDFLARE, ...agents, "--new-address"], io)).toBe(EXIT.failed);
       expect(out.stderr).toContain(`already has ${key}: https://elsewhere.example.com`);
       expect(cloudflared.calls).toEqual([]);
       expect(readFileSync(join(home, "heel.yaml"), "utf8")).toBe(config);
