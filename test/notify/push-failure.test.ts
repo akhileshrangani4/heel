@@ -49,7 +49,7 @@ describe("a failed web push's detail", () => {
 });
 
 describe("the log line for a push that will be retried", () => {
-  it("carries the detail, with no endpoint path or subscription keys", async () => {
+  it("I-02: carries the detail, with no endpoint path or subscription keys", async () => {
     const { h, approvalId } = await ownerWithRequest();
     const failure = new WebPushError("Received unexpected response code", 403, {}, "", PHONE);
     const push = fakeSender("web_push", () => ({
