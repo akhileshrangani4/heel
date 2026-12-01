@@ -170,7 +170,6 @@ describe("a call that needs approval waits for the decision (2.12)", () => {
       stdout: "before\nafter\n",
       output: "done",
     });
-    // The rule let the read run; the owner approved the delete, and the result says so (#392).
     const approvalId = h.t.db.select().from(approvals).get()?.id;
     expect((result.structuredContent as { calls: unknown[] }).calls).toEqual([
       { account: "notes", tool: "search_notes", decision: "allow" },

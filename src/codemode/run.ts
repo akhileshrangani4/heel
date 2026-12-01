@@ -3,7 +3,7 @@ import type { Pipeline } from "../gateway/pipeline/pipeline.ts";
 import { approvalScript } from "../gateway/pipeline/ports.ts";
 import type { HeelDb } from "../store/db.ts";
 import { newId } from "../store/ids.ts";
-import { allowedOutcome, type CallOutcome, type CallRecord, deniedOutcome } from "./call-record.ts";
+import { type CallRecord, callOutcome } from "./call-record.ts";
 import { denialText, type FutureCall, settleFutures } from "./futures.ts";
 import type { ClaimedScript, Sealer } from "./parking.ts";
 import { parkAt } from "./run-park.ts";
@@ -38,8 +38,6 @@ const AGENT_GONE =
  *   the script is stopped, so it can't catch the error and retry a write
  *   that happened or may have.
  */
-
-export type { CallRecord } from "./call-record.ts";
 
 export type ScriptStatus = "completed" | "pending" | "paused" | "error";
 
@@ -201,37 +199,31 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
       // The approver sees the script and what it already called.
       script: approvalScript(code, [...(input.resume?.calls.slice(0, -1) ?? []), ...calls]),
     });
-    const record = (outcome: CallOutcome) =>
-      calls.push({ account: module.account, tool, ...outcome });
+    calls.push({ account: module.account, tool, ...callOutcome(result) });
     switch (result.status) {
       case "allowed":
-        record(allowedOutcome(result.via));
         step = await step.resume(result.result);
         break;
       case "denied":
         if (result.executed === true) {
           // The call ran; a catchable error would let the script retry a write that happened.
-          record(deniedOutcome(result));
           return finish({
             status: "error",
             error: `${tool} on ${module.account} ran, but heel withheld its result; the script was stopped`,
           });
         }
-        record(deniedOutcome(result));
         step = await step.raise(
           "PermissionError",
           denialText(`${tool} on ${module.account}`, result),
         );
         break;
       case "expired":
-        record({ decision: "deny" });
         step = await step.raise(
           "PermissionError",
           `the approval for ${tool} on ${module.account} expired`,
         );
         break;
       case "upstream_error":
-        record({ decision: "error" });
         step = await step.raise(
           "RuntimeError",
           result.message ??
@@ -239,7 +231,6 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
         );
         break;
       case "pending": {
-        record({ decision: "ask", approvalId: result.approvalId });
         // A script with parallel calls still waiting isn't saved: their calls live only here.
         if (futures.size > 0) {
           return finish({
@@ -253,10 +244,8 @@ export async function runScript(input: RunScriptInput): Promise<ScriptResult> {
         return finish({ status: "pending", approvalId: result.approvalId, error: null, ...parked });
       }
       case "paused":
-        record({ decision: "paused" });
         return finish({ status: "paused", error: null });
       case "upstream_outcome_unknown":
-        record({ decision: "unknown" });
         return finish({
           status: "error",
           error: `heel doesn't know whether ${tool} on ${module.account} took effect; the script was stopped`,

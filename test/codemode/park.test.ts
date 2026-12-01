@@ -78,7 +78,6 @@ describe("a script that asks is parked, and resumes after the decision (C2)", ()
     expect(first.resume).toMatch(/^pks_/);
     expect((first as { message?: string }).message).toContain(`{"resume": "${first.resume}"}`);
     expect(first.approvalId).toEqual(expect.any(String));
-    // Who decided each call: the rule named "reads", and the owner, still waited on (#392).
     expect(first.calls).toEqual([
       { account: "notes", tool: "search_notes", decision: "allow", rule: "reads" },
       { account: "notes", tool: "delete_note", decision: "ask", approvalId: first.approvalId },
@@ -102,7 +101,6 @@ describe("a script that asks is parked, and resumes after the decision (C2)", ()
     decide("approve");
     const done = await run({ resume: first.resume });
     expect(done).toMatchObject({ status: "completed", stdout: "deleted\nafter\n", output: "done" });
-    // The owner approved it: not the same as a rule allowing it (#392).
     expect(done.calls).toEqual([
       { account: "notes", tool: "delete_note", decision: "approved", approvalId: first.approvalId },
     ]);

@@ -10,8 +10,9 @@ import {
   sealedResultOf,
 } from "../store/background-scripts.ts";
 import type { HeelDb } from "../store/db.ts";
+import type { CallRecord } from "./call-record.ts";
 import type { Sealer } from "./parking.ts";
-import type { CallRecord, ScriptResult } from "./run.ts";
+import type { ScriptResult } from "./run.ts";
 
 /** How long a finished script's result is kept for its agent. */
 export const BACKGROUND_RESULT_MS = 24 * 60 * 60 * 1000;

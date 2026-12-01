@@ -1,58 +1,50 @@
+import type { RuleRef } from "../core/call.ts";
 import type { AllowedVia, PipelineResult } from "../gateway/pipeline/result.ts";
 
-/**
- * One call a code-mode script made, as `run_code` reports it in `calls`.
- * `decision` says who decided, so an agent can tell its owner "your rule let
- * this run" from "you approved this":
- *
- * - `allow`: it ran without asking anyone now: a rule allowed it (`rule` names
- *   it, when it has a name), or a standing approval, a grant or watch mode let it;
- * - `approved`: it asked, and the owner approved it (`approvalId`);
- * - `deny`: a rule (`rule`) or heel itself denied it, or its approval expired;
- * - `denied`: it asked, and the owner denied it (`approvalId`);
- * - `ask`: it is waiting for the owner (`approvalId`);
- * - `paused`, `error` (the upstream answered with an error), `unknown` (heel
- *   doesn't know whether it took effect).
- */
-export interface CallRecord {
-  account: string;
-  tool: string;
-  decision: "allow" | "approved" | "deny" | "denied" | "ask" | "paused" | "error" | "unknown";
-  /** The name of the rule that allowed or denied the call, when one did and it has a name. */
-  rule?: string;
-  /** The approval request the owner decided, or that waits for them. */
-  approvalId?: string;
-  items?: number;
+type CallOutcome =
+  | { decision: "allow" | "deny"; rule?: string }
+  | { decision: "approved" | "denied" | "ask"; approvalId: string }
+  | { decision: "paused" | "error" | "unknown" };
+
+export type CallRecord = { account: string; tool: string; items?: number } & CallOutcome;
+
+export function callOutcome(result: PipelineResult): CallOutcome {
+  switch (result.status) {
+    case "allowed":
+      return allowedOutcome(result.via);
+    case "denied":
+      if (result.reason === "approval_denied" && result.approvalId !== undefined) {
+        return { decision: "denied", approvalId: result.approvalId };
+      }
+      if (result.reason === "rule") return byRule("deny", result.rule);
+      return { decision: "deny" };
+    case "pending":
+      return { decision: "ask", approvalId: result.approvalId };
+    case "expired":
+      return { decision: "deny" };
+    case "paused":
+      return { decision: "paused" };
+    case "upstream_error":
+      return { decision: "error" };
+    case "upstream_outcome_unknown":
+      return { decision: "unknown" };
+  }
 }
 
-/** What a call's outcome adds to its record: the decision and who made it. */
-export type CallOutcome = Pick<CallRecord, "decision" | "rule" | "approvalId">;
-
-function named(decision: "allow" | "deny", name: string | null | undefined): CallOutcome {
-  if (name === null || name === undefined) return { decision };
-  return { decision, rule: name };
-}
-
-/** Pure: how an executed call got through, as a record's outcome. */
-export function allowedOutcome(via: AllowedVia): CallOutcome {
+function allowedOutcome(via: AllowedVia): CallOutcome {
   switch (via.kind) {
+    case "rule":
+      return byRule("allow", via.rule);
     case "approval":
       return { decision: "approved", approvalId: via.approvalId };
-    case "rule":
-      // A standing approval lets a rule that asks run; the rule didn't allow it.
-      if (via.standingApprovalId !== null) return { decision: "allow" };
-      return named("allow", via.rule.name);
+    case "standing":
     case "watch":
-      // Watch mode let a would-be deny or ask run: no rule allowed it.
       return { decision: "allow" };
   }
 }
 
-/** Pure: a denied call as a record's outcome. The owner's denial is `denied`; any other is `deny`. */
-export function deniedOutcome(result: Extract<PipelineResult, { status: "denied" }>): CallOutcome {
-  if (result.reason === "approval_denied" && result.approvalId !== undefined) {
-    return { decision: "denied", approvalId: result.approvalId };
-  }
-  if (result.reason === "rule") return named("deny", result.rule?.name);
-  return { decision: "deny" };
+function byRule(decision: "allow" | "deny", rule: RuleRef | null): CallOutcome {
+  const name = rule?.name ?? null;
+  if (name === null) return { decision };
+  return { decision, rule: name };
 }

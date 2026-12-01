@@ -4,7 +4,7 @@
  * much of their results it hands back. run.ts drives it.
  */
 
-import { allowedOutcome, type CallOutcome, type CallRecord, deniedOutcome } from "./call-record.ts";
+import { type CallRecord, callOutcome } from "./call-record.ts";
 import type { RunScriptInput, ScriptResult } from "./run.ts";
 import type { FutureResult } from "./worker.ts";
 
@@ -92,17 +92,14 @@ export async function settleFutures(
       scriptId,
       noAsk: true,
     });
-    const record = (outcome: CallOutcome) =>
-      calls.push({ account: call.account, tool: call.tool, ...outcome });
+    calls.push({ account: call.account, tool: call.tool, ...callOutcome(result) });
     const plain = call.fn.replace(/_async$/, "");
     switch (result.status) {
       case "allowed":
-        record(allowedOutcome(result.via));
         // JSON drops `undefined`; null reaches the script as None either way.
         results.push({ callId, value: result.result ?? null });
         return;
       case "denied":
-        record(deniedOutcome(result));
         if (result.executed === true) {
           stop ??= {
             status: "error",
@@ -118,7 +115,6 @@ export async function settleFutures(
         return;
       case "expired":
       case "pending":
-        record({ decision: "deny" });
         results.push({
           callId,
           errorType: "PermissionError",
@@ -126,7 +122,6 @@ export async function settleFutures(
         });
         return;
       case "upstream_error":
-        record({ decision: "error" });
         results.push({
           callId,
           errorType: "RuntimeError",
@@ -136,11 +131,9 @@ export async function settleFutures(
         });
         return;
       case "paused":
-        record({ decision: "paused" });
         stop ??= { status: "paused", error: null };
         return;
       case "upstream_outcome_unknown":
-        record({ decision: "unknown" });
         stop ??= {
           status: "error",
           error: `heel doesn't know whether ${call.tool} on ${call.account} took effect; the script was stopped`,

@@ -34,7 +34,7 @@ const pipeline = (delayMs = 0): Pipeline => ({
     return {
       status: "allowed",
       result: { ok: true },
-      via: { kind: "rule", rule: RULE, standingApprovalId: null },
+      via: { kind: "rule", rule: RULE },
     };
   },
 });
