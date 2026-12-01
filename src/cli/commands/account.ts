@@ -5,6 +5,7 @@ import {
   admin,
   type CliIo,
   CONFIG_OPTION,
+  changedHeel,
   configFrom,
   deliveryFlag,
   EXIT,
@@ -121,6 +122,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         }
         print(await admin(config, { method: "account.bin", params: { alias, bin: values.bin } }));
         say(done(p, `${alias} now runs ${values.bin}`));
+        say(changedHeel(p, config));
         return EXIT.ok;
       }
       const credentialHosts = values["credential-host"] ?? [];
@@ -140,6 +142,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
           }),
         );
         say(done(p, `New key stored for ${alias}. Revoke the old one with the provider.`));
+        say(changedHeel(p, config));
         return EXIT.ok;
       }
       if (credentialHosts.length === 0 && delivery !== "env") {
@@ -168,6 +171,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       );
       print(configured);
       say(done(p, `Updated ${alias}`));
+      say(changedHeel(p, config));
       if (configured.rotate) {
         say(
           warn(
@@ -191,6 +195,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
       const removed = await admin(config, { method: "account.remove", params: { alias } });
       print(removed);
       say(done(p, `Removed ${alias} and its key. Revoke the key with the provider too.`));
+      say(changedHeel(p, config));
       return EXIT.ok;
     }
     case "share":
@@ -207,6 +212,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         }),
       );
       say(done(p, `${SHARE_DONE[subcommand]} ${alias} with ${principal.kind} ${principal.name}`));
+      say(changedHeel(p, config));
       return EXIT.ok;
     }
     case "approvers":
@@ -218,6 +224,7 @@ export async function accountCommand(args: string[], io: CliIo): Promise<number>
         }),
       );
       say(done(p, `Set who approves ${alias}`));
+      say(changedHeel(p, config));
       return EXIT.ok;
     case "sharing":
       if (alias === undefined) throw new UsageError("missing account alias");

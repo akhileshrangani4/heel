@@ -1,3 +1,4 @@
+import { createInterface } from "node:readline/promises";
 import { AdminClientError } from "../admin/client.ts";
 import { AdminSocketError } from "../admin/server.ts";
 import { hasErrnoCode } from "../util/errno.ts";
@@ -45,6 +46,18 @@ export function checkKeyOnline(provider: string, key: string): Promise<KeyCheck>
 /** `CliIo.askSecret` for the `heel` binary when stdin is a terminal: hidden input on it. */
 export function askKeyInTerminal(prompt: string): Promise<HiddenAnswer> {
   return askHidden(prompt, process.stdin, process.stderr);
+}
+
+/** `CliIo.askYes` for the `heel` binary when stdin is a terminal: a question on stderr, no by default. */
+export async function askYesInTerminal(question: string, color: boolean): Promise<boolean> {
+  const p = paint(color);
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    const answer = await rl.question(`  ${p.cyan("?")} ${p.bold(question)} ${p.dim("[y/N]")} `);
+    return /^y(es)?$/i.test(answer.trim());
+  } finally {
+    rl.close();
+  }
 }
 
 /** `--help` or `-h` among a command's own arguments; for `heel run`, only before `--`. */

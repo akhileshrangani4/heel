@@ -7,6 +7,7 @@ import {
   admin,
   type CliIo,
   CONFIG_OPTION,
+  changedHeel,
   configFrom,
   deliveryFlag,
   EXIT,
@@ -155,7 +156,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
   );
   const p = paint(io.color === true);
   io.stdout.write(
-    `${done(p, `Connected ${account.provider} as ${account.alias}${stateNote(p, account)}`)}\n`,
+    `${done(p, `Connected ${account.provider} as ${account.alias}${stateNote(p, account)}`)}\n${changedHeel(p, config)}\n`,
   );
   if (checked?.status === "unchecked") io.stderr.write(`${warn(p, checked.message)}\n`);
   const setup = signInSetupFor(account.provider);

@@ -170,7 +170,9 @@ describe("heel agent --client claude-code and heel run's variables", () => {
     writeFileSync(settings, JSON.stringify({ env: { HEEL_TOKEN: unknown, HEEL_URL: "x" } }));
     await cli(["agent", "add", "coder"]);
     const revoked = await cli(["agent", "revoke", "coder"]);
-    expect(revoked.stdout).toBe('✓ Revoked agent "coder". Its next call is refused.\n');
+    expect(revoked.stdout).toMatch(
+      /^✓ Revoked agent "coder"\. Its next call is refused\.\n {2}On {2}heel at .+\n$/,
+    );
     expect(settingsEnv(settings)).toEqual({ HEEL_TOKEN: unknown, HEEL_URL: "x" });
   });
 });
