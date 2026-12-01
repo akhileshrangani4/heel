@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.2.18](https://github.com/akhileshrangani4/heel/compare/v0.2.17...v0.2.18) (2026-11-30)
+
+
+### Features
+
+* **agents:** claude-code agents get heel run's token and address ([#365](https://github.com/akhileshrangani4/heel/issues/365)) ([b9d8a19](https://github.com/akhileshrangani4/heel/commit/b9d8a19a0137370e4388950077780311349ff929))
+* **web:** approve a connection and its rules with one passkey ([#367](https://github.com/akhileshrangani4/heel/issues/367)) ([0dfb7d0](https://github.com/akhileshrangani4/heel/commit/0dfb7d0bbdd6585f296002d9f661444f2efb512e))
+
+
+### Bug Fixes
+
+* **cli-accounts:** say how to reconnect a CLI whose binary moved ([#363](https://github.com/akhileshrangani4/heel/issues/363)) ([2245405](https://github.com/akhileshrangani4/heel/commit/2245405db492a784d9ebf64ef8d0bcf3f1135c4f))
+* **connect:** on macOS, stop suggesting --credential-delivery env ([#360](https://github.com/akhileshrangani4/heel/issues/360)) ([ee95e81](https://github.com/akhileshrangani4/heel/commit/ee95e81e401bd3c74b21a3658cdde0d06cd79bf5))
+* **run:** say when heel's user can't open a workdir, instead of that it doesn't exist ([#366](https://github.com/akhileshrangani4/heel/issues/366)) ([bd57198](https://github.com/akhileshrangani4/heel/commit/bd57198d53367aba04bea99e2ab938e7c2228910))
+* **sandbox:** stop telling a Mac user to run heel on macOS when its sandbox is off ([#359](https://github.com/akhileshrangani4/heel/issues/359)) ([00b2dad](https://github.com/akhileshrangani4/heel/commit/00b2dadc26dc5131faf2d3a38252d2363d0fbc52))
+
+
+### Documentation
+
+* run heel as its own user on a Mac ([#364](https://github.com/akhileshrangani4/heel/issues/364)) ([215fd69](https://github.com/akhileshrangani4/heel/commit/215fd6915e108a697614dbe25085cfa2be234f81))
+* say how heel run gets its token and what each refusal means, and how to give a Homebrew gh ([#361](https://github.com/akhileshrangani4/heel/issues/361)) ([2389e04](https://github.com/akhileshrangani4/heel/commit/2389e046ec4067bae1bb1d9fe8b9b1602c11ff78))
+
 ## [0.2.17](https://github.com/akhileshrangani4/heel/compare/v0.2.16...v0.2.17) (2026-11-30)
 
 
