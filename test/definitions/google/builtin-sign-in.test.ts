@@ -67,7 +67,9 @@ describe("Gmail with heel's built-in Google client", () => {
   it("on heel's host: Google comes back to the loopback listener, which hands over to heel", async () => {
     const { h, google } = setUp();
     const owner = await h.signIn(await h.enroll());
-    const { google: authorize } = await start(h, owner);
+    const { google: authorize, text } = await start(h, owner);
+    // The sign-in page follows the sign-in when it finishes in Google's tab.
+    expect(text).toContain('id="signin-follow" data-alias="gmail-home"');
     const redirect = new URL(new URL(authorize).searchParams.get("redirect_uri") ?? "");
     expect(redirect.hostname).toBe("127.0.0.1");
     expect(redirect.pathname).toBe("/");
@@ -83,8 +85,16 @@ describe("Gmail with heel's built-in Google client", () => {
     expect(location.searchParams.has("extra")).toBe(false);
 
     // A top-level redirect from Google's side: the Lax session cookie comes with it.
+    // That's Google's new tab: it hands the result back to the tab the
+    // sign-in started from, with nothing but the alias and where to go.
     const landed = await h.fetch(location.pathname + location.search, { as: owner });
-    expect(landed.headers.get("location")).toContain("connected=1");
+    expect(landed.status).toBe(200);
+    const finished = await landed.text();
+    expect(finished).toContain('id="signin-finish"');
+    expect(finished).toContain('data-alias="gmail-home"');
+    expect(finished).toContain('data-to="/connections?account=gmail-home&amp;connected=1"');
+    expect(finished).toContain("gmail-home is connected. You can close this tab.");
+    expect(finished).not.toContain(location.searchParams.get("code") ?? "no code");
     expect(account(h)?.status).toBe("active");
     // The tokens remember which client issued them, so they refresh with it.
     const stored = h.vault.get(account(h)?.id ?? "");
@@ -107,6 +117,8 @@ describe("Gmail with heel's built-in Google client", () => {
     expect(pasted.status).toBe(303);
     const next = pasted.headers.get("location") ?? "";
     expect(next.startsWith("/connections/google/return?")).toBe(true);
+    // Pasted on the sign-in page itself, so the result shows right there.
+    expect(new URL(next, "http://x").searchParams.get("pasted")).toBe("1");
     const landed = await h.fetch(next, { as: owner });
     expect(landed.headers.get("location")).toContain("connected=1");
     expect(account(h)?.status).toBe("active");
@@ -175,8 +187,25 @@ describe("Gmail with heel's built-in Google client", () => {
     });
     const next = pasted.headers.get("location") ?? "";
     expect(next.startsWith("/connections/google/return?")).toBe(true);
+    // Pasted on the sign-in page itself, so the result shows right there.
+    expect(new URL(next, "http://x").searchParams.get("pasted")).toBe("1");
     const landed = await h.fetch(next, { as: owner });
     expect(landed.headers.get("location")).toContain("connected=1");
+  });
+
+  it("a sign-in refused in Google's tab hands the failure back, not a connected note", async () => {
+    const { h } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    const { state } = await start(h, owner);
+    const landed = await h.fetch(`/connections/google/return?error=access_denied&state=${state}`, {
+      as: owner,
+    });
+    expect(landed.status).toBe(200);
+    const finished = await landed.text();
+    expect(finished).toMatch(/data-to="\/connections\?account=gmail-home&amp;failed=[^"]+"/);
+    expect(finished).not.toContain("gmail-home is connected");
+    expect(finished).toContain("Your other heel tab says why.");
+    expect(account(h)?.status).not.toBe("active");
   });
 
   it("refuses a pasted address for another listener, and from someone else", async () => {
