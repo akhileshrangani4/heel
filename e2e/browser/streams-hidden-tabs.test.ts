@@ -22,11 +22,12 @@ describe("live streams in background tabs", () => {
     context.on("requestfailed", (r) => {
       if (r.url().includes("/stream")) closed.push(new URL(r.url()).pathname);
     });
+    // As Chrome does for a background tab: `hidden` flips, then the event fires.
     const setHidden = (hidden: boolean) =>
-      page.evaluate((h) => {
-        Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
-        document.dispatchEvent(new Event("visibilitychange"));
-      }, hidden);
+      page.evaluate(
+        `Object.defineProperty(document, "hidden", { configurable: true, get: () => ${String(hidden)} });
+        document.dispatchEvent(new Event("visibilitychange"));`,
+      );
     await setHidden(true);
     await expect.poll(() => [...closed].sort()).toEqual(["/activity/stream", "/waiting/stream"]);
     await setHidden(false);
