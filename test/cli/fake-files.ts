@@ -94,7 +94,13 @@ export function fileCommand(
       for (const p of under(files, args.at(-1) ?? "")) files.delete(p);
       return ok();
     case "find": {
-      const links = under(files, paths[0] ?? "").filter((p) => files.get(p)?.link === true);
+      // `find dir ( -path pruned -type d ) -prune -o -type l -print`
+      const [dir = "", pruned = ""] = paths;
+      let skipped: string[] = [];
+      if (files.get(pruned)?.directory === true) skipped = under(files, pruned);
+      const links = under(files, dir).filter(
+        (p) => files.get(p)?.link === true && !skipped.includes(p),
+      );
       return ok(links.map((p) => `${p}\n`).join(""));
     }
     default:

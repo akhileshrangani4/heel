@@ -68,7 +68,8 @@ function moveIn(layout: Layout, from: string): Step[] {
         run(bin.mkdir, ["-m", "700", stage]),
         // -P: a symlink is copied as a link, never followed, and then refused.
         run(bin.cp, ["-R", "-P", `${from}/.`, `${stage}/`]),
-        { kind: "no-links", dir: stage, from, find: bin.find },
+        // mcp/: local MCP servers' work folders (src/definitions/mcp/launch.ts), where npm leaves links.
+        { kind: "no-links", dir: stage, from, sandboxed: `${stage}/mcp`, find: bin.find },
       ],
     },
     rewrite(layout, stage, from),

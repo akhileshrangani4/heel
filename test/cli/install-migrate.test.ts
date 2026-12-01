@@ -129,7 +129,7 @@ describe("sudo heel install with a heel in ~/.heel", () => {
 
   it("puts nothing in /var/heel when the move stops partway, so a rerun moves it again instead of deleting ~/.heel", async () => {
     const machine = withOldHeel();
-    machine.failOn = "chown -R -h _heel:_heel /var/heel.incoming";
+    machine.failOn = "chmod -R go-rwx";
     const failed = await install(["--yes"], machine.system());
     expect(failed.code).toBe(EXIT.failed);
     expect(machine.files.has("/var/heel/master.key")).toBe(false);
@@ -151,6 +151,23 @@ describe("sudo heel install with a heel in ~/.heel", () => {
     expect(machine.files.has("/var/heel/master.key")).toBe(false);
     expect(machine.files.get("/Users/avi/.heel/master.key")?.text).toBe("old key");
     expect(machine.ran("bootstrap")).toBe(false);
+  });
+
+  it("moves the links npm leaves in a local MCP server's work folder, which only its sandbox reads", async () => {
+    const machine = withOldHeel();
+    machine.dir("/Users/avi/.heel/mcp", 501, 0o700);
+    machine.link("/Users/avi/.heel/mcp/files/node_modules/.bin/server");
+    const result = await install(["--yes"], machine.system());
+    expect(result.code).toBe(EXIT.ok);
+    expect(machine.files.get("/var/heel/mcp/files/node_modules/.bin/server")?.link).toBe(true);
+  });
+
+  it("refuses an mcp folder that is itself a link", async () => {
+    const machine = withOldHeel();
+    machine.link("/Users/avi/.heel/mcp");
+    const result = await install(["--yes"], machine.system());
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stderr).toContain("/Users/avi/.heel/mcp");
   });
 
   it("leaves two different heels alone, and says why", async () => {

@@ -57,7 +57,7 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
   Approve at  http://localhost:7301
 ```
 
-- **Already running heel in `~/.heel`?** `heel install` stops it, copies it to heel's home, points paths in `heel.yaml` and `cloudflared.yml` at the new place, starts heel and checks it answers. Agents, accounts and passkeys carry over. A symlink in `~/.heel` stops the move, since heel's user would follow it to a file your agents can change. Then it asks to delete `~/.heel`, since your agents can still read that copy's master key. `--yes` deletes it without asking. If it isn't deleted, heel says so in bold.
+- **Already running heel in `~/.heel`?** `heel install` stops it, copies it to heel's home, points paths in `heel.yaml` and `cloudflared.yml` at the new place, starts heel and checks it answers. Agents, accounts and passkeys carry over. A symlink in `~/.heel` stops the move, since heel's user would follow it to a file your agents can change. Links in `~/.heel/mcp`, where local MCP servers work, move as they are. Then it asks to delete `~/.heel`, since your agents can still read that copy's master key. `--yes` deletes it without asking. If it isn't deleted, heel says so in bold.
 - **Run it again any time.** It finds what's there and only does what's missing, such as moving `/opt/heel` to the heel you just installed with npm.
 - **On Linux** heel's user is `heel`, its home is `/var/lib/heel`, and systemd starts it (`/etc/systemd/system/heel.service`).
 - The approval page stays at `http://localhost:7301`. Add agents as yourself, not with `--client`, which would set up the agent app for heel's user ([step 7 below](#run-heel-as-its-own-user-on-a-mac)).

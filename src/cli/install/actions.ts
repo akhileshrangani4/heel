@@ -20,8 +20,10 @@ export type Action =
   /**
    * Fails, naming each one, when `find` lists a symlink in `dir`, a copy of
    * `from`: heel's user would follow it to a file your agents can change.
+   * Links inside the `sandboxed` folder are left alone: only a sandbox reads
+   * it, and a sandbox checks real paths.
    */
-  | { kind: "no-links"; dir: string; from: string; find: string };
+  | { kind: "no-links"; dir: string; from: string; sandboxed: string; find: string };
 
 export interface Step {
   /** Stable, for tests and for telling steps apart. */

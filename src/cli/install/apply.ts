@@ -60,18 +60,20 @@ async function noLinks(
   sys: InstallSystem,
   action: Extract<Action, { kind: "no-links" }>,
 ): Promise<ActionResult> {
-  const listed = await sys.run(action.find, [action.dir, "-type", "l"]);
+  const { dir, sandboxed } = action;
+  const skip = ["(", "-path", sandboxed, "-type", "d", ")", "-prune"];
+  const listed = await sys.run(action.find, [dir, ...skip, "-o", "-type", "l", "-print"]);
   if (listed.code !== 0) {
     return {
       ok: false,
       code: "command_failed",
-      message: `${action.find} ${action.dir} failed (exit ${listed.code}): ${listed.output.trim().slice(0, 400)}`,
+      message: `${action.find} ${dir} failed (exit ${listed.code}): ${listed.output.trim().slice(0, 400)}`,
     };
   }
   const links = listed.output
     .split("\n")
-    .filter((line) => line.startsWith(`${action.dir}/`))
-    .map((line) => `${action.from}${line.slice(action.dir.length)}`);
+    .filter((line) => line.startsWith(`${dir}/`))
+    .map((line) => `${action.from}${line.slice(dir.length)}`);
   if (links.length === 0) return { ok: true };
   return {
     ok: false,
