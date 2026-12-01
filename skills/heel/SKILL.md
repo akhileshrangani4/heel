@@ -41,7 +41,7 @@ Before any rule runs, heel reads the pull request you merge (`merge_pull_request
 
 - `already_merged`: the PR is already merged. Tell the user; there's nothing to do.
 - `not_open`: the PR is closed. Ask the user whether to reopen it.
-- `head_moved`: the PR's head isn't the `expected_sha` (or `--match-head-commit`) you passed; the message names the head. Read the PR again and check the new commits before you merge.
+- `head_moved`: the PR's head isn't the `expected_sha` (or `--match-head-commit`) you passed. Read the PR again and check the new commits before you merge.
 
 ## What a call's outcome means
 

@@ -15,7 +15,7 @@ export function pullMergeRefusal(
   if (pull.merged) return refusal("already_merged", `PR #${number} is already merged.`);
   if (pull.state !== "open") return refusal("not_open", `PR #${number} is closed.`);
   if (expected.sha !== undefined && expected.sha !== pull.sha) {
-    const moved = `PR #${number}'s head is ${pull.sha}, not the ${expected.named} you passed.`;
+    const moved = `PR #${number}'s head moved: it isn't the ${expected.named} you passed.`;
     return refusal("head_moved", moved);
   }
   return null;

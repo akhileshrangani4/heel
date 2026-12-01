@@ -256,7 +256,7 @@ describe("gh pr merge", () => {
     });
     expect(answer).toMatchObject({ status: 403, body: { reason: "head_moved", rule: null } });
     expect(answer.body["message"]).toBe(
-      `PR #12's head is ${HEAD}, not the --match-head-commit you passed. No rule was checked and nothing ran.`,
+      `PR #12's head moved: it isn't the --match-head-commit you passed. No rule was checked and nothing ran.`,
     );
   });
 

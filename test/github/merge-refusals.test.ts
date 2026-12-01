@@ -64,7 +64,7 @@ describe("merging a pull request heel can't merge", () => {
       status: "denied",
       reason: "head_moved",
       rule: null,
-      detail: `PR #12's head is ${HEAD}, not the expected_sha you passed. ${NOTHING_RAN}`,
+      detail: `PR #12's head moved: it isn't the expected_sha you passed. ${NOTHING_RAN}`,
     });
     expect(h.sent.some((s) => s.method === "PUT")).toBe(false);
   });
