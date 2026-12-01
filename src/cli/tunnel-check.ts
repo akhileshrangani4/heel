@@ -27,7 +27,7 @@ export type Probe =
 
 const TIMEOUT_SECONDS = 3;
 
-export async function probe(fetchFn: FetchFn, url: string): Promise<Probe> {
+async function probe(fetchFn: FetchFn, url: string): Promise<Probe> {
   try {
     const response = await fetchFn(url, {
       redirect: "manual",
@@ -87,7 +87,7 @@ interface AgentCheck {
 }
 
 /** Pure: the Tunnel and Agent URL rows, and the problems worth acting on. */
-export function tunnelStatus(input: {
+function tunnelStatus(input: {
   hostname: string;
   approvals: Probe;
   agents: AgentCheck | null;
