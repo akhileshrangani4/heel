@@ -633,7 +633,7 @@ Kind `read` for: `kubectl get`, `kubectl describe`, `kubectl logs`, `kubectl exp
 
 An MCP server you connect (`heel connect mcp`) is passed through as it is. heel doesn't know what its tools do, so:
 
-- **`provider` is `mcp:<alias>`**, `account` is the alias, and `tool` is the server's own tool name (without the `<alias>__` prefix the agent sees).
+- **`provider` is `mcp:<alias>`**, `account` is the alias, and `tool` is the server's own tool name (without the `<alias>__` prefix the agent sees). In code mode a tool like `list-projects` is the Python function `list_projects`; rules still use `list-projects`, and `heel_stubs` shows it after the `def` line (`# rule tool name: "list-projects"`). A rule naming `list_projects` never matches; heel warns about it on the proposal page, in `heel status` and in `heel rules check`.
 - **There is no `action` and no `kind`.** `kind: read` never covers these tools; name them with `tool`.
 - **`args.<path>` reads the tool's arguments** exactly as the agent sent them.
 - **A tool that appears later** (the server adds one mid-run) is matched like any other: a broad rule such as `match: { account: jira }` covers it, so prefer naming tools.
@@ -841,6 +841,7 @@ It also warns, without failing, about names that match nothing, so the rule woul
 
 - **An action that doesn't exist,** when it starts with a built-in prefix (`email.`, `calendar.`, `github.`, `slack.`, `linear.`, `notion.`, `stripe.`). An HTTP account's own `x-heel-action` names aren't flagged.
 - **An account that isn't connected.** This is checked only while heel is running, against its accounts. Otherwise a rule that names an account gets a `note` that account names weren't checked.
+- **A tool your MCP server doesn't have,** in a rule that names its `account` or `provider`. This is checked while heel is running, against the tool names it last read from that server, so a server no agent has used since heel started isn't checked. The warning names the tool the server does have: `railway has no tool "list_projects", so this rule never matches. Did you mean "list-projects"?` `heel status` shows the same warnings under Needs you.
 
 ```yaml title="rules/owner.yaml"
 rules:

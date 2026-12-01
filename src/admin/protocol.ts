@@ -57,6 +57,8 @@ export const AdminRequestSchema = z.discriminatedUnion("method", [
     }),
   }),
   z.strictObject({ method: z.literal("account.list") }),
+  /** Every account, with the tool names heel last listed for each MCP server: `heel status` and `heel rules check` warn about rules naming others. */
+  z.strictObject({ method: z.literal("account.tools") }),
   z.strictObject({
     /**
      * `heel account set`: where a local MCP server's or a CLI's credential

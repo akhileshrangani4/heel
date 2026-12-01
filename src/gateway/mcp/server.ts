@@ -74,6 +74,8 @@ export interface McpSurfaceDeps {
   parking?: { sealer: Sealer };
   /** Called after an agent proposes rules, to tell its owner. */
   onRuleProposal?: (proposalId: string) => void;
+  /** The tool names an MCP account's server listed last: a proposed rule naming another is warned about. */
+  listedTools?: (accountId: string) => readonly string[] | null;
   /** For `heel_history`: the rules in force, and when heel suggests rules (null: never). */
   learning?: { rules: { readonly set: RuleSet | null }; threshold: LearningThreshold | null };
   /** Called after an agent asks for a connection, to tell its owner. */
