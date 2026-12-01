@@ -3,6 +3,7 @@ import type { Transporter } from "nodemailer";
 import type { PushSubscription, SendOptions, sendNotification, VapidKeys } from "web-push";
 import type { NotifyChannel } from "../store/notifications.ts";
 import { type Notice, noticeText } from "./message.ts";
+import { pushFailureDetail } from "./push-failure.ts";
 
 /**
  * The three ways a notification leaves heel. Each
@@ -16,12 +17,25 @@ export type SendOutcome =
   /** The target no longer exists (an expired push subscription, an unknown Slack user). */
   | { kind: "gone"; reason: string }
   /** Worth trying again later. `reason` is a status or code, never message content. */
-  | { kind: "retry"; reason: string };
+  | {
+      kind: "retry";
+      reason: string;
+      /** For the log only: what the push service said, with no endpoint path or keys. */
+      detail?: string;
+    };
 
 /** Where one delivery goes. Push needs the subscription's keys; the others an address. */
 export type DeliveryTarget =
   | { channel: "web_push"; subscription: PushSubscription }
   | { channel: "email" | "slack"; email: string };
+
+/** A retry's reason, and its detail when the channel has one, for the log line. */
+export function retryLogFields(outcome: { reason: string; detail?: string }) {
+  return {
+    reason: outcome.reason,
+    ...(outcome.detail !== undefined && { detail: outcome.detail }),
+  };
+}
 
 export interface ChannelSender {
   readonly channel: NotifyChannel;
@@ -77,7 +91,8 @@ export function webPushSender(options: {
         // 404 and 410 mean the browser dropped the subscription; it will never work again.
         if (status === 404 || status === 410)
           return { kind: "gone", reason: `statusCode ${status}` };
-        return { kind: "retry", reason: reasonOf(error) };
+        const detail = pushFailureDetail(error, target.subscription.endpoint);
+        return { kind: "retry", reason: reasonOf(error), detail };
       }
     },
   };

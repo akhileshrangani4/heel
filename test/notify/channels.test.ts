@@ -53,21 +53,40 @@ describe("web push", () => {
     });
   });
 
-  it.each([
-    [410, "gone"],
-    [404, "gone"],
-    [429, "retry"],
-    [503, "retry"],
-  ])("reads a %i from the push service as %s", async (statusCode, kind) => {
-    const sender = webPushSender({
-      keys: KEYS,
-      subject: "mailto:ops@example.com",
-      send: async () => {
-        throw Object.assign(new Error("push refused"), { statusCode });
-      },
-    });
-    expect(await sender.send(TARGET, NOTICE)).toEqual({ kind, reason: `statusCode ${statusCode}` });
-  });
+  it.each([410, 404])(
+    "reads a %i from the push service as a subscription that is gone",
+    async (statusCode) => {
+      const sender = webPushSender({
+        keys: KEYS,
+        subject: "mailto:ops@example.com",
+        send: async () => {
+          throw Object.assign(new Error("push refused"), { statusCode });
+        },
+      });
+      expect(await sender.send(TARGET, NOTICE)).toEqual({
+        kind: "gone",
+        reason: `statusCode ${statusCode}`,
+      });
+    },
+  );
+
+  it.each([429, 503])(
+    "retries a %i from the push service, saying which host answered",
+    async (statusCode) => {
+      const sender = webPushSender({
+        keys: KEYS,
+        subject: "mailto:ops@example.com",
+        send: async () => {
+          throw Object.assign(new Error("push refused"), { statusCode });
+        },
+      });
+      expect(await sender.send(TARGET, NOTICE)).toEqual({
+        kind: "retry",
+        reason: `statusCode ${statusCode}`,
+        detail: `push.example.com answered ${statusCode}`,
+      });
+    },
+  );
 });
 
 describe("email", () => {

@@ -17,7 +17,7 @@ import {
 } from "../store/notifications.ts";
 import { findProposal } from "../store/proposals.ts";
 import { errorShape } from "../util/error-shape.ts";
-import type { ChannelSender, DeliveryTarget } from "./channels.ts";
+import { type ChannelSender, type DeliveryTarget, retryLogFields } from "./channels.ts";
 import { approvalUrl, type Notice, nextAttemptAfter, proposalUrl, requestUrl } from "./message.ts";
 
 /**
@@ -198,7 +198,7 @@ export class Notifier {
         return;
       case "retry":
         log.warn(
-          { ...logFields(delivery), reason: outcome.reason },
+          { ...logFields(delivery), ...retryLogFields(outcome) },
           "notification not delivered; retrying",
         );
         this.#retry(delivery, outcome.reason);
