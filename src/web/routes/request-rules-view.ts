@@ -63,6 +63,7 @@ export function withRulesView(
   if (effect.ok) positions = effect.positions;
   const base = {
     proposalId: proposal.id,
+    reason: proposal.reason,
     file: where?.display ?? "your rules file",
     rules: proposal.rules.map((r, i) => ({
       yaml: ruleYaml(r.rule),
