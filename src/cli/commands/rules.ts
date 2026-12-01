@@ -70,10 +70,14 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
       try {
         const response = await adminCall(config.adminSocketPath, { method: "account.list" });
         if (response.ok) accounts = response.result;
+      } catch {
+        accounts = null;
+      }
+      try {
         const listed = await adminCall(config.adminSocketPath, { method: "account.tools" });
         if (listed.ok) tools = listed.result;
       } catch {
-        accounts = null;
+        tools = [];
       }
       io.stdout.write(formatCheckReport(loaded, accounts, paint(io.color === true), tools));
       return EXIT.ok;

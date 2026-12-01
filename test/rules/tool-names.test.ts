@@ -73,13 +73,23 @@ describe("rules heel leaves alone", () => {
     expect(warningsFor("{ account: other, tool: list_projects }")).toEqual([]);
   });
 
+  it("a rule that could also reach an account heel can't check, where the tool may exist", () => {
+    const gh = { alias: "gh", provider: "github", tools: null };
+    const notes = { alias: "notes", provider: "mcp:notes", tools: null };
+    const either = "{ account: { one_of: [railway, gh] }, tool: list_projects }";
+    expect(warningsFor(either, [RAILWAY, gh])).toEqual([]);
+    const anyMcp = '{ provider: { matches: "mcp:.*" }, tool: list_projects }';
+    expect(warningsFor(anyMcp, [RAILWAY, notes])).toEqual([]);
+    expect(warningsFor(anyMcp, [RAILWAY, gh])).toHaveLength(1);
+  });
+
   it("a rule with no tool condition", () => {
     expect(warningsFor("{ account: railway }")).toEqual([]);
   });
 });
 
 describe("the accounts checked", () => {
-  it("are MCP accounts heel has listed, never one unlisted taken as having no tools", () => {
+  it("are every account, with tool names only for MCP servers heel has listed", () => {
     const listed = listedAccounts(
       [
         { id: "a1", alias: "railway", provider: "mcp:railway" },
@@ -91,6 +101,10 @@ describe("the accounts checked", () => {
         return ["x"];
       },
     );
-    expect(listed).toEqual([{ alias: "railway", provider: "mcp:railway", tools: ["x"] }]);
+    expect(listed).toEqual([
+      { alias: "railway", provider: "mcp:railway", tools: ["x"] },
+      { alias: "notes", provider: "mcp:notes", tools: null },
+      { alias: "gmail", provider: "gmail", tools: null },
+    ]);
   });
 });

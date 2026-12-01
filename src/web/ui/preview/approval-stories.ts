@@ -154,11 +154,12 @@ export const APPROVAL_STORIES: readonly Story[] = [
     ...PROPOSAL,
     rules: [
       {
-        yaml: "name: railway-reads\nmatch: { account: railway, tool: list_projects }\nthen: allow",
-        words: "inbox-bot may call list_projects on railway without asking.",
+        yaml: "name: railway-reads\nmatch: { account: railway, tool: list_all_projects_in_the_current_workspace_with_their_services }\nthen: allow",
+        words:
+          "inbox-bot may call list_all_projects_in_the_current_workspace_with_their_services on railway without asking.",
         why: "I check deploys before each release.",
         problem:
-          'railway has no tool "list_projects", so this rule never matches. Did you mean "list-projects"?',
+          'railway has no tool "list_all_projects_in_the_current_workspace_with_their_services", so this rule never matches. Did you mean "list-all-projects-in-the-current-workspace-with-their-services"?',
       },
     ],
     dock: "pinned",

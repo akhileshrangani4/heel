@@ -13,27 +13,28 @@ import { type Condition, evalCondition } from "./match.ts";
  * owner wrote, and the server's list can change without the rule changing).
  */
 
-/** An MCP account and the tool names heel last read from its server. */
+/** An account, and the tool names heel last read from its MCP server. */
 export interface ListedTools {
   alias: string;
-  /** As rules see it: `mcp:<alias it was connected as>`. */
+  /** As rules see it: `mcp:<alias it was connected as>` for an MCP server. */
   provider: string;
-  tools: readonly string[];
+  /**
+   * Null when heel can't say: a built-in or HTTP account, or an MCP server
+   * not listed since heel started. A rule that could reach one is never
+   * called dead.
+   */
+  tools: readonly string[] | null;
 }
 
-/**
- * Pure: the MCP accounts whose tools heel has listed since it started. An
- * account not listed yet is left out, so it is never checked rather than
- * taken to have no tools.
- */
+/** Pure: every account, with its tool names when it is an MCP server heel has listed since it started. */
 export function listedAccounts(
   accounts: readonly { id: string; alias: string; provider: string }[],
   listed: (accountId: string) => readonly string[] | null,
 ): ListedTools[] {
-  return accounts.flatMap((account) => {
-    const tools = listed(account.id);
-    if (!account.provider.startsWith("mcp:") || tools === null) return [];
-    return [{ alias: account.alias, provider: account.provider, tools: [...tools] }];
+  return accounts.map((account) => {
+    let tools: readonly string[] | null = null;
+    if (account.provider.startsWith("mcp:")) tools = listed(account.id);
+    return { alias: account.alias, provider: account.provider, tools };
   });
 }
 
@@ -91,8 +92,9 @@ export function toolNameProblem(
   const tool = rule.conditions.find((c) => c.key === "tool");
   if (tool === undefined) return null;
   const reach = reached(rule, accounts);
-  if (reach.length === 0) return null;
-  const all = [...new Set(reach.flatMap((a) => a.tools))];
+  // One account it could reach that heel can't check, and the rule may well match there.
+  if (reach.length === 0 || reach.some((a) => a.tools === null)) return null;
+  const all = [...new Set(reach.flatMap((a) => a.tools ?? []))];
   const matchesSome = all.some((t) => holds(tool, t));
   const missing = [...rule.names.tools].filter((name) => !all.includes(name));
   if (missing.length > 0) {
@@ -105,10 +107,10 @@ export function toolNameProblem(
   }
   if (matchesSome) return null;
   // A pattern like `list_.*` written from the stubs: it matches the Python names, not the server's.
-  const fromStubs = all.filter((t) => t !== python(t) && holds(tool, python(t)));
+  const fromStubs = all.find((t) => t !== python(t) && holds(tool, python(t)));
   let hint = "";
-  if (fromStubs.length > 0) {
-    hint = ` Rules match the server's own names, like ${quoted(fromStubs.slice(0, 1))}, not the names in heel_stubs.`;
+  if (fromStubs !== undefined) {
+    hint = ` Rules match the server's own names, like ${JSON.stringify(fromStubs)}, not the names in heel_stubs.`;
   }
   return `The tool condition matches no tool ${have(reach)}, so this rule never matches.${hint}`;
 }

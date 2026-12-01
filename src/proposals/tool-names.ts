@@ -18,10 +18,7 @@ export function proposedToolProblems(
   return compiled.map((rule) => toolNameProblem(rule, accounts));
 }
 
-/**
- * The owner's MCP accounts heel has listed tools for: the accounts their
- * agents use. None without a tool list to check against.
- */
+/** The accounts the owner's agents use, with each MCP server's listed tools; none when heel has no lists to give. */
 export function ownerListedTools(
   db: HeelDb,
   owner: { orgId: string; ownerId: string },
