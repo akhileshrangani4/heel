@@ -4,8 +4,8 @@ import {
   pushSubscriptionsOf,
   removeAllPushSubscriptions,
   removePushSubscription,
-  savePushSubscription,
 } from "../../store/notifications.ts";
+import { savePushSubscription } from "../../store/push-devices.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
   formField,
@@ -135,6 +135,16 @@ function objectOrNull(value: unknown): Record<string, unknown> | null {
   return null;
 }
 
+/**
+ * The browser's own id for itself (a random UUID it keeps), or null when it
+ * sent none or one of another shape. Old pages send none.
+ */
+function deviceIdFrom(body: Record<string, unknown> | null): string | null {
+  const id = stringField(body, "device");
+  if (id === undefined || !/^[A-Za-z0-9-]{8,64}$/.test(id)) return null;
+  return id;
+}
+
 function subscriptionFrom(body: Record<string, unknown> | null) {
   const endpoint = stringField(body, "endpoint");
   const keyFields = objectOrNull(body?.["keys"]);
@@ -167,7 +177,8 @@ export function pushRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
 
   app.post("/push/subscribe", signedIn, csrf, async (c) => {
     const session = c.get("session");
-    const subscription = subscriptionFrom(await jsonBody(c));
+    const body = await jsonBody(c);
+    const subscription = subscriptionFrom(body);
     if (subscription === null)
       return c.json({ ok: false, message: "That isn't a push subscription." }, 400);
     const saved = savePushSubscription(deps.db, {
@@ -175,6 +186,8 @@ export function pushRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       userId: session.userId,
       ...subscription,
       label: deviceLabel(c.req.header("user-agent")),
+      deviceId: deviceIdFrom(body),
+      origin: deps.publicUrl.origin,
       now: deps.now(),
     });
     if (!saved) return c.json({ ok: false, message: "That isn't a push subscription." }, 400);

@@ -246,6 +246,7 @@ export const SETTINGS_EDGE_STORIES: readonly Story[] = [
             email: LONG_EMAIL,
             disabled: false,
             passkeys: 12,
+            retiredPasskeys: 0,
           },
           {
             id: "usr_long",
@@ -254,6 +255,7 @@ export const SETTINGS_EDGE_STORIES: readonly Story[] = [
             email: LONG_EMAIL,
             disabled: false,
             passkeys: 0,
+            retiredPasskeys: 0,
           },
         ],
         viewerId: "usr_dana",

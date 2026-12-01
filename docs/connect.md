@@ -12,7 +12,7 @@ heel knows these services' tools, so rules can name what a call does (`action: g
 
 | Service | Connect it with | Credential |
 | --- | --- | --- |
-| **GitHub** | `gh auth token \| heel connect github --as github --credential-stdin` | A token: `gh auth token`, or a fine-grained token |
+| **GitHub** | `gh auth token \| heel connect github --as github --credential-stdin` | Your gh login's token (`gh auth token`). For finer control at GitHub, a [fine-grained token](#github-your-gh-login-or-a-fine-grained-token) |
 | **Slack** | `heel connect slack --as slack --credential-stdin` | A bot token (`xoxb-…`) |
 | **Linear** | `heel connect linear --as linear --credential-stdin` | A personal API key (`lin_api_…`) |
 | **Notion** | `heel connect notion --as notion --credential-stdin` | An internal connection's API token |
@@ -25,6 +25,18 @@ heel knows these services' tools, so rules can name what a call does (`action: g
 2. For a service that signs in, open **Connections** and select **Sign in** next to the account.
 
 heel checks a pasted key with one read before storing it. A key the service turns down isn't connected, and heel says so. If heel can't settle it (no network, an outage, a restricted key that can't make that read), it connects the key and tells you it couldn't check.
+
+### GitHub: your gh login or a fine-grained token
+
+If you're logged in to `gh`, give heel its token. There's nothing to make, and heel's rules decide what agents can do:
+
+```sh
+gh auth token | heel connect github --as github --credential-stdin
+```
+
+Logging `gh` out later doesn't affect heel. Revoking **GitHub CLI** in your GitHub settings does, because that revokes the token heel holds.
+
+Want GitHub itself to limit which repositories and permissions heel has? [Make a fine-grained token](https://github.com/settings/personal-access-tokens/new) with only the repositories it needs: Contents, Issues and Pull requests read and write, Checks and Commit statuses read. It limits what heel can reach at GitHub; your gh login's token is simpler and still goes through your rules. If a call you approved comes back 403, heel says what the token likely misses, such as a repository or Issues: write.
 
 ## Google sign-in
 

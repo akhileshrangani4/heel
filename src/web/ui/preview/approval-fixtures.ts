@@ -85,6 +85,7 @@ export const GITHUB_REQUEST: RequestPageProps = {
     url: KEY_HELP.github.url,
     permissions: KEY_HELP.github.permissions,
     tradeoff: KEY_HELP.github.tradeoff,
+    ...(KEY_HELP.github.login !== undefined && { login: KEY_HELP.github.login }),
   },
 };
 

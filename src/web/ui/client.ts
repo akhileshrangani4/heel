@@ -150,6 +150,20 @@ export function clientScript(csrfToken: string | null): string {
       if (word) word.textContent = on ? "On" : "Off";
       pushButton.dataset.on = on ? "1" : "";
     };
+    // This browser's own id, kept at this address, so subscribing again
+    // replaces its device instead of adding one. Null where storage is off.
+    const deviceId = () => {
+      try {
+        let id = localStorage.getItem("heel-device");
+        if (!id) {
+          id = crypto.randomUUID();
+          localStorage.setItem("heel-device", id);
+        }
+        return id;
+      } catch {
+        return null;
+      }
+    };
     const current = async () => {
       const registration = await navigator.serviceWorker.getRegistration("/");
       return registration ? registration.pushManager.getSubscription() : null;
@@ -182,7 +196,7 @@ export function clientScript(csrfToken: string | null): string {
             userVisibleOnly: true,
             applicationServerKey: toBytes(pushButton.dataset.key),
           }));
-        await post("/push/subscribe", subscription.toJSON());
+        await post("/push/subscribe", { ...subscription.toJSON(), device: deviceId() });
         label(true);
         sayPush("Notifications are on for this device.");
       } catch (error) {
@@ -252,6 +266,13 @@ export function clientScript(csrfToken: string | null): string {
         start: { url: "/devices/challenge", body: {} },
         sign: getAssertion,
         finish: "/devices/confirm",
+      }),
+    removePasskey: ({ binding, status }) =>
+      run({
+        status,
+        start: { url: "/devices/passkeys/challenge", body: { passkeyId: binding.passkeyId } },
+        sign: getAssertion,
+        finish: "/devices/passkeys/remove",
       }),
     resume: ({ binding, status }) =>
       run({

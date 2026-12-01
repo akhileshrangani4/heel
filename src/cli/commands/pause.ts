@@ -6,6 +6,7 @@ import {
   admin,
   type CliIo,
   CONFIG_OPTION,
+  changedHeel,
   configFrom,
   EXIT,
   JSON_OPTION,
@@ -95,6 +96,7 @@ export async function pauseCommand(args: string[], io: CliIo): Promise<number> {
   const p = paint(io.color === true);
   if (paused.created) io.stdout.write(`${done(p, `Paused ${what}`)}\n`);
   else io.stdout.write(`${done(p, `Already paused: ${what}`)}\n`);
+  io.stdout.write(`${changedHeel(p, config)}\n`);
   io.stdout.write(`${hint(p, "Resume", `with your passkey at ${pausePage(config.publicUrl)}`)}\n`);
   return EXIT.ok;
 }

@@ -5,7 +5,8 @@ import type { Notice } from "../../src/notify/message.ts";
 import { Notifier } from "../../src/notify/notifier.ts";
 import { proposeRules } from "../../src/proposals/rules.ts";
 import { LOCAL_OWNER_NAME } from "../../src/store/install.ts";
-import { savePushSubscription, setUserEmail } from "../../src/store/notifications.ts";
+import { setUserEmail } from "../../src/store/notifications.ts";
+import { savePushSubscription } from "../../src/store/push-devices.ts";
 import {
   type NotifyChannel,
   notificationDeliveries,

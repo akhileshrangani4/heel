@@ -1,6 +1,7 @@
 import { AgentError } from "../store/agents.ts";
-import { countPushDevices } from "../store/notifications.ts";
-import { countPasskeys } from "../store/people.ts";
+import { countPushDevices } from "../store/push-devices.ts";
+import { passkeyCounts } from "../store/retired-passkeys.ts";
+import { relyingPartyFor } from "../web/passkeys.ts";
 import { accountMethods } from "./account-methods.ts";
 import { AGENT_ERROR_CODES, agentMethods } from "./agent-methods.ts";
 import type { AdminDeps, AdminMethodHandlers, Refusal } from "./deps.ts";
@@ -27,8 +28,8 @@ function handlersFor(deps: AdminDeps, now: Date) {
       pid: process.pid,
       background: deps.background ?? false,
       // For `heel status`, and an agent setting heel up: whether anyone can approve yet.
-      passkeys: countPasskeys(db, orgId),
-      notifiedDevices: countPushDevices(db, orgId),
+      ...passkeyCounts(db, orgId, relyingPartyFor(deps.publicUrl).id),
+      notifiedDevices: countPushDevices(db, orgId, deps.publicUrl.origin),
       // For `heel status`: a heel whose code mode can't run says so, not just "running".
       codeMode: deps.codeMode?.() ?? null,
       // For `heel status`: whether `heel run` and local MCP servers can work on this host.

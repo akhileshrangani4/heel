@@ -1,9 +1,10 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultHeelHome, loadConfig, resolveConfigSource } from "../../src/config/load.ts";
 import { humanPlaneUrlProblem, parseListenAddress } from "../../src/config/schema.ts";
 import { publicUrlPortProblem } from "../../src/serve/warnings.ts";
+import { tempDir } from "../helpers/store.ts";
 import { home, loaded, useConfigHome, validationIssues, writeConfig } from "./config-home.ts";
 
 useConfigHome();
@@ -137,6 +138,50 @@ describe("heel.yaml loader", () => {
       resolveConfigSource({ HEEL_HOME: home, HEEL_CONFIG: "/etc/heel.yaml" }, "/opt/heel.yaml")
         .file,
     ).toBe("/opt/heel.yaml");
+  });
+});
+
+describe("--config never moves heel's home (#385)", () => {
+  function elsewhere(): string {
+    const file = join(tempDir("heel-other-"), "heel.yaml");
+    writeFileSync(file, "");
+    return file;
+  }
+
+  it("refuses a --config outside the default home, so an install never starts on a new database or key", () => {
+    const file = elsewhere();
+    const result = loadConfig(resolveConfigSource({}, file, () => home));
+    expect(result).toMatchObject({ ok: false, code: "config_home_mismatch" });
+    if (!result.ok) {
+      expect(result.message).toContain(`isn't in heel's home, ${home}`);
+      expect(result.message).toContain(`set HEEL_HOME=${dirname(file)}`);
+      expect(result.message).toContain(`set HEEL_CONFIG=${file}`);
+    }
+    const inside = writeConfig("");
+    expect(loaded(loadConfig(resolveConfigSource({}, inside, () => home))).home).toBe(home);
+  });
+
+  it("refuses a --config outside HEEL_HOME rather than change the wrong heel", () => {
+    const result = loadConfig(resolveConfigSource({ HEEL_HOME: home }, elsewhere()));
+    expect(result).toMatchObject({ ok: false, code: "config_home_mismatch" });
+  });
+
+  it("takes a --config inside HEEL_HOME, through a symlink too", () => {
+    writeConfig("");
+    const linked = join(tempDir("heel-link-"), "home");
+    symlinkSync(home, linked);
+    const config = loaded(
+      loadConfig(resolveConfigSource({ HEEL_HOME: linked }, join(home, "heel.yaml"))),
+    );
+    expect(config.home).toBe(linked);
+  });
+
+  it("keeps HEEL_CONFIG in its own folder, as the OCI image sets it, and a --config naming it", () => {
+    const etc = tempDir("heel-etc-");
+    writeFileSync(join(etc, "heel.yaml"), "");
+    const env = { HEEL_HOME: home, HEEL_CONFIG: join(etc, "heel.yaml") };
+    expect(loaded(loadConfig(resolveConfigSource(env))).home).toBe(home);
+    expect(loaded(loadConfig(resolveConfigSource(env, join(etc, "heel.yaml")))).home).toBe(home);
   });
 });
 
