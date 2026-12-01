@@ -133,9 +133,12 @@ export function pythonType(schema: unknown): string {
   }
 }
 
+const LONE_ESCAPED_QUOTE = /\\"(?!\\"|$)/g;
+
 function docstring(text: string | undefined): string {
   if (text === undefined || text === "") return "...";
-  return `"""${text.replaceAll("\\", "\\\\").replaceAll('"""', '\\"\\"\\"')}"""`;
+  const escaped = quoteName(text).slice(1, -1);
+  return `"""${escaped.replace(LONE_ESCAPED_QUOTE, '"')}"""`;
 }
 
 function requiredOf(schema: Record<string, unknown>): Set<string> {
