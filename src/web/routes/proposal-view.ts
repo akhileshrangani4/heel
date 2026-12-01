@@ -1,5 +1,6 @@
 import { lineDiff } from "../../drafting/draft.ts";
 import { type ProposalPreview, ruleYaml } from "../../proposals/preview.ts";
+import { ownerListedTools, proposedToolProblems } from "../../proposals/tool-names.ts";
 import { type DeliveryView, deliveriesFor } from "../../store/deliveries.ts";
 import type { ProposalRow } from "../../store/proposals.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
@@ -28,6 +29,7 @@ export function proposalView(
   // heel's suggestions go right before the rule that asked.
   const placedBefore = placement(ownRules.find((rule) => rule.hash === row.rules[0]?.before));
   const stored = storedWorkdirs(effect);
+  const problems = toolProblems(deps, row);
   return {
     id: row.id,
     agent: where?.agent ?? nameOf(deps, "agent", row.agentId),
@@ -35,10 +37,11 @@ export function proposalView(
     reason: row.reason,
     origin: row.origin,
     file: where?.display ?? "your rules file",
-    rules: row.rules.map((r) => ({
+    rules: row.rules.map((r, i) => ({
       yaml: ruleYaml(r.rule),
       words: ruleInWords(r.rule),
       why: r.why,
+      problem: problems[i] ?? null,
     })),
     hide: row.hide.map((h) => ({
       yaml: ruleYaml(h.entry),
@@ -72,6 +75,12 @@ function deliveriesOf(
 ): readonly DeliveryView[] | null {
   if (row.origin !== "agent" || row.status !== "pending" || row.expiresAt <= now) return null;
   return deliveriesFor(deps.db, deps.orgId, { proposalId: row.id }, session.userId);
+}
+
+/** #395: each rule naming a tool its MCP account doesn't have, among the accounts the owner's agents use. */
+function toolProblems(deps: HumanPlaneDeps, row: ProposalRow): (string | null)[] {
+  const owner = { orgId: deps.orgId, ownerId: row.ownerId };
+  return proposedToolProblems(row.rules, ownerListedTools(deps.db, owner, deps.listedTools));
 }
 
 /** The owner's rules as they are now, when the change could be previewed. */

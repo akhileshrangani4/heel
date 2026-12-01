@@ -81,6 +81,7 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     agentPublicUrl: config.agentPublicUrl,
     agentMcpUrl: agentMcpUrl(config.listen.agent, config.agentPublicUrl),
     onAccountConfigured: (accountId) => agentPlane.evictLocalServer(accountId),
+    listedTools: (accountId) => agentPlane.listedTools(accountId),
     upstreamOAuth: upstreamOAuth(upstreamSignIns, vault),
     checkKey: (provider, key) => checkKey(provider, key, fetch),
     background: {

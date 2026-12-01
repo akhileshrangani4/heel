@@ -87,6 +87,8 @@ export class UpstreamPool {
   readonly #clients = new Map<string, Promise<Connection>>();
   /** The settings each connection was started with; one whose account has changed is replaced. */
   readonly #startedWith = new WeakMap<Promise<Connection>, string>();
+  /** Account id → the tool names its server listed last, for warning about rules that name others. */
+  readonly #listed = new Map<string, readonly string[]>();
 
   constructor(deps: UpstreamDeps) {
     this.#deps = deps;
@@ -106,6 +108,10 @@ export class UpstreamPool {
         cursor = result.nextCursor;
         if (cursor === undefined) break;
       }
+      this.#listed.set(
+        account.id,
+        tools.map((tool) => tool.name),
+      );
       return tools;
     });
   }
@@ -142,10 +148,16 @@ export class UpstreamPool {
 
   /** Stops the account's server, if one is running; the next call starts it again. */
   evict(accountId: string): void {
+    this.#listed.delete(accountId);
     const pending = this.#clients.get(accountId);
     if (pending === undefined) return;
     this.#clients.delete(accountId);
     void pending.then(({ client }) => client.close()).catch(() => {});
+  }
+
+  /** The tool names the account's server listed last; null when heel hasn't listed them since it started. */
+  listedTools(accountId: string): readonly string[] | null {
+    return this.#listed.get(accountId) ?? null;
   }
 
   async close(): Promise<void> {

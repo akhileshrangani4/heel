@@ -3,6 +3,7 @@ import type { BackgroundRunner } from "../../codemode/background.ts";
 import { LEARNING_WINDOW_DAYS } from "../../core/learning.ts";
 import { rulesNaming } from "../../proposals/names-account.ts";
 import { ProposeRulesInput, proposeRules } from "../../proposals/rules.ts";
+import { proposalToolWarnings } from "../../proposals/tool-names.ts";
 import { keyHelp, RequestConnectionInput, requestConnection } from "../../requests/connection.ts";
 import { findRequest, waitingConnectionRequests } from "../../store/agent-requests.ts";
 import { approvalStatusForAgent } from "../../store/approvals.ts";
@@ -187,6 +188,7 @@ export function heelTools(context: HeelToolsContext): ReadonlyMap<string, HeelTo
       ...(page !== undefined && { withConnection: page.id }),
       expiresAt: outcome.expiresAt.toISOString(),
       message: proposedMessage(page?.details.alias),
+      ...proposalToolWarnings(deps.db, agent, rules, deps.listedTools),
     };
     return jsonResult(answer);
   }

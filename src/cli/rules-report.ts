@@ -4,6 +4,7 @@ import { formatYamlIssue, parseYamlStrict, type YamlIssue } from "../config/yaml
 import { type CaseResult, type RulesCase, RulesCasesFile } from "../core/rules/cases.ts";
 import type { RuleSet } from "../core/rules/evaluate.ts";
 import { type HideGapAccount, hideGapMessage, hideGaps } from "../core/rules/hide-gaps.ts";
+import { type ListedTools, toolNameWarnings } from "../core/rules/tool-names.ts";
 import { BUILT_IN_ACTIONS } from "../drafting/draft.ts";
 import { hasErrnoCode } from "../util/errno.ts";
 import type { CliIo } from "./common.ts";
@@ -90,12 +91,14 @@ export function unknownNames(set: RuleSet, accounts: ReadonlySet<string> | null)
 
 /**
  * `accounts` are the running heel's, by alias, with the operations each
- * can't hide in; null when heel isn't running.
+ * can't hide in; null when heel isn't running. `tools` are its MCP accounts'
+ * tool names, as it last listed them.
  */
 export function formatCheckReport(
   loaded: LoadedRules,
   accounts: readonly HideGapAccount[] | null = null,
   p: Paint = PLAIN,
+  tools: readonly ListedTools[] = [],
 ): string {
   const lines: string[] = [];
   if (loaded.files.length === 0) {
@@ -107,6 +110,7 @@ export function formatCheckReport(
   for (const warning of loaded.warnings) lines.push(warn(p, formatYamlIssue(warning)));
   const aliases = accounts && new Set(accounts.map((a) => a.alias));
   for (const line of unknownNames(loaded.set, aliases)) lines.push(warn(p, line));
+  for (const line of toolNameWarnings(loaded.set, tools)) lines.push(warn(p, line));
   for (const gap of hideGaps(loaded.set, accounts ?? [])) {
     const message = hideGapMessage(gap);
     lines.push(warn(p, `${message.charAt(0).toUpperCase()}${message.slice(1)}`));

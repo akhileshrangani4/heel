@@ -184,9 +184,23 @@ function functionStub(
   params.sort((a, b) => Number(a.includes(" = ...")) - Number(b.includes(" = ...")));
   const signature = keywordOnly(params);
   if (twin !== undefined) {
-    return `async def ${twin}(${signature}) -> Any:\n    ` + `${docstring(`Awaitable ${name}.`)}\n`;
+    return (
+      `async def ${twin}(${signature}) -> Any:${ruleNameNote(name, tool.name)}\n    ` +
+      `${docstring(`Awaitable ${name}.`)}\n`
+    );
   }
-  return `def ${name}(${signature}) -> Any:\n    ${docstring(tool.description)}\n`;
+  return `def ${name}(${signature}) -> Any:${ruleNameNote(name, tool.name)}\n    ${docstring(tool.description)}\n`;
+}
+
+/**
+ * When the Python name differs from the tool's own, the name rules match on,
+ * as a comment: `list-projects` is `list_projects` in Python, and a rule
+ * naming `list_projects` never matches. Quoted as JSON, so a name can't end
+ * the comment line.
+ */
+function ruleNameNote(name: string, tool: string): string {
+  if (name === tool) return "";
+  return `  # rule tool name: ${JSON.stringify(tool)}`;
 }
 
 export function accountModule(
@@ -242,7 +256,7 @@ export function accountModule(
       }
     }
   }
-  const header = `"""heel: tools of the account ${alias}. Each call is checked by heel's rules.${twinsNote(asyncFunctions.size)}"""\nfrom typing import Any, Literal\n\n`;
+  const header = `"""heel: tools of the account ${alias}. Each call is checked by heel's rules.${ruleNamesNote(functions)}${twinsNote(asyncFunctions.size)}"""\nfrom typing import Any, Literal\n\n`;
   return {
     module,
     stubs: header + bodies.join("\n"),
@@ -251,6 +265,12 @@ export function accountModule(
     skipped,
     ...(asyncFunctions.size > 0 && { asyncFunctions }),
   };
+}
+
+/** Said once, when any function's Python name isn't its tool's name. */
+function ruleNamesNote(functions: ReadonlyMap<string, string>): string {
+  if ([...functions].every(([name, tool]) => name === tool || name === `${tool}_async`)) return "";
+  return " A rule names a tool by its own name, given after a def whose name differs.";
 }
 
 function twinsNote(twins: number): string {

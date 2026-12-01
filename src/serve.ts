@@ -138,6 +138,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
     // The agent plane starts later; the admin socket and the human plane reach it through these.
     const agentPlane: AgentPlaneHandles = {
       evictLocalServer: () => {},
+      listedTools: () => null,
       backgroundRunner: null,
       codeModeCheck: null,
       sandbox: null,
@@ -157,6 +158,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
         now,
         // The pool exists only once the agent plane is up; until then nothing is running to stop.
         onAccountConfigured: (accountId) => agentPlane.evictLocalServer(accountId),
+        listedTools: (accountId) => agentPlane.listedTools(accountId),
         backgroundScripts: {
           list: () => agentPlane.backgroundRunner?.list(orgId, null) ?? [],
           stopAgent: (agentId) => agentPlane.backgroundRunner?.stopAgent(orgId, agentId),

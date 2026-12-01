@@ -150,6 +150,19 @@ export const APPROVAL_STORIES: readonly Story[] = [
     ],
     dock: "pinned",
   }),
+  ruleChange("tool-name", "A rule naming an MCP tool by its Python name: warned, still addable", {
+    ...PROPOSAL,
+    rules: [
+      {
+        yaml: "name: railway-reads\nmatch: { account: railway, tool: list_projects }\nthen: allow",
+        words: "inbox-bot may call list_projects on railway without asking.",
+        why: "I check deploys before each release.",
+        problem:
+          'railway has no tool "list_projects", so this rule never matches. Did you mean "list-projects"?',
+      },
+    ],
+    dock: "pinned",
+  }),
   ruleChange("applied", "After adding", APPLIED_PROPOSAL),
   ruleChange("long-reason", "The agent's reason runs over 40 words: shown in full", {
     ...PROPOSAL,

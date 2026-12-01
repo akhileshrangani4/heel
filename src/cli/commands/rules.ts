@@ -8,6 +8,7 @@ import { runCase } from "../../core/rules/cases.ts";
 import type { RuleSet } from "../../core/rules/evaluate.ts";
 import type { HideGapAccount } from "../../core/rules/hide-gaps.ts";
 import { renderRulesJsonSchema } from "../../core/rules/json-schema.ts";
+import type { ListedTools } from "../../core/rules/tool-names.ts";
 import { readCommand } from "../../definitions/cli/index.ts";
 import { actionsFor, lineDiff, requestDraft } from "../../drafting/draft.ts";
 import type { Failure } from "../../util/result.ts";
@@ -64,13 +65,17 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
       if (loaded === null) return EXIT.dataErr;
       // Accounts come from the running heel; with heel stopped, their names and hide gaps aren't checked.
       let accounts: HideGapAccount[] | null = null;
+      // MCP tool names, as heel last listed them; a heel too old to say leaves them unchecked.
+      let tools: ListedTools[] = [];
       try {
         const response = await adminCall(config.adminSocketPath, { method: "account.list" });
         if (response.ok) accounts = response.result;
+        const listed = await adminCall(config.adminSocketPath, { method: "account.tools" });
+        if (listed.ok) tools = listed.result;
       } catch {
         accounts = null;
       }
-      io.stdout.write(formatCheckReport(loaded, accounts, paint(io.color === true)));
+      io.stdout.write(formatCheckReport(loaded, accounts, paint(io.color === true), tools));
       return EXIT.ok;
     }
     case "test": {
