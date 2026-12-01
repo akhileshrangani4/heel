@@ -8,8 +8,10 @@ import {
   EXIT,
   onePositional,
   parseOrUsage,
+  shortTime,
   UsageError,
 } from "../common.ts";
+import { done, nextHint, paint, warn } from "../style.ts";
 
 const EnrollmentResult = z.object({
   url: z.string(),
@@ -19,12 +21,16 @@ const EnrollmentResult = z.object({
   activeFrom: z.string().nullable().optional(),
 });
 
-/** `heel user email <user> <address>` or `heel user email <user> --clear`. */
+function lines(...parts: readonly string[]): string {
+  return `${parts.join("\n")}\n`;
+}
+
 function signsInAs(subject: string | null): string {
   if (subject === null) return "";
   return ` (signs in as ${subject})`;
 }
 
+/** `heel user email <user> <address>` or `heel user email <user> --clear`. */
 async function userEmailCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({
@@ -41,12 +47,11 @@ async function userEmailCommand(args: string[], io: CliIo): Promise<number> {
   }
   const config = configFrom(io, values.config);
   await admin(config, { method: "user.email", params: { name, email: address ?? null } });
+  const p = paint(io.color === true);
   if (address === undefined) {
-    io.stdout.write(`Cleared the email for "${name}".\n`);
+    io.stdout.write(`${done(p, `Cleared the email for "${name}"`)}\n`);
   } else {
-    io.stdout.write(
-      `Notifications for "${name}" go to ${address} (email and Slack, when configured).\n`,
-    );
+    io.stdout.write(`${done(p, `Notifications for "${name}" go to ${address}`)}\n`);
   }
   return EXIT.ok;
 }
@@ -58,12 +63,12 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
     parseArgs({ args, options: CONFIG_OPTION, allowPositionals: true, strict: true }),
   );
   const [subcommand, ...rest] = positionals;
+  const p = paint(io.color === true);
   if (subcommand === "add") {
     const name = onePositional(rest, "name");
     await admin(configFrom(io, values.config), { method: "user.add", params: { name } });
     io.stdout.write(
-      `Added "${name}". Next, make their passkey link: heel user enroll ${name}\n` +
-        "(or from the People page in the web app).\n",
+      lines(done(p, `Added "${name}"`), ...nextHint(p, [`heel user enroll ${name}`])),
     );
     return EXIT.ok;
   }
@@ -78,17 +83,25 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
   );
   if (enrollment.activeFrom) {
     io.stdout.write(
-      `"${name}" already has a passkey, so this is a recovery link. It works from ${enrollment.activeFrom}\n` +
-        `(a day from now), and the approval page shows it with a way to cancel it until then:\n` +
-        `${enrollment.url}\n` +
-        'To add a device right away instead, sign in with your passkey and use "Add another device" on the approval page.\n',
+      lines(
+        warn(p, `"${name}" already has a passkey, so this is a recovery link`),
+        "",
+        `  ${enrollment.url}`,
+        "",
+        `  ${p.dim(`It works from ${shortTime(enrollment.activeFrom)} UTC, a day from now; the approval page can cancel it until then.`)}`,
+        `  ${p.dim('To add a device now, sign in and use "Add another device" on the approval page.')}`,
+      ),
     );
     return EXIT.ok;
   }
   io.stdout.write(
-    `Enrollment link for "${name}"${signsInAs(enrollment.subject)} (one use, valid until ${enrollment.expiresAt}):\n` +
-      `${enrollment.url}\n` +
-      "Open it on the device that will hold the passkey. A newer link replaces this one.\n",
+    lines(
+      done(p, `Passkey link for "${name}"${signsInAs(enrollment.subject)}`),
+      "",
+      `  ${enrollment.url}`,
+      "",
+      `  ${p.dim(`One use, until ${shortTime(enrollment.expiresAt)} UTC. Open it on the device that will hold the passkey.`)}`,
+    ),
   );
   return EXIT.ok;
 }

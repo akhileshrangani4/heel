@@ -65,3 +65,40 @@ export function wrapText(text: string, width: number): string[] {
   if (line !== "") lines.push(line);
   return lines;
 }
+
+/** Pure: a line that says something worked, after a green check. */
+export function done(p: Paint, text: string): string {
+  return `${p.green("✓")} ${text}`;
+}
+
+/** Pure: a line worth a second look, after an amber mark. */
+export function warn(p: Paint, text: string): string {
+  return `${p.amber("!")} ${text}`;
+}
+
+/** Pure: a line that says something failed, after a red cross. */
+export function failed(p: Paint, text: string): string {
+  return `${p.red("✗")} ${text}`;
+}
+
+/** Pure: label and value rows, the labels dim and lined up. Values stay whole, for copying. */
+export function fields(p: Paint, rows: readonly (readonly [string, string])[]): string[] {
+  const width = Math.max(...rows.map(([label]) => label.length)) + 2;
+  return rows.map(([label, value]) => `  ${pad(p.dim(label), width)}${value}`);
+}
+
+/** Pure: the dim `Next` hint, one exact command a line, lined up under the first. */
+export function nextHint(p: Paint, commands: readonly string[]): string[] {
+  return commands.map((command, i) => {
+    if (i === 0) return `  ${p.dim("Next")}  ${command}`;
+    return `        ${command}`;
+  });
+}
+
+/** Pure: a table cell's status word in its colour: active green, ended red, waiting amber. */
+export function statusTone(p: Paint, text: string): string {
+  if (/^(active|running|ready|ok)\b/.test(text)) return p.green(text);
+  if (/^(revoked|expired|denied|failed|stopped)\b/.test(text)) return p.red(text);
+  if (/^(paused|pending|signed out|needs)\b/.test(text)) return p.amber(text);
+  return text;
+}

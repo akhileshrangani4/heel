@@ -8,6 +8,7 @@ import {
   parseOrUsage,
   UsageError,
 } from "../common.ts";
+import { done, failed, paint, warn } from "../style.ts";
 import { configArgs, restartCommand } from "./serve.ts";
 
 /** `heel update`: the newest heel from npm, installed the way this one was (src/cli/update.ts). */
@@ -24,9 +25,10 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   const { checkMessage, latestVersion, runCommand, thisInstall, updatePlan } = await import(
     "../update.ts"
   );
+  const p = paint(io.color === true);
   const asked = await latestVersion();
   if (!asked.ok) {
-    io.stderr.write(`heel: couldn't ask npm for the newest version: ${asked.message}\n`);
+    io.stderr.write(`${failed(p, `Couldn't ask npm for the newest version: ${asked.message}`)}\n`);
     return EXIT.unavailable;
   }
   const latest = asked.version;
@@ -35,6 +37,10 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
     return EXIT.ok;
   }
   const plan = updatePlan(thisInstall(), HEEL_VERSION, latest);
+  if (plan.kind === "current") {
+    io.stdout.write(`${done(p, plan.message.trimEnd())}\n`);
+    return EXIT.ok;
+  }
   if (plan.kind !== "run") {
     io.stdout.write(plan.message);
     return EXIT.ok;
@@ -43,11 +49,11 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   const code = await runCommand(plan.command, plan.args);
   if (code !== 0) {
     io.stderr.write(
-      `heel: the update didn't finish (${plan.command} ${plan.args.join(" ")} exited ${code}). heel ${HEEL_VERSION} is unchanged.\n`,
+      `${failed(p, `The update didn't finish (${plan.command} ${plan.args.join(" ")} exited ${code}). heel ${HEEL_VERSION} is unchanged.`)}\n`,
     );
     return EXIT.failed;
   }
-  io.stdout.write(plan.after);
+  io.stdout.write(`${done(p, plan.after.trimEnd())}\n`);
   // A heel that's running still runs the old code. One `heel start` put in
   // the background is restarted here, on the new version; one in a terminal
   // is the person's to restart.
@@ -57,7 +63,7 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   if (running === null) return EXIT.ok;
   if (running.background !== true) {
     io.stdout.write(
-      "heel serve is still running the old version: stop it (Ctrl-C) and start it again.\n",
+      `${warn(p, "heel serve is still running the old version: stop it (Ctrl-C) and start it again.")}\n`,
     );
     return EXIT.ok;
   }

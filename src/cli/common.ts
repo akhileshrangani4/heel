@@ -4,6 +4,7 @@ import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { KeyCheck } from "../vault/key-check.ts";
 import type { HiddenAnswer } from "./hidden-input.ts";
+import { type Paint, paint, statusTone } from "./style.ts";
 
 /** Exit codes, from sysexits(3). */
 export const EXIT = {
@@ -111,22 +112,39 @@ export function onePositional(positionals: string[], what: string): string {
 /** `--json`: the list commands print JSON instead of a table, for scripts. */
 export const JSON_OPTION = { json: { type: "boolean" } } as const;
 
-/** Pure: rows as aligned columns under upper-case headers, or `empty` when there are none. */
+/** How a table looks in colour: dim headers, and a tone for any cell (status words). */
+export interface TableStyle {
+  p: Paint;
+  cell?: (text: string, column: number) => string;
+}
+
+const PLAIN_TABLE: TableStyle = { p: paint(false) };
+
+/**
+ * Pure: rows as aligned columns under upper-case headers, or `empty` when
+ * there are none. Widths come from the plain text, so colour never skews them.
+ */
 export function formatTable(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
   empty: string,
+  style: TableStyle = PLAIN_TABLE,
 ): string {
   if (rows.length === 0) return `${empty}\n`;
   const widths = headers.map((header, i) =>
     Math.max(header.length, ...rows.map((row) => (row[i] ?? "").length)),
   );
-  const line = (cells: readonly string[]) =>
+  const line = (cells: readonly string[], tone: (text: string, column: number) => string) =>
     cells
-      .map((cell, i) => cell.padEnd(widths[i] ?? 0))
+      .map((cell, i) => tone(cell, i) + " ".repeat(Math.max(0, (widths[i] ?? 0) - cell.length)))
       .join("  ")
       .trimEnd();
-  return `${[line(headers.map((h) => h.toUpperCase())), ...rows.map(line)].join("\n")}\n`;
+  const head = line(
+    headers.map((h) => h.toUpperCase()),
+    (text) => style.p.dim(text),
+  );
+  const body = rows.map((row) => line(row, style.cell ?? ((text) => text)));
+  return `${[head, ...body].join("\n")}\n`;
 }
 
 /** Pure: an ISO time as `YYYY-MM-DD HH:MM` UTC, short enough for a table. */
@@ -153,10 +171,25 @@ export function printList<T>(
   io: CliIo,
   json: boolean | undefined,
   listed: readonly T[],
-  table: { headers: string[]; row: (item: T) => string[]; empty: string },
+  table: {
+    headers: string[];
+    row: (item: T) => string[];
+    empty: string;
+    /** The columns holding a status word, coloured in a terminal. */
+    statusColumns?: readonly number[];
+  },
 ): number {
-  if (json === true) io.stdout.write(`${JSON.stringify(listed, null, 2)}\n`);
-  else io.stdout.write(formatTable(table.headers, listed.map(table.row), table.empty));
+  if (json === true) {
+    io.stdout.write(`${JSON.stringify(listed, null, 2)}\n`);
+    return EXIT.ok;
+  }
+  const p = paint(io.color === true);
+  const columns = table.statusColumns ?? [];
+  const cell = (text: string, column: number) => {
+    if (columns.includes(column)) return statusTone(p, text);
+    return text;
+  };
+  io.stdout.write(formatTable(table.headers, listed.map(table.row), table.empty, { p, cell }));
   return EXIT.ok;
 }
 

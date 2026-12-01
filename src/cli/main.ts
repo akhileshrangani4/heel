@@ -30,7 +30,7 @@ import { type CliIo, ConfigError, EXIT, RefusedError, UsageError } from "./commo
 import { renderHelp } from "./help.ts";
 import { askHidden, type HiddenAnswer } from "./hidden-input.ts";
 import { paint } from "./style.ts";
-import { nearestCommand, usageFor } from "./usage.ts";
+import { nearestCommand, usageFor, usageLines } from "./usage.ts";
 
 /** The binary (bin/heel.js) takes the process runner and Claude Code's settings path from here, beside `main`. */
 export { claudeSettingsPath } from "./claude-settings.ts";
@@ -58,9 +58,10 @@ function beforeDashes(args: readonly string[]): readonly string[] {
   return args;
 }
 
-function usageOf(command: string | undefined): string | null {
+/** One command's usage lines, for after a usage error. */
+function usageOf(command: string | undefined, io: CliIo): string | null {
   if (command === undefined) return null;
-  return usageFor(command);
+  return usageLines(command, paint(io.color === true));
 }
 
 /** `. Did you mean heel account?` for a near miss of a command; else a pointer to the list. */
@@ -79,7 +80,7 @@ function faultText(error: unknown): string {
 async function dispatch(argv: string[], io: CliIo): Promise<number> {
   const [command, ...rest] = argv;
   if (command !== undefined && command !== "help" && asksForHelp(rest)) {
-    const usage = usageFor(command);
+    const usage = usageFor(command, paint(io.color === true));
     if (usage !== null) {
       io.stdout.write(usage);
       return EXIT.ok;
@@ -162,7 +163,7 @@ function helpCommand(command: string | undefined, io: CliIo): number {
     io.stdout.write(renderHelp(paint(io.color === true)));
     return EXIT.ok;
   }
-  const usage = usageOf(command);
+  const usage = usageFor(command, paint(io.color === true));
   if (usage === null) throw new UsageError(`no command "${command}"${didYouMean(command)}`);
   io.stdout.write(usage);
   return EXIT.ok;
@@ -176,31 +177,33 @@ export async function main(given: string[], givenIo: CliIo): Promise<number> {
   const argv = given.filter((arg, i) => !(arg === "--no-color" && i < end));
   const off = argv.length !== given.length;
   const io = { ...givenIo, color: givenIo.color === true && !off };
+  // Errors go to stderr; `heel:` turns red where heel's output has colour.
+  const prefix = `${paint(io.color).red("heel:")} `;
   try {
     return await dispatch(argv, io);
   } catch (error) {
     if (error instanceof UsageError) {
       // Only the command's own usage; the whole list buries the one line that matters.
       const command = argv[0];
-      const usage = usageOf(command);
+      const usage = usageOf(command, io);
       if (usage !== null) {
-        io.stderr.write(`heel: ${error.message}\n\n${usage}`);
+        io.stderr.write(`${prefix}${error.message}\n${usage}`);
       } else {
-        io.stderr.write(`heel: ${error.message}${didYouMean(command ?? "")}\n`);
+        io.stderr.write(`${prefix}${error.message}${didYouMean(command ?? "")}\n`);
       }
       return EXIT.usage;
     }
     if (error instanceof AdminClientError || error instanceof AdminSocketError) {
-      io.stderr.write(`heel: ${error.message}\n`);
+      io.stderr.write(`${prefix}${error.message}\n`);
       return EXIT.unavailable;
     }
     // A configured secret (an OAuth client's, say) that's missing or unsafe: the fix is the file.
     if (error instanceof ConfigError || error instanceof SecretFileError) {
-      io.stderr.write(`heel: ${error.message}\n`);
+      io.stderr.write(`${prefix}${error.message}\n`);
       return EXIT.config;
     }
     if (error instanceof RefusedError) {
-      io.stderr.write(`heel: ${error.message}\n`);
+      io.stderr.write(`${prefix}${error.message}\n`);
       return EXIT.failed;
     }
     // A file heel can't create or open: the fix is a path, not a bug report.
@@ -210,11 +213,11 @@ export async function main(given: string[], givenIo: CliIo): Promise<number> {
       "path" in error
     ) {
       io.stderr.write(
-        `heel: ${error.message}\nSet HEEL_HOME to a directory you own (for example ~/.heel), or point heel.yaml at one.\n`,
+        `${prefix}${error.message}\nSet HEEL_HOME to a directory you own (for example ~/.heel), or point heel.yaml at one.\n`,
       );
       return EXIT.failed;
     }
-    io.stderr.write(`heel: ${faultText(error)}\n`);
+    io.stderr.write(`${prefix}${faultText(error)}\n`);
     return EXIT.failed;
   }
 }
