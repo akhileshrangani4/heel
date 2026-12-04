@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.2.22](https://github.com/akhileshrangani4/heel/compare/v0.2.21...v0.2.22) (2026-12-04)
+
+
+### Features
+
+* **cli:** admin commands reach heel's own user through sudo; one heel, no heel-admin ([#413](https://github.com/akhileshrangani4/heel/issues/413)) ([3b6dbb5](https://github.com/akhileshrangani4/heel/commit/3b6dbb52278ea3b06186a2b48d54c120f0a689be))
+* **cli:** heel won't serve as your own account without --as-me; setup.md hands over one sudo heel install line ([#414](https://github.com/akhileshrangani4/heel/issues/414)) ([8c3344e](https://github.com/akhileshrangani4/heel/commit/8c3344e24a70e7e9598a8ea55d92eec6c39aee0d))
+* **cli:** sudo heel install runs heel as its own user ([#405](https://github.com/akhileshrangani4/heel/issues/405)) ([8a920b4](https://github.com/akhileshrangani4/heel/commit/8a920b40bacfdec845e3ef10c668c330a93bf551))
+* **init:** approval-only Cloudflare tunnel by default, with --agent-hostname and --no-agent-hostname ([#412](https://github.com/akhileshrangani4/heel/issues/412)) ([3ce65ce](https://github.com/akhileshrangani4/heel/commit/3ce65ce4316faca2251075fe1b2adca85fa79f7f))
+
+
+### Bug Fixes
+
+* **accounts:** a first sign-in reads sign_in_needed and heel_accounts waits on it; the key note clears once a call runs ([#403](https://github.com/akhileshrangani4/heel/issues/403)) ([144024e](https://github.com/akhileshrangani4/heel/commit/144024e2b0d1ed4f1cec9eff2c087c6fc2abc83b))
+* **cli:** refuse a --config outside heel's home; add heel user list and remove ([#401](https://github.com/akhileshrangani4/heel/issues/401)) ([2c648ad](https://github.com/akhileshrangani4/heel/commit/2c648adebb1158a99ef1d3de69380a0130e46e8d))
+* **codemode:** docstring() escapes tool descriptions so heel_stubs stays valid Python ([#409](https://github.com/akhileshrangani4/heel/issues/409)) ([ca965ac](https://github.com/akhileshrangani4/heel/commit/ca965ac1eeb363296ceaa3808b321ff81fb323be))
+* **codemode:** pythonType quotes enum and const values with quoteName ([#411](https://github.com/akhileshrangani4/heel/issues/411)) ([557543b](https://github.com/akhileshrangani4/heel/commit/557543b53e6ce73b842bad5d282606eb7339a356))
+* **codemode:** say who decided each run_code call: approved and denied for the owner, allow and deny for rules ([#399](https://github.com/akhileshrangani4/heel/issues/399)) ([ebe4fb6](https://github.com/akhileshrangani4/heel/commit/ebe4fb62b22d57c0cb34b301e7b5bb0ef0be3b6f))
+* **devices:** one row per browser, and prune devices and passkeys after an address move ([#402](https://github.com/akhileshrangani4/heel/issues/402)) ([730333c](https://github.com/akhileshrangani4/heel/commit/730333c1e9c3e3ff924f9e21d3047e32ae255b73))
+* **github:** lead with the gh login and explain a 403 on a write ([#396](https://github.com/akhileshrangani4/heel/issues/396)) ([beab0f3](https://github.com/akhileshrangani4/heel/commit/beab0f34e6a3a242b2e0e874a1039b3fad1b9ea0))
+* **github:** say why a merge of a merged, closed or moved pull request is denied ([#397](https://github.com/akhileshrangani4/heel/issues/397)) ([fcf386b](https://github.com/akhileshrangani4/heel/commit/fcf386b1cd80498bf2ca6cdaae35b29729951049))
+* **init:** say what moved, and say nothing changed only when nothing did ([#398](https://github.com/akhileshrangani4/heel/issues/398)) ([20e493d](https://github.com/akhileshrangani4/heel/commit/20e493dfec1ee4bf4c29c3631494b028e4bfba1b))
+* **mcp:** heel_stubs shows the tool name rules match on, and heel warns about rules naming a tool the server doesn't have ([#404](https://github.com/akhileshrangani4/heel/issues/404)) ([37df3e0](https://github.com/akhileshrangani4/heel/commit/37df3e0729066050016f4f0709a71f10fbd35c30))
+
 ## [0.2.21](https://github.com/akhileshrangani4/heel/compare/v0.2.20...v0.2.21) (2026-12-01)
 
 
