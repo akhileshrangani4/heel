@@ -63,7 +63,7 @@ describe("hidden items on an HTTP account", () => {
     expect(ids).toHaveLength(2);
     for (const id of ids) {
       expect(id).toMatch(/^digest:/);
-      expect(id).not.toContain("boss");
+      expect(id).not.toContain(BOSS.from);
       expect(id).not.toContain("Raises");
     }
   });

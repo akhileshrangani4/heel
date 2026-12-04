@@ -23,7 +23,7 @@ hide:
 `;
 
 const LUNCH: FakeMessage = {
-  id: "m1",
+  id: "msg-lunch",
   threadId: "t1",
   from: "Bob <bob@company.com>",
   to: "alice@company.com",
@@ -31,7 +31,7 @@ const LUNCH: FakeMessage = {
   text: "Free on Friday?",
 };
 const MOM: FakeMessage = {
-  id: "m2",
+  id: "hidden-msg-mom",
   threadId: "t1",
   from: "Sarah <sarah@example.com>",
   to: "alice@company.com",
@@ -56,10 +56,10 @@ describe("the log of hidden messages", () => {
     expect(result).toMatchObject({ status: "allowed", result: { hidden: { count: 1 } } });
     const rows = hiddenFor(h.t.db, h.t.ownerId, new Date());
     expect(rows).toMatchObject([
-      { messageId: "m2", verdict: "matched", entryFile: "rules/owner.yaml", sealed: null },
+      { messageId: MOM.id, verdict: "matched", entryFile: "rules/owner.yaml", sealed: null },
     ]);
     for (const text of [JSON.stringify(result), exported(h)]) {
-      expect(text).not.toContain("m2");
+      expect(text).not.toContain(MOM.id);
       expect(text).not.toContain("sarah@example.com");
       expect(text).not.toContain("Family dinner");
     }
@@ -74,18 +74,18 @@ describe("the log of hidden messages", () => {
 
   it("I-42: a hidden target is denied like a missing one, and only the hidden one is recorded", async () => {
     const h = setUp();
-    const hidden = await h.call("get_message", { message_id: "m2" });
+    const hidden = await h.call("get_message", { message_id: MOM.id });
     const missing = await h.call("get_message", { message_id: "nope" });
     expect(missing).toEqual(hidden);
-    expect(hiddenFor(h.t.db, h.t.ownerId, new Date()).map((r) => r.messageId)).toEqual(["m2"]);
+    expect(hiddenFor(h.t.db, h.t.ownerId, new Date()).map((r) => r.messageId)).toEqual([MOM.id]);
   });
 
   it("records a message heel can't judge as uncertain, under no entry", async () => {
     const h = setUp();
-    h.gmail.add({ ...LUNCH, id: "m9", labelIds: ["Label_unknown"] });
+    h.gmail.add({ ...LUNCH, id: "msg-unknown-label", labelIds: ["Label_unknown"] });
     await h.call("search", { query: "" });
     const rows = hiddenFor(h.t.db, h.t.ownerId, new Date());
-    expect(rows.find((r) => r.messageId === "m9")).toMatchObject({
+    expect(rows.find((r) => r.messageId === "msg-unknown-label")).toMatchObject({
       verdict: "uncertain",
       entryFile: "",
       entryKey: "unjudged",
@@ -96,7 +96,7 @@ describe("the log of hidden messages", () => {
 describe("hiddenLog", () => {
   const entries = compileFile(`rules: []\nhide:\n  - email: { from: x@y.example }\n`, "owner").hide;
   const candidate = {
-    id: "i1",
+    id: "hidden-msg-plans",
     from: "x@y.example",
     to: [],
     subject: "Secret plans",
@@ -148,6 +148,6 @@ describe("hiddenLog", () => {
     expect(hidingFor(entries, UNSURE_JUDGE, log).isHidden(candidate)).toBe(true);
     expect(output()).toContain("could not record a hidden message");
     expect(output()).not.toContain("Secret plans");
-    expect(output()).not.toContain("i1");
+    expect(output()).not.toContain(candidate.id);
   });
 });
