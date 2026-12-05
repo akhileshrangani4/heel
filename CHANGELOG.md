@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.23](https://github.com/akhileshrangani4/heel/compare/v0.2.22...v0.2.23) (2026-12-05)
+
+
+### Features
+
+* **install:** sudo heel install puts one heel on your PATH ([#417](https://github.com/akhileshrangani4/heel/issues/417)) ([61e92fe](https://github.com/akhileshrangani4/heel/commit/61e92fe30e79a51108b53f8b0a4c0ba0b464f411))
+
 ## [0.2.22](https://github.com/akhileshrangani4/heel/compare/v0.2.21...v0.2.22) (2026-12-04)
 
 
