@@ -10,8 +10,10 @@ import {
 import { checkAgentFlags, parseAgent } from "../commands/agent.ts";
 import { elsewhereHome } from "../commands/home.ts";
 import { type CliIo, EXIT, RefusedError, stderrPaint, UsageError } from "../common.ts";
+import { isLauncher, otherHeel } from "../install/launcher.ts";
 import type { Layout } from "../install/layout.ts";
 import { done, nextHint, paint, warn } from "../style.ts";
+import { newer } from "../update.ts";
 import {
   type Binaries,
   closedToOthers,
@@ -71,13 +73,34 @@ async function service(t: Target, argv: readonly string[]): Promise<number> {
   return EXIT.ok;
 }
 
-/** The token handoff is one heel talking to another: both must be the same version. */
+/**
+ * The token handoff is one heel talking to another: both must be the same
+ * version. A newer heel brings the install up to itself; an older one is
+ * the wrong heel to type, since heel install never moves the install back.
+ */
 function sameVersion(t: Target): void {
   const installed = installedVersion(t.host, t.layout);
   if (installed === HEEL_VERSION) return;
+  let fix = "Bring them together first: sudo heel install";
+  if (installed !== null && newer(installed, HEEL_VERSION)) {
+    fix = `Run it with ${t.layout.launcher}, the heel sudo heel install put on your PATH`;
+  }
   throw new RefusedError(
-    `heel in ${t.layout.prefix} is ${installed ?? "a version this heel can't read"}, and this heel is ${HEEL_VERSION}. Bring them together first: sudo heel install`,
+    `heel in ${t.layout.prefix} is ${installed ?? "a version this heel can't read"}, and this heel is ${HEEL_VERSION}. ${fix}`,
   );
+}
+
+/**
+ * Which heel this is, once, where the person typed it: an npm heel earlier
+ * on the PATH than the launcher would otherwise be the heel they type, and
+ * upgrade, from then on. Said only where the launcher is there to type.
+ */
+function sayWhichHeel(io: CliIo, host: Host, layout: Layout): void {
+  const other = otherHeel(host.packageDir, layout);
+  if (other === null || !isLauncher(host.stat(layout.launcher), host.readText(layout.launcher))) {
+    return;
+  }
+  io.stderr.write(`${warn(stderrPaint(io), other)}\n`);
 }
 
 /**
@@ -172,6 +195,7 @@ export async function escalate(
       `heel runs as its own user, ${layout.user}, so this asks for your password, and there's no terminal here to ask on. Run it in your own terminal: heel ${argv.join(" ")}`,
     );
   }
+  sayWhichHeel(io, host, layout);
   const target = { io, host, layout, binaries };
   if (to.kind === "service") return service(target, argv);
   return asHeel(target, argv, given);

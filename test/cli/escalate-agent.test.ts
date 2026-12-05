@@ -112,7 +112,14 @@ describe("heel agent through heel's own user", () => {
     const added = await t.cli(["agent", "rotate", "coder", "--client", "claude-code"]);
     expect(added.code).toBe(EXIT.failed);
     expect(added.stderr).toContain("heel in /opt/heel is 0.0.1");
-    expect(added.stderr).toContain("sudo heel install");
+    expect(added.stderr).toContain("Bring them together first: sudo heel install");
+    // An older heel than the install's is the wrong one to type: heel install never moves it back.
+    t.host.version = "99.0.0";
+    const older = await t.cli(["agent", "rotate", "coder", "--client", "claude-code"]);
+    expect(older.code).toBe(EXIT.failed);
+    expect(older.stderr).toContain(
+      "Run it with /usr/local/bin/heel, the heel sudo heel install put on your PATH",
+    );
     expect(t.host.calls).toEqual([]);
   });
 

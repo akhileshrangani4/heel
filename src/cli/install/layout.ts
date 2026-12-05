@@ -18,6 +18,8 @@ export interface Layout {
   rootGroup: string;
   /** The LaunchDaemon plist or systemd unit, and what launchd or systemd calls it. */
   service: { path: string; name: string };
+  /** The `heel` on everyone's PATH, which runs the one in `prefix` (launcher.ts). */
+  launcher: string;
   /** nodejs.org's name for this OS in a Node tarball. */
   nodeOs: string;
   bin: Readonly<
@@ -32,6 +34,7 @@ export const MACOS: Layout = {
   prefix: "/opt/heel",
   rootGroup: "wheel",
   service: { path: "/Library/LaunchDaemons/dev.useheel.heel.plist", name: "dev.useheel.heel" },
+  launcher: "/usr/local/bin/heel",
   nodeOs: "darwin",
   bin: {
     chown: "/usr/sbin/chown",
@@ -54,6 +57,7 @@ export const LINUX: Layout = {
   prefix: "/opt/heel",
   rootGroup: "root",
   service: { path: "/etc/systemd/system/heel.service", name: "heel" },
+  launcher: "/usr/local/bin/heel",
   nodeOs: "linux",
   bin: {
     chown: "/bin/chown",
@@ -99,6 +103,11 @@ export function nodeBin(layout: Layout): string {
 
 export function heelBin(layout: Layout): string {
   return `${layout.prefix}/bin/heel`;
+}
+
+/** heel's package in the install, where root's npm puts it. */
+export function installedPackage(layout: Layout): string {
+  return `${layout.prefix}/lib/node_modules/useheel`;
 }
 
 /** The PATH heel runs with: its own Node first, then the system's. */

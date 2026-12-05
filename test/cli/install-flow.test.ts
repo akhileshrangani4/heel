@@ -17,7 +17,7 @@ const OPTIONS = {
 };
 
 describe("sudo heel install on a Mac with no heel yet", () => {
-  it("plans every step in order: accounts, home, Node, heel, init, then the LaunchDaemon", async () => {
+  it("plans every step in order: accounts, home, Node, heel, the launcher, init, then the LaunchDaemon", async () => {
     const machine = new FakeMachine();
     const plan = planInstall(await probeInstall(machine.system(), MACOS, "avi"), OPTIONS);
     expect(ids(plan)).toEqual([
@@ -27,6 +27,7 @@ describe("sudo heel install on a Mac with no heel yet", () => {
       "node",
       "heel",
       "own-install",
+      "launcher",
       "init",
       "service-file",
       "start",
@@ -196,12 +197,15 @@ describe("sudo heel install on Linux", () => {
       "node",
       "heel",
       "own-install",
+      "launcher",
       "init",
       "service-file",
       "start",
     ]);
     const result = await install(["--yes"], machine.system());
     expect(result.stderr).toBe("");
+    expect(machine.files.get("/usr/local/bin/heel")?.text).toContain("exec /opt/heel/bin/node");
+    expect(machine.ran("chown root:root /usr/local/bin/heel.incoming")).toBe(true);
     expect(
       machine.ran(
         "useradd --system --gid heel --home-dir /var/lib/heel --no-create-home --shell /usr/sbin/nologin heel",

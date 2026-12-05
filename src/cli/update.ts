@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Failure } from "../util/result.ts";
+import { ownPackageDir } from "./package-dir.ts";
 
 /**
  * `heel update`: finds the newest heel on npm and moves this install to it,
@@ -16,7 +16,7 @@ import type { Failure } from "../util/result.ts";
 
 /** The npm package heel ships as. */
 export const PACKAGE = "useheel";
-const REGISTRY_LATEST = `https://registry.npmjs.org/${PACKAGE}/latest`;
+export const REGISTRY_LATEST = `https://registry.npmjs.org/${PACKAGE}/latest`;
 const IMAGE = "ghcr.io/akhileshrangani4/heel";
 
 export type Install =
@@ -161,8 +161,7 @@ function errorText(error: unknown): string {
 
 /** This install, from where this file is: `src/cli` in a checkout, `dist/cli` in the package. */
 export function thisInstall(): Install {
-  const packageDir = fileURLToPath(new URL("../../", import.meta.url)).replace(/[\\/]$/, "");
-  return detectInstall(packageDir, existsSync, process.execPath);
+  return detectInstall(ownPackageDir(), existsSync, process.execPath);
 }
 
 /** Runs a plan's command with the terminal attached; its exit code. */

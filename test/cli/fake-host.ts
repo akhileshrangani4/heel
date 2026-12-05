@@ -1,8 +1,13 @@
 import type { CliIo } from "../../src/cli/common.ts";
 import type { Host } from "../../src/cli/escalate/host.ts";
+import { launcherText } from "../../src/cli/install/launcher.ts";
+import type { Layout } from "../../src/cli/install/layout.ts";
 import type { FileStat } from "../../src/cli/install/system.ts";
 import { main } from "../../src/cli/main.ts";
 import { HEEL_VERSION } from "../../src/version.ts";
+
+/** Where npm under nvm puts heel's package, the person's own heel. */
+export const NVM_HEEL = "/Users/avi/.nvm/versions/node/v26.14.0/lib/node_modules/useheel";
 
 /**
  * A machine where `sudo heel install` set heel up (macOS's layout unless
@@ -41,8 +46,12 @@ export function childOf(args: readonly string[]): Child {
 export class FakeHost implements Host {
   platform: string;
   uid = 501;
+  /** The person's own heel, from npm under nvm, unless a test runs the install's. */
+  packageDir = NVM_HEEL;
   hasTerminal = true;
   files = new Map<string, Entry>();
+  /** What files say, beside heel's package.json. */
+  texts = new Map<string, string>();
   calls: Ran[] = [];
   /** Runs the heel a sudo line names; without one, every call exits `code`. */
   child: ((child: Child, capture: boolean) => Promise<{ code: number; stdout: string }>) | null =
@@ -92,8 +101,17 @@ export class FakeHost implements Host {
   }
 
   readText(path: string): string | null {
-    if (path !== "/opt/heel/lib/node_modules/useheel/package.json") return null;
+    if (path !== "/opt/heel/lib/node_modules/useheel/package.json") {
+      return this.texts.get(path) ?? null;
+    }
     return JSON.stringify({ name: "useheel", version: this.version });
+  }
+
+  /** The launcher `sudo heel install` puts on the PATH, root's, as it writes it. */
+  addLauncher(layout: Layout): void {
+    for (const dir of ["/usr", "/usr/local", "/usr/local/bin"]) this.dir(dir);
+    this.file(layout.launcher, 0, 0o755);
+    this.texts.set(layout.launcher, launcherText(layout));
   }
 
   terminal(): boolean {

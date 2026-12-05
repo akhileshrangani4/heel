@@ -47,6 +47,7 @@ describe("sudo heel install with a heel in ~/.heel", () => {
       "heel",
       "cloudflared",
       "own-install",
+      "launcher",
       "stop-old",
       "copy",
       "rewrite",

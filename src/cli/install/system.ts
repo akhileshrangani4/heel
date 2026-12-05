@@ -29,6 +29,8 @@ export interface InstallSystem {
   /** The node running heel and heel's own script, for the exact `sudo` line to run. */
   execPath: string;
   entry: string;
+  /** heel's package folder at its real path: the install's own when run through the launcher. */
+  packageDir: string;
   /** Runs a program by absolute path, never through a shell. Code 127: not there. */
   run(command: string, args: readonly string[], options?: { cwd?: string }): Promise<RunResult>;
   stat(path: string): FileStat | null;

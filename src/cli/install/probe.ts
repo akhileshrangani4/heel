@@ -1,5 +1,6 @@
 import { parseDocument } from "yaml";
-import { type Layout, parentOf } from "./layout.ts";
+import { probeLauncher } from "./launcher.ts";
+import { installedPackage, type Layout, parentOf } from "./layout.ts";
 import {
   dsclValue,
   getentFields,
@@ -142,13 +143,13 @@ export async function probeInstall(
     `${prefix}/bin`,
     `${prefix}/bin/node`,
     `${prefix}/bin/cloudflared`,
-    `${prefix}/lib/node_modules/useheel`,
+    installedPackage(layout),
   ].every((path) => {
     const stat = sys.stat(path);
     return stat === null || (stat.uid === 0 && !stat.symlink);
   });
   const parent = sys.stat(parentOf(prefix));
-  const heelPackage = sys.readText(`${prefix}/lib/node_modules/useheel/package.json`);
+  const heelPackage = sys.readText(`${installedPackage(layout)}/package.json`);
   const heelVersion = versionIn(heelPackage);
   let owner: InstallState["owner"] = null;
   const ownerHome = accounts.ownerHome ?? "";
@@ -197,5 +198,6 @@ export async function probeInstall(
     ownerHeel,
     cert: { owner: ownerCert, system: sys.stat(`${home}/.cloudflared/cert.pem`) !== null },
     service: { text: sys.readText(layout.service.path), ...(await serviceState(sys, layout)) },
+    launcher: probeLauncher(sys, layout),
   };
 }

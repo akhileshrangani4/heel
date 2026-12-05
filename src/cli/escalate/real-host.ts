@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { closeSync, lstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { constants } from "node:os";
 import type { FileStat } from "../install/system.ts";
+import { ownPackageDir } from "../package-dir.ts";
 import type { Host } from "./host.ts";
 import { keptEnv } from "./sudo.ts";
 
@@ -68,6 +69,7 @@ export function realHost(given: Readonly<Record<string, string | undefined>>): H
   return {
     platform: process.platform,
     uid: process.getuid?.() ?? -1,
+    packageDir: ownPackageDir(),
     stat: statOf,
     realpath: realOf,
     readText: textOf,

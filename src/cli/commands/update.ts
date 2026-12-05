@@ -32,10 +32,19 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
     }),
   );
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
+  const p = paint(io.color === true);
+  // heel's own user runs root's copy, which only `sudo heel install` moves, to npm's newest.
+  const system = installedForAnother(io);
+  if (system !== null && values.check !== true) {
+    const { prefix, user } = system.layout;
+    io.stdout.write(
+      `heel runs as ${user}, from ${prefix}, which only root can change.\n${nextHint(p, ["sudo heel install"]).join("\n")}  ${p.dim("moves it to the newest heel and restarts it")}\n`,
+    );
+    return EXIT.ok;
+  }
   const { checkMessage, latestVersion, runCommand, thisInstall, updatePlan } = await import(
     "../update.ts"
   );
-  const p = paint(io.color === true);
   const asked = await latestVersion();
   if (!asked.ok) {
     io.stderr.write(
@@ -66,14 +75,6 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
     return EXIT.failed;
   }
   io.stdout.write(`${done(p, plan.after.trimEnd())}\n`);
-  // heel's own user runs root's copy, which only `sudo heel install` moves.
-  const system = installedForAnother(io);
-  if (system !== null) {
-    io.stdout.write(
-      `${nextHint(p, ["sudo heel install"]).join("\n")}  ${p.dim(`moves heel in ${system.layout.prefix}, which ${system.layout.user} runs, to ${latest}`)}\n`,
-    );
-    return EXIT.ok;
-  }
   // A heel that's running still runs the old code. One `heel start` put in
   // the background is restarted here, on the new version; one in a terminal
   // is the person's to restart.
