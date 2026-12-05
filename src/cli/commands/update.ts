@@ -9,16 +9,45 @@ import {
   stderrPaint,
   UsageError,
 } from "../common.ts";
-import { type SystemHeel, systemHeel } from "../escalate/host.ts";
+import { type Host, systemHeel } from "../escalate/host.ts";
+import { isLauncher, otherHeel } from "../install/launcher.ts";
+import { installedPackage, type Layout } from "../install/layout.ts";
 import { done, failed, nextHint, paint, warn } from "../style.ts";
 import { configArgs, restartCommand } from "./serve.ts";
 
 /** The heel `sudo heel install` set up, when this process isn't its user. */
-function installedForAnother(io: CliIo): SystemHeel | null {
-  if (io.host === undefined) return null;
-  const system = systemHeel(io.host);
-  if (system === null || system.homeUid === io.host.uid) return null;
-  return system;
+function installedForAnother(io: CliIo): { host: Host; layout: Layout } | null {
+  const host = io.host;
+  if (host === undefined) return null;
+  const system = systemHeel(host);
+  if (system === null || system.homeUid === host.uid) return null;
+  return { host, layout: system.layout };
+}
+
+const NEWEST = "moves it to the newest heel and restarts it";
+
+interface Upgrade {
+  command: string;
+  does: string;
+  /** Which heel this is and how to remove it, where the launcher can take its place. */
+  other: string | null;
+}
+
+/**
+ * The line that moves heel in /opt/heel, typed from this heel. `sudo heel`
+ * runs the first heel on the PATH, and only the install's own heel asks npm
+ * for the newest.
+ */
+function upgradeHint(host: Host, layout: Layout): Upgrade {
+  if (host.packageDir === installedPackage(layout)) {
+    return { command: "sudo heel install", does: NEWEST, other: null };
+  }
+  if (isLauncher(host.stat(layout.launcher), host.readText(layout.launcher))) {
+    const other = otherHeel(host.packageDir, layout);
+    return { command: `sudo ${layout.launcher} install`, does: NEWEST, other };
+  }
+  const does = `moves it to ${HEEL_VERSION}, this heel's version, and puts heel on your PATH`;
+  return { command: "sudo heel install", does, other: null };
 }
 
 /** `heel update`: the newest heel from npm, installed the way this one was (src/cli/update.ts). */
@@ -33,13 +62,14 @@ export async function updateCommand(args: string[], io: CliIo): Promise<number> 
   );
   if (positionals.length > 0) throw new UsageError(`unexpected argument "${positionals[0]}"`);
   const p = paint(io.color === true);
-  // heel's own user runs root's copy, which only `sudo heel install` moves, to npm's newest.
   const system = installedForAnother(io);
   if (system !== null && values.check !== true) {
-    const { prefix, user } = system.layout;
+    const { layout } = system;
+    const { command, does, other } = upgradeHint(system.host, layout);
     io.stdout.write(
-      `heel runs as ${user}, from ${prefix}, which only root can change.\n${nextHint(p, ["sudo heel install"]).join("\n")}  ${p.dim("moves it to the newest heel and restarts it")}\n`,
+      `heel runs as ${layout.user}, from ${layout.prefix}, which only root can change.\n${nextHint(p, [command]).join("\n")}  ${p.dim(does)}\n`,
     );
+    if (other !== null) io.stderr.write(`${warn(stderrPaint(io), other)}\n`);
     return EXIT.ok;
   }
   const { checkMessage, latestVersion, runCommand, thisInstall, updatePlan } = await import(
