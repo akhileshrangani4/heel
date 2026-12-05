@@ -14,6 +14,12 @@ import type { FileStat, InstallSystem } from "./system.ts";
  */
 
 const MARK = "# heel's launcher, from sudo heel install";
+const NPM_PACKAGE = "/lib/node_modules/useheel";
+
+/** The npm prefix whose commands share the launcher's folder: `/usr/local`. */
+function sharedPrefix(layout: Layout): string {
+  return parentOf(parentOf(layout.launcher));
+}
 
 /** Pure: the launcher. heel install rewrites one of its own whose text differs. */
 export function launcherText(layout: Layout): string {
@@ -94,11 +100,11 @@ export function launcherSteps(
     };
   }
   if (state.file === "foreign") {
-    const local = parentOf(folder);
+    const local = sharedPrefix(layout);
     return {
       ok: false,
       code: "launcher_taken",
-      message: `${launcher} is already there, and heel install didn't write it, so it changed nothing. Move it aside, then run this again. If it's npm's link to heel, from a Node in ${local}: sudo rm ${launcher} && sudo ${local}/bin/node ${local}/lib/node_modules/useheel/bin/heel.js install`,
+      message: `${launcher} is already there, and heel install didn't write it, so it changed nothing. Move it aside, then run this again. If it's npm's link to heel, from a Node in ${local}: sudo rm ${launcher} && sudo ${local}/bin/node ${local}${NPM_PACKAGE}/bin/heel.js install`,
     };
   }
   if (state.file === "current") {
@@ -120,8 +126,6 @@ export function launcherSteps(
   return null;
 }
 
-const NPM_PACKAGE = "/lib/node_modules/useheel";
-
 /**
  * Pure: how to remove the heel in `packageDir`, now the launcher is the heel
  * to type: npm's uninstall, unless npm keeps its commands in the launcher's
@@ -130,8 +134,7 @@ const NPM_PACKAGE = "/lib/node_modules/useheel";
  */
 export function removeOther(packageDir: string, layout: Layout): string | null {
   if (packageDir === installedPackage(layout) || !packageDir.endsWith(NPM_PACKAGE)) return null;
-  const local = parentOf(parentOf(layout.launcher));
-  if (packageDir === `${local}${NPM_PACKAGE}`) return `sudo rm -rf ${packageDir}`;
+  if (packageDir === `${sharedPrefix(layout)}${NPM_PACKAGE}`) return `sudo rm -rf ${packageDir}`;
   return "npm rm -g useheel";
 }
 
