@@ -8,7 +8,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 
 | Task | Command |
 | --- | --- |
-| Set heel up as its own user, so agents can't read its files (moves an existing `~/.heel`) | `sudo heel install` ([how](running.md#run-heel-as-its-own-user)) |
+| Set heel up as its own user, so agents can't read its files (moves an existing `~/.heel`, puts heel on your PATH at `/usr/local/bin/heel`) | `sudo heel install` ([how](running.md#run-heel-as-its-own-user)) |
 | Set up heel as you, to try it: its home, key, config and starter rules | `heel init`, then start it with `--as-me` |
 | Set up heel and where you approve from: this computer, your phone over Tailscale, or a Cloudflare tunnel on your domain | `heel init --approve-from tailscale`, or `heel init --approve-from cloudflare --hostname heel.example.com` |
 | Let agents on other machines reach a Cloudflare heel, or stop that | `heel init --approve-from cloudflare --hostname heel.example.com --agent-hostname heel-agents.example.com`, or the same with `--no-agent-hostname` instead, then `heel restart` ([how](approvals.md#approve-from-your-phone)) |
@@ -30,7 +30,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Check your rules | `heel rules check` |
 | Test your rules | `heel rules test cases.yaml` ([how](rules-reference.md#testing-rules)) |
 | Run a CLI through heel (agent side) | `heel run -- gh pr list -R acme/web` ([how](connect.md)) |
-| Update heel | `heel update` (`--check` to only look) ([how](running.md#upgrading)) |
+| Update heel | `heel update` (`--check` to only look) ([how](running.md#upgrading)). Where heel runs as its own user, `sudo heel install` ([how](running.md#upgrade-heel-in-optheel)) |
 
 Resuming after a pause needs your passkey, so it happens in the web app (**Settings**, **Pause**), not in the CLI.
 
@@ -38,7 +38,7 @@ Resuming after a pause needs your passkey, so it happens in the web app (**Setti
 
 A command reaches the heel in `HEEL_HOME`, or `~/.heel` when that isn't set. To reach a heel in another folder, set `HEEL_HOME` to it. A `--config <file>` outside that folder stops the command, and it changes nothing.
 
-Where `sudo heel install` set heel up as its own user, a command without `HEEL_HOME` reaches that heel. Admin commands ask for your password and run as heel's user; `heel start` and `heel restart` ask launchd or systemd; `heel run` stays yours ([how](running.md#use-heel-once-it-runs-as-its-own-user)).
+Where `sudo heel install` set heel up as its own user, a command without `HEEL_HOME` reaches that heel. Admin commands ask for your password and run as heel's user; `heel start` and `heel restart` ask launchd or systemd; `heel run` stays yours ([how](running.md#use-heel-once-it-runs-as-its-own-user)). The `heel` you type is `/usr/local/bin/heel`, which runs the heel in `/opt/heel`. An npm heel earlier on your PATH says so, and how to remove it, when you run an admin command with it.
 
 Every command that changes something says which heel it changed:
 

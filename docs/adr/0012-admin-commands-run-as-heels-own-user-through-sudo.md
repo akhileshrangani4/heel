@@ -1,5 +1,7 @@
 # Admin commands run as heel's own user through sudo, and the person's process writes the person's files
 
+Replaced in part by [0013](0013-sudo-heel-install-puts-one-heel-on-the-path.md): the heel the person types, and `heel update`.
+
 2026-12-01, settled in the PR that adds it (#387, #388). Replaces the `heel-admin` shell function the docs had people add to `~/.zshrc`.
 
 Where `sudo heel install` set heel up as its own user (`_heel` in `/var/heel` on macOS, `heel` in `/var/lib/heel` on Linux), there is one `heel`, and it knows which side a command is on (`src/cli/escalate/route.ts`, one table of every command):
