@@ -1,3 +1,4 @@
+import type { LauncherState } from "./launcher.ts";
 import type { Layout } from "./layout.ts";
 
 /**
@@ -30,6 +31,8 @@ export interface InstallState {
   cert: { owner: string | null; system: boolean };
   /** loaded: launchd or systemd has it; running: heel is up under it. */
   service: { text: string | null; loaded: boolean; running: boolean };
+  /** The heel on the PATH, which runs the one in the install. */
+  launcher: LauncherState;
 }
 
 /** Pure: `Key: value` from `dscl . -read`, or null. */
@@ -67,7 +70,7 @@ export function nodeVersionFromHeader(
 /** What heel install was asked for, beside what it found. */
 export interface InstallOptions {
   layout: Layout;
-  /** The heel version to install: the one running. */
+  /** The heel version to install (version.ts). */
   version: string;
   /** Node's name for this machine's CPU (`arm64`, `x64`). */
   arch: string;

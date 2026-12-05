@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, lstatSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { ownPackageDir } from "../package-dir.ts";
 import type { FileStat, InstallSystem, RunResult } from "./system.ts";
 
 function exitCode(error: (Error & { code?: unknown }) | null): number {
@@ -23,6 +24,7 @@ export function realInstallSystem(): InstallSystem {
     uid: process.getuid?.() ?? -1,
     execPath: process.execPath,
     entry: process.argv[1] ?? "heel",
+    packageDir: ownPackageDir(),
     run: (command, args, options) =>
       new Promise<RunResult>((resolve) => {
         execFile(

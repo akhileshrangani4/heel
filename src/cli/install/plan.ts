@@ -1,7 +1,8 @@
 import type { Failure } from "../../util/result.ts";
 import { type Cleanup, type RunAction, run, type Step, type VerifyAction } from "./actions.ts";
+import { type LauncherCode, launcherSteps } from "./launcher.ts";
 import { ENV, heelAs, parentOf, staging } from "./layout.ts";
-import { accountSteps, type PlanCode } from "./plan-accounts.ts";
+import { type PlanCode as AccountCode, accountSteps } from "./plan-accounts.ts";
 import { type DataMode, dataMode, dataPlan, servicePlan } from "./plan-data.ts";
 import type { InstallOptions, InstallState } from "./state.ts";
 
@@ -19,7 +20,7 @@ export interface InstallPlan {
   cleanup: Cleanup | null;
 }
 
-export type { PlanCode };
+export type PlanCode = AccountCode | LauncherCode;
 
 /** Node 26 at 26.13 or later, the line heel install downloads. */
 export function nodeOk(node: InstallState["node"]): node is NonNullable<InstallState["node"]> {
@@ -178,12 +179,14 @@ export function planInstall(
   }
   const installed = installSteps(state, options, tunnel, steps, found);
   if (installed !== null) return installed;
+  const launcher = launcherSteps(state.launcher, layout, steps, found);
+  if (launcher !== null) return launcher;
   const data = dataPlan(state, options, mode);
   steps.push(...data.steps);
   found.push(...data.found);
   notes.push(...data.notes);
   const restart = steps.some(
-    (s) => !["group", "user", "user-home", "home", "stop-old"].includes(s.id),
+    (s) => !["group", "user", "user-home", "home", "launcher", "stop-old"].includes(s.id),
   );
   const service = servicePlan(state, layout, restart);
   steps.push(...service.steps);

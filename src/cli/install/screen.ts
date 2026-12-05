@@ -46,17 +46,26 @@ export async function checkInstall(
   return { runsAs, ownerLockedOut, approvals };
 }
 
+function otherLines(p: Paint, other: string | null): string[] {
+  if (other === null) return [];
+  return [`  ${warn(p, other)}`];
+}
+
 function check(p: Paint, value: boolean | null, yes: string, no: string, unknown: string): string {
   if (value === true) return done(p, yes);
   if (value === false) return failed(p, no);
   return warn(p, unknown);
 }
 
-/** Pure: the closing screen: what's true now, and the one thing to do next. */
+/**
+ * Pure: the closing screen: what's true now, and the one thing to do next.
+ * `other` says which heel ran this and how to remove it, when it isn't the
+ * one on the PATH (launcher.ts).
+ */
 export function installScreen(
   p: Paint,
   layout: Layout,
-  input: { checks: InstallChecks; isNew: boolean; changed: number },
+  input: { checks: InstallChecks; isNew: boolean; changed: number; other: string | null },
 ): string {
   const { checks } = input;
   const { user, home } = layout;
@@ -84,6 +93,7 @@ export function installScreen(
       `Your user can read ${home}: check its owner and mode (700)`,
       "Not checked: no login user to check with (run heel install with sudo)",
     )}`,
+    ...otherLines(p, input.other),
     "",
     ...fields(p, [
       ["Approve at", checks.approvals],

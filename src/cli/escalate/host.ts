@@ -1,5 +1,12 @@
 import type { Failure } from "../../util/result.ts";
-import { heelBin, type Layout, layoutFor, nodeBin, parentOf } from "../install/layout.ts";
+import {
+  heelBin,
+  installedPackage,
+  type Layout,
+  layoutFor,
+  nodeBin,
+  parentOf,
+} from "../install/layout.ts";
 import type { FileStat } from "../install/system.ts";
 
 /**
@@ -12,6 +19,8 @@ export interface Host {
   platform: string;
   /** Who runs this heel. */
   uid: number;
+  /** This heel's package folder, at its real path. */
+  packageDir: string;
   /** `lstat`: a symlink is never followed. */
   stat(path: string): FileStat | null;
   realpath(path: string): string | null;
@@ -111,7 +120,7 @@ export function closedToOthers(host: Pick<Host, "stat" | "realpath">, path: stri
 
 /** The version of heel in the install, from its package.json; null when it can't be read. */
 export function installedVersion(host: Pick<Host, "readText">, layout: Layout): string | null {
-  const text = host.readText(`${layout.prefix}/lib/node_modules/useheel/package.json`);
+  const text = host.readText(`${installedPackage(layout)}/package.json`);
   const version = /"version"\s*:\s*"([^"]+)"/.exec(text ?? "")?.[1];
   return version ?? null;
 }

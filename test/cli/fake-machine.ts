@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FileStat, InstallSystem, RunResult } from "../../src/cli/install/system.ts";
+import { REGISTRY_LATEST } from "../../src/cli/update.ts";
+import { HEEL_VERSION } from "../../src/version.ts";
 import { dscl, getent } from "./fake-accounts.ts";
 import { type Entry, type Files, fileCommand, under } from "./fake-files.ts";
 
@@ -24,6 +26,10 @@ export class FakeMachine {
   /** Who owned the Node that npm ran with, each time root ran npm. */
   npmNodeOwners: (number | undefined)[] = [];
   sums = `${SHA(TARBALL_TEXT)}  ${TARBALL}\n${"0".repeat(64)}  node-v26.14.0-linux-x64.tar.gz\n`;
+  /** npm's answer for heel's newest release; null when npm can't be reached. */
+  latest: string | null = JSON.stringify({ name: "useheel", version: HEEL_VERSION });
+  /** Every URL heel install asked for. */
+  fetched: string[] = [];
 
   readonly os: "macos" | "linux";
 
@@ -66,6 +72,7 @@ export class FakeMachine {
       uid: 0,
       execPath: "/Users/avi/.nvm/versions/node/v26.14.0/bin/node",
       entry: "/Users/avi/.nvm/versions/node/v26.14.0/bin/heel",
+      packageDir: "/Users/avi/.nvm/versions/node/v26.14.0/lib/node_modules/useheel",
       run: async (command, args) => this.run(command, [...args]),
       stat: (path): FileStat | null => {
         const entry = this.files.get(path);
@@ -83,7 +90,11 @@ export class FakeMachine {
         this.file(path, text, this.files.get(path)?.uid ?? 0, mode);
         return { ok: true };
       },
-      fetchText: async () => this.sums,
+      fetchText: async (url) => {
+        this.fetched.push(url);
+        if (url !== REGISTRY_LATEST) return this.sums;
+        return this.latest;
+      },
       download: async (_url, dest) => {
         this.file(dest, TARBALL_TEXT);
         return true;

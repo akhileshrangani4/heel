@@ -29,6 +29,8 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
    sudo heel install
    ```
    If `sudo` can't find `heel` (with nvm, for example), run `heel install` without `sudo`: it prints the exact line to run. To approve from your phone on your own domain, add `--approve-from cloudflare --hostname heel.example.com` (run `cloudflared tunnel login` first).
+
+   It also puts heel on your PATH as `/usr/local/bin/heel`, which only root can change and which runs the heel in `/opt/heel`. From then on that's the one heel to type and to upgrade, so remove the one npm installed. heel prints the line, usually `npm rm -g useheel`.
 3. Create your passkey:
    ```sh
    heel user enroll owner
@@ -44,6 +46,7 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
 ✓ Downloaded Node 26 from nodejs.org, checked against its SHA-256
 ✓ Installed heel 0.2.21 in /opt/heel
 ✓ Put Node and heel in /opt/heel, root's, so agents can't change what heel runs
+✓ Put heel on your PATH: /usr/local/bin/heel, root's, runs heel in /opt/heel
 ✓ Set heel up in /var/heel (heel init, as _heel)
 ✓ Wrote /Library/LaunchDaemons/dev.useheel.heel.plist
 ✓ Started heel, and at every boot (launchd)
@@ -53,12 +56,14 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
 
   ✓ Runs as _heel
   ✓ Your user can't read /var/heel, so neither can your agents
+  ! This heel is the one in /Users/you/.nvm/versions/node/v26.14.0/lib/node_modules/useheel. Remove it, so heel runs /usr/local/bin/heel, which only root can change: npm rm -g useheel
 
   Approve at  http://localhost:7301
 ```
 
 - **Already running heel in `~/.heel`?** `heel install` stops it, copies it to heel's home, points paths in `heel.yaml` and `cloudflared.yml` at the new place, starts heel and checks it answers. Agents, accounts and passkeys carry over. A symlink in `~/.heel` stops the move, since heel's user would follow it to a file your agents can change. Links in `~/.heel/mcp`, where local MCP servers work, move as they are. Then it asks to delete `~/.heel`, since your agents can still read that copy's master key. `--yes` deletes it without asking. If it isn't deleted, heel says so in bold.
-- **Run it again any time.** It finds what's there and only does what's missing, such as moving `/opt/heel` to the heel you just installed with npm.
+- **Run it again any time.** It finds what's there and only does what's missing. Run with the heel on your PATH, it also moves `/opt/heel` to npm's newest heel ([upgrade](#upgrade-heel-in-optheel)).
+- **`/usr/local/bin` must be root's alone,** with every folder above it, since you type your password into the `heel` there. Where it isn't (Homebrew on an Intel Mac makes it yours), or a `heel` that heel install didn't write is already there, heel install changes nothing and says why.
 - **On Linux** heel's user is `heel`, its home is `/var/lib/heel`, and systemd starts it (`/etc/systemd/system/heel.service`).
 - The approval page stays at `http://localhost:7301`.
 
@@ -70,7 +75,7 @@ Type `heel` commands as you always do. Admin commands (`heel status`, `heel conn
 - **Run admin commands in a terminal.** sudo needs one to ask for your password. Without one (an agent's shell, say), heel says so and runs nothing, and plain `heel` only says where heel runs.
 - **Files you name** (`heel rules test cases.yaml`, `--openapi api.json`) are read from the folder you're in, by heel's user. Your home folder is usually closed to other users, so heel says so before asking for the password; put the file where other users can read it.
 - **Each admin command asks for your password.** heel leaves sudo no cached login that anything else on your terminal could use.
-- **After `npm install -g useheel@latest`,** run `sudo heel install` before `heel agent add`, so both heels are the same version.
+- **An npm heel earlier on your PATH** than `/usr/local/bin/heel` says which heel it is, and how to remove it, each time you run an admin command with it. `heel run` and `heel --version` stay quiet, so agents never see it.
 - heel only runs root's own Node and heel in `/opt/heel` as its user. If anything there isn't root's alone, it refuses and says to run `sudo heel install` again.
 - `HEEL_HOME=/path heel …` reaches a different heel, as you, without `sudo`.
 
@@ -168,6 +173,7 @@ What to know:
 - **heel's home.** `/var/heel`, which only `_heel` can open (`700`).
 - **Node.** Downloaded from nodejs.org into a folder only root can open, checked against its SHA-256, and unpacked with `--no-same-owner`, so no file is ever your account's.
 - **heel.** Installed in `/opt/heel` by root's `npm`, with an empty user config and the npm registry named, so no `.npmrc` of yours is read. Everything there is root's, and `/opt` must be root's alone.
+- **heel on your PATH.** `/usr/local/bin/heel`, a script of root's (`755`) that runs `/opt/heel/bin/node /opt/heel/bin/heel`, so it never runs a Node from your PATH. It's written beside itself and renamed into place. It and every folder above it must be root's alone.
 - **A LaunchDaemon.** `/Library/LaunchDaemons/dev.useheel.heel.plist` starts heel as `_heel` at boot and restarts it if it crashes.
 - **An existing `~/.heel`** is stopped, copied and pointed at `/var/heel`, then deleted once the new heel answers (asked first).
 
@@ -235,12 +241,17 @@ The first lets `_heel` change the files that are there and the ones added later.
 
 ### Upgrade heel in /opt/heel
 
-`heel update` can't write to `/opt/heel`. Update your own heel, then rerun `sudo heel install`, which moves `/opt/heel` to the same version and restarts heel:
+Run `sudo heel install` with the heel on your PATH. It asks npm for the newest heel, moves `/opt/heel` to it and restarts heel:
+```sh
+sudo heel install
+```
+If an npm heel comes first on your PATH, remove it as heel says, or type `sudo /usr/local/bin/heel install`. Another heel never moves `/opt/heel` back to an older version: it refuses and names the heel to run. `heel update` points here.
+
+Set up with heel 0.2.22 or earlier, there's no `/usr/local/bin/heel` yet. Update your own heel once, and `sudo heel install` puts it there:
 ```sh
 npm install -g useheel@latest
 sudo heel install
 ```
-Do it before `heel agent add`: your heel and `_heel`'s hand the token between them only at the same version.
 
 ## Upgrading
 
@@ -254,4 +265,4 @@ Do it before `heel agent add`: your heel and `_heel`'s hand the token between th
    heel update
    ```
 
-With npm it installs the newest `useheel` and restarts a heel you started with `heel start`. With Docker it prints the steps (`docker pull`, then start a new container on the same volume). A git checkout is told to `git pull && pnpm install`. heel migrates its database on start and never updates itself in the background.
+With npm it installs the newest `useheel` and restarts a heel you started with `heel start`. Where heel runs as its own user, it points at [`sudo heel install`](#upgrade-heel-in-optheel) instead. With Docker it prints the steps (`docker pull`, then start a new container on the same volume). A git checkout is told to `git pull && pnpm install`. heel migrates its database on start and never updates itself in the background.

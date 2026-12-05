@@ -3,11 +3,14 @@ import { HEEL_VERSION } from "../../version.ts";
 import { agentHostnameFor, isHostname } from "../cloudflare.ts";
 import { type CliIo, EXIT, parseOrUsage, RefusedError, UsageError } from "../common.ts";
 import { applyPlan } from "../install/apply.ts";
-import { layoutFor, stopServiceLine } from "../install/layout.ts";
+import { otherHeel } from "../install/launcher.ts";
+import { installedPackage, layoutFor, stopServiceLine } from "../install/layout.ts";
 import { planInstall } from "../install/plan.ts";
 import { probeInstall } from "../install/probe.ts";
 import { checkInstall, installScreen } from "../install/screen.ts";
-import { errorPrefix, paint } from "../style.ts";
+import { pickVersion, releaseIn } from "../install/version.ts";
+import { errorPrefix, paint, warn } from "../style.ts";
+import { REGISTRY_LATEST } from "../update.ts";
 
 const APPROVE_FROM = ["this-computer", "cloudflare"];
 
@@ -101,9 +104,23 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
   }
   const p = paint(io.color === true);
   const state = await probeInstall(sys, layout, owner);
+  const fromInstall = sys.packageDir === installedPackage(layout);
+  let latest: string | null = null;
+  if (fromInstall) latest = releaseIn(await sys.fetchText(REGISTRY_LATEST));
+  const picked = pickVersion(layout, {
+    running: HEEL_VERSION,
+    installed: state.heelVersion,
+    fromInstall,
+    latest,
+  });
+  if (!picked.ok) {
+    io.stderr.write(`${errorPrefix(p)} ${picked.message}\n`);
+    return EXIT.failed;
+  }
+  if (picked.note !== null) io.stdout.write(`${warn(p, picked.note)}\n`);
   const plan = planInstall(state, {
     layout,
-    version: HEEL_VERSION,
+    version: picked.version,
     arch: sys.arch,
     approveFrom: values["approve-from"] ?? null,
     hostname: hostname ?? null,
@@ -136,6 +153,7 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
       checks,
       isNew: plan.mode === "new",
       changed: applied.changed,
+      other: otherHeel(sys.packageDir, layout),
     }),
   );
   if (checks.runsAs === false || checks.ownerLockedOut === false) return EXIT.failed;
