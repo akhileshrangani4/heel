@@ -83,8 +83,8 @@ function nextSteps(home: string, input: SummaryInput): Step[] {
   if (input.cloudflare && input.addresses !== null) {
     steps.push({
       label: "Add Cloudflare Access",
-      run: "useheel.dev/docs/approvals#cloudflare-access",
-      hint: `so only you can open ${new URL(input.addresses.approvals).host}`,
+      run: "heel harden --email <you>",
+      hint: `optional, so only you can open ${new URL(input.addresses.approvals).host} (useheel.dev/docs/approvals#cloudflare-access)`,
     });
   }
   steps.push({ label: "Connect GitHub", run: "heel connect github --as github" });

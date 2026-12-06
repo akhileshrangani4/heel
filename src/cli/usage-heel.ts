@@ -111,6 +111,16 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
       CONFIG_ROW,
     ],
   },
+  harden: {
+    summary: "Optional: put Cloudflare Access and a rate limit in front of the approval page",
+    usage: [["heel harden --email <you>", "Shows the plan and asks first; reruns change nothing"]],
+    examples: [["heel harden --email you@example.com", "Paste a Cloudflare API token when asked"]],
+    flags: [
+      ["--email <address>", "The one address Access lets in"],
+      ["--yes", "Don't ask before changing things"],
+      CONFIG_ROW,
+    ],
+  },
   status: {
     summary: "What heel is doing: agents, accounts, pauses, what's waiting",
     usage: [["heel status", ""]],

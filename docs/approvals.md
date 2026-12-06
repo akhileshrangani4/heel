@@ -75,7 +75,24 @@ Then run `heel user enroll owner` and open the link on your phone.
 
 ### Cloudflare Access
 
-Anyone can reach a Cloudflare tunnel's hostname. Every decision still needs your passkey, but Cloudflare Access can stop everyone else from loading the page at all:
+Anyone can reach a Cloudflare tunnel's hostname. Every decision still needs your passkey, but Cloudflare Access can stop everyone else from loading the page at all.
+
+It's optional, and `heel harden` sets it up for you:
+
+```sh
+heel harden --email you@example.com
+```
+
+It asks for a Cloudflare API token, uses it for this run only and never keeps it. Make a custom token at [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) with Access: Apps and Policies (Edit), Access: Organizations, Identity Providers, and Groups (Edit), Zone (Read), Zone WAF (Edit) and DNS (Edit). heel then shows what it will change and asks first:
+
+- an Access application for your approval hostname that lets in only your email, signing in with a code Cloudflare emails you (or a login you already set up);
+- when you have an agent hostname, a Bypass application for the paths agents call on the approval hostname;
+- a rate limit on the approval hostname: 60 requests per address every 10 seconds, then a block;
+- removing DNS names that still point at heel's tunnel but that heel no longer serves.
+
+It leaves an Access application or a rate-limit rule you already have on that hostname alone, keeps your other rate-limit rules, and touches no other DNS records. Run it again any time: it changes only what's missing. Your Cloudflare account needs a Zero Trust team first: open **Zero Trust** in the dashboard once and pick a team name and the Free plan.
+
+To do the same by hand:
 
 1. In the Cloudflare dashboard, open **Zero Trust**, **Access controls**, **Applications**, and add a self-hosted application for your approval hostname, like `heel.example.com` ([Cloudflare's steps](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)).
 2. Give it an Allow policy with your own email.

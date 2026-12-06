@@ -40,6 +40,7 @@ export const SIDES: Readonly<Record<string, Side>> = {
   approvals: "admin",
   pause: "admin",
   status: "admin",
+  harden: "admin",
   tui: "admin",
   logs: "admin",
   stop: "admin",
