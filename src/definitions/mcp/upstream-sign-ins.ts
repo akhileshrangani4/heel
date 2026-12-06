@@ -34,15 +34,24 @@ export interface FailedSignIn {
   /** A code or an error's class name, never what the server or callback sent. */
   reason: string;
   /**
-   * False when it failed a check of who the authorization server is: its
-   * metadata names another issuer, or the callback came from another one.
-   * Trying again gets the same answer until the server changes.
+   * False when trying again gets the same answer until the server changes:
+   * it failed a check of who the authorization server is, or the server
+   * signs in only apps it registered ahead of time.
    */
   retryHelps: boolean;
 }
 
-/** Pure: how a sign-in that threw failed, by the error's class and never its message. */
+/** The server has no registration endpoint, so heel can't sign in to it at all. */
+export const NO_CLIENT_REGISTRATION = "no_client_registration";
+
+/** Pure: how a sign-in that threw failed. Its message is matched, never passed on. */
 export function failedSignIn(error: unknown): FailedSignIn {
+  if (
+    error instanceof Error &&
+    error.message.includes("does not support dynamic client registration")
+  ) {
+    return { reason: NO_CLIENT_REGISTRATION, retryHelps: false };
+  }
   if (IssuerMismatchError.isInstance(error)) {
     return { reason: "IssuerMismatchError", retryHelps: false };
   }

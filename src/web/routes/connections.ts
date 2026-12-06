@@ -3,6 +3,7 @@ import { GOOGLE_CALLBACK_PATH, MICROSOFT_CALLBACK_PATH } from "../../config/inte
 import { hideGaps } from "../../core/rules/hide-gaps.ts";
 import { CALENDAR_PROFILE, GMAIL_PROFILE, googleSignIn } from "../../definitions/google/oauth.ts";
 import { unhideableOperations } from "../../definitions/http/unhideable.ts";
+import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
@@ -28,6 +29,12 @@ import {
  * signing one in (OAuth for remote MCP servers that want it, and built-in
  * mail accounts) is in connection-sign-in.ts.
  */
+
+/** Why an account's last sign-in failed, when trying again won't fix it. */
+function stuck(failure: LastFailedSignIn | null): { signInStuck?: string } {
+  if (failure === null || failure.retryHelps) return {};
+  return { signInStuck: failure.reason };
+}
 
 export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
@@ -89,7 +96,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       status: account.status,
       signsIn:
         providers.has(account.provider) || (oauth !== null && isOAuthUpstream(account.settings)),
-      signInStuck: oauth?.signIns.lastFailure(account.id)?.retryHelps === false,
+      ...stuck(oauth?.signIns.lastFailure(account.id) ?? null),
       // From the config, not `providers`: that's also empty when the vault is closed.
       holdsKey: needsKey(account.provider),
       sharing: sharingById(deps.db, session.orgId, account.id),
