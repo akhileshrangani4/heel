@@ -212,9 +212,10 @@ describe("sudo heel install on Linux", () => {
       ),
     ).toBe(true);
     expect(machine.ran("chown -R -h root:root /opt/heel")).toBe(true);
-    expect(machine.files.get("/etc/systemd/system/heel.service")?.text).toContain(
-      "ExecStart=/opt/heel/bin/node /opt/heel/bin/heel serve",
-    );
+    const unit = machine.files.get("/etc/systemd/system/heel.service")?.text ?? "";
+    expect(unit).toContain("ExecStart=/opt/heel/bin/node /opt/heel/bin/heel serve");
+    // heel binds its admin socket in /run/heel, which only systemd can make for it (#415).
+    expect(unit).toContain("RuntimeDirectory=heel\nRuntimeDirectoryMode=0700\n");
     expect(machine.ran("systemctl enable --now heel")).toBe(true);
     expect(result.stdout).toContain("✓ Runs as heel");
   });
