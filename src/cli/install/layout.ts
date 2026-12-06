@@ -192,7 +192,11 @@ export function launchDaemon(layout: Layout): string {
 `;
 }
 
-/** Pure: the systemd unit that starts heel at boot, as `heel`. */
+/**
+ * Pure: the systemd unit that starts heel at boot, as `heel`. systemd makes
+ * /run/heel for it, heel's own, where heel binds its admin socket
+ * (src/config/resolve.ts); `heel` can't make a folder in /run itself.
+ */
 export function systemdUnit(layout: Layout): string {
   const log = `${layout.home}/logs/heel.log`;
   return `[Unit]
@@ -207,6 +211,8 @@ Environment=HEEL_HOME=${layout.home}
 Environment=HOME=${layout.home}
 Environment=PATH=${servicePath(layout)}
 WorkingDirectory=${layout.home}
+RuntimeDirectory=heel
+RuntimeDirectoryMode=0700
 ExecStart=${nodeBin(layout)} ${heelBin(layout)} serve
 Restart=on-failure
 StandardOutput=append:${log}
