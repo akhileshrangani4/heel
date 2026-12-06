@@ -11,6 +11,7 @@ import { badge, type FormTarget, notice, postForm, time } from "./layout.ts";
 import { serviceLogo } from "./logos.ts";
 import { type ServiceChoice, serviceChoices } from "./service-choices.ts";
 import { btn } from "./shadcn/button.ts";
+import { stuckLine } from "./sign-in-failure.ts";
 
 export interface ConnectionRow {
   alias: string;
@@ -20,8 +21,8 @@ export interface ConnectionRow {
   signsIn: boolean;
   /** It signs in through an OAuth client heel.yaml doesn't have yet. */
   setup: SignInSetup | null;
-  /** Its last sign-in failed a check of who the server is, which trying again won't fix. */
-  signInStuck?: boolean;
+  /** Why its last sign-in failed, when trying again won't fix it (FailedSignIn's reason). */
+  signInStuck?: string;
   /** It holds an API key (not a sign-in), which can be replaced here. */
   holdsKey?: boolean;
   /** When heel last decided a call on it, from the audit log; null if never. */
@@ -35,14 +36,11 @@ export interface ConnectionRow {
   unhideable?: readonly string[];
 }
 
-/** A sign-in that failed a check of who the server is: after the notice's "Signing in didn't work." */
-export const WONT_WORK_ON_RETRY = "It failed a security check, so trying again won't help.";
-
-/** The same, as the row's own line, while the account still needs signing in. */
-function stuckLine(row: ConnectionRow): Html | "" {
-  if (row.signInStuck !== true || row.status === "active") return "";
+/** Why the last sign-in failed for good, as the row's own line, while the account still needs signing in. */
+function stuckRow(row: ConnectionRow): Html | "" {
+  if (row.signInStuck === undefined || row.status === "active") return "";
   return html`<p class="conn-step conn-hint">
-    <span class="muted">Sign-in failed a security check, so trying again won't help.</span>
+    <span class="muted">${stuckLine(row.signInStuck)}</span>
   </p>`;
 }
 
@@ -253,7 +251,7 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
                       <h2 class="conn-name mono" title="${row.alias}">${middle(row.alias)}</h2>
                       <p class="muted conn-kind">${providerLabel(row.provider)} · ${lastUsed(row, now)}</p>
                       ${step?.kind === "hint" && html`<p class="conn-step conn-hint">${step.html}</p>`}
-                      ${stuckLine(row)}
+                      ${stuckRow(row)}
                       ${hideGapNote(row.unhideable ?? [])}
                     </div>
                     <div class="conn-status">${statusPill(row)}</div>

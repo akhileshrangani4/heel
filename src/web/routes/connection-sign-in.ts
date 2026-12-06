@@ -21,8 +21,8 @@ import {
 } from "../http.ts";
 import { LoopbackRedirects } from "../loopback.ts";
 import type { SessionView } from "../sessions.ts";
-import { WONT_WORK_ON_RETRY } from "../ui/connections.ts";
 import { loopbackSignInPage } from "../ui/loopback-sign-in.ts";
+import { stuckNotice } from "../ui/sign-in-failure.ts";
 import { signInFinishedPage } from "../ui/sign-in-tab.ts";
 import { back, type FailureNotes } from "./connection-notices.ts";
 import { pasteRefusal, withScheme } from "./google-paste.ts";
@@ -152,7 +152,7 @@ export function connectionSignInRoutes(
       const failure = failedSignIn(error);
       oauth.signIns.failed(account.id, failure);
       let message = "heel couldn't reach the server's sign-in.";
-      if (!failure.retryHelps) message = WONT_WORK_ON_RETRY;
+      if (!failure.retryHelps) message = stuckNotice(failure.reason);
       return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
     }
   });
@@ -181,7 +181,7 @@ export function connectionSignInRoutes(
       const failure = failedSignIn(error);
       oauth.signIns.failed(pending.accountId, failure);
       let message = "The server didn't accept the sign-in.";
-      if (!failure.retryHelps) message = WONT_WORK_ON_RETRY;
+      if (!failure.retryHelps) message = stuckNotice(failure.reason);
       return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
     }
     oauth.signIns.succeeded(pending.accountId);

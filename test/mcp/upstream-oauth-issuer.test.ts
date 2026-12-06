@@ -30,11 +30,11 @@ function form(fields: Record<string, string>): RequestInit {
   };
 }
 
-function setUp(iss: string | null) {
+function setUp(iss: string | null, registers = true) {
   // The SDK warns on the console when a provider can't bind the callback to a server.
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   onTestFinished(() => warn.mockRestore());
-  const upstream = oauthUpstream({ iss });
+  const upstream = oauthUpstream({ iss, registers });
   const h = humanPlaneHarness({ upstreamOAuth: { fetch: upstream.fetch } });
   connected(
     h.t.db,
@@ -98,7 +98,7 @@ describe("an authorization server that names itself on the way back (RFC 9207)",
     expect(page).not.toContain("evil.example");
     // The row says so too, after the notice is gone, and still offers to sign in.
     const later = await (await setup.h.fetch("/connections", { as: owner })).text();
-    expect(later).toContain("Sign-in failed a security check, so trying again won't help.");
+    expect(later).toContain("Sign-in failed a security check, so trying again won&#39;t help.");
     expect(later).toContain(">Sign in</button>");
   });
 
@@ -134,5 +134,30 @@ describe("what a sign-in keeps of the authorization server it discovered", () =>
     const provider = new UpstreamOAuthProvider(deps, account.id);
     provider.saveDiscoveryState({ authorizationServerUrl: UPSTREAM_AUTH_ISSUER });
     expect(provider.discoveryState()).toBeUndefined();
+  });
+});
+
+describe("a server that signs in only apps it registered ahead of time, like Render's", () => {
+  it("says to connect it with a key, and that trying again won't help", async () => {
+    const { h } = setUp(UPSTREAM_AUTH_ISSUER, false);
+    const owner = await h.signIn(await h.enroll());
+    const started = await h.fetch("/connections/sign-in", {
+      as: owner,
+      ...form({ csrf: owner.csrf, alias: "railway" }),
+    });
+    const landed = started.headers.get("location") ?? "";
+    expect(landed).toMatch(/failed=/);
+    const railway = findAccount(h.t.db, h.t.orgId, "railway");
+    expect(h.signIns.lastFailure(railway?.id ?? "")).toEqual({
+      reason: "no_client_registration",
+      retryHelps: false,
+      count: 1,
+    });
+    const page = await (await h.fetch(landed, { as: owner })).text();
+    expect(page).toContain("signs in only apps it registered ahead of time");
+    expect(page).toContain("--credential-stdin");
+    expect(page).not.toContain("security check");
+    const later = await (await h.fetch("/connections", { as: owner })).text();
+    expect(later).toContain("signs in only apps it registered ahead of time");
   });
 });

@@ -24,7 +24,7 @@ export const UPSTREAM_AUTH_ISSUER = "https://auth.upstream.test";
 export const UPSTREAM_MCP_URL = "https://mcp.upstream.test/mcp";
 const AUTH = UPSTREAM_AUTH_ISSUER;
 
-export function oauthUpstream(options: { iss?: string | null } = {}) {
+export function oauthUpstream(options: { iss?: string | null; registers?: boolean } = {}) {
   const clients = new Map<string, string[]>();
   const codes = new Map<string, { challenge: string; clientId: string }>();
   const accessTokens = new Set<string>();
@@ -92,7 +92,7 @@ export function oauthUpstream(options: { iss?: string | null } = {}) {
           issuer: AUTH,
           authorization_endpoint: `${AUTH}/authorize`,
           token_endpoint: `${AUTH}/token`,
-          registration_endpoint: `${AUTH}/register`,
+          ...(options.registers !== false && { registration_endpoint: `${AUTH}/register` }),
           response_types_supported: ["code"],
           grant_types_supported: ["authorization_code", "refresh_token"],
           code_challenge_methods_supported: ["S256"],
