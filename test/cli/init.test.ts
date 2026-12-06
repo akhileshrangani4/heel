@@ -105,7 +105,7 @@ describe("heel init", () => {
     expect(summary).toContain("heel agent add claude-code --client claude-code");
     expect(summary).not.toContain("claude mcp add");
     expect(summary).toMatch(
-      /Add Cloudflare Access +useheel\.dev\/docs\/approvals#cloudflare-access\n +so only you can open heel\.example\.com\n/,
+      /Add Cloudflare Access +heel harden --email <you>\n +optional, so only you can open heel\.example\.com \(useheel\.dev\/docs\/approvals#cloudflare-access\)\n/,
     );
     const tailnet = {
       approvals: "https://box.tail.ts.net",

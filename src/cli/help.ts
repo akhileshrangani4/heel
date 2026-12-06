@@ -17,6 +17,7 @@ const GROUPS: readonly { title: string; commands: readonly [string, string][] }[
       ["restart", "Stop, then start"],
       ["serve", "Run it in this terminal"],
       ["status", "What heel is doing"],
+      ["harden", "Cloudflare Access and a rate limit (optional)"],
       ["tui", "Watch requests and calls live"],
       ["logs", "heel's log; -f follows it"],
       ["update", "Move to the newest version"],

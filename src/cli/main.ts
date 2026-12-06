@@ -10,6 +10,7 @@ import { agentCommand } from "./commands/agent.ts";
 import { approvalsCommand } from "./commands/approvals.ts";
 import { auditCommand } from "./commands/audit.ts";
 import { connectCommand } from "./commands/connect.ts";
+import { hardenCommand } from "./commands/harden.ts";
 import { homeCommand } from "./commands/home.ts";
 import { initCommand } from "./commands/init.ts";
 import { installCommand } from "./commands/install.ts";
@@ -151,6 +152,8 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
       return updateCommand(rest, io);
     case "status":
       return statusCommand(rest, io);
+    case "harden":
+      return hardenCommand(rest, io);
     case "help":
       return helpCommand(rest[0], io);
     case "--help":
