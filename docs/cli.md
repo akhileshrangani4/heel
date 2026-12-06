@@ -19,7 +19,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Run it in this terminal instead | `heel serve --as-me` (Ctrl-C stops it) |
 | See what's going on | `heel status` |
 | Watch it live | `heel tui` |
-| Create your passkey | `heel user enroll owner` |
+| Create your passkey | `heel user enroll owner` (in a terminal, it prints a QR code of the link for your phone) |
 | Add a person (no sign-in provider) | `heel user add <name>`, then `heel user enroll <name>` for their passkey link (or **Settings**, **People**) |
 | See everyone, their passkeys and when they last used one | `heel user list` |
 | Remove a person, their passkeys and sessions | `heel user remove <name>` (asks first; `--yes` doesn't). Someone whose agents, accounts or history name them is disabled instead, and the last admin can't be removed |
