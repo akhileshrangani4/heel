@@ -79,6 +79,7 @@ describe("sudo heel install on a Mac with no heel yet", () => {
     expect(result.stdout).toContain("✓ Your user can't read /var/heel, so neither can your agents");
     expect(result.stdout).toContain("Approve at  http://localhost:7301");
     expect(result.stdout).toContain("heel user enroll owner");
+    expect(result.stdout).toContain("heel agent add claude-code --client claude-code");
   });
 
   it("finds everything there on a rerun, changes nothing and says so", async () => {
