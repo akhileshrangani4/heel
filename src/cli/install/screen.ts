@@ -58,7 +58,7 @@ function check(p: Paint, value: boolean | null, yes: string, no: string, unknown
 }
 
 /**
- * Pure: the closing screen: what's true now, and the one thing to do next.
+ * Pure: the closing screen: what's true now, and what to do next.
  * `other` says which heel ran this and how to remove it, when it isn't the
  * one on the PATH (launcher.ts).
  */
@@ -78,7 +78,9 @@ export function installScreen(
     next = [
       "heel user enroll owner",
       asks,
-      p.dim("then open the link it prints to make your passkey"),
+      p.dim("then open the link it prints, or scan its QR code, to make your passkey"),
+      "heel agent add claude-code --client claude-code",
+      p.dim("adds heel to Claude Code with its token; for Codex, --client codex"),
     ];
   }
   return lines(
