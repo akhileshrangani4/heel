@@ -64,6 +64,29 @@ describe("heel serve, start and restart as a person's own account", () => {
     expect(isPersonUid("win32", 1000)).toBe(false);
   });
 
+  it("I-84: refuse on Windows without --as-me, saying heel can't run as its own account there yet", async () => {
+    for (const command of ["serve", "start", "restart"]) {
+      const host = bareMac();
+      host.platform = "win32";
+      host.uid = -1;
+      const { io, out } = personIo(host, { env: { HEEL_HOME: tempDir("heel-asme-win-") } });
+      expect(await main([command], io), command).toBe(EXIT.failed);
+      expect(out.stderr).toContain("heel can't run as its own account on Windows yet");
+      expect(out.stderr).toContain("issues/433");
+      expect(out.stderr).toContain(`heel ${command} --as-me`);
+      expect(out.stderr).not.toContain("sudo heel install");
+    }
+  });
+
+  it("I-84: run on Windows with --as-me, or in the container", () => {
+    const host = bareMac();
+    host.platform = "win32";
+    host.uid = -1;
+    expect(() => refuseAsPerson(personIo(host).io, "serve", true)).not.toThrow();
+    const container = personIo(host, { env: { HEEL_CONTAINER: "1" } }).io;
+    expect(() => refuseAsPerson(container, "serve", undefined)).not.toThrow();
+  });
+
   it("init tells a person to start their own heel with --as-me", async () => {
     const home = tempDir("heel-asme-");
     const { io, out } = personIo(bareMac(), { env: { HEEL_HOME: home } });
