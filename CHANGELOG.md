@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.27](https://github.com/akhileshrangani4/heel/compare/v0.2.26...v0.2.27) (2026-12-07)
+
+
+### Features
+
+* **install:** on Windows, heel install sets heel up as a service with an account of its own ([#440](https://github.com/akhileshrangani4/heel/issues/440)) ([d3e6b16](https://github.com/akhileshrangani4/heel/commit/d3e6b1687f18145fc37e505931edcb5785ee5c67))
+* **windows:** admin commands elevate through Windows' prompt, and heel goes on the PATH ([#442](https://github.com/akhileshrangani4/heel/issues/442)) ([371a984](https://github.com/akhileshrangani4/heel/commit/371a9842013595ec156e4bb7b26caadbdd03c8ff))
+
 ## [0.2.26](https://github.com/akhileshrangani4/heel/compare/v0.2.25...v0.2.26) (2026-12-07)
 
 
