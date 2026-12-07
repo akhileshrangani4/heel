@@ -133,7 +133,7 @@ export function checkMessage(current: string, latest: string): string {
 
 /** The newest version on npm, or why npm couldn't say. */
 export async function latestVersion(
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: (input: string, init?: RequestInit) => Promise<Response> = fetch,
 ): Promise<{ ok: true; version: string } | Failure<"npm_unavailable">> {
   let version: unknown;
   try {
