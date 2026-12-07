@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.24](https://github.com/akhileshrangani4/heel/compare/v0.2.23...v0.2.24) (2026-12-07)
+
+
+### Features
+
+* **cli:** heel harden puts Cloudflare Access and a rate limit in front of the approval page ([#422](https://github.com/akhileshrangani4/heel/issues/422)) ([bc2b572](https://github.com/akhileshrangani4/heel/commit/bc2b5729a9f43e5de829edec19c4f9286c5dcac8))
+* **cli:** heel user enroll prints a QR code of the passkey link for your phone ([#423](https://github.com/akhileshrangani4/heel/issues/423)) ([d609701](https://github.com/akhileshrangani4/heel/commit/d6097019d0cd510304d3bb298e85653cf5353371))
+* **install:** heel install downloads a checked cloudflared from Cloudflare's releases ([#425](https://github.com/akhileshrangani4/heel/issues/425)) ([cb90179](https://github.com/akhileshrangani4/heel/commit/cb901791fd8fb3931fed65817b9c8ccd2cffe8d2))
+* **install:** heel install signs its own cloudflared in to Cloudflare ([#426](https://github.com/akhileshrangani4/heel/issues/426)) ([47b19ac](https://github.com/akhileshrangani4/heel/commit/47b19acade8450b8cde8db5f8eec51aef027c048))
+* **install:** the closing screen of a new install says how to add Claude Code ([#424](https://github.com/akhileshrangani4/heel/issues/424)) ([b7ddaeb](https://github.com/akhileshrangani4/heel/commit/b7ddaeb54a18856609e2d8107910761da20058ce))
+
+
+### Bug Fixes
+
+* **install:** the systemd unit makes /run/heel for heel's admin socket ([#420](https://github.com/akhileshrangani4/heel/issues/420)) ([0e1e931](https://github.com/akhileshrangani4/heel/commit/0e1e9315e8997fa8663732a328f891d516dbda44))
+* **mcp:** a server that signs in only pre-registered apps says to connect it with a key ([#419](https://github.com/akhileshrangani4/heel/issues/419)) ([d335a61](https://github.com/akhileshrangani4/heel/commit/d335a616db75d37ebc55f9f067bfc4e6f2f0208d))
+
 ## [0.2.23](https://github.com/akhileshrangani4/heel/compare/v0.2.22...v0.2.23) (2026-12-05)
 
 
