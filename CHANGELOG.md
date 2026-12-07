@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.26](https://github.com/akhileshrangani4/heel/compare/v0.2.25...v0.2.26) (2026-12-07)
+
+
+### Features
+
+* **admin:** on Windows, the admin socket is a pipe that proves it is heel ([#439](https://github.com/akhileshrangani4/heel/issues/439)) ([e6b76b2](https://github.com/akhileshrangani4/heel/commit/e6b76b29e8fdd2109f151e4eedab7755aa9eff7c))
+
+
+### Bug Fixes
+
+* **status:** Agent URL says this computer only, without naming an unused hostname ([#436](https://github.com/akhileshrangani4/heel/issues/436)) ([9774c97](https://github.com/akhileshrangani4/heel/commit/9774c97a281a7867fa7af084b8734e4f7e9e2932))
+
+
+### Documentation
+
+* **adr:** on Windows, the admin pipe proves it is heel, and WinSW is pinned by hash ([#438](https://github.com/akhileshrangani4/heel/issues/438)) ([df73a2a](https://github.com/akhileshrangani4/heel/commit/df73a2a79c28500f00864bd0025aba2c23a3f11a))
+
 ## [0.2.25](https://github.com/akhileshrangani4/heel/compare/v0.2.24...v0.2.25) (2026-12-07)
 
 
