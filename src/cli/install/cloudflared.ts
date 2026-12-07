@@ -60,12 +60,13 @@ export async function installCloudflared(
 ): Promise<{ ok: true } | CloudflaredFailure> {
   const file = cloudflaredFile(action.os, action.arch);
   const asset = releaseAsset(await sys.fetchText(CLOUDFLARED_RELEASE), file ?? "");
-  const dir = sys.tempDir();
-  if (file === null || asset === null || dir === null) {
+  if (file === null || asset === null) {
     return unreachable(
       `find cloudflared for ${action.os}-${action.arch} in ${CLOUDFLARED_RELEASE}`,
     );
   }
+  const dir = sys.tempDir();
+  if (dir === null) return unreachable("make a folder to download cloudflared into");
   const download = `${dir}/${file}`;
   try {
     if (!(await sys.download(asset.url, download))) return unreachable(`download ${asset.url}`);
