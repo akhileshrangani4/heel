@@ -3,7 +3,7 @@ import { type CliIo, EXIT, RefusedError, UsageError } from "../../common.ts";
 import { done, errorPrefix, paint, warn } from "../../style.ts";
 import { applyWindowsPlan } from "./apply.ts";
 import { windowsLayout } from "./layout.ts";
-import { installedHeel, planWindowsInstall } from "./plan.ts";
+import { planWindowsInstall } from "./plan.ts";
 import { probeWindows, windowsRoots } from "./probe.ts";
 import type { WindowsSystem } from "./system.ts";
 
@@ -76,16 +76,15 @@ export async function installOnWindows(
     io.stderr.write(`${errorPrefix(p)} ${applied.message}\n`);
     return EXIT.failed;
   }
-  const heel = installedHeel(layout);
   io.stdout.write(
     [
       "",
       done(p, `heel runs as ${layout.account}, with its data in ${layout.data}.`),
-      "  Your agents can't open that folder or heel's admin pipe without an elevated terminal.",
+      "  Your agents can't open that folder or heel's admin pipe without elevating.",
       "",
-      "  From an elevated terminal (Run as administrator):",
-      `    set HEEL_HOME=${layout.data}`,
-      `    ${heel} status`,
+      "  Next, in a new terminal, make your passkey:",
+      "    heel user enroll owner",
+      "  Admin commands ask Windows to run them as an administrator, in a window of their own.",
       "",
       warn(
         p,

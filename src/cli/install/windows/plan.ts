@@ -1,8 +1,9 @@
 import type { Failure } from "../../../util/result.ts";
 import { type WinRun, type WinStep, winRun } from "./actions.ts";
 import {
-  heelJs,
-  nodeExe,
+  binDir,
+  heelCmd,
+  launcherCmd,
   npmrc,
   npmUserrc,
   serviceXml,
@@ -14,6 +15,7 @@ import {
   winswXml,
 } from "./layout.ts";
 import { type DataMode, dataMode, dataSteps, heelRun } from "./plan-data.ts";
+import { pathSteps } from "./plan-path.ts";
 import type { WindowsState } from "./probe.ts";
 
 export interface WindowsOptions {
@@ -112,6 +114,18 @@ function programSteps(state: WindowsState, options: WindowsOptions, found: strin
       actions: [{ kind: "write", path: winswXml({ ...layout, programs: dir }), text: xml }],
     });
   }
+  const launcher = launcherCmd(layout);
+  if (rebuild || state.launcher !== launcher) {
+    const at = { ...layout, programs: dir };
+    steps.push({
+      id: "launcher",
+      title: `Wrote ${heelCmd(layout)}, which runs heel in ${programs}`,
+      actions: [
+        { kind: "mkdir", path: binDir(at) },
+        { kind: "write", path: heelCmd(at), text: launcher },
+      ],
+    });
+  }
   if (steps.length === 0) return steps;
   const icacls = sys32(layout, "icacls.exe");
   const own = [winRun(icacls, [dir, "/reset", "/T", "/C", "/Q"])];
@@ -183,7 +197,7 @@ export function planWindowsInstall(
       actions: [winRun(sc, ["stop", layout.service], { okCodes: [1062] })],
     });
   }
-  steps.push(...work, ...data);
+  steps.push(...work, ...data, ...pathSteps(state, layout, found));
   if (changing || !state.service.running) {
     let title = "Started heel's service";
     if (state.service.running) title = "Restarted heel's service";
@@ -209,9 +223,4 @@ export function planWindowsInstall(
     verify: heelRun(layout, layout.data, ["status"]),
     cleanup,
   };
-}
-
-/** The program a person runs to reach the installed heel, until it's on the PATH. */
-export function installedHeel(layout: WindowsLayout): string {
-  return `"${nodeExe(layout)}" "${heelJs(layout)}"`;
 }

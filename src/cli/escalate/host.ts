@@ -8,6 +8,7 @@ import {
   parentOf,
 } from "../install/layout.ts";
 import type { FileStat } from "../install/system.ts";
+import type { WindowsHost } from "./windows-host.ts";
 
 /**
  * This machine as the person's `heel` sees it, without sudo: who runs it,
@@ -21,6 +22,8 @@ export interface Host {
   uid: number;
   /** On Windows, the SID of the account running heel; null where it couldn't be read or elsewhere. */
   windowsSid?: () => string | null;
+  /** On Windows, how this heel reaches the heel `heel install` set up there. */
+  windows?: WindowsHost;
   /** This heel's package folder, at its real path. */
   packageDir: string;
   /** `lstat`: a symlink is never followed. */

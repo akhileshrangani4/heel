@@ -73,6 +73,15 @@ export const npmrc = (layout: WindowsLayout): string => `${layout.programs}\\etc
 /** npm won't load one file as both its user and global config, so the user one is apart. */
 export const npmUserrc = (layout: WindowsLayout): string => `${layout.programs}\\etc\\npmrc-user`;
 
+/** The folder heel install puts on the machine's PATH, holding only heel.cmd. */
+export const binDir = (layout: WindowsLayout): string => `${layout.programs}\\bin`;
+export const heelCmd = (layout: WindowsLayout): string => `${binDir(layout)}\\heel.cmd`;
+
+/** Pure: the `heel` on the PATH, which runs the install's own Node and heel by absolute path. */
+export function launcherCmd(layout: WindowsLayout): string {
+  return `@"${nodeExe(layout)}" "${heelJs(layout)}" %*\r\n`;
+}
+
 /** Where heel install builds a new Program Files folder before swapping it in. */
 export function stagingOf(path: string): string {
   return `${path}.incoming`;

@@ -1,6 +1,7 @@
 import type { Failure } from "../../../util/result.ts";
 import {
   childEnv,
+  heelCmd,
   heelPackageJson,
   nodeExe,
   sys32,
@@ -28,6 +29,9 @@ export interface WindowsState {
   /** WinSW's SHA-256, and the XML beside it. */
   winsw: string | null;
   serviceXml: string | null;
+  /** The `heel` heel install puts on the PATH, and whether its folder is on the machine's PATH. */
+  launcher: string | null;
+  onPath: boolean;
   service: { exists: boolean; running: boolean; account: string | null; sid: string | null };
   /** heel's data: closed means only SYSTEM, Administrators and the service can open it. */
   data: { exists: boolean; closed: boolean; key: string | null };
@@ -167,8 +171,17 @@ export async function probeWindows(sys: WindowsSystem, roots: WindowsRoots): Pro
   if (profile !== null && sys.exists(`${profile}\\.heel`)) {
     ownerHeel = { dir: `${profile}\\.heel`, key: sys.sha256(`${profile}\\.heel\\master.key`) };
   }
+  const machinePath = await reg(
+    sys,
+    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
+    "Path",
+  );
+  const bin = heelCmd(layout).slice(0, heelCmd(layout).lastIndexOf("\\")).toLowerCase();
+  const onPath = (machinePath ?? "").split(";").some((dir) => dir.trim().toLowerCase() === bin);
   return {
     elevated: elevatedFrom(whoGroups.output),
+    launcher: sys.readText(heelCmd(layout)),
+    onPath,
     sid,
     profile,
     node,

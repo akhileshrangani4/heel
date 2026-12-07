@@ -4,6 +4,7 @@ import { constants } from "node:os";
 import type { FileStat } from "../install/system.ts";
 import { ownPackageDir } from "../package-dir.ts";
 import type { Host } from "./host.ts";
+import { realWindowsHost } from "./real-windows-host.ts";
 import { keptEnv } from "./sudo.ts";
 
 function statOf(path: string): FileStat | null {
@@ -37,8 +38,12 @@ function realOf(path: string): string | null {
   }
 }
 
-/** Whether /dev/tty opens: a controlling terminal, where sudo asks for a password. */
+/**
+ * Whether /dev/tty opens: a controlling terminal, where sudo asks for a
+ * password. Windows has no /dev/tty: there, whether stdin is a console.
+ */
 function hasTerminal(): boolean {
+  if (process.platform === "win32") return process.stdin.isTTY === true;
   try {
     closeSync(openSync("/dev/tty", "r"));
     return true;
@@ -83,6 +88,7 @@ export function realHost(given: Readonly<Record<string, string | undefined>>): H
     platform: process.platform,
     uid: process.getuid?.() ?? -1,
     windowsSid,
+    ...(process.platform === "win32" && { windows: realWindowsHost() }),
     packageDir: ownPackageDir(),
     stat: statOf,
     realpath: realOf,
