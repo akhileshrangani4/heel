@@ -91,9 +91,10 @@ foreach ($name in "list data", "read master.key", "read admin-pipe.key", "read h
   Check "a standard user can't $name" ($probe.$name -eq "EPERM" -or $probe.$name -eq "EACCES") $probe.$name
 }
 Check "heel answers a standard user's pipe with nothing past the handshake" ($probe.pipe -notlike "heel answered*") $probe.pipe
-# With no terminal, as an agent's shell has none, heel never raises Windows' prompt.
+# With no terminal, as an agent's shell has none (stdin is a pipe or a file, not a console), heel never raises Windows' prompt.
+Set-Content "$out\empty.txt" ""
 Start-Process -Credential $credential -Wait -NoNewWindow -WorkingDirectory $out -FilePath $node `
-  -ArgumentList "`"$heel`"", "status" -RedirectStandardOutput "$out\status.txt" -RedirectStandardError "$out\status-err.txt"
+  -ArgumentList "`"$heel`"", "status" -RedirectStandardInput "$out\empty.txt" -RedirectStandardOutput "$out\status.txt" -RedirectStandardError "$out\status-err.txt"
 $userStatus = (Get-Content "$out\status.txt", "$out\status-err.txt" -ErrorAction SilentlyContinue) -join "`n"
 $userStatus
 Check "heel status as a standard user without a terminal asks for no elevation" ($userStatus -match "no terminal here to ask from") $userStatus
