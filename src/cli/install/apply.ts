@@ -9,10 +9,11 @@ import type { InstallSystem } from "./system.ts";
 type ActionResult = { ok: true; title?: string; unchanged?: boolean } | Failure<string>;
 
 async function runAction(sys: InstallSystem, action: RunAction): Promise<ActionResult> {
-  let result = await sys.run(action.command, action.args, { cwd: action.cwd ?? "/" });
+  const options = { cwd: action.cwd ?? "/", interactive: action.interactive === true };
+  let result = await sys.run(action.command, action.args, options);
   for (let i = 0; i < (action.retries ?? 0) && result.code !== 0; i++) {
     await sys.sleep(1_000);
-    result = await sys.run(action.command, action.args, { cwd: action.cwd ?? "/" });
+    result = await sys.run(action.command, action.args, options);
   }
   if (result.code !== 0) {
     const what = [action.command, ...action.args].join(" ");
@@ -159,6 +160,7 @@ export async function applyPlan(
   for (const step of plan.steps) {
     let title: string | undefined;
     let unchanged = false;
+    if (step.intro !== undefined) out(`${p.cyan("→")} ${step.intro}`);
     for (const action of step.actions) {
       const result = await apply(sys, action);
       if (!result.ok) {

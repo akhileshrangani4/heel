@@ -155,14 +155,6 @@ export function planInstall(
     );
   }
   const cloudflare = fresh && options.approveFrom === "cloudflare";
-  if (cloudflare && !state.cert.system && state.cert.owner === null) {
-    return {
-      ok: false,
-      code: "cloudflared_not_signed_in",
-      message:
-        "cloudflared isn't signed in to Cloudflare yet. Run `cloudflared tunnel login` as yourself, choose the domain heel's address is on, then run this again.",
-    };
-  }
   const tunnel =
     cloudflare || state.system.tunnel || (mode === "migrate" && state.ownerHeel?.tunnel === true);
   const accounts = accountSteps(state, layout, steps, found);

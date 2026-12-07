@@ -32,7 +32,11 @@ export interface InstallSystem {
   /** heel's package folder at its real path: the install's own when run through the launcher. */
   packageDir: string;
   /** Runs a program by absolute path, never through a shell. Code 127: not there. */
-  run(command: string, args: readonly string[], options?: { cwd?: string }): Promise<RunResult>;
+  run(
+    command: string,
+    args: readonly string[],
+    options?: { cwd?: string; interactive?: boolean },
+  ): Promise<RunResult>;
   stat(path: string): FileStat | null;
   readText(path: string): string | null;
   writeText(path: string, text: string, mode: number): { ok: true } | Failure<"write_failed">;

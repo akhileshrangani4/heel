@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, lstatSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { ownPackageDir } from "../package-dir.ts";
@@ -27,6 +27,17 @@ export function realInstallSystem(): InstallSystem {
     packageDir: ownPackageDir(),
     run: (command, args, options) =>
       new Promise<RunResult>((resolve) => {
+        if (options?.interactive === true) {
+          // Its output goes straight to the terminal, so the owner sees the link it prints.
+          const child = spawn(command, args, {
+            cwd: options.cwd ?? "/",
+            env: childEnv,
+            stdio: ["ignore", "inherit", "inherit"],
+          });
+          child.on("error", (error) => resolve({ code: exitCode(error), output: error.message }));
+          child.on("exit", (status) => resolve({ code: status ?? 1, output: "" }));
+          return;
+        }
         execFile(
           command,
           args,

@@ -138,15 +138,36 @@ describe("sudo heel install on a Mac with no heel yet", () => {
 describe("sudo heel install with Cloudflare", () => {
   const flags = ["--yes", "--approve-from", "cloudflare", "--hostname", "heel.example.com"];
 
-  it("stops before changing anything when cloudflared isn't signed in", async () => {
+  it("signs heel's user in to Cloudflare when you have no cloudflared login, with its output on screen", async () => {
     const machine = new FakeMachine();
     const result = await install(flags, machine.system());
-    expect(result.code).toBe(EXIT.failed);
-    expect(result.stderr).toContain("cloudflared tunnel login");
-    expect(machine.ran("dseditgroup")).toBe(false);
+    expect(result.code).toBe(EXIT.ok);
+    expect(machine.interactive).toEqual([
+      "/usr/bin/sudo -u _heel /usr/bin/env HOME=/var/heel /opt/heel/bin/cloudflared tunnel login",
+    ]);
+    expect(machine.files.get("/var/heel/.cloudflared/cert.pem")?.uid).toBe(450);
+    expect(machine.files.has("/Users/avi/.cloudflared/cert.pem")).toBe(false);
+    expect(result.stdout).toContain(
+      "→ Sign in to Cloudflare: open the link cloudflared prints below, then pick the domain heel.example.com is on.",
+    );
+    expect(result.stdout).toContain("✓ Signed _heel in to Cloudflare, for heel init");
+    const login = machine.calls.findIndex((call) => call.includes("login"));
+    const init = machine.calls.findIndex((call) => call.includes("init"));
+    expect(login).toBeGreaterThan(machine.calls.findIndex((call) => call.includes("-xzf")));
+    expect(login).toBeLessThan(init);
   });
 
-  it("gives _heel the login and a cloudflared it downloaded, then runs init with the hostname", async () => {
+  it("stops before heel init when the Cloudflare sign-in isn't finished", async () => {
+    const machine = new FakeMachine();
+    machine.signsIn = false;
+    const result = await install(flags, machine.system());
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stdout).toContain("✗ Signed _heel in to Cloudflare");
+    expect(machine.ran("init --yes")).toBe(false);
+    expect(machine.ran("bootstrap")).toBe(false);
+  });
+
+  it("gives _heel a copy of your login and a cloudflared it downloaded, then runs init with the hostname", async () => {
     const machine = new FakeMachine();
     machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
     const result = await install(flags, machine.system());

@@ -3,11 +3,7 @@ import { run, type Step } from "./actions.ts";
 import type { Layout } from "./layout.ts";
 import type { InstallState } from "./state.ts";
 
-export type PlanCode =
-  | "user_without_group"
-  | "no_free_id"
-  | "cloudflared_not_signed_in"
-  | "install_parent_unsafe";
+export type PlanCode = "user_without_group" | "no_free_id" | "install_parent_unsafe";
 
 /** Pure: the lowest ID from 450 to 499 that no user and no group has, or null. */
 export function freeRoleId(taken: InstallState["takenIds"], from = 450): number | null {

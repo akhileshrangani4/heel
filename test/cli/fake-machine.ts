@@ -40,6 +40,10 @@ export class FakeMachine {
   answers = true;
   calls: string[][] = [];
   failOn: string | null = null;
+  /** Whether the owner finishes cloudflared's sign-in. */
+  signsIn = true;
+  /** The commands run with their output in the terminal. */
+  interactive: string[] = [];
   /** Who owned the Node that npm ran with, each time root ran npm. */
   npmNodeOwners: (number | undefined)[] = [];
   sums = `${SHA(TARBALL_TEXT)}  ${TARBALL}\n${"0".repeat(64)}  node-v26.14.0-linux-x64.tar.gz\n`;
@@ -92,7 +96,10 @@ export class FakeMachine {
       execPath: "/Users/avi/.nvm/versions/node/v26.14.0/bin/node",
       entry: "/Users/avi/.nvm/versions/node/v26.14.0/bin/heel",
       packageDir: "/Users/avi/.nvm/versions/node/v26.14.0/lib/node_modules/useheel",
-      run: async (command, args) => this.run(command, [...args]),
+      run: async (command, args, options) => {
+        if (options?.interactive === true) this.interactive.push([command, ...args].join(" "));
+        return this.run(command, [...args]);
+      },
       stat: (path): FileStat | null => {
         const entry = this.files.get(path);
         if (entry === undefined) return null;
@@ -238,6 +245,13 @@ export class FakeMachine {
       const locked =
         home !== undefined && home.uid !== this.uidOf(user) && (home.mode & 0o077) === 0;
       return { code: code(!locked, 1), output: "" };
+    }
+    if (args.includes("login")) {
+      // Like cloudflared tunnel login: once the owner signs in, the login lands in $HOME.
+      if (!this.signsIn) return { code: 1, output: "" };
+      const home = (args.find((a) => a.startsWith("HOME=")) ?? "").slice("HOME=".length);
+      this.file(`${home}/.cloudflared/cert.pem`, "cert", this.uidOf(user), 0o600);
+      return { code: 0, output: "" };
     }
     const home = (args.find((a) => a.startsWith("HEEL_HOME=")) ?? "").slice("HEEL_HOME=".length);
     const command = args[args.indexOf("/opt/heel/bin/heel") + 1];
