@@ -170,6 +170,11 @@ export const PHASES: Phase[] = [
         'shipped',
       ],
       [
+        'heel as its own account on windows',
+        'the same split on windows: heel runs as a service account of its own, its data closed to your account, and admin commands ask windows to elevate. until then, heel on windows runs as you only with --as-me.',
+        'started',
+      ],
+      [
         'heel run on a mac',
         'gh, npm and local mcp servers run in macos’s own sandbox, with the same placeholder-only credentials as on linux. no docker needed.',
         'shipped',
