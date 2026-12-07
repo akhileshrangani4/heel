@@ -120,7 +120,7 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
     "Through heel's own user, an agent's token reaches the person's app and Claude Code settings only from the person's own process: heel's user hands it back over a pipe and writes no app's config or settings, the person's settings token goes to it only as a hash, and `--client` refuses to run as root.",
   // heel never runs as the person's own account by default (#387)
   "I-84":
-    "`heel serve`, `heel start` and `heel restart` refuse to run as a person's own account (UID 500 and up on macOS, 1000 and up on Linux), where their agents run too, unless `--as-me` is passed, and `heel start --as-me` passes it to the heel it starts; restart refuses before it stops anything, and heel's own user, root, system accounts and the container image run as before.",
+    "`heel serve`, `heel start` and `heel restart` refuse to run as a person's own account (UID 500 and up on macOS, 1000 and up on Linux, and any account on Windows, where heel has no account of its own yet), where their agents run too, unless `--as-me` is passed, and `heel start --as-me` passes it to the heel it starts; restart refuses before it stops anything, and heel's own user, root, system accounts and the container image run as before.",
   // One heel on the PATH: the launcher sudo heel install writes, which runs the install's heel
   "I-85":
     "The `heel` that `sudo heel install` puts on the PATH (`/usr/local/bin/heel`) is a file of root's that no one else can write, in folders only root can change, and runs only the install's own Node and heel by absolute path; where its folder or one above isn't root's alone, or its path holds anything heel install didn't write, heel install refuses before changing anything.",

@@ -101,7 +101,7 @@ To try heel out, or to work on it, as your own user. Your agents run as you too,
    heel start --as-me
    ```
 
-Without `--as-me`, `heel start`, `heel restart` and `heel serve` refuse and point to `sudo heel install`. heel's own user, root, system accounts and the Docker image need no flag. `sudo heel install` moves a heel in `~/.heel` whenever you're ready.
+Without `--as-me`, `heel start`, `heel restart` and `heel serve` refuse and point to `sudo heel install`. heel's own user, root, system accounts and the Docker image need no flag. `sudo heel install` moves a heel in `~/.heel` whenever you're ready. On Windows, heel can't run as its own account yet ([#433](https://github.com/akhileshrangani4/heel/issues/433)), so it always needs `--as-me` there, and your agents can read its master key. Keep agents you don't trust off that Windows account, or run heel on a Mac, Linux or in Docker.
 
 Back up `master.key` off the machine: without it, stored credentials can't be read. `heel logs -f` follows the log, `heel stop` stops heel, and `heel serve --as-me` runs it in the terminal instead. heel doesn't start again after a reboot on its own; run `heel start --as-me`.
 
