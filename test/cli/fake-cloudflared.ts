@@ -60,8 +60,8 @@ export function addPasskey(home: string, rpId: string): void {
   store.sqlite.pragma("foreign_keys = OFF");
   store.sqlite
     .prepare(
-      "INSERT INTO passkeys (id, org_id, user_id, public_key, counter, transports, rp_id, created_at) VALUES ('pk1', 'org', 'user', x'00', 0, '[]', ?, 0)",
+      "INSERT INTO passkeys (id, org_id, user_id, public_key, counter, transports, rp_id, created_at) VALUES (?, 'org', 'user', x'00', 0, '[]', ?, 0)",
     )
-    .run(rpId);
+    .run(`pk-${rpId}`, rpId);
   store.close();
 }

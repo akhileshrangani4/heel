@@ -17,15 +17,46 @@ describe("heel init with a database it can't read", () => {
   it("tells a passkey made elsewhere from one it can't read, and passes with none", () => {
     const home = tempDir("heel-pk-check-");
     const db = join(home, "heel.db");
-    expect(passkeyCheck(db, AT)).toEqual({ ok: true });
+    const here = "https://heel.example.com";
+    expect(passkeyCheck(db, AT, here)).toEqual({ ok: true });
     addPasskey(home, "heel.example.com");
-    expect(passkeyCheck(db, AT)).toEqual({ ok: true });
-    expect(passkeyCheck(db, { ...AT, approvals: "https://other.example.com" })).toMatchObject({
-      ok: false,
-      code: "passkey_elsewhere",
-    });
+    expect(passkeyCheck(db, AT, here)).toEqual({ ok: true });
+    expect(passkeyCheck(db, { ...AT, approvals: "https://other.example.com" }, here)).toMatchObject(
+      { ok: false, code: "passkey_elsewhere" },
+    );
     writeFileSync(db, "not a database");
-    expect(passkeyCheck(db, AT)).toMatchObject({ ok: false, code: "database_unreadable" });
+    expect(passkeyCheck(db, AT, here)).toMatchObject({ ok: false, code: "database_unreadable" });
+  });
+
+  it("doesn't count passkeys an earlier move retired", () => {
+    const home = tempDir("heel-pk-retired-");
+    const db = join(home, "heel.db");
+    addPasskey(home, "localhost");
+    addPasskey(home, "heel.example.com");
+    // Same address: nothing moves, so the localhost passkey, retired already, doesn't stop it.
+    expect(passkeyCheck(db, AT, "https://heel.example.com")).toEqual({ ok: true });
+    // Moving on: only the passkey that works today is named.
+    const moved = passkeyCheck(
+      db,
+      { ...AT, approvals: "https://other.example.com" },
+      "https://heel.example.com",
+    );
+    expect(moved).toMatchObject({ ok: false, code: "passkey_elsewhere" });
+    if (!moved.ok) expect(moved.message).toContain("made for heel.example.com,");
+    // From localhost (no public_url yet), a localhost passkey still blocks a move.
+    expect(passkeyCheck(db, AT, null)).toMatchObject({ ok: false, code: "passkey_elsewhere" });
+  });
+
+  it("drops the agents' address with only retired localhost passkeys besides the working one", async () => {
+    const { home, out, init } = await cloudflareHome();
+    // Made at localhost, then moved with --new-address and a new passkey made there.
+    addPasskey(home, "localhost");
+    const agents = ["--agent-hostname", "heel-agents.example.com"];
+    expect(await init(...CLOUDFLARE, ...agents, "--new-address")).toBe(EXIT.ok);
+    addPasskey(home, "heel.example.com");
+    expect(await init(...CLOUDFLARE, "--no-agent-hostname")).toBe(EXIT.ok);
+    expect(out.stderr).not.toContain("--new-address");
+    expect(readFileSync(join(home, "heel.yaml"), "utf8")).not.toContain("agent_public_url");
   });
 
   it("refuses a Cloudflare setup before cloudflared runs, and says why", async () => {

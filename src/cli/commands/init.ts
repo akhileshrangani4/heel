@@ -84,19 +84,19 @@ export async function initCommand(args: string[], io: CliIo): Promise<number> {
   const approveFrom = flag ?? (await ask());
   // A passkey made at the old address stops working at a new one, unless --new-address accepts that.
   const databasePath = join(home, "heel.db");
-  const orphaned = (want: PublicAddresses): string | null => {
-    if (values["new-address"] === true) return null;
-    const check = passkeyCheck(databasePath, want);
-    if (check.ok) return null;
-    return check.message;
-  };
   const steps = initHome(home);
   const configPath = join(home, "heel.yaml");
   const approvalsBefore = configuredAddresses(readFileSync(configPath, "utf8")).approvals;
+  const orphaned = (want: PublicAddresses): string | null => {
+    if (values["new-address"] === true) return null;
+    const check = passkeyCheck(databasePath, want, approvalsBefore);
+    if (check.ok) return null;
+    return check.message;
+  };
   // A move: the approval address changed, and heel knows a passkey was made elsewhere.
   const movedTo = (addresses: PublicAddresses | null): string | null => {
     if (addresses === null || sameAddress(approvalsBefore, addresses.approvals)) return null;
-    const check = passkeyCheck(databasePath, addresses);
+    const check = passkeyCheck(databasePath, addresses, approvalsBefore);
     if (check.ok || check.code !== "passkey_elsewhere") return null;
     return addresses.approvals;
   };
