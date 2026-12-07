@@ -1,6 +1,6 @@
 import type { Cleanup, RunAction, Step } from "./actions.ts";
 import { run } from "./actions.ts";
-import { heelAs, type Layout, serviceText, staging } from "./layout.ts";
+import { ENV, heelAs, type Layout, SUDO, serviceText, staging } from "./layout.ts";
 import type { InstallOptions, InstallState } from "./state.ts";
 
 /**
@@ -86,6 +86,41 @@ function moveIn(layout: Layout, from: string): Step[] {
   ];
 }
 
+/**
+ * heel init needs cloudflared's login to make the tunnel. A login the owner
+ * already has is copied; otherwise cloudflared signs in as heel's user, so
+ * the login lands in heel's home and never in the owner's.
+ */
+function cloudflaredLogin(state: InstallState, options: InstallOptions): Step {
+  const { home, user, bin, prefix } = options.layout;
+  if (state.cert.owner !== null) {
+    return {
+      id: "cert",
+      title: `Gave ${user} a copy of your cloudflared login, for heel init`,
+      actions: [
+        run(bin.mkdir, ["-p", `${home}/.cloudflared`]),
+        run(bin.cp, [state.cert.owner, `${home}/.cloudflared/cert.pem`]),
+      ],
+    };
+  }
+  let domain = "the domain heel's address is on";
+  if (options.hostname !== null) domain = `the domain ${options.hostname} is on`;
+  return {
+    id: "cloudflare-login",
+    title: `Signed ${user} in to Cloudflare, for heel init`,
+    intro: `Sign in to Cloudflare: open the link cloudflared prints below, then pick ${domain}.`,
+    actions: [
+      {
+        kind: "run",
+        command: SUDO,
+        args: ["-u", user, ENV, `HOME=${home}`, `${prefix}/bin/cloudflared`, "tunnel", "login"],
+        cwd: "/",
+        interactive: true,
+      },
+    ],
+  };
+}
+
 export function dataPlan(
   state: InstallState,
   options: InstallOptions,
@@ -100,15 +135,8 @@ export function dataPlan(
   const old = state.ownerHeel;
   let cleanup: Cleanup | null = null;
   if (mode === "new") {
-    if (options.approveFrom === "cloudflare" && !state.cert.system && state.cert.owner !== null) {
-      steps.push({
-        id: "cert",
-        title: `Gave ${user} a copy of your cloudflared login, for heel init`,
-        actions: [
-          run(bin.mkdir, ["-p", `${home}/.cloudflared`]),
-          run(bin.cp, [state.cert.owner, `${home}/.cloudflared/cert.pem`]),
-        ],
-      });
+    if (options.approveFrom === "cloudflare" && !state.cert.system) {
+      steps.push(cloudflaredLogin(state, options));
     }
     const args = ["init", "--yes", "--approve-from", options.approveFrom ?? "this-computer"];
     if (options.hostname !== null) args.push("--hostname", options.hostname);

@@ -28,7 +28,7 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
    ```sh
    sudo heel install
    ```
-   If `sudo` can't find `heel` (with nvm, for example), run `heel install` without `sudo`: it prints the exact line to run. To approve from your phone on your own domain, add `--approve-from cloudflare --hostname heel.example.com` (run `cloudflared tunnel login` first).
+   If `sudo` can't find `heel` (with nvm, for example), run `heel install` without `sudo`: it prints the exact line to run. To approve from your phone on your own domain, add `--approve-from cloudflare --hostname heel.example.com`. heel install downloads `cloudflared` and, if you haven't signed it in before, runs its sign-in: open the link it prints and pick your domain.
 
    It also puts heel on your PATH as `/usr/local/bin/heel`, which only root can change and which runs the heel in `/opt/heel`. From then on that's the one heel to type and to upgrade, so remove the one npm installed. heel prints the line, usually `npm rm -g useheel`.
 3. Create your passkey:
@@ -64,7 +64,7 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
 - **Already running heel in `~/.heel`?** `heel install` stops it, copies it to heel's home, points paths in `heel.yaml` and `cloudflared.yml` at the new place, starts heel and checks it answers. Agents, accounts and passkeys carry over. A symlink in `~/.heel` stops the move, since heel's user would follow it to a file your agents can change. Links in `~/.heel/mcp`, where local MCP servers work, move as they are. Then it asks to delete `~/.heel`, since your agents can still read that copy's master key. `--yes` deletes it without asking. If it isn't deleted, heel says so in bold.
 - **Run it again any time.** It finds what's there and only does what's missing. Run with the heel on your PATH, it also moves `/opt/heel` to npm's newest heel ([upgrade](#upgrade-heel-in-optheel)).
 - **`/usr/local/bin` must be root's alone,** with every folder above it, since you type your password into the `heel` there. Where it isn't (Homebrew on an Intel Mac makes it yours), or a `heel` that heel install didn't write is already there, heel install changes nothing and says why.
-- **With a Cloudflare tunnel,** heel install downloads `cloudflared` from Cloudflare's GitHub releases into `/opt/heel/bin` and checks it against the SHA-256 GitHub lists, so heel never runs a copy from Homebrew or your PATH that your agents could swap. If it can't reach GitHub or the file doesn't match, it installs nothing more and says why. You still need your own `cloudflared` once for `cloudflared tunnel login`.
+- **With a Cloudflare tunnel,** heel install downloads `cloudflared` from Cloudflare's GitHub releases into `/opt/heel/bin` and checks it against the SHA-256 GitHub lists, so heel never runs a copy from Homebrew or your PATH that your agents could swap. If it can't reach GitHub or the file doesn't match, it installs nothing more and says why. Its sign-in runs as heel's user, so the login lands in heel's home, not yours. If you already ran `cloudflared tunnel login` yourself, heel copies that login instead.
 - **On Linux** heel's user is `heel`, its home is `/var/lib/heel`, and systemd starts it (`/etc/systemd/system/heel.service`).
 - The approval page stays at `http://localhost:7301`.
 

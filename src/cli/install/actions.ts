@@ -8,6 +8,8 @@ export interface RunAction {
   unchanged?: { when: string; say: string };
   /** Tries again this many times, a second apart, before it counts as failed. */
   retries?: number;
+  /** Shows its output in the terminal as it runs, for a program that asks the owner to do something. */
+  interactive?: boolean;
 }
 
 export type Action =
@@ -40,6 +42,8 @@ export interface Step {
   id: string;
   /** What the step did, as the report says it. */
   title: string;
+  /** Said before the step runs, when the owner has something to do during it. */
+  intro?: string;
   actions: readonly Action[];
 }
 
