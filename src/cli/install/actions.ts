@@ -15,6 +15,16 @@ export type Action =
   | { kind: "write"; path: string; text: string; mode: number }
   /** Node from nodejs.org's latest-v26.x, checked against SHASUMS256.txt, unpacked into `prefix`. */
   | { kind: "node"; os: string; arch: string; prefix: string; tar: string; mkdir: string }
+  /** cloudflared from Cloudflare's latest GitHub release, checked against its SHA-256, copied to `dest`. */
+  | {
+      kind: "cloudflared";
+      os: "macos" | "linux";
+      arch: string;
+      dest: string;
+      tar: string;
+      cp: string;
+      chmod: string;
+    }
   /** Each file that mentions `from` has it replaced with `to`; files that don't are left alone. */
   | { kind: "rewrite"; files: readonly string[]; from: string; to: string }
   /**

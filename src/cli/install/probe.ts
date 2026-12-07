@@ -10,13 +10,6 @@ import {
 } from "./state.ts";
 import type { InstallSystem } from "./system.ts";
 
-/** Where heel install looks for a cloudflared to copy into the install, so launchd's PATH finds one. */
-export const CLOUDFLARED_SOURCES = [
-  "/opt/homebrew/bin/cloudflared",
-  "/usr/local/bin/cloudflared",
-  "/usr/bin/cloudflared",
-];
-
 type Accounts = Pick<InstallState, "group" | "user" | "takenIds"> & { ownerHome: string | null };
 
 function usesTunnel(text: string | null): boolean {
@@ -185,10 +178,7 @@ export async function probeInstall(
     installRootOwned: rootOwned,
     installParentRootOnly:
       parent === null || (parent.uid === 0 && !parent.symlink && (parent.mode & 0o022) === 0),
-    cloudflared: {
-      installed: sys.stat(`${prefix}/bin/cloudflared`) !== null,
-      source: CLOUDFLARED_SOURCES.find((path) => sys.stat(path) !== null) ?? null,
-    },
+    cloudflared: { installed: sys.stat(`${prefix}/bin/cloudflared`) !== null },
     system: {
       key: sys.sha256(`${home}/master.key`),
       tunnel: usesTunnel(systemYaml),

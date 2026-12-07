@@ -90,19 +90,23 @@ function installSteps(
     steps.push({ id: "heel", title, actions: [npmInstall(dir, options.version)] });
   }
   if (tunnel && (rebuild || !state.cloudflared.installed)) {
-    const source = state.cloudflared.source;
-    if (source === null) {
-      return {
-        ok: false,
-        code: "no_cloudflared",
-        message: `heel's Cloudflare tunnel needs cloudflared, and none is installed in ${["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].join(", ")}. Install it, then run this again.`,
-      };
-    }
     steps.push({
       id: "cloudflared",
-      title: `Copied cloudflared into ${prefix}/bin, so heel runs a copy agents can't replace`,
-      actions: [run(bin.cp, [source, `${dir}/bin/cloudflared`])],
+      title: `Downloaded cloudflared from Cloudflare's GitHub releases into ${prefix}/bin, checked against its SHA-256`,
+      actions: [
+        {
+          kind: "cloudflared",
+          os: layout.os,
+          arch: options.arch,
+          dest: `${dir}/bin/cloudflared`,
+          tar: bin.tar,
+          cp: bin.cp,
+          chmod: bin.chmod,
+        },
+      ],
     });
+  } else if (tunnel) {
+    found.push(`cloudflared in ${prefix}/bin`);
   }
   const own = [
     run(bin.chown, ["-R", "-h", `root:${layout.rootGroup}`, dir]),

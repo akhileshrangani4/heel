@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { CLOUDFLARED_RELEASE } from "../../src/cli/install/cloudflared.ts";
 import type { FileStat, InstallSystem, RunResult } from "../../src/cli/install/system.ts";
 import { REGISTRY_LATEST } from "../../src/cli/update.ts";
 import { HEEL_VERSION } from "../../src/version.ts";
@@ -13,6 +14,22 @@ function code(ok: boolean, failure: number): number {
 export const SHA = (text: string) => createHash("sha256").update(text).digest("hex");
 export const TARBALL = "node-v26.14.0-darwin-arm64.tar.gz";
 export const TARBALL_TEXT = "pretend node";
+export const CLOUDFLARED_TEXT = "pretend cloudflared";
+const CLOUDFLARED_DOWNLOADS =
+  "https://github.com/cloudflare/cloudflared/releases/download/2026.12.0/";
+
+/** GitHub's answer for cloudflared's latest release, with each file's SHA-256. */
+export function cloudflaredRelease(digest = `sha256:${SHA(CLOUDFLARED_TEXT)}`): string {
+  const names = ["cloudflared-darwin-arm64.tgz", "cloudflared-linux-arm64"];
+  return JSON.stringify({
+    tag_name: "2026.12.0",
+    assets: names.map((name) => ({
+      name,
+      browser_download_url: `${CLOUDFLARED_DOWNLOADS}${name}`,
+      digest,
+    })),
+  });
+}
 
 export class FakeMachine {
   files: Files = new Map<string, Entry>();
@@ -28,6 +45,8 @@ export class FakeMachine {
   sums = `${SHA(TARBALL_TEXT)}  ${TARBALL}\n${"0".repeat(64)}  node-v26.14.0-linux-x64.tar.gz\n`;
   /** npm's answer for heel's newest release; null when npm can't be reached. */
   latest: string | null = JSON.stringify({ name: "useheel", version: HEEL_VERSION });
+  /** GitHub's answer for cloudflared's latest release; null when GitHub can't be reached. */
+  cloudflared: string | null = cloudflaredRelease();
   /** Every URL heel install asked for. */
   fetched: string[] = [];
 
@@ -92,11 +111,14 @@ export class FakeMachine {
       },
       fetchText: async (url) => {
         this.fetched.push(url);
+        if (url === CLOUDFLARED_RELEASE) return this.cloudflared;
         if (url !== REGISTRY_LATEST) return this.sums;
         return this.latest;
       },
-      download: async (_url, dest) => {
-        this.file(dest, TARBALL_TEXT);
+      download: async (url, dest) => {
+        let text = TARBALL_TEXT;
+        if (url.startsWith(CLOUDFLARED_DOWNLOADS)) text = CLOUDFLARED_TEXT;
+        this.file(dest, text);
         return true;
       },
       sha256: (path) => {
@@ -156,6 +178,10 @@ export class FakeMachine {
         // Like nodejs.org's Mac tarball, its files are 501's unless tar is told otherwise.
         let uid = 501;
         if (args.includes("--no-same-owner")) uid = 0;
+        if ((args[1] ?? "").endsWith(".tgz")) {
+          this.file(`${dir}/cloudflared`, CLOUDFLARED_TEXT, uid, 0o755);
+          return ok();
+        }
         this.file(`${dir}/bin/node`, "node", uid, 0o755);
         this.file(`${dir}/bin/npm`, "npm", uid, 0o755);
         const header = "#define NODE_MAJOR_VERSION 26\n#define NODE_MINOR_VERSION 14\n";
