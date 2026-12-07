@@ -9,7 +9,7 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
-import { adminCall } from "../admin/client.ts";
+import { adminAddress, adminCall } from "../admin/client.ts";
 import type { AdminResults } from "../admin/protocol.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import { HEEL_RUN_ENV } from "./claude-settings.ts";
@@ -34,9 +34,11 @@ export function logFileOf(config: Pick<HeelConfig, "home">): string {
 export type Ping = Partial<AdminResults["ping"]>;
 
 /** The running heel's `ping`, or null when none answers on the admin socket. */
-export async function pingHeel(config: Pick<HeelConfig, "adminSocketPath">): Promise<Ping | null> {
+export async function pingHeel(
+  config: Pick<HeelConfig, "adminSocketPath" | "adminKeyFile">,
+): Promise<Ping | null> {
   try {
-    const response = await adminCall(config.adminSocketPath, { method: "ping" }, 2_000);
+    const response = await adminCall(adminAddress(config), { method: "ping" }, 2_000);
     if (response.ok) return response.result;
     return null;
   } catch {
@@ -121,7 +123,9 @@ export type StopOutcome =
  * asks heel for its own pid, so there's no pid file to go stale. SIGTERM
  * lets heel close its listeners and database first.
  */
-export async function stopHeel(config: Pick<HeelConfig, "adminSocketPath">): Promise<StopOutcome> {
+export async function stopHeel(
+  config: Pick<HeelConfig, "adminSocketPath" | "adminKeyFile">,
+): Promise<StopOutcome> {
   const ping = await pingHeel(config);
   if (ping === null) return { kind: "not_running" };
   const pid = ping.pid;

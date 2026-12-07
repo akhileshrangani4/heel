@@ -1,4 +1,4 @@
-import { adminCall } from "../admin/client.ts";
+import { adminAddress, adminCall } from "../admin/client.ts";
 import type { AdminMethod, AdminRequestOf, AdminResults } from "../admin/protocol.ts";
 import { loadConfig, resolveConfigSource } from "../config/load.ts";
 import type { HeelConfig } from "../config/resolve.ts";
@@ -195,7 +195,7 @@ export async function admin<M extends AdminMethod>(
   config: HeelConfig,
   request: AdminRequestOf<M>,
 ): Promise<AdminResults[M]> {
-  const response = await adminCall(config.adminSocketPath, request);
+  const response = await adminCall(adminAddress(config), request);
   if (!response.ok) throw new RefusedError(response.error.message);
   return response.result;
 }

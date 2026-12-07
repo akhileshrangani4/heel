@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { adminAddress } from "../../admin/client.ts";
 import type { AdminResults } from "../../admin/protocol.ts";
 import { sandboxOffText } from "../../admin/sandbox-state.ts";
 import { loadRuleFiles, rulesPaths } from "../../config/rules.ts";
@@ -231,7 +232,7 @@ export async function statusCommand(args: string[], io: CliIo): Promise<number> 
     scripts: await admin(config, { method: "scripts.list" }),
     toolWarnings: toolNameWarnings(
       loadRuleFiles(rulesPaths(config.home)).set,
-      await listedTools(config.adminSocketPath),
+      await listedTools(adminAddress(config)),
     ),
     ...(config.tunnel.cloudflare !== null && {
       tunnel: await checkTunnel(config, io.fetch ?? fetch),

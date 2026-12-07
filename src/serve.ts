@@ -151,6 +151,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
     };
     const admin = await startAdminServer({
       path: config.adminSocketPath,
+      keyFile: config.adminKeyFile,
       handle: createAdminHandler({
         db: store.db,
         orgId,

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { adminCall } from "../../admin/client.ts";
+import { adminAddress, adminCall } from "../../admin/client.ts";
 import { compileRulesText } from "../../config/rules.ts";
 import { formatYamlIssue } from "../../config/yaml.ts";
 import { runCase } from "../../core/rules/cases.ts";
@@ -66,12 +66,12 @@ export async function rulesCommand(args: string[], io: CliIo): Promise<number> {
       // Accounts come from the running heel; with heel stopped, their names and hide gaps aren't checked.
       let accounts: HideGapAccount[] | null = null;
       try {
-        const response = await adminCall(config.adminSocketPath, { method: "account.list" });
+        const response = await adminCall(adminAddress(config), { method: "account.list" });
         if (response.ok) accounts = response.result;
       } catch {
         accounts = null;
       }
-      const tools = await listedTools(config.adminSocketPath);
+      const tools = await listedTools(adminAddress(config));
       io.stdout.write(formatCheckReport(loaded, accounts, paint(io.color === true), tools));
       return EXIT.ok;
     }
@@ -193,7 +193,7 @@ async function draftCommand(
   // The person's accounts, from heel if it is running; their names and providers only.
   let accounts: { alias: string; provider: string }[] = [];
   try {
-    const response = await adminCall(config.adminSocketPath, { method: "account.list" });
+    const response = await adminCall(adminAddress(config), { method: "account.list" });
     if (response.ok) {
       accounts = response.result
         .filter((a) => a.owner === user)
