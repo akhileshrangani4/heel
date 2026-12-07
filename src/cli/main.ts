@@ -229,9 +229,18 @@ export async function main(given: string[], givenIo: CliIo): Promise<number> {
       error instanceof Error &&
       "path" in error
     ) {
-      io.stderr.write(
-        `${prefix}${error.message}\nSet HEEL_HOME to a directory you own (for example ~/.heel), or point heel.yaml at one.\n`,
-      );
+      let hint =
+        "Set HEEL_HOME to a directory you own (for example ~/.heel), or point heel.yaml at one.";
+      // heel install closes heel's folder to everyone but Administrators and heel's own account.
+      if (
+        (io.host?.platform ?? process.platform) === "win32" &&
+        !hasErrnoCode(error, "ENOENT") &&
+        !hasErrnoCode(error, "EROFS")
+      ) {
+        hint =
+          "heel's files there are closed to your account. If heel install set it up, run this from a terminal opened with Run as administrator.";
+      }
+      io.stderr.write(`${prefix}${error.message}\n${hint}\n`);
       return EXIT.failed;
     }
     io.stderr.write(`${prefix}${faultText(error)}\n`);

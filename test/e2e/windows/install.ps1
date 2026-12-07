@@ -81,7 +81,7 @@ Start-Process -Credential $credential -Wait -NoNewWindow -WorkingDirectory $out 
   -Environment @{ HEEL_HOME = $data }
 $userStatus = (Get-Content "$out\status.txt", "$out\status-err.txt" -ErrorAction SilentlyContinue) -join "`n"
 $userStatus
-Check "heel status refuses a standard user" ($userStatus -match "Run as administrator|permission") $userStatus
+Check "heel status refuses a standard user, pointing at an elevated terminal" ($userStatus -match "EPERM" -and $userStatus -match "Run as administrator") $userStatus
 
 "=== a standard user takes heel's pipe name while heel is stopped"
 Stop-Service heel
@@ -104,7 +104,8 @@ Start-Service heel
 "=== heel install again"
 $second = Install-Heel
 Check "heel install again exits 0" ($second.code -eq 0) "exit $($second.code)"
-Check "heel install again changes nothing" (-not ($second.output -match "Stopped heel's service")) ""
+# --package-file always reinstalls heel, since its version can't be told apart; everything else stays.
+Check "heel install again keeps the service and data" ($second.output -match "the heel service, as NT SERVICE\\heel \(already there\)" -and $second.output -match "heel's data in C:\\ProgramData\\heel \(already there\)" -and -not ($second.output -match "heel init")) ""
 $again = Status-Elevated
 Check "heel status answers after the rerun" ($again.code -eq 0) "exit $($again.code)"
 
