@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { longDate, releases } from '@/lib/changelog';
+import { ReleaseDate } from '@/components/release-date';
+import { releases } from '@/lib/changelog';
 import type { Item, ItemState, Status } from '@/lib/roadmap';
 
 const STATUS: Record<Status, { label: string; sticker: string }> = {
@@ -198,7 +199,10 @@ export function JustShipped() {
           </p>
           <p className="text-emerald-400">
             heel is now {latest.version}
-            <span className="text-white/35"> · {longDate(latest.date)}</span>
+            <span className="text-white/35">
+              {' · '}
+              <ReleaseDate date={latest.date} time={latest.time} />
+            </span>
           </p>
           <ul className="mt-1">
             {added.slice(0, 4).map((change) => (

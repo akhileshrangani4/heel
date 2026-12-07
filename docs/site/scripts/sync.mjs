@@ -11,6 +11,7 @@
  *
  * Everything this writes is ignored by git (site/.gitignore).
  */
+import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -126,6 +127,20 @@ mkdirSync(out, { recursive: true });
 // The changelog page (/changelog) reads release-please's CHANGELOG.md as it
 // was at this release: the site deploys only on release.
 copyFileSync(join(repo, "CHANGELOG.md"), join(site, "content", "changelog.md"));
+
+// When each release shipped, to the second, from release-please's release
+// commits. CHANGELOG.md dates a release in UTC; the page shows this time in
+// the reader's own time zone instead.
+const released = {};
+const log = spawnSync("git", ["log", "--format=%cI%x09%s", "--grep=^chore(main): release "], {
+  cwd: repo,
+  encoding: "utf8",
+});
+for (const line of (log.stdout ?? "").split("\n")) {
+  const match = /^(\S+)\tchore\(main\): release (\d+\.\d+\.\d+)/.exec(line);
+  if (match && !(match[2] in released)) released[match[2]] = match[1];
+}
+writeFileSync(join(site, "content", "released.json"), `${JSON.stringify(released, null, 2)}\n`);
 
 for (const [slug, file] of PAGES) {
   const text = readFileSync(join(repo, "docs", file), "utf8");

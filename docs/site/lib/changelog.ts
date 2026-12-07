@@ -18,8 +18,10 @@ export interface Change {
 
 export interface Release {
   version: string;
-  /** ISO date, YYYY-MM-DD. */
+  /** ISO date, YYYY-MM-DD, in UTC, as release-please writes it. */
   date: string;
+  /** When it shipped, to the second (ISO), for the reader's own time zone; null when unknown. */
+  time: string | null;
   /** The GitHub compare link, when release-please gave one. */
   compareUrl: string | null;
   groups: { kind: ChangeKind; changes: Change[] }[];
@@ -53,6 +55,7 @@ export function parseChangelog(markdown: string): Release[] {
         version: heading[1] ?? '',
         compareUrl: heading[2] ?? null,
         date: heading[3] ?? '',
+        time: null,
         groups: [],
       };
       releases.push(release);
@@ -87,29 +90,18 @@ export function parseChangelog(markdown: string): Release[] {
 
 /** The releases this site was built with. */
 export function releases(): Release[] {
+  const content = join(process.cwd(), 'content');
+  let parsed: Release[] = [];
   try {
-    return parseChangelog(readFileSync(join(process.cwd(), 'content', 'changelog.md'), 'utf8'));
+    parsed = parseChangelog(readFileSync(join(content, 'changelog.md'), 'utf8'));
   } catch {
     return [];
   }
-}
-
-/** "november 20, 2026", in the site's lowercase voice. */
-export function longDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const months = [
-    'january',
-    'february',
-    'march',
-    'april',
-    'may',
-    'june',
-    'july',
-    'august',
-    'september',
-    'october',
-    'november',
-    'december',
-  ];
-  return `${months.at((m ?? 1) - 1)} ${d}, ${y}`;
+  let times: Record<string, string> = {};
+  try {
+    times = JSON.parse(readFileSync(join(content, 'released.json'), 'utf8'));
+  } catch {
+    // Built without git history: the UTC dates stand.
+  }
+  return parsed.map((release) => ({ ...release, time: times[release.version] ?? null }));
 }
