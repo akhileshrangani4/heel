@@ -92,7 +92,7 @@ describe("heel status checks what the Cloudflare tunnel exposes (#384)", () => {
       expect(await check(agents).status).toEqual({
         rows: [
           ["Tunnel", "approval page behind Cloudflare Access"],
-          ["Agent URL", "this computer only (heel-agents.example.com doesn't reach heel)"],
+          ["Agent URL", "this computer only"],
         ],
         problems: [],
       });
@@ -100,7 +100,7 @@ describe("heel status checks what the Cloudflare tunnel exposes (#384)", () => {
     expect(await check(ACCESS).status).toEqual({
       rows: [
         ["Tunnel", "approval page behind Cloudflare Access"],
-        ["Agent URL", "this computer only (heel-agents.example.com is behind Cloudflare Access)"],
+        ["Agent URL", "this computer only"],
       ],
       problems: [],
     });
