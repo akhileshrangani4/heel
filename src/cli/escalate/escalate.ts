@@ -23,6 +23,7 @@ import {
 } from "./host.ts";
 import { route } from "./route.ts";
 import { absolutePaths, asHeelUser, type Command, serviceAction } from "./sudo.ts";
+import { TOUCH_ID_LINE, touchIdOff } from "./touch-id.ts";
 
 /**
  * One `heel` for both sides. Where `sudo heel install` set heel up as its
@@ -196,6 +197,12 @@ export async function escalate(
     );
   }
   sayWhichHeel(io, host, layout);
+  if (host.uid !== 0 && touchIdOff(host)) {
+    const p = stderrPaint(io);
+    io.stderr.write(
+      `${p.dim(`Tap Touch ID instead of typing your password, once you run: ${TOUCH_ID_LINE}`)}\n`,
+    );
+  }
   const target = { io, host, layout, binaries };
   if (to.kind === "service") return service(target, argv);
   return asHeel(target, argv, given);

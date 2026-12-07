@@ -74,6 +74,10 @@ Type `heel` commands as you always do. Admin commands (`heel status`, `heel conn
 
 - **Add Claude Code** with `heel agent add claude-code --client claude-code`. heel's user issues the token and hands it back to your own `heel`, which puts it in your Claude Code config. heel's user never writes in your home.
 - **Run admin commands in a terminal.** sudo needs one to ask for your password. Without one (an agent's shell, say), heel says so and runs nothing, and plain `heel` only says where heel runs.
+- **Every admin command asks for your password.** heel tells sudo to keep no cached login, so a program on the same terminal, such as an agent you started there, can't run anything as root afterwards. To make it a fingerprint instead:
+  - **On a Mac** (macOS 14 or later), turn on Touch ID for sudo once. heel shows this line before it asks until you do: `sed 's/^#auth/auth/' /etc/pam.d/sudo_local.template | sudo tee /etc/pam.d/sudo_local >/dev/null`. Inside tmux, Touch ID also needs `pam_reattach`. Over ssh, sudo asks for the password.
+  - **On Linux** with a fingerprint reader, turn on fingerprint for sudo the way your distribution does it: `sudo pam-auth-update` (Ubuntu, Debian) or `sudo authselect enable-feature with-fingerprint` (Fedora). On a server you reach over ssh, there's no fingerprint to ask for, and sudo asks for your password.
+  - To look around without a prompt per command, use the web page, which takes your passkey, or keep `heel tui` open: it asks once for the whole session.
 - **Files you name** (`heel rules test cases.yaml`, `--openapi api.json`) are read from the folder you're in, by heel's user. Your home folder is usually closed to other users, so heel says so before asking for the password; put the file where other users can read it.
 - **Each admin command asks for your password.** heel leaves sudo no cached login that anything else on your terminal could use.
 - **An npm heel earlier on your PATH** than `/usr/local/bin/heel` says which heel it is, and how to remove it, each time you run an admin command with it. `heel run` and `heel --version` stay quiet, so agents never see it.
