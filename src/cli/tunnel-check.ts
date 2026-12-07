@@ -105,7 +105,15 @@ function tunnelStatus(input: {
     const problem = `${agents.host} still reaches heel's agent plane, though agents connect on this computer only. Restart heel so its tunnel drops that name: heel restart. If it still does after that, something else routes ${agents.host} to port ${input.agentPort}.`;
     return { rows, problems: [problem] };
   }
-  rows.push(["Agent URL", `this computer only (${agents.host} ${unexposedWords(agents.probe)})`]);
+  // The name not reaching heel is what's expected, so it goes unmentioned.
+  if (agents.probe.kind === "unknown") {
+    rows.push([
+      "Agent URL",
+      `this computer only (${agents.host} not checked: ${agents.probe.why})`,
+    ]);
+  } else {
+    rows.push(["Agent URL", "this computer only"]);
+  }
   return { rows, problems: [] };
 }
 
@@ -137,13 +145,6 @@ const APPROVAL_WORDS: Record<Exclude<Probe["kind"], "unknown">, string> = {
 function approvalWords(probe: Probe): string {
   if (probe.kind === "unknown") return `approval page not checked (${probe.why})`;
   return APPROVAL_WORDS[probe.kind];
-}
-
-/** Why an agent hostname heel doesn't use is fine, or that heel couldn't tell. */
-function unexposedWords(probe: Probe): string {
-  if (probe.kind === "unknown") return `not checked: ${probe.why}`;
-  if (probe.kind === "access") return "is behind Cloudflare Access";
-  return "doesn't reach heel";
 }
 
 /** The parts of heel.yaml the check reads. */
