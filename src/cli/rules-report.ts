@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { adminCall } from "../admin/client.ts";
+import { type AdminAddress, adminCall } from "../admin/client.ts";
 import { type LoadedRules, loadRuleFiles, rulesPaths } from "../config/rules.ts";
 import { formatYamlIssue, parseYamlStrict, type YamlIssue } from "../config/yaml.ts";
 import { type CaseResult, type RulesCase, RulesCasesFile } from "../core/rules/cases.ts";
@@ -34,9 +34,9 @@ export function loadOrReport(io: CliIo, home: string): LoadedRules | null {
 }
 
 /** The MCP tool names the running heel last listed; none when it is stopped or too old to say. */
-export async function listedTools(adminSocketPath: string): Promise<ListedTools[]> {
+export async function listedTools(address: AdminAddress): Promise<ListedTools[]> {
   try {
-    const listed = await adminCall(adminSocketPath, { method: "account.tools" });
+    const listed = await adminCall(address, { method: "account.tools" });
     if (listed.ok) return listed.result;
     return [];
   } catch {

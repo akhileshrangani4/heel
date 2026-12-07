@@ -124,4 +124,7 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   // One heel on the PATH: the launcher sudo heel install writes, which runs the install's heel
   "I-85":
     "The `heel` that `sudo heel install` puts on the PATH (`/usr/local/bin/heel`) is a file of root's that no one else can write, in folders only root can change, and runs only the install's own Node and heel by absolute path; where its folder or one above isn't root's alone, or its path holds anything heel install didn't write, heel install refuses before changing anything.",
+  // A Windows pipe name can be taken while heel is stopped (ADR 0015)
+  "I-86":
+    "On an admin pipe, the client sends no command until the other end proves it can read heel's pipe key, and heel hears none from a client that hasn't proved the same: each side answers the other's random challenge with an HMAC under the key, so a program that took heel's pipe name, or connected without the key, learns nothing and gets nothing done; heel won't start when its pipe name is already taken.",
 };

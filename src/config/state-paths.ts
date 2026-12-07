@@ -1,7 +1,7 @@
 /**
  * Every path that holds heel's own state: its home, and each file heel.yaml
  * may put somewhere else with an absolute path (the database, the master key,
- * each secret file, the admin socket). No sandbox may read any of them, and
+ * each secret file, the admin socket and its key). No sandbox may read any of them, and
  * no agent may work in one.
  */
 import type { HeelConfig } from "./resolve.ts";
@@ -19,6 +19,7 @@ export function heelStatePaths(config: HeelConfig): string[] {
     ...DATABASE_SIDECARS.map((suffix) => `${config.databasePath}${suffix}`),
     config.vault.keyFile,
     config.adminSocketPath,
+    config.adminKeyFile,
     oidc?.clientSecretFile,
     drafting?.apiKeyFile,
     ...config.adapters.approval.map((adapter) => adapter.apiKeyFile),

@@ -3,6 +3,7 @@ import { connect, createServer, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
 import type { Logger } from "../log.ts";
 import { hasErrnoCode } from "../util/errno.ts";
+import { isPipePath, loadOrCreatePipeKey, serverHandshake } from "./pipe-auth.ts";
 import {
   ADMIN_IDLE_TIMEOUT_MS,
   ADMIN_MAX_REQUEST_BYTES,
@@ -182,26 +183,84 @@ function serveConnection(socket: Socket, handle: AdminHandler, log: Logger): voi
   });
 }
 
+/** Serves `socket` once it has proved it holds the pipe key; drops it otherwise. */
+function serveAuthenticated(socket: Socket, key: Buffer, handle: AdminHandler, log: Logger): void {
+  socket.setTimeout(ADMIN_IDLE_TIMEOUT_MS, () => socket.destroy());
+  socket.on("error", (error) => log.debug({ err: error }, "admin connection error"));
+  serverHandshake(socket, key).then((proved) => {
+    if (!proved) {
+      log.warn("admin pipe: a client without heel's key was refused");
+      socket.destroy();
+      return;
+    }
+    serveConnection(socket, handle, log);
+    socket.resume();
+  });
+}
+
+type OnConnection = (socket: Socket) => void;
+
 /**
- * Binds the admin socket at `path` with mode 0600 inside a directory only
- * heel can write. Connections from other users are refused by the kernel
- * when they try to open the socket file.
+ * A Windows named pipe (ADR 0015). Taken already means heel is running, or
+ * something else holds heel's name; either way heel doesn't start.
  */
-export async function startAdminServer(options: {
-  path: string;
-  handle: AdminHandler;
-  log: Logger;
-}): Promise<AdminServer> {
-  const { path, handle, log } = options;
+async function startPipe(path: string, onConnection: OnConnection): Promise<Server> {
+  const server = createServer(onConnection);
+  try {
+    await listen(server, path);
+  } catch (error) {
+    if (hasErrnoCode(error, "EADDRINUSE")) {
+      throw new AdminSocketError(
+        `${path} is taken: another heel is running, or another program holds heel's pipe name. heel won't start beside it.`,
+      );
+    }
+    throw error;
+  }
+  return server;
+}
+
+async function startSocket(path: string, onConnection: OnConnection): Promise<Server> {
   prepareSocketDir(dirname(path));
   await clearStaleSocket(path);
-  const server = createServer((socket) => serveConnection(socket, handle, log));
+  const server = createServer(onConnection);
   await listen(server, path);
   try {
     lockDownSocket(path);
   } catch (error) {
     server.close();
     throw error;
+  }
+  return server;
+}
+
+/**
+ * Binds the admin socket at `path` with mode 0600 inside a directory only
+ * heel can write. Connections from other users are refused by the kernel
+ * when they try to open the socket file. On Windows `path` is a named pipe,
+ * and with a `keyFile` (always, for a pipe) each client must also prove it
+ * can read the key before it is heard (pipe-auth.ts).
+ */
+export async function startAdminServer(options: {
+  path: string;
+  keyFile?: string | null;
+  handle: AdminHandler;
+  log: Logger;
+}): Promise<AdminServer> {
+  const { path, handle, log } = options;
+  const keyFile = options.keyFile ?? null;
+  let onConnection: OnConnection = (socket) => serveConnection(socket, handle, log);
+  if (keyFile !== null) {
+    const key = loadOrCreatePipeKey(keyFile);
+    onConnection = (socket) => serveAuthenticated(socket, key, handle, log);
+  }
+  let server: Server;
+  if (isPipePath(path)) {
+    if (keyFile === null) {
+      throw new AdminSocketError(`${path} is a pipe, and a pipe needs a key file`);
+    }
+    server = await startPipe(path, onConnection);
+  } else {
+    server = await startSocket(path, onConnection);
   }
   log.info({ path }, "admin socket listening");
   return {

@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { isAbsolute, resolve } from "node:path";
+import { isPipePath } from "../admin/pipe-auth.ts";
 import {
   type FromHome,
   type GoogleProviderConfig,
@@ -30,6 +32,8 @@ export interface HeelConfig {
   agentPublicUrl: URL | null;
   listen: { agent: ListenAddress; human: ListenAddress };
   adminSocketPath: string;
+  /** The key a client of a Windows admin pipe must prove it can read (ADR 0015); null for a Unix socket. */
+  adminKeyFile: string | null;
   vault: { keyFile: string };
   log: { level: LogLevel };
   /** Null on a single-user, passkey-only install. */
@@ -59,12 +63,16 @@ export function resolveConfig(
   file: HeelConfigFile,
   home: string,
   configFile: string | null,
+  platform: NodeJS.Platform = process.platform,
 ): HeelConfig {
   const fromHome: FromHome = (path) => {
     if (isAbsolute(path)) return path;
     return resolve(home, path);
   };
   const publicUrl = file.public_url ?? defaultPublicUrl(file.listen.human.port);
+  const socket = adminSocketPath(file.admin_socket, home, fromHome, platform);
+  let adminKeyFile: string | null = null;
+  if (isPipePath(socket)) adminKeyFile = fromHome("admin-pipe.key");
   return {
     home,
     configFile,
@@ -73,7 +81,8 @@ export function resolveConfig(
     publicUrlSet: file.public_url !== undefined,
     agentPublicUrl: optionalUrl(file.agent_public_url),
     listen: { agent: file.listen.agent, human: file.listen.human },
-    adminSocketPath: adminSocketPath(file.admin_socket, home, fromHome),
+    adminSocketPath: socket,
+    adminKeyFile,
     vault: { keyFile: fromHome(file.vault.key_file) },
     log: { level: file.log.level },
     oidc: resolveOidc(file.oidc, new URL(publicUrl), fromHome),
@@ -108,12 +117,24 @@ function optionalUrl(url: string | undefined): URL | null {
   return new URL(url);
 }
 
+/**
+ * On Windows, a named pipe named for heel's home, so two homes never share
+ * one: Node listens on pipes there, not socket files.
+ */
+export function windowsPipeFor(home: string): string {
+  const id = createHash("sha256").update(home.toLowerCase()).digest("hex").slice(0, 16);
+  return `\\\\.\\pipe\\heel-${id}`;
+}
+
 function adminSocketPath(
   adminSocket: string | undefined,
   home: string,
   fromHome: FromHome,
+  platform: NodeJS.Platform,
 ): string {
+  if (adminSocket !== undefined && isPipePath(adminSocket)) return adminSocket;
   if (adminSocket !== undefined) return fromHome(adminSocket);
+  if (platform === "win32") return windowsPipeFor(home);
   if (home === SERVER_HOME) return SERVER_ADMIN_SOCKET;
   return fromHome("admin.sock");
 }
