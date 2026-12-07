@@ -4,7 +4,7 @@ import { MACOS } from "../../src/cli/install/layout.ts";
 import { planInstall } from "../../src/cli/install/plan.ts";
 import { probeInstall } from "../../src/cli/install/probe.ts";
 import { HEEL_VERSION } from "../../src/version.ts";
-import { FakeMachine } from "./fake-machine.ts";
+import { CLOUDFLARED_TEXT, FakeMachine } from "./fake-machine.ts";
 import { ids, install, keepOldCopy } from "./install-helpers.ts";
 
 const OPTIONS = {
@@ -32,7 +32,6 @@ describe("sudo heel install, run again", () => {
 
   it("wipes an /opt/heel that wasn't root's before installing, so nothing planted survives", async () => {
     const machine = new FakeMachine();
-    machine.file("/opt/homebrew/bin/cloudflared", "cloudflared", 501, 0o755);
     machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
     await install(
       ["--yes", "--approve-from", "cloudflare", "--hostname", "heel.example.com"],
@@ -45,7 +44,7 @@ describe("sudo heel install, run again", () => {
     const again = await install(["--yes"], machine.system());
     expect(again.code).toBe(EXIT.ok);
     expect(machine.files.get("/opt/heel/bin/cloudflared")).toMatchObject({
-      text: "cloudflared",
+      text: CLOUDFLARED_TEXT,
       uid: 0,
     });
     expect(machine.files.has("/opt/heel/lib/planted.js")).toBe(false);

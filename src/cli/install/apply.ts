@@ -1,6 +1,7 @@
 import type { Failure } from "../../util/result.ts";
 import { done, failed, type Paint, warn } from "../style.ts";
 import type { Action, Cleanup, RunAction, VerifyAction } from "./actions.ts";
+import { installCloudflared } from "./cloudflared.ts";
 import { installNode, rewriteHomePath } from "./node.ts";
 import type { InstallPlan } from "./plan.ts";
 import type { InstallSystem } from "./system.ts";
@@ -35,6 +36,8 @@ async function apply(sys: InstallSystem, action: Action): Promise<ActionResult> 
       return sys.writeText(action.path, action.text, action.mode);
     case "node":
       return installNode(sys, action);
+    case "cloudflared":
+      return installCloudflared(sys, action);
     case "rewrite": {
       const changed: string[] = [];
       for (const file of action.files) {

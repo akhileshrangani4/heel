@@ -6,7 +6,6 @@ import type { InstallState } from "./state.ts";
 export type PlanCode =
   | "user_without_group"
   | "no_free_id"
-  | "no_cloudflared"
   | "cloudflared_not_signed_in"
   | "install_parent_unsafe";
 

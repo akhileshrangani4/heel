@@ -4,7 +4,7 @@ import { LINUX, MACOS } from "../../src/cli/install/layout.ts";
 import { planInstall } from "../../src/cli/install/plan.ts";
 import { probeInstall } from "../../src/cli/install/probe.ts";
 import { HEEL_VERSION } from "../../src/version.ts";
-import { FakeMachine } from "./fake-machine.ts";
+import { CLOUDFLARED_TEXT, cloudflaredRelease, FakeMachine } from "./fake-machine.ts";
 import { ids, install } from "./install-helpers.ts";
 
 const OPTIONS = {
@@ -139,20 +139,24 @@ describe("sudo heel install with Cloudflare", () => {
 
   it("stops before changing anything when cloudflared isn't signed in", async () => {
     const machine = new FakeMachine();
-    machine.file("/opt/homebrew/bin/cloudflared", "cloudflared", 501, 0o755);
     const result = await install(flags, machine.system());
     expect(result.code).toBe(EXIT.failed);
     expect(result.stderr).toContain("cloudflared tunnel login");
     expect(machine.ran("dseditgroup")).toBe(false);
   });
 
-  it("gives _heel the login and a root-owned cloudflared, then runs init with the hostname", async () => {
+  it("gives _heel the login and a cloudflared it downloaded, then runs init with the hostname", async () => {
     const machine = new FakeMachine();
-    machine.file("/opt/homebrew/bin/cloudflared", "cloudflared", 501, 0o755);
     machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
     const result = await install(flags, machine.system());
     expect(result.code).toBe(EXIT.ok);
-    expect(machine.files.get("/opt/heel/bin/cloudflared")?.uid).toBe(0);
+    expect(machine.files.get("/opt/heel/bin/cloudflared")).toMatchObject({
+      text: CLOUDFLARED_TEXT,
+      uid: 0,
+      mode: 0o755,
+    });
+    expect(machine.ran("tar -xzf /tmp/heel-install-1/cloudflared-darwin-arm64.tgz")).toBe(true);
+    expect(result.stdout).toContain("✓ Downloaded cloudflared from Cloudflare's GitHub releases");
     expect(machine.files.get("/var/heel/.cloudflared/cert.pem")?.uid).toBe(450);
     expect(machine.ran("init --yes --approve-from cloudflare --hostname heel.example.com")).toBe(
       true,
@@ -161,7 +165,6 @@ describe("sudo heel install with Cloudflare", () => {
 
   it("gives init the agents' address too, for agents on other computers", async () => {
     const machine = new FakeMachine();
-    machine.file("/opt/homebrew/bin/cloudflared", "cloudflared", 501, 0o755);
     machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
     const result = await install(
       [...flags, "--agent-hostname", "Heel-Agents.example.com"],
@@ -173,12 +176,25 @@ describe("sudo heel install with Cloudflare", () => {
     ).toBe(true);
   });
 
-  it("refuses when there's no cloudflared to copy", async () => {
+  it("installs no cloudflared that doesn't match GitHub's SHA-256", async () => {
     const machine = new FakeMachine();
     machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
+    machine.cloudflared = cloudflaredRelease(`sha256:${"f".repeat(64)}`);
     const result = await install(flags, machine.system());
-    expect(result.stderr).toContain("needs cloudflared");
-    expect(machine.ran("dseditgroup")).toBe(false);
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stderr).toContain("doesn't match the SHA-256 GitHub lists");
+    expect(machine.files.has("/opt/heel/bin/cloudflared")).toBe(false);
+    expect(machine.files.has("/tmp/heel-install-1")).toBe(false);
+  });
+
+  it("fails closed when GitHub can't be reached", async () => {
+    const machine = new FakeMachine();
+    machine.file("/Users/avi/.cloudflared/cert.pem", "cert", 501);
+    machine.cloudflared = null;
+    const result = await install(flags, machine.system());
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stderr).toContain("github.com");
+    expect(machine.ran("bootstrap")).toBe(false);
   });
 });
 

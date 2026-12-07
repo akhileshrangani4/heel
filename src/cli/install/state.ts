@@ -22,7 +22,8 @@ export interface InstallState {
   installRootOwned: boolean;
   /** Whether only root can change /opt, which holds the install (true when absent). */
   installParentRootOnly: boolean;
-  cloudflared: { installed: boolean; source: string | null };
+  /** Whether the install has its own cloudflared, downloaded by heel install. */
+  cloudflared: { installed: boolean };
   /** heel's data: the master key's SHA-256 (never shown), and what heel.yaml says. */
   system: { key: string | null; tunnel: boolean; mentionsOwner: boolean };
   /** An existing heel in the owner's ~/.heel. */

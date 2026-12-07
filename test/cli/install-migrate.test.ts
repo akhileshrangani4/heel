@@ -31,7 +31,6 @@ function withOldHeel(): FakeMachine {
     'credentials-file: "/Users/avi/.heel/cloudflared/heel-abc.json"\n',
     501,
   );
-  machine.file("/opt/homebrew/bin/cloudflared", "cloudflared", 501, 0o755);
   return machine;
 }
 
