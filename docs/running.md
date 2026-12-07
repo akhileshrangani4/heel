@@ -242,11 +242,11 @@ The first lets `_heel` change the files that are there and the ones added later.
 
 ### Upgrade heel in /opt/heel
 
-Run `sudo heel install` with the heel on your PATH. It asks npm for the newest heel, moves `/opt/heel` to it and restarts heel:
+Run `heel update`. When npm has a newer heel, it runs `sudo /usr/local/bin/heel install`, which asks for your password, moves `/opt/heel` to the newest heel and restarts heel:
 ```sh
-sudo heel install
+heel update
 ```
-If an npm heel comes first on your PATH, remove it as heel says, or type `sudo /usr/local/bin/heel install`. Another heel never moves `/opt/heel` back to an older version: it refuses and names the heel to run. `heel update` points here.
+It always runs the root-owned `/usr/local/bin/heel`, never an npm heel earlier on your PATH. Without a terminal for sudo's password, it prints the line to type instead. Typing `sudo heel install` yourself does the same. Another heel never moves `/opt/heel` back to an older version: it refuses and names the heel to run.
 
 Set up with heel 0.2.22 or earlier, there's no `/usr/local/bin/heel` yet. Update your own heel once, and `sudo heel install` puts it there:
 ```sh

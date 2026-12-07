@@ -31,7 +31,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | Check your rules | `heel rules check` |
 | Test your rules | `heel rules test cases.yaml` ([how](rules-reference.md#testing-rules)) |
 | Run a CLI through heel (agent side) | `heel run -- gh pr list -R acme/web` ([how](connect.md)) |
-| Update heel | `heel update` (`--check` to only look) ([how](running.md#upgrading)). Where heel runs as its own user, `sudo heel install` ([how](running.md#upgrade-heel-in-optheel)) |
+| Update heel | `heel update` (`--check` to only look) ([how](running.md#upgrading)). Where heel runs as its own user, it runs `sudo /usr/local/bin/heel install` for you ([how](running.md#upgrade-heel-in-optheel)) |
 
 Resuming after a pause needs your passkey, so it happens in the web app (**Settings**, **Pause**), not in the CLI.
 
