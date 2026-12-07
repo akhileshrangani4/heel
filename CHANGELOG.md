@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.25](https://github.com/akhileshrangani4/heel/compare/v0.2.24...v0.2.25) (2026-12-07)
+
+
+### Features
+
+* **cli:** heel update updates heel that runs as its own user ([#427](https://github.com/akhileshrangani4/heel/issues/427)) ([e25bb11](https://github.com/akhileshrangani4/heel/commit/e25bb11c3802a5f61c17b19e722c9c31f9db4202))
+* **cli:** on a Mac, heel says how to use Touch ID for its sudo prompt ([#432](https://github.com/akhileshrangani4/heel/issues/432)) ([afd4556](https://github.com/akhileshrangani4/heel/commit/afd4556b663ed33e3df7e7d637737addce91ed13))
+
+
+### Bug Fixes
+
+* **cli:** on Windows, heel serve and start refuse without --as-me ([#434](https://github.com/akhileshrangani4/heel/issues/434)) ([02d61cb](https://github.com/akhileshrangani4/heel/commit/02d61cb9ba5b74b2d6ba24565c1fb663e0beb0f5))
+* **init:** passkeys an earlier move retired don't stop heel init ([#428](https://github.com/akhileshrangani4/heel/issues/428)) ([001d051](https://github.com/akhileshrangani4/heel/commit/001d05145455b39ecb6a80b5b65bde9abf387552))
+* **site:** release dates show in the reader's own time zone ([#430](https://github.com/akhileshrangani4/heel/issues/430)) ([515f3ae](https://github.com/akhileshrangani4/heel/commit/515f3ae6d809eb236ec9bf82705498c040275971))
+
+
+### Documentation
+
+* **site:** the roadmap says it was updated december 6 ([#429](https://github.com/akhileshrangani4/heel/issues/429)) ([8d2daff](https://github.com/akhileshrangani4/heel/commit/8d2daffaa2be6cfdc56b36f9ae9e5c99d4894410))
+
 ## [0.2.24](https://github.com/akhileshrangani4/heel/compare/v0.2.23...v0.2.24) (2026-12-07)
 
 
