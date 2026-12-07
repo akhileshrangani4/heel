@@ -161,14 +161,18 @@ function addressComment(agents: boolean): string {
 }
 
 /**
- * Whether these addresses keep every passkey working: one made for another
- * address stops working once heel moves, so heel moves only when told to
- * (`--new-address`). A database heel can't read fails closed, since heel
- * can't tell what a move would break.
+ * Whether these addresses keep every passkey working: one made for heel's
+ * current address stops working once heel moves, so heel moves only when
+ * told to (`--new-address`). Passkeys an earlier move already retired don't
+ * count, and keeping the address moves nothing. A database heel can't read
+ * fails closed, since heel can't tell what a move would break.
+ *
+ * `before` is the approval address heel.yaml has now; none means localhost.
  */
 export function passkeyCheck(
   databasePath: string,
   addresses: PublicAddresses,
+  before: string | null,
 ): { ok: true } | Failure<"passkey_elsewhere" | "database_unreadable"> {
   if (!existsSync(databasePath)) return { ok: true };
   const read = passkeyRpIdsIn(databasePath);
@@ -180,12 +184,15 @@ export function passkeyCheck(
     };
   }
   const target = new URL(addresses.approvals).hostname;
-  const elsewhere = read.rpIds.filter((rp) => rp !== target);
-  if (elsewhere.length === 0) return { ok: true };
-  const where = [...new Set(elsewhere.map((rp) => rp ?? "an earlier address"))].join(", ");
+  let current = "localhost";
+  if (before !== null) current = new URL(before).hostname;
+  if (current === target) return { ok: true };
+  // A passkey with no recorded host predates hosts being recorded, and works at the current address.
+  const working = read.rpIds.filter((rp) => rp === null || rp === current);
+  if (working.length === 0) return { ok: true };
   return {
     ok: false,
     code: "passkey_elsewhere",
-    message: `heel already has a passkey made for ${where}, and a passkey only works where it was made. To move to ${addresses.approvals} and make a new one, run this again with --new-address.`,
+    message: `heel already has a passkey made for ${current}, and a passkey only works where it was made. To move to ${addresses.approvals} and make a new one, run this again with --new-address.`,
   };
 }
