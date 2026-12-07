@@ -1,5 +1,7 @@
 # On Windows, heel runs as a virtual service account, and admin commands need elevation
 
+Replaced in part by [0015](0015-on-windows-the-admin-pipe-proves-it-is-heel-and-winsw-is-pinned-by-hash.md): the admin pipe, and WinSW being signed.
+
 2026-12-06, settled in the PR that adds it. Part of [#433](https://github.com/akhileshrangani4/heel/issues/433). Brings [0012](0012-admin-commands-run-as-heels-own-user-through-sudo.md) and [0013](0013-sudo-heel-install-puts-one-heel-on-the-path.md) to Windows.
 
 On macOS and Linux, `sudo heel install` gives heel its own user, so the person's agents, which run as the person, can't read heel's database, master key or credentials. Windows has had nothing like it: heel ran as the person, in `%USERPROFILE%\.heel`, and every agent could read the vault. Since #434, `heel serve` and `heel start` on Windows refuse without `--as-me`, so nobody gets that by accident. This record is how Windows gets the same split.
