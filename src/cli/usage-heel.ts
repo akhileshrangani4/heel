@@ -34,6 +34,7 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
     usage: [["sudo heel install [flags]", "Rerun any time: it only adds what's missing"]],
     examples: [
       ["sudo heel install", "Approve on this computer; moves ~/.heel if there is one"],
+      ["heel install", "On Windows, from a terminal opened with Run as administrator"],
       [
         "sudo heel install --approve-from cloudflare --hostname heel.example.com",
         "Approve from your phone, on your domain",
@@ -44,6 +45,7 @@ export const HEEL_COMMANDS: Readonly<Record<string, CommandHelp>> = {
       ["--hostname <host>", "The approval address, for cloudflare"],
       ["--agent-hostname <host>", "The agents' address, for agents on other computers"],
       ["-y, --yes", "Ask nothing, and delete the old ~/.heel once moved"],
+      ["--package-file <tgz>", "Windows: install a build you made with npm pack"],
     ],
   },
   init: {

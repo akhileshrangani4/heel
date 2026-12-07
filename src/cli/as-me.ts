@@ -6,8 +6,9 @@ import { systemHeel } from "./escalate/host.ts";
  * account too, so they could read its master key, change its rules and
  * replace what it runs. `heel serve`, `heel start` and `heel restart` refuse
  * unless the person says `--as-me` (development, tests, CI). heel's own user,
- * root and the container image run as before (I-84). On Windows, where heel
- * has no account of its own yet (#433), every heel runs as a person.
+ * root and the container image run as before (I-84). On Windows, a service
+ * account (heel's own, `NT SERVICE\heel`) or SYSTEM isn't a person; any
+ * other account is, and so is one heel can't tell.
  */
 
 /** Pure: whether `uid` is a person's own account, the kind agents run as: not root, not a system or role account. */
@@ -17,11 +18,15 @@ export function isPersonUid(platform: string, uid: number): boolean {
   return false;
 }
 
+/** Pure: whether a Windows SID is a service's or the system's, not a person's: SYSTEM, LOCAL SERVICE, NETWORK SERVICE or a virtual service account. */
+export function isServiceSid(sid: string | null): boolean {
+  return sid !== null && /^S-1-5-(18|19|20|80-[\d-]+)$/.test(sid);
+}
+
 /** Whether a heel started from this process would run as the person who typed it. */
 export function servesAsPerson(io: CliIo): boolean {
   if (io.host === undefined || io.env["HEEL_CONTAINER"] === "1") return false;
-  // heel can't run as its own account on Windows yet (#433), so any heel there runs as a person.
-  if (io.host.platform === "win32") return true;
+  if (io.host.platform === "win32") return !isServiceSid(io.host.windowsSid?.() ?? null);
   return isPersonUid(io.host.platform, io.host.uid);
 }
 
@@ -45,7 +50,7 @@ export function refuseAsPerson(io: CliIo, command: string, asMe: boolean | undef
   const risk = "your agents run as you too, so they could read its master key and change its rules";
   if (io.host.platform === "win32") {
     throw new RefusedError(
-      `heel won't run as you without --as-me: ${risk}. heel can't run as its own account on Windows yet (https://github.com/akhileshrangani4/heel/issues/433). To run it as you anyway, knowing that: heel ${command} --as-me`,
+      `heel won't run as you: ${risk}. Set it up as a service with an account of its own instead: heel install, from a terminal opened with Run as administrator (it moves a heel in your profile's .heel). ${anyway}`,
     );
   }
   throw new RefusedError(

@@ -46,6 +46,8 @@ export function childOf(args: readonly string[]): Child {
 export class FakeHost implements Host {
   platform: string;
   uid = 501;
+  /** On Windows, the SID of the account running heel; unset, heel can't read it. */
+  windowsSid?: () => string | null;
   /** The person's own heel, from npm under nvm, unless a test runs the install's. */
   packageDir = NVM_HEEL;
   hasTerminal = true;

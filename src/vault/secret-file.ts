@@ -1,5 +1,6 @@
 import { closeSync, fstatSync, openSync, readFileSync } from "node:fs";
 import { hasErrnoCode } from "../util/errno.ts";
+import { openToOthers } from "../util/file-mode.ts";
 import { Secret } from "./secret.ts";
 
 export type SecretFileProblem = "missing" | "empty" | "insecure_permissions";
@@ -60,7 +61,7 @@ export function loadSecret(
         `${file} must be owned by the user heel runs as (uid ${uid})`,
       );
     }
-    if ((stat.mode & 0o077) !== 0) {
+    if (openToOthers(stat.mode)) {
       throw new SecretFileError(
         "insecure_permissions",
         `${file} is readable by other users; chmod 600 it`,

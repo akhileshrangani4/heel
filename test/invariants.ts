@@ -120,11 +120,14 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
     "Through heel's own user, an agent's token reaches the person's app and Claude Code settings only from the person's own process: heel's user hands it back over a pipe and writes no app's config or settings, the person's settings token goes to it only as a hash, and `--client` refuses to run as root.",
   // heel never runs as the person's own account by default (#387)
   "I-84":
-    "`heel serve`, `heel start` and `heel restart` refuse to run as a person's own account (UID 500 and up on macOS, 1000 and up on Linux, and any account on Windows, where heel has no account of its own yet), where their agents run too, unless `--as-me` is passed, and `heel start --as-me` passes it to the heel it starts; restart refuses before it stops anything, and heel's own user, root, system accounts and the container image run as before.",
+    "`heel serve`, `heel start` and `heel restart` refuse to run as a person's own account (UID 500 and up on macOS, 1000 and up on Linux, and on Windows any account but SYSTEM, LocalService, NetworkService and service accounts such as heel's own `NT SERVICE\\heel`, or one whose SID heel can't read), where their agents run too, unless `--as-me` is passed, and `heel start --as-me` passes it to the heel it starts; restart refuses before it stops anything, and heel's own user, root, system accounts and the container image run as before.",
   // One heel on the PATH: the launcher sudo heel install writes, which runs the install's heel
   "I-85":
     "The `heel` that `sudo heel install` puts on the PATH (`/usr/local/bin/heel`) is a file of root's that no one else can write, in folders only root can change, and runs only the install's own Node and heel by absolute path; where its folder or one above isn't root's alone, or its path holds anything heel install didn't write, heel install refuses before changing anything.",
   // A Windows pipe name can be taken while heel is stopped (ADR 0015)
   "I-86":
     "On an admin pipe, the client sends no command until the other end proves it can read heel's pipe key, and heel hears none from a client that hasn't proved the same: each side answers the other's random challenge with an HMAC under the key, so a program that took heel's pipe name, or connected without the key, learns nothing and gets nothing done; heel won't start when its pipe name is already taken.",
+  // heel install on Windows: heel as a service with an account of its own (#433)
+  "I-87":
+    "`heel install` on Windows runs heel as the virtual service account `NT SERVICE\\heel`, with its data in a folder whose protected DACL grants only SYSTEM, Administrators and that account; it reads Windows' folders from the registry, runs every program by absolute path with only System32 and its own folder on the PATH, installs heel from npm's registry with an npmrc of its own, uses Node and WinSW only once they match their SHA-256s, refuses to move a home holding links, and deletes the person's old heel only after the new one answers.",
 };

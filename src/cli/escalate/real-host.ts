@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { closeSync, lstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { constants } from "node:os";
 import type { FileStat } from "../install/system.ts";
@@ -65,10 +65,24 @@ function exitCode(code: number | null, signal: NodeJS.Signals | null): number {
 }
 
 /** `CliIo.host` for the heel binary. Each method is a boundary: a thrown error becomes a value (ADR 0003). */
+/** The SID `whoami` reports for this process's account, on Windows. */
+function windowsSid(): string | null {
+  try {
+    const out = execFileSync("C:\\Windows\\System32\\whoami.exe", ["/user", "/fo", "csv", "/nh"], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    return /"(S-1-[\d-]+)"/.exec(out)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function realHost(given: Readonly<Record<string, string | undefined>>): Host {
   return {
     platform: process.platform,
     uid: process.getuid?.() ?? -1,
+    windowsSid,
     packageDir: ownPackageDir(),
     stat: statOf,
     realpath: realOf,

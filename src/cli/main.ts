@@ -42,6 +42,7 @@ export { claudeSettingsPath } from "./claude-settings.ts";
 export { runProgram } from "./clients.ts";
 export { realHost } from "./escalate/real-host.ts";
 export { realInstallSystem } from "./install/real-system.ts";
+export { realWindowsSystem } from "./install/windows/system.ts";
 export { wantsColor } from "./style.ts";
 
 /** `CliIo.checkKey` for the `heel` binary: the service's own API, with the global fetch. */
