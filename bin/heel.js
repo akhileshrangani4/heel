@@ -24,6 +24,7 @@ const {
   claudeSettingsPath,
   wantsColor,
   realInstallSystem,
+  realWindowsSystem,
   realHost,
 } = await import(entryPoint().href);
 
@@ -41,6 +42,7 @@ process.exitCode = await main(process.argv.slice(2), {
   exec: runProgram,
   checkKey: checkKeyOnline,
   install: realInstallSystem(),
+  ...(process.platform === "win32" && { windowsInstall: realWindowsSystem() }),
   host: realHost(process.env),
   ...settingsFile(claudeSettingsPath(process.env)),
   // Only a terminal is asked: a key without echo, or a yes or no question. A pipe is read as is.

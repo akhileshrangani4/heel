@@ -6,6 +6,7 @@ import type { KeyCheck } from "../vault/key-check.ts";
 import type { Host } from "./escalate/host.ts";
 import type { HiddenAnswer } from "./hidden-input.ts";
 import type { InstallSystem } from "./install/system.ts";
+import type { WindowsSystem } from "./install/windows/system.ts";
 import { hint, type Paint, paint, paintedTable, statusTone, type Tone } from "./style.ts";
 
 /** Exit codes, from sysexits(3). */
@@ -59,6 +60,8 @@ export interface CliIo {
    * binary passes one; when absent, heel install refuses, so no test can install.
    */
   install?: InstallSystem;
+  /** The machine, for `heel install` on Windows (install/windows). Only the `heel` binary on Windows passes one. */
+  windowsInstall?: WindowsSystem;
   /**
    * This machine, for reaching a heel that runs as its own user through sudo
    * (src/cli/escalate). Only the `heel` binary passes one; when absent, every

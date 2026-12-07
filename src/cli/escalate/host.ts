@@ -19,6 +19,8 @@ export interface Host {
   platform: string;
   /** Who runs this heel. */
   uid: number;
+  /** On Windows, the SID of the account running heel; null where it couldn't be read or elsewhere. */
+  windowsSid?: () => string | null;
   /** This heel's package folder, at its real path. */
   packageDir: string;
   /** `lstat`: a symlink is never followed. */

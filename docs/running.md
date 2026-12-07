@@ -18,7 +18,7 @@ heel warns at startup when its files are in your home folder or a port is open b
 
 ## Run heel as its own user
 
-On a Mac or Linux machine you use every day, run heel as a user of its own. Your agents run as you, so they can't read its master key, change its rules or replace the Node it runs. You need an administrator account for `sudo`.
+On a Mac, Linux or Windows machine you use every day, run heel as a user of its own. Your agents run as you, so they can't read its master key, change its rules or replace the Node it runs. You need an administrator account for `sudo`.
 
 1. Install heel:
    ```sh
@@ -66,6 +66,7 @@ On a Mac or Linux machine you use every day, run heel as a user of its own. Your
 - **`/usr/local/bin` must be root's alone,** with every folder above it, since you type your password into the `heel` there. Where it isn't (Homebrew on an Intel Mac makes it yours), or a `heel` that heel install didn't write is already there, heel install changes nothing and says why.
 - **With a Cloudflare tunnel,** heel install downloads `cloudflared` from Cloudflare's GitHub releases into `/opt/heel/bin` and checks it against the SHA-256 GitHub lists, so heel never runs a copy from Homebrew or your PATH that your agents could swap. If it can't reach GitHub or the file doesn't match, it installs nothing more and says why. Its sign-in runs as heel's user, so the login lands in heel's home, not yours. If you already ran `cloudflared tunnel login` yourself, heel copies that login instead.
 - **On Linux** heel's user is `heel`, its home is `/var/lib/heel`, and systemd starts it (`/etc/systemd/system/heel.service`).
+- **On Windows,** run `heel install` from a terminal opened with **Run as administrator**. heel runs as a Windows service with an account of its own, `NT SERVICE\heel`, from `C:\Program Files\heel`, which only Administrators can change. Its data is in `C:\ProgramData\heel`, which only SYSTEM, Administrators and heel's account can open, so agents running as you, without elevation, can't read it. It moves a heel in your profile's `.heel` the same way. For now, run admin commands from an elevated terminal with the line heel install prints. Windows asks before elevating, but that prompt isn't a security boundary: use a standard account for daily work, and an admin account only to elevate.
 - The approval page stays at `http://localhost:7301`.
 
 ### Use heel once it runs as its own user
@@ -101,7 +102,7 @@ To try heel out, or to work on it, as your own user. Your agents run as you too,
    heel start --as-me
    ```
 
-Without `--as-me`, `heel start`, `heel restart` and `heel serve` refuse and point to `sudo heel install`. heel's own user, root, system accounts and the Docker image need no flag. `sudo heel install` moves a heel in `~/.heel` whenever you're ready. On Windows, heel can't run as its own account yet ([#433](https://github.com/akhileshrangani4/heel/issues/433)), so it always needs `--as-me` there, and your agents can read its master key. Keep agents you don't trust off that Windows account, or run heel on a Mac, Linux or in Docker.
+Without `--as-me`, `heel start`, `heel restart` and `heel serve` refuse and point to `sudo heel install`. heel's own user, root, system accounts and the Docker image need no flag. `sudo heel install` moves a heel in `~/.heel` whenever you're ready. On Windows, `heel install` from a terminal opened with Run as administrator sets heel up with an account of its own; [see below](#run-heel-as-its-own-user).
 
 Back up `master.key` off the machine: without it, stored credentials can't be read. `heel logs -f` follows the log, `heel stop` stops heel, and `heel serve --as-me` runs it in the terminal instead. heel doesn't start again after a reboot on its own; run `heel start --as-me`.
 

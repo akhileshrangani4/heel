@@ -9,6 +9,7 @@ import { planInstall } from "../install/plan.ts";
 import { probeInstall } from "../install/probe.ts";
 import { checkInstall, installScreen } from "../install/screen.ts";
 import { pickVersion, releaseIn } from "../install/version.ts";
+import { installOnWindows } from "../install/windows/command.ts";
 import { errorPrefix, paint, warn } from "../style.ts";
 import { REGISTRY_LATEST } from "../update.ts";
 
@@ -65,6 +66,7 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
         hostname: { type: "string" },
         "agent-hostname": { type: "string" },
         yes: { type: "boolean", short: "y" },
+        "package-file": { type: "string" },
       },
       allowPositionals: true,
       strict: true,
@@ -74,11 +76,22 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
   const hostname = values.hostname?.toLowerCase();
   const agentHostname = values["agent-hostname"]?.toLowerCase();
   checkFlags(values["approve-from"], hostname, agentHostname);
+  const packageFile = values["package-file"] ?? null;
+  if (io.windowsInstall !== undefined) {
+    return installOnWindows(
+      io.windowsInstall,
+      { approveFrom: values["approve-from"] ?? null, packageFile, yes: values.yes === true },
+      io,
+    );
+  }
+  if (packageFile !== null) {
+    throw new UsageError("--package-file is for testing heel install on Windows");
+  }
   const sys = io.install;
   if (sys === undefined) throw new RefusedError("heel install only runs from the heel command");
   const layout = layoutFor(sys.platform);
   if (layout === null) {
-    throw new RefusedError(`heel install works on macOS and Linux, not ${sys.platform}`);
+    throw new RefusedError(`heel install works on macOS, Linux and Windows, not ${sys.platform}`);
   }
   if (sys.arch !== "arm64" && sys.arch !== "x64") {
     throw new RefusedError(`heel install needs an arm64 or x64 machine, not ${sys.arch}`);

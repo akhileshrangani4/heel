@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, fstatSync, openSync, readFileSync, writeSync } from "node:fs";
 import { hasErrnoCode } from "../util/errno.ts";
+import { openToOthers } from "../util/file-mode.ts";
 import type { Failure } from "../util/result.ts";
 import { KEY_BYTES } from "./crypto.ts";
 
@@ -87,7 +88,7 @@ export function loadMasterKey(
         message: `${keyFile} must be owned by the user heel runs as (uid ${uid})`,
       };
     }
-    if ((stat.mode & 0o077) !== 0) {
+    if (openToOthers(stat.mode)) {
       return {
         ok: false,
         code: "insecure_permissions",
