@@ -12,6 +12,7 @@ import {
   shortTime,
   UsageError,
 } from "../common.ts";
+import { qrFor } from "../qr.ts";
 import { done, lines, nextHint, paint, warn } from "../style.ts";
 import { userListCommand, userRemoveCommand } from "./user-manage.ts";
 
@@ -97,6 +98,7 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
         "",
         `  ${enrollment.url}`,
         "",
+        ...qrFor(io, p, enrollment.url),
         `  ${p.dim(`It works from ${shortTime(enrollment.activeFrom)} UTC, a day from now; the approval page can cancel it until then.`)}`,
         `  ${p.dim('To add a device now, sign in and use "Add another device" on the approval page.')}`,
       ),
@@ -110,6 +112,7 @@ export async function userCommand(args: string[], io: CliIo): Promise<number> {
       "",
       `  ${enrollment.url}`,
       "",
+      ...qrFor(io, p, enrollment.url),
       `  ${p.dim(`One use, until ${shortTime(enrollment.expiresAt)} UTC. Open it on the device that will hold the passkey.`)}`,
     ),
   );
