@@ -58,12 +58,22 @@ async function installed(w: Windows): Promise<WindowsLayout | null> {
 }
 
 /** Whether `heel <argv>` is for the installed heel, and from outside it. */
-function forInstalled(argv: readonly string[], io: CliIo, layout: WindowsLayout): boolean {
+/**
+ * Pure: whether `heel <argv>` could be for an installed heel at all. Read
+ * before anything else, since heel's own helpers (code mode's, under Node's
+ * permission model) may start no programs.
+ */
+function adminSide(argv: readonly string[]): boolean {
   const [command, ...rest] = argv;
   let side: string | undefined = "admin";
   if (command !== undefined) side = SIDES[command];
   if (side !== "admin" && side !== "service") return false;
-  if (asksForHelp(rest)) return false;
+  return !asksForHelp(rest);
+}
+
+function forInstalled(argv: readonly string[], io: CliIo, layout: WindowsLayout): boolean {
+  const rest = argv.slice(1);
+  if (!adminSide(argv)) return false;
   const config = io.env["HEEL_CONFIG"];
   if (config !== undefined && config !== "") return false;
   const home = io.env["HEEL_HOME"];
@@ -170,6 +180,7 @@ export async function onWindows(argv: string[], io: CliIo, run: Run): Promise<nu
     if (win.elevated() || asksForHelp(rest)) return null;
     return elevate(w, process.execPath, `${host.packageDir}\\bin\\heel.js`, argv);
   }
+  if (!adminSide(argv)) return null;
   const layout = await installed(w);
   if (layout === null || !forInstalled(argv, io, layout)) return null;
   if (win.elevated()) return runHere(w, argv, layout);

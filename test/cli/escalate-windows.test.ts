@@ -4,6 +4,7 @@ import { RefusedError } from "../../src/cli/common.ts";
 import { onWindows } from "../../src/cli/escalate/windows.ts";
 import { changeableByOthers, windowsArg } from "../../src/cli/escalate/windows-acl.ts";
 import type { WindowsHost } from "../../src/cli/escalate/windows-host.ts";
+import type { WindowsRoots } from "../../src/cli/install/windows/layout.ts";
 import { FakeHost, personIo } from "./fake-host.ts";
 
 const PROGRAMS = "C:\\Program Files\\heel";
@@ -24,7 +25,7 @@ class FakeWindows implements WindowsHost {
   elevated() {
     return this.isElevated;
   }
-  roots() {
+  roots(): Promise<WindowsRoots | null> {
     return Promise.resolve({
       programFiles: "C:\\Program Files",
       programData: "C:\\ProgramData",
@@ -189,5 +190,20 @@ describe("who can change what runs elevated", () => {
     expect(windowsArg('say "hi"')).toBe('"say \\"hi\\""');
     expect(windowsArg("C:\\dir with space\\")).toBe('"C:\\dir with space\\\\"');
     expect(windowsArg("")).toBe('""');
+  });
+});
+
+describe("heel's own helpers on Windows", () => {
+  it("asks Windows nothing for a command that isn't an admin one, so code mode's helper starts no program", async () => {
+    const { host, win, run } = machine();
+    let asked = 0;
+    win.roots = () => {
+      asked++;
+      return Promise.resolve(null);
+    };
+    for (const command of ["codemode-host", "codemode-worker", "run", "serve", "--version"]) {
+      expect(await onWindows([command], personIo(host).io, run)).toBeNull();
+    }
+    expect(asked).toBe(0);
   });
 });
