@@ -166,7 +166,7 @@ export const PHASES: Phase[] = [
       ['the email demo', 'an agent that reads and drafts your mail, but asks before anything is sent.'],
       [
         'heel as its own user',
-        'sudo heel install runs heel as a user of its own, with node and heel owned by root, so your agents can’t read its master key or change its rules. it moves an existing ~/.heel too, and plain heel commands ask for your password and run as that user.',
+        'sudo heel install runs heel as a user of its own, with node and heel owned by root, so your agents can’t read its master key or change its rules. it moves an existing ~/.heel too, downloads a checked cloudflared for a tunnel, and plain heel commands ask for your password and run as that user.',
         'shipped',
       ],
       [
