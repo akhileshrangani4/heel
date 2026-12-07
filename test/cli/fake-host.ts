@@ -1,5 +1,6 @@
 import type { CliIo } from "../../src/cli/common.ts";
 import type { Host } from "../../src/cli/escalate/host.ts";
+import type { WindowsHost } from "../../src/cli/escalate/windows-host.ts";
 import { launcherText } from "../../src/cli/install/launcher.ts";
 import type { Layout } from "../../src/cli/install/layout.ts";
 import type { FileStat } from "../../src/cli/install/system.ts";
@@ -48,6 +49,7 @@ export class FakeHost implements Host {
   uid = 501;
   /** On Windows, the SID of the account running heel; unset, heel can't read it. */
   windowsSid?: () => string | null;
+  windows?: WindowsHost;
   /** The person's own heel, from npm under nvm, unless a test runs the install's. */
   packageDir = NVM_HEEL;
   hasTerminal = true;

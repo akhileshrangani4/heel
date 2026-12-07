@@ -114,6 +114,8 @@ export function freshState(overrides: Partial<WindowsState> = {}): WindowsState 
     heelVersion: null,
     winsw: null,
     serviceXml: null,
+    launcher: null,
+    onPath: false,
     service: { exists: false, running: false, account: null, sid: null },
     data: { exists: false, closed: false, key: null },
     ownerHeel: null,

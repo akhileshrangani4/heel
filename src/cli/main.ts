@@ -32,6 +32,7 @@ import { vaultCommand } from "./commands/vault.ts";
 import { type CliIo, ConfigError, EXIT, RefusedError, stderrPaint, UsageError } from "./common.ts";
 import { escalate } from "./escalate/escalate.ts";
 import { asksForHelp } from "./escalate/route.ts";
+import { onWindows } from "./escalate/windows.ts";
 import { renderHelp } from "./help.ts";
 import { askHidden, type HiddenAnswer } from "./hidden-input.ts";
 import { type Paint, paint } from "./style.ts";
@@ -194,6 +195,9 @@ export async function main(given: string[], givenIo: CliIo): Promise<number> {
   const err = stderrPaint(io);
   const prefix = `${err.red("heel:")} `;
   try {
+    // On Windows, where heel install set heel up, an admin command runs again elevated.
+    const windows = await onWindows(argv, io, dispatch);
+    if (windows !== null) return windows;
     // Where heel runs as its own user, an admin command runs again as that user.
     const elsewhere = await escalate(argv, given, io);
     if (elsewhere !== null) return elsewhere;

@@ -130,4 +130,7 @@ export const REQUIRED_INVARIANTS: Readonly<Record<string, string>> = {
   // heel install on Windows: heel as a service with an account of its own (#433)
   "I-87":
     "`heel install` on Windows runs heel as the virtual service account `NT SERVICE\\heel`, with its data in a folder whose protected DACL grants only SYSTEM, Administrators and that account; it reads Windows' folders from the registry, runs every program by absolute path with only System32 and its own folder on the PATH, installs heel from npm's registry with an npmrc of its own, uses Node and WinSW only once they match their SHA-256s, refuses to move a home holding links, and deletes the person's old heel only after the new one answers.",
+  // Admin commands on Windows elevate through Windows' prompt (#433)
+  "I-88":
+    "On Windows, where `heel install` set heel up, an admin command typed outside an elevated terminal runs again elevated, through Windows' prompt, in a window of its own, as the install's own Node and heel, and only once SYSTEM, Administrators and TrustedInstaller alone own and can change them and the folders they're in; with no terminal, as in an agent's shell, it raises no prompt and runs nothing; from an elevated terminal it reaches heel's data without HEEL_HOME, and start, stop and restart ask the service.",
 };

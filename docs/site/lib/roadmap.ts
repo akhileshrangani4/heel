@@ -171,8 +171,8 @@ export const PHASES: Phase[] = [
       ],
       [
         'heel as its own account on windows',
-        'the same split on windows: heel runs as a service account of its own, its data closed to your account, and admin commands ask windows to elevate. until then, heel on windows runs as you only with --as-me.',
-        'started',
+        'the same split on windows: heel install runs heel as a service account of its own, its data closed to your account, puts heel on the path, and admin commands ask windows to elevate.',
+        'shipped',
       ],
       [
         'heel run on a mac',

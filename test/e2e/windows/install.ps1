@@ -59,6 +59,21 @@ $status = Status-Elevated
 $status.output
 Check "heel status answers" ($status.code -eq 0) "exit $($status.code)"
 
+"=== heel on the PATH"
+$launcher = "$programs\bin\heel.cmd"
+$machinePath = (Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+Check "heel's bin folder is on the machine's PATH" (($machinePath -split ';') -contains "$programs\bin") $machinePath
+$version = & $launcher --version 2>&1 | Out-String
+Check "heel.cmd runs the installed heel" ($LASTEXITCODE -eq 0 -and $version.Trim() -ne "") $version
+# An elevated terminal needs no HEEL_HOME: heel finds the install's data itself.
+$plain = & $launcher status 2>&1 | Out-String
+$plain
+Check "heel status from an elevated terminal finds heel's data" ($LASTEXITCODE -eq 0 -and $plain -match "running") "exit $LASTEXITCODE"
+$restart = & $launcher restart 2>&1 | Out-String
+$restart
+Check "heel restart asks the service" ($LASTEXITCODE -eq 0 -and $restart -match "restarted, as NT SERVICE\\heel") "exit $LASTEXITCODE"
+Start-Sleep 3
+
 "=== a standard user"
 $out = "C:\heel-e2e"
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -76,12 +91,12 @@ foreach ($name in "list data", "read master.key", "read admin-pipe.key", "read h
   Check "a standard user can't $name" ($probe.$name -eq "EPERM" -or $probe.$name -eq "EACCES") $probe.$name
 }
 Check "heel answers a standard user's pipe with nothing past the handshake" ($probe.pipe -notlike "heel answered*") $probe.pipe
+# With no terminal, as an agent's shell has none, heel never raises Windows' prompt.
 Start-Process -Credential $credential -Wait -NoNewWindow -WorkingDirectory $out -FilePath $node `
-  -ArgumentList "`"$heel`"", "status" -RedirectStandardOutput "$out\status.txt" -RedirectStandardError "$out\status-err.txt" `
-  -Environment @{ HEEL_HOME = $data }
+  -ArgumentList "`"$heel`"", "status" -RedirectStandardOutput "$out\status.txt" -RedirectStandardError "$out\status-err.txt"
 $userStatus = (Get-Content "$out\status.txt", "$out\status-err.txt" -ErrorAction SilentlyContinue) -join "`n"
 $userStatus
-Check "heel status refuses a standard user, pointing at an elevated terminal" ($userStatus -match "EPERM" -and $userStatus -match "Run as administrator") $userStatus
+Check "heel status as a standard user without a terminal asks for no elevation" ($userStatus -match "no terminal here to ask from") $userStatus
 
 "=== a standard user takes heel's pipe name while heel is stopped"
 Stop-Service heel

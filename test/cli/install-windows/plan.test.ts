@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { serviceXml, WINSW, windowsLayout } from "../../../src/cli/install/windows/layout.ts";
+import {
+  launcherCmd,
+  serviceXml,
+  WINSW,
+  windowsLayout,
+} from "../../../src/cli/install/windows/layout.ts";
 import { planWindowsInstall, windowsNodeOk } from "../../../src/cli/install/windows/plan.ts";
 import type { WindowsState } from "../../../src/cli/install/windows/probe.ts";
 import { freshState, HEEL_SID, ROOTS } from "./fake-windows.ts";
@@ -20,6 +25,8 @@ function installed(overrides: Partial<WindowsState> = {}): WindowsState {
     heelVersion: "0.3.0",
     winsw: WINSW.assets.x64.sha256,
     serviceXml: serviceXml(layout),
+    launcher: launcherCmd(layout),
+    onPath: true,
     service: { exists: true, running: true, account: "NT SERVICE\\heel", sid: HEEL_SID },
     data: { exists: true, closed: true, key: "key-a" },
     ...overrides,
@@ -47,11 +54,13 @@ describe("Windows install plan", () => {
       "heel",
       "winsw",
       "service-file",
+      "launcher",
       "own-install",
       "service",
       "account",
       "home",
       "init",
+      "path",
       "start",
     ]);
     expect(planned.mode).toBe("new");
@@ -121,6 +130,7 @@ describe("Windows install plan", () => {
       "copy",
       "rewrite",
       "own-data",
+      "path",
       "start",
     ]);
     const copy = planned.steps.find((s) => s.id === "copy")?.actions[0];
@@ -159,5 +169,25 @@ describe("Windows install plan", () => {
   it("closes the data folder again when its ACL was opened", () => {
     const planned = plan(installed({ data: { exists: true, closed: false, key: "key-a" } }));
     expect(planned.steps.map((s) => s.id)).toEqual(["stop", "home", "start"]);
+  });
+});
+
+describe("Windows install: heel on the PATH", () => {
+  it("I-87: writes a heel.cmd that runs the install's own Node and heel by absolute path", () => {
+    expect(launcherCmd(layout)).toBe(
+      '@"C:\\Program Files\\heel\\node.exe" "C:\\Program Files\\heel\\node_modules\\useheel\\bin\\heel.js" %*\r\n',
+    );
+    const step = plan(freshState()).steps.find((s) => s.id === "launcher");
+    expect(step?.actions.at(-1)).toEqual({
+      kind: "write",
+      path: "C:\\Program Files\\heel.incoming\\bin\\heel.cmd",
+      text: launcherCmd(layout),
+    });
+  });
+
+  it("adds its folder to the machine's PATH once", () => {
+    const path = plan(freshState()).steps.find((s) => s.id === "path")?.actions[0];
+    expect(path).toMatchObject({ env: { HEEL_BIN: "C:\\Program Files\\heel\\bin" } });
+    expect(plan(installed()).found).toContain("C:\\Program Files\\heel\\bin on the PATH");
   });
 });

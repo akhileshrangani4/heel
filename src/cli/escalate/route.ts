@@ -29,6 +29,8 @@ export const SIDES: Readonly<Record<string, Side>> = {
   unpause: "local",
   "codemode-worker": "local",
   "codemode-host": "local",
+  // Windows: the window Windows opens for an admin command it ran elevated.
+  elevated: "local",
   init: "admin",
   vault: "admin",
   connect: "admin",
