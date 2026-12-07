@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { AdminClientError, adminCall } from "../../src/admin/client.ts";
 import { isPipePath } from "../../src/admin/pipe-auth.ts";
@@ -149,7 +149,8 @@ describe("the admin address on each system", () => {
 
   it("macOS and Linux: a socket file and no key", () => {
     const config = resolveConfig(file, "/var/heel", null, "darwin");
-    expect(config.adminSocketPath).toBe("/var/heel/admin.sock");
+    // The host's own path rules resolve it, so on a Windows test host it gets a drive letter.
+    expect(config.adminSocketPath).toBe(resolve("/var/heel", "admin.sock"));
     expect(config.adminKeyFile).toBeNull();
   });
 });
