@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ReleaseDate } from '@/components/release-date';
 import { SiteFooter } from '@/components/site-footer';
-import { type Change, type ChangeKind, longDate, type Release, releases } from '@/lib/changelog';
+import { type Change, type ChangeKind, type Release, releases } from '@/lib/changelog';
 import { githubUrl } from '@/lib/shared';
 
 export const metadata: Metadata = {
@@ -138,7 +139,7 @@ function ReleaseEntry({ release, latest }: { release: Release; latest: boolean }
           {latestSticker(latest)}
         </a>
         <p className="mt-1.5 text-sm text-neutral-500">
-          <time dateTime={release.date}>{longDate(release.date)}</time>
+          <ReleaseDate date={release.date} time={release.time} />
         </p>
         {everyCommit(release.compareUrl)}
       </header>
