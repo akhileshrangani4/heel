@@ -63,14 +63,13 @@ const DECIDE_HANDLER = { handler: "decide" } as const;
 /** What the person reads when a decision is refused. */
 const REFUSED: Record<Extract<DecideResult, { ok: false }>["code"], string> = {
   not_found: "That request no longer exists.",
-  hash_mismatch: "The request changed since this page loaded. Reload it and look again.",
+  hash_mismatch: "The request changed. Reload and look again.",
   // Usually a page left open while the request was decided on another device.
-  not_pending:
-    "This was already decided, maybe on another device, or it expired. Nothing changed. Reload to see where it stands.",
+  not_pending: "Already decided or expired. Nothing changed. Reload to see where it stands.",
   paused: "A pause covers this request. Resume first; you can still deny it.",
   not_approver: "You aren't an approver for this request.",
   org_ask_cannot_stand: "An organization ask can be approved once, never as standing.",
-  no_run: "This request came without a run id, so it can't be approved for its run.",
+  no_run: "This request has no run, so it can't be approved for one.",
 };
 
 function mayDecide(deps: HumanPlaneDeps, session: SessionView, record: ApprovalRecord): boolean {
@@ -102,7 +101,7 @@ function standingChoice(value: unknown): Record<string, unknown> | null {
 function decidedMessage(status: string, resumesScript: boolean): string {
   if (status === "approved") {
     if (resumesScript) return "Approved. The task goes on from this step.";
-    return "Approved. It runs now if the agent is still waiting, or when it sends the call again.";
+    return "Approved. It runs now, or when the agent sends it again.";
   }
   if (resumesScript) return "Denied. The task has ended.";
   return "Denied.";
