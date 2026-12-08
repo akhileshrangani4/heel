@@ -191,7 +191,7 @@ function coverageView(props: RequestPageProps): Html {
     ${coverageFold(props)}
     ${
       props.coverage.mode === "watch" &&
-      notice("warn", html`<p>Watch mode is on: calls run even where this says ask.</p>`)
+      notice("warn", html`<p>Watch mode: calls run even where this says ask.</p>`)
     }
     <div class="ap-folds">${detailsFold(props)}</div>
   </section>`;
@@ -297,7 +297,7 @@ function addedOrConnected(needsSignIn: boolean): string {
 const CLOSED: Record<Exclude<AgentRequestStatus, "pending" | "approved">, string> = {
   rejected: "Rejected",
   expired: "Expired",
-  superseded: "Replaced by a newer request",
+  superseded: "Replaced",
   connected: "Connected another way",
 };
 

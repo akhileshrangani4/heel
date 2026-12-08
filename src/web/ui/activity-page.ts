@@ -181,18 +181,18 @@ export function activityPage(props: ActivityPageProps): Html {
         html`<details class="audit-export">
           <summary class="${btn("outline", "icon-sm")}" title="Download the audit log"><span class="visually-hidden">Download the audit log</span>${trusted(DOWNLOAD_ICON)}</summary>
           <div class="audit-export-panel">
-            <p class="audit-export-title">Download the audit log</p>
-            <p class="muted">Leave the days empty for all of it.</p>
+            <p class="audit-export-title">Audit log</p>
+            <p class="muted">Leave empty for everything.</p>
             <form method="get" action="/activity/export" class="stack-form">
               <div class="row">
-                <label for="export-since">From (day)</label>
+                <label for="export-since">From</label>
                 <input id="export-since" name="since" type="date" />
               </div>
               <div class="row">
-                <label for="export-until">To (day, included)</label>
+                <label for="export-until">To (included)</label>
                 <input id="export-until" name="until" type="date" />
               </div>
-              <button type="submit" class="${btn("outline")}">Download (.jsonl)</button>
+              <button type="submit" class="${btn("outline")}">Download .jsonl</button>
             </form>
           </div>
         </details>`
@@ -231,7 +231,7 @@ export function activityPage(props: ActivityPageProps): Html {
 }
 
 function emptyWords(filtered: boolean): string {
-  if (filtered) return "Nothing matches these filters.";
+  if (filtered) return "No matches.";
   return "No decisions yet.";
 }
 
@@ -240,7 +240,7 @@ function pagesNav(props: ActivityPageProps): Html | "" {
   const paged = props.paged === true;
   if (props.rows.length === 0 || (props.nextBefore === null && !paged)) return "";
   return html`<nav class="act-pages" aria-label="Pages">
-            <span class="muted">Showing ${String(props.rows.length)} ${paged && "older "}${decisionWord(props.rows.length)}</span>
+            <span class="muted">${String(props.rows.length)} ${paged && "older "}${decisionWord(props.rows.length)}</span>
             <span class="act-pages-buttons">
               ${newerLink(paged, filterQuery(props.filter, {}))}
               ${olderLink(props.filter, props.nextBefore)}

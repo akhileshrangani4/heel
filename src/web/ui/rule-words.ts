@@ -3,8 +3,7 @@ import { ACTION_PHRASES } from "./summary.ts";
 
 /**
  * A proposed rule or hide entry in plain words, for the approval page:
- * "claude-code may open a GitHub issue on github without
- * asking you." Pure, and built from the rule heel will write, never from the
+ * "claude-code may open a GitHub issue on github." Pure, and built from the rule heel will write, never from the
  * agent's why, so the sentence says what the rule does, not what the agent
  * says it does.
  *
@@ -90,12 +89,11 @@ function where(match: Record<string, Condition>): { text: string; used: string[]
   }
   if (match["provider"] !== undefined) {
     const provider = listed(match["provider"], (p) => p);
-    if (provider !== null)
-      return { text: ` on any of your ${provider} accounts`, used: ["provider"] };
+    if (provider !== null) return { text: ` on any ${provider} account`, used: ["provider"] };
   }
   // An account that isn't a plain list is spelled out with the other conditions.
   if (match["account"] !== undefined) return { text: "", used: [] };
-  return { text: " on any of your accounts", used: [] };
+  return { text: " on any account", used: [] };
 }
 
 /**
@@ -126,7 +124,7 @@ function recipients(condition: Condition): Clause[] {
         if (Array.isArray(value)) return { pre: `only to exactly ${both(value.map(String))}` };
         return { when: `recipients ${spelled({ [op]: value })}` };
       case "all_in_thread":
-        return { pre: "only to people already on the thread" };
+        return { pre: "only to people on the thread" };
       default:
         return { when: `recipients ${spelled({ [op]: value })}` };
     }
@@ -166,20 +164,18 @@ function clauses(key: string, condition: Condition): Clause[] {
       if (listed(condition, (k) => k) === "read") return [{ pre: "(reads only)" }];
       return [spelledOut];
     case "checks":
-      return [{ pre: "once the pull request's required checks pass" }];
+      return [{ pre: "once required checks pass" }];
     case "persistence": {
       const value = pinned(condition);
       if (value === false)
-        return [
-          { pre: "(leaving out anything that keeps acting on its own, like a forwarding filter)" },
-        ];
+        return [{ pre: "(except what keeps acting on its own, like a forwarding filter)" }];
       if (value === true)
         return [{ pre: "(only what keeps acting on its own, like a forwarding filter)" }];
       return [spelledOut];
     }
     case "external": {
       const value = pinned(condition);
-      if (value === true) return [{ pre: "in channels shared with people outside your workspace" }];
+      if (value === true) return [{ pre: "in channels shared outside your workspace" }];
       if (value === false) return [{ pre: "only in channels inside your workspace" }];
       return [spelledOut];
     }
@@ -209,9 +205,9 @@ function span(per: unknown): string {
   return " in one call";
 }
 
-/** "any of your agents" starts a sentence capitalized; an agent's own name stays as it is. */
+/** "any agent" starts a sentence capitalized; an agent's own name stays as it is. */
 function capital(who: string): string {
-  if (who === "any of your agents") return "Any of your agents";
+  if (who === "any agent") return "Any agent";
   return who;
 }
 
@@ -222,7 +218,7 @@ export function mapping(value: unknown): Record<string, Condition> {
 }
 
 function watchNote(watch: unknown): string {
-  if (watch === true) return " (watch only: heel logs it and decides as if it weren't there)";
+  if (watch === true) return " (watch only: logged, never applied)";
   return "";
 }
 
@@ -232,7 +228,7 @@ export function ruleInWords(rule: Record<string, unknown>): string {
   const used = new Set<string>();
   const agent = listedKey(match["agent"], (a) => a);
   if (agent !== null) used.add("agent");
-  const who = agent ?? "any of your agents";
+  const who = agent ?? "any agent";
   const action = doing(match);
   for (const key of action.used) used.add(key);
   const place = where(match);
@@ -249,11 +245,11 @@ export function ruleInWords(rule: Record<string, unknown>): string {
   const watch = watchNote(rule["watch"]);
   switch (rule["then"]) {
     case "allow":
-      if (rest.length === 0) return `${capital(who)} may ${body} without asking you.${watch}`;
-      return `${capital(who)} may ${body}, without asking you.${watch}`;
+      return `${capital(who)} may ${body}.${watch}`;
     case "deny":
-      return `${capital(who)} can't ${body}: heel refuses it.${watch}`;
+      if (agent === null) return `No agent can ${body}.${watch}`;
+      return `${who} can't ${body}.${watch}`;
     default:
-      return `heel asks you before ${who} can ${body}.${watch}`;
+      return `${capital(who)} must ask to ${body}.${watch}`;
   }
 }

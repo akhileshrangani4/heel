@@ -258,10 +258,7 @@ function pauseLock(pause: PauseNotice | null): Html | "" {
   if (pause === null) return "";
   return notice(
     "warn",
-    html`<p>
-            Approving is unavailable while ${formatPauseScope(pause.scope, pause.target)}
-            is paused. You can still deny.
-          </p>`,
+    html`<p>${formatPauseScope(pause.scope, pause.target)} is paused, so you can only deny.</p>`,
   );
 }
 

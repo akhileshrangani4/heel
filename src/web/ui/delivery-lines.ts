@@ -69,9 +69,9 @@ export function deliveryLine(d: DeliveryView, now: Date): Html {
     sending: () => html`Sending to ${place}.`,
     retrying: () => html`Retrying ${place} (${tries(d.attempts)}).`,
     failed: () => html`Not delivered to ${place} after ${tries(d.attempts)}.`,
-    settled: () => html`Not sent to ${place}: it was answered first.`,
+    settled: () => html`Not sent to ${place}: answered first.`,
     device_off: () =>
-      html`Not delivered to ${place}: notifications were turned off on that device. Turn them on again on ${DEVICES_LINK}.`,
+      html`Not delivered to ${place}: notifications are off there. Turn them on in ${DEVICES_LINK}.`,
     channel_off: () => html`Not sent to ${place}: heel no longer sends there.`,
     no_slack_user: () => html`Not delivered to Slack: no Slack user has your email.`,
     not_delivered: () => html`Not delivered to ${place}.`,
@@ -82,7 +82,7 @@ export function deliveryLine(d: DeliveryView, now: Date): Html {
 /** Nothing went out, or everything that did ended without arriving. */
 function nothingReached(deliveries: readonly DeliveryView[]): Html | "" {
   if (deliveries.length === 0) {
-    return html`<p>No notification went to you. Set them up on ${DEVICES_LINK}.</p>`;
+    return html`<p>No notification sent. Set them up in ${DEVICES_LINK}.</p>`;
   }
   const arrivedOrTrying = deliveries.some((d) => {
     const outcome = deliveryOutcome(d);

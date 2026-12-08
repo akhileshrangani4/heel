@@ -49,7 +49,7 @@ describe("ApprovalRequest", () => {
       "gmail-work",
       "email.send",
       "client-sends-ask (rules/alice.yaml:14)",
-      "3 items this run, including this call (the rule asks over 5)",
+      "3 items this run, with this call (rule asks over 5)",
       "7 items this hour",
       "1 item in this call",
     ]) {

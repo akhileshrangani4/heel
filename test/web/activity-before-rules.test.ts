@@ -32,9 +32,9 @@ function denyRow(reason: string): ActivityRow {
 }
 
 describe("Activity's rule line for a deny with no rule", () => {
-  it("says a merge of a merged pull request was denied before any rule ran", () => {
+  it("says a merge of a merged pull request was denied before rules", () => {
     const shown = toHtmlString(activityRow(denyRow("already_merged")));
-    expect(shown).toContain("denied before any rule ran");
+    expect(shown).toContain("denied before rules");
     expect(shown).toContain("already merged");
     expect(shown).not.toContain("no rule matched");
   });
@@ -42,6 +42,6 @@ describe("Activity's rule line for a deny with no rule", () => {
   it("still says no rule matched when the rules found none", () => {
     const shown = toHtmlString(activityRow(denyRow("no_rule_matched")));
     expect(shown).toContain("no rule matched");
-    expect(shown).not.toContain("denied before any rule ran");
+    expect(shown).not.toContain("denied before rules");
   });
 });

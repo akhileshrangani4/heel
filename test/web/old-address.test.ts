@@ -93,7 +93,7 @@ describe("passkeys from an old address", () => {
 
     const page = await (await h.fetch("/devices", { as: owner })).text();
     expect(page).toContain("Passkeys from an old address");
-    expect(page).toContain("Old address, can't be used.");
+    expect(page).toContain("Added ");
     expect(page).toContain("localhost");
     expect(page).toContain(`data-passkey-id="${old.id}"`);
     expect(page).not.toContain(`data-passkey-id="${current.id}"`);

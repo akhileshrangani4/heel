@@ -1,5 +1,5 @@
 import type { PersonView } from "../../store/people.ts";
-import { ceremonyButton } from "./ceremony.ts";
+import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
 import { plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
@@ -32,7 +32,8 @@ function emailForm(person: PersonView, key: string): Html {
     ${ceremonyButton({
       callback: { handler: "managePeople" },
       intent: "manage-people",
-      label: "Save with your passkey",
+      label: "Save",
+      icon: KEY_ICON,
       tone: "secondary",
       binding: {},
       optionsFrom: `email-${key}`,
@@ -47,11 +48,11 @@ function emailForm(person: PersonView, key: string): Html {
 function linkWords(person: PersonView): { note: string; label: string } {
   if (person.passkeys + person.retiredPasskeys > 0) {
     return {
-      note: "They have a passkey already, so this is a recovery link: it works a day from now.",
-      label: "Make a recovery link",
+      note: "A recovery link. It works a day from now.",
+      label: "Recovery link",
     };
   }
-  return { note: "Send it to them only; it works for 15 minutes.", label: "Make a passkey link" };
+  return { note: "Works for 15 minutes.", label: "Passkey link" };
 }
 
 function linkButton(person: PersonView, key: string): Html {
@@ -139,7 +140,7 @@ export function peoplePage(props: {
           <tr>
             <th scope="col">Person</th>
             <th scope="col">Role</th>
-            <th scope="col">Passkeys and notifications</th>
+            <th scope="col">Passkeys</th>
             <th scope="col"><span class="visually-hidden">Manage</span></th>
           </tr>
         </thead>
@@ -164,7 +165,8 @@ function addPerson(canAdd: boolean, admin: boolean): Html | "" {
               ${ceremonyButton({
                 callback: { handler: "managePeople" },
                 intent: "manage-people",
-                label: "Add with your passkey",
+                label: "Add",
+                icon: KEY_ICON,
                 tone: "primary",
                 binding: {},
                 optionsFrom: "add-person",
@@ -172,17 +174,16 @@ function addPerson(canAdd: boolean, admin: boolean): Html | "" {
             </div>`,
     });
   }
-  if (admin)
-    return html`<p class="muted">People join by signing in with your sign-in provider.</p>`;
+  if (admin) return html`<p class="muted">People join through your sign-in provider.</p>`;
   return "";
 }
 
 /** A passkey link works once, now; a recovery link only from a day later. */
 function linkLife(link: PeopleLink): Html {
   if (link.activeFrom === null) {
-    return html`It works once, until ${time(new Date(link.expiresAt))}.`;
+    return html`Works once, until ${time(new Date(link.expiresAt))}.`;
   }
-  return html`A recovery link: it works from ${time(new Date(link.activeFrom))} until ${time(new Date(link.expiresAt))}.`;
+  return html`Recovery link: works from ${time(new Date(link.activeFrom))} until ${time(new Date(link.expiresAt))}.`;
 }
 
 /** The link, once. */
@@ -191,15 +192,13 @@ export function personLinkPage(link: PeopleLink | null): Html {
     return html`<h1>Passkey link</h1>
       ${notice(
         "info",
-        html`<p>This link was already shown, or more than 10 minutes have passed. Make another from
-          <a href="/people">People</a>.</p>`,
+        html`<p>Already shown, or over 10 minutes old. Make another from <a href="/people">People</a>.</p>`,
       )}`;
   }
   return html`<h1>${link.name}'s passkey link</h1>
     ${notice(
       "warn",
-      html`<p><strong>Copy it now: heel shows it only this once.</strong> Whoever opens it first gets a passkey
-        as ${link.name}, so send it to them only.</p>`,
+      html`<p><strong>Copy it now: it's shown once.</strong> Whoever opens it first gets a passkey as ${link.name}.</p>`,
     )}
     <p><label for="person-link">Link</label></p>
     <input id="person-link" class="mono" readonly value="${link.url}" onclick="this.select()" />

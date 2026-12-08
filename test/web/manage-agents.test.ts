@@ -30,7 +30,7 @@ async function tokenFrom(h: HumanPlaneHarness, as: Browser, done: Response): Pro
   const token = /id="new-token"[^>]*value="([^"]+)"/.exec(page)?.[1];
   if (token === undefined) throw new Error("no token on the page");
   // Shown once: the same link is empty now.
-  expect(await (await h.fetch(next, { as })).text()).toContain("already shown");
+  expect(await (await h.fetch(next, { as })).text()).toContain("Already shown");
   return token;
 }
 

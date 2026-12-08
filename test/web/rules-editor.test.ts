@@ -73,8 +73,8 @@ describe("the rules page (2.9)", () => {
     const owner = await h.signIn(await h.enroll());
     const page = await (await h.fetch("/rules", { as: owner })).text();
     expect(page).not.toContain("Your rules file has problems.");
-    expect(page).toContain("Any of your agents may read anything");
-    expect(page).toContain("Edit the file directly (YAML)");
+    expect(page).toContain("Any agent may read anything");
+    expect(page).toContain("Edit as YAML");
   });
 
   it("changes a rule's decision from a menu: previewed in words, saved with a passkey, recorded", async () => {
@@ -84,7 +84,7 @@ describe("the rules page (2.9)", () => {
       await h.fetch(`/rules?op=decision&index=1&then=deny&csrf=${owner.csrf}`, { as: owner })
     ).text();
     expect(preview).toContain("Before you save");
-    expect(preview).toContain("This rule will read: Any of your agents can&#39;t do anything");
+    expect(preview).toContain("New rule: No agent can do anything");
     const done = await save(h, owner, saveOf(preview));
     expect(done.status).toBe(200);
     const written = readFileSync(file, "utf8");
@@ -103,7 +103,7 @@ describe("the rules page (2.9)", () => {
       await h.fetch(`/rules?op=decision&index=1&then=ask&csrf=${owner.csrf}`, { as: owner })
     ).text();
     expect(page).toContain("Nothing would change");
-    expect(page).not.toContain("Save with your passkey");
+    expect(page).not.toContain('data-heel-ceremony="save-rules"');
   });
 
   it("won't save a change to a file that changed since, or a text it wasn't signed for", async () => {
@@ -155,9 +155,9 @@ describe("the rules page (2.9)", () => {
       }).toString(),
     });
     const page = await checked.text();
-    expect(page).toContain("This wouldn't load, so it can't be saved");
+    expect(page).toContain("Won't load, so it can't be saved");
     expect(page).toContain("unknown match key");
-    expect(page).not.toContain("Save with your passkey");
+    expect(page).not.toContain('data-heel-ceremony="save-rules"');
     expect(textHash("x")).toHaveLength(64);
   });
 
@@ -167,8 +167,8 @@ describe("the rules page (2.9)", () => {
     const page = await (
       await h.fetch("/rules?op=decision&index=1&then=allow", { as: owner })
     ).text();
-    expect(page).toContain("came from a link, so it can't be saved from here");
-    expect(page).not.toContain("Save with your passkey");
+    expect(page).toContain("A change from a link can't be saved");
+    expect(page).not.toContain('data-heel-ceremony="save-rules"');
   });
 
   it("names a broken alias as a problem rather than failing, and refuses an oversized text", async () => {
@@ -181,7 +181,7 @@ describe("the rules page (2.9)", () => {
       body: new URLSearchParams({ csrf: owner.csrf, text: "rules: *x\n" }).toString(),
     });
     expect(checked.status).toBe(200);
-    expect(await checked.text()).toContain("This wouldn't load");
+    expect(await checked.text()).toContain("Won't load");
     writeFileSync(file, "rules: *x\n");
     expect((await h.fetch("/rules", { as: owner })).status).toBe(200);
     writeFileSync(file, RULES);

@@ -39,7 +39,7 @@ const VERDICT_BADGE: Record<HiddenItemView["verdict"], Html> = {
 
 function heading(props: HiddenPageProps): Html {
   if (props.unjudged) {
-    return html`<p>Messages heel couldn't check, so it hid them.</p>`;
+    return html`<p>Hidden because heel couldn't check them.</p>`;
   }
   if (props.entry === null) {
     return html`<p>A hide entry in <span class="mono">${props.file}</span> that has since changed.</p>`;
@@ -65,7 +65,7 @@ function unhideLink(item: HiddenItemView): Html | "" {
 export function hiddenPage(props: HiddenPageProps): Html {
   return html`<h1>What heel hid</h1>
     ${heading(props)}
-    <p class="muted">The last 30 days, in your accounts. Only you see this.</p>
+    <p class="muted">Last 30 days. Only you see this.</p>
     ${props.items.length === 0 && html`<p class="muted">Nothing hidden in the last 30 days.</p>`}
     ${
       props.items.length !== 0 &&

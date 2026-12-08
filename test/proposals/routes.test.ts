@@ -49,9 +49,7 @@ describe("proposed rules on the approval page", () => {
     const page = await (await h.fetch(`/proposals/${id}`, { as: owner })).text();
     expect(page).toContain("so I can summarise your inbox");
     // What the rule does, in words, from the rule itself (roadmap 2.3).
-    expect(page).toContain(
-      "Any of your agents may read email on any of your accounts without asking you.",
-    );
+    expect(page).toContain("Any agent may read email on any account.");
     // A crafted link can't make a pending proposal look added or rejected.
     for (const crafted of ["applied", "rejected"]) {
       const shown = await (await h.fetch(`/proposals/${id}?${crafted}`, { as: owner })).text();
@@ -207,8 +205,8 @@ describe("proposed hide entries on the approval page", () => {
     expect(listed).toContain("a hide entry");
     const page = await (await h.fetch(`/proposals/${proposed.proposalId}`, { as: owner })).text();
     expect(page).toContain("login_code");
-    expect(page).toContain("Hiding only takes email away from your agents");
-    expect(page).toContain("Add to the hide list");
+    expect(page).toContain("Agents can't read or act on matching email");
+    expect(page).toContain("Add to hide list");
 
     const added = await h.ceremony(
       owner,
@@ -242,10 +240,10 @@ describe("proposed workdirs on the approval page", () => {
     expect(listed).toContain("for its heel run");
     const page = await (await h.fetch(`/proposals/${proposed.proposalId}`, { as: owner })).text();
     expect(page).toContain("wants to add <mark>a workdir</mark>");
-    expect(page).toContain("may run commands with heel run in");
+    expect(page).toContain("may use heel run in");
     expect(page).toContain(project);
     expect(page).toContain("to run your test suite");
-    expect(page).toContain("Add this workdir");
+    expect(page).toContain("Add workdir");
     expect(page).not.toContain("The file after the change");
 
     const added = await h.ceremony(
@@ -280,8 +278,8 @@ describe("proposed workdirs on the approval page", () => {
     if (!proposed.ok) throw new Error(proposed.problems.join("; "));
     const owner = await h.signIn(await h.enroll());
     const page = await (await h.fetch(`/proposals/${proposed.proposalId}`, { as: owner })).text();
-    expect(page).toContain(`may run commands with heel run in <code>${real}</code>`);
-    expect(page).toContain(`asked for <code>${link}</code>, which leads to this`);
+    expect(page).toContain(`may use heel run in <code>${real}</code>`);
+    expect(page).toContain(`asked for <code>${link}</code>, which resolves here`);
     await h.ceremony(
       owner,
       {

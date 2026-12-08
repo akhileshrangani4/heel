@@ -27,14 +27,13 @@ export function recoveryNotices(
       "warn",
       html`<p>
           <strong>A recovery link for ${r.userName} was made ${formatRelative(r.createdAt, now)}.</strong>
-          It can add a passkey from ${time(r.activeFrom)}. If nobody you trust ran
-          <code>heel user enroll</code>, cancel it: an agent with access to the heel host could
-          have.
+          It can add a passkey from ${time(r.activeFrom)}. Cancel it unless someone you trust ran
+          <code>heel user enroll</code>.
         </p>
         ${postForm(
           cancel,
           { id: r.id },
-          html`<button type="submit" class="${btn("outline")}">Cancel this link</button>`,
+          html`<button type="submit" class="${btn("outline")}">Cancel link</button>`,
         )}`,
     ),
   )}`;
@@ -49,7 +48,7 @@ export function addDeviceControl(): Html {
     <div class="settings-row">
       <div class="settings-row-text">
         <h2 id="device-heading" class="settings-row-title">Add another device</h2>
-        <p class="muted" id="device-help">Confirm with this passkey to get a one-time link.</p>
+        <p class="muted" id="device-help">Your passkey makes a one-time link.</p>
       </div>
       ${ceremonyButton({
         callback: { handler: "addDevice" },

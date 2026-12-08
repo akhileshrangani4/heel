@@ -71,7 +71,7 @@ function pauseSwitch(form: FormTarget, scope: PauseScope, target: string | null)
 function resumeSwitch(pause: ActivePause, onResume: CeremonyCallback): Html {
   const what = formatPauseScope(pause.scope, pause.target);
   if (pause.canResume === false) {
-    return html`<span class="pause-row-control"><span class="ui-switch" aria-disabled="true">${switchFace(false, "Paused")}</span><span class="muted pause-row-note">Only an admin, or whoever paused it, can resume this.</span></span>`;
+    return html`<span class="pause-row-control"><span class="ui-switch" aria-disabled="true">${switchFace(false, "Paused")}</span><span class="muted pause-row-note">Only an admin or whoever paused it can resume.</span></span>`;
   }
   return ceremonyButton({
     callback: onResume,
@@ -203,7 +203,7 @@ export function pauseControl(props: PauseControlProps): Html {
       agents.length === 0 &&
       accounts.length === 0 &&
       others.length === 0 &&
-      html`<p class="muted">No agents or accounts to pause yet.</p>`
+      html`<p class="muted">Nothing to pause yet.</p>`
     }`;
 }
 

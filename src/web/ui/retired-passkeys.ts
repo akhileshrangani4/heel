@@ -13,13 +13,13 @@ export function retiredPasskeyList(passkeys: readonly RetiredPasskey[], now: Dat
   if (passkeys.length === 0) return "";
   return html`<section aria-labelledby="old-passkeys-heading" class="old-passkeys">
     <h2 id="old-passkeys-heading" class="settings-row-title">Passkeys from an old address</h2>
-    <p class="muted" id="old-passkeys-help">heel moved to a new address, so these can't be used anymore. Remove one with a passkey that works here.</p>
+    <p class="muted" id="old-passkeys-help">These stopped working when heel changed address.</p>
     <ul class="pause-rows" aria-label="Passkeys from an old address">
       ${passkeys.map(
         (p) => html`<li class="pause-row">
           <div class="pause-row-text">
             <span>${p.rpId}</span>
-            <span class="muted">Old address, can't be used. Added ${formatRelative(p.createdAt, now)}. ${lastUsed(p, now)}</span>
+            <span class="muted">Added ${formatRelative(p.createdAt, now)}. ${lastUsed(p, now)}</span>
           </div>
           ${ceremonyButton({
             callback: { handler: "removePasskey" },

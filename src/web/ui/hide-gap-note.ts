@@ -9,10 +9,9 @@ import { btn } from "./shadcn/button.ts";
 export function hideGapNote(operations: readonly string[]): Html | "" {
   const n = operations.length;
   if (n === 0) return "";
-  let said = `Your rules can't hide anything in ${n} of this account's responses. Agents see them in full.`;
+  let said = `Hiding can't reach ${n} of this account's responses. Agents see them in full.`;
   if (n === 1) {
-    said =
-      "Your rules can't hide anything in 1 of this account's responses. Agents see it in full.";
+    said = "Hiding can't reach 1 of this account's responses. Agents see it in full.";
   }
   return html`<div class="conn-hint" data-hide-gap>
     <p class="muted">${said}</p>

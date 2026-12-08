@@ -23,17 +23,15 @@ describe("ApprovalRequest", () => {
     const hinted = render(HINTED_REQUEST);
     const section = text(hinted.querySelector("section[aria-labelledby^='hints-']"));
     expect(section).toContain("Asks someone for money, a payment or account access.");
-    expect(section).toContain("It can't approve or deny anything: you decide.");
-    expect(text(render(HINTS_UNAVAILABLE_REQUEST).body)).toContain(
-      "Hints from jev are unavailable for this request.",
-    );
+    expect(section).toContain("You decide.");
+    expect(text(render(HINTS_UNAVAILABLE_REQUEST).body)).toContain("No hints from jev.");
     expect(render(PENDING_REQUEST).querySelector("section[aria-labelledby^='hints-']")).toBeNull();
     expect(
       text(
         render({ ...PENDING_REQUEST, hints: [{ adapter: "jev", result: { status: "pending" } }] })
           .body,
       ),
-    ).toContain("Hints from jev are on the way.");
+    ).toContain("Hints from jev are loading.");
   });
 
   it("quotes the agent's reason whole, marked as its words, as text, and shows nothing without one", () => {
@@ -68,7 +66,7 @@ describe("ApprovalRequest", () => {
     if (section === null) throw new Error("no task section");
     expect(text(section)).toContain("Part of a longer task");
     expect(text(section)).toContain("Search Allowed");
-    expect(text(section)).toContain("See the code the agent wrote");
+    expect(text(section)).toContain("The agent's code");
     expect(text(section)).toContain("<script>alert(1)</script>");
     expect(section.querySelector("script")).toBeNull();
     expect(section.querySelector("details[data-heel-fold='code']")?.hasAttribute("open")).toBe(

@@ -220,8 +220,7 @@ export const PROPOSAL: ProposalPageProps = {
   rules: [
     {
       yaml: "name: vendor-mail\nmatch: { action: email.send, recipients: { all_domain_in: [vendor.com] } }\nthen: allow",
-      words:
-        "inbox-bot may send email on any of your accounts without asking you, when every recipient is at vendor.com.",
+      words: "inbox-bot may send an email on any account only to people at vendor.com.",
       why: "Bob and the vendor team are the only people on that thread.",
     },
   ],
@@ -253,7 +252,7 @@ export const STRESS_PROPOSAL: ProposalPageProps = {
   rules: [
     {
       yaml: `name: ${LONG_RULE}\nmatch: { tool: merge_pull_request, repo: tambo-ai/charming-with-an-unreasonably-long-repository-name }\nthen: ask`,
-      words: `${LONG_AGENT} must ask you before merging a pull request in tambo-ai/charming-with-an-unreasonably-long-repository-name.`,
+      words: `${LONG_AGENT} must ask to merge a pull request in tambo-ai/charming-with-an-unreasonably-long-repository-name.`,
       why: null,
     },
   ],
