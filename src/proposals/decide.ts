@@ -38,8 +38,7 @@ export function applyProposal(
     return {
       ok: false,
       code: "changed",
-      message:
-        "The rules file or the agent's workdirs changed since you opened this page. Reload it.",
+      message: "Your rules file or the agent's workdirs changed. Reload the page.",
     };
   }
   if (proposal.rules.length > 0 || proposal.hide.length > 0) {

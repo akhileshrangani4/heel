@@ -61,9 +61,7 @@ describe("whether a notification reached you", () => {
     await notifier.drain();
 
     const request = await page(h, owner, `/approvals/${approvalId}`);
-    expect(request).toContain(
-      "Not delivered to iPhone Safari: notifications were turned off on that device.",
-    );
+    expect(request).toContain("Not delivered to iPhone Safari: notifications are off there.");
     expect(request).toContain("No notification reached you.");
     expect(await page(h, owner, "/devices")).not.toContain("iPhone Safari");
   });
@@ -74,9 +72,7 @@ describe("whether a notification reached you", () => {
     const approvalId = pendingId(await h.call({ args: SEND }));
     notifierFor(h, [fakeSender("web_push")]).approvalRequested(approvalId);
 
-    expect(await page(h, owner, `/approvals/${approvalId}`)).toContain(
-      "No notification went to you.",
-    );
+    expect(await page(h, owner, `/approvals/${approvalId}`)).toContain("No notification sent.");
   });
 
   it("removes one device from Devices by its key, and only the person's own", async () => {

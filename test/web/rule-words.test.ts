@@ -14,13 +14,11 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
       ruleInWords(
         rule({ agent: "claude-code", account: "github", action: "github.issue.create" }, "allow"),
       ),
-    ).toBe("claude-code may open a GitHub issue on github without asking you.");
+    ).toBe("claude-code may open a GitHub issue on github.");
     expect(ruleInWords(rule({ kind: "read" }, "allow"))).toBe(
-      "Any of your agents may read anything on any of your accounts without asking you.",
+      "Any agent may read anything on any account.",
     );
-    expect(ruleInWords(rule({}, "ask"))).toBe(
-      "heel asks you before any of your agents can do anything on any of your accounts.",
-    );
+    expect(ruleInWords(rule({}, "ask"))).toBe("Any agent must ask to do anything on any account.");
   });
 
   it("names recipients, repos, checks, amounts and counts in words", () => {
@@ -28,9 +26,7 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
       ruleInWords(
         rule({ action: "email.send", recipients: { all_domain_in: ["work.com"] } }, "allow"),
       ),
-    ).toBe(
-      "Any of your agents may send an email on any of your accounts only to people at work.com, without asking you.",
-    );
+    ).toBe("Any agent may send an email on any account only to people at work.com.");
     expect(
       ruleInWords(
         rule(
@@ -43,7 +39,7 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
         ),
       ),
     ).toBe(
-      "Any of your agents can't send an email on any of your accounts when anyone it goes to is at gmail.com and that's more than 5 in an hour: heel refuses it.",
+      "No agent can send an email on any account when anyone it goes to is at gmail.com and that's more than 5 in an hour.",
     );
     expect(
       ruleInWords(
@@ -57,7 +53,7 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
         ),
       ),
     ).toBe(
-      "Any of your agents may merge a pull request or push to a GitHub repository on any of your accounts in acme/web once the pull request's required checks pass, without asking you.",
+      "Any agent may merge a pull request or push to a GitHub repository on any account in acme/web once required checks pass.",
     );
     expect(
       ruleInWords(
@@ -66,9 +62,7 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
           "allow",
         ),
       ),
-    ).toBe(
-      "Any of your agents may refund a Stripe payment on stripe of at most 50 in usd, without asking you.",
-    );
+    ).toBe("Any agent may refund a Stripe payment on stripe of at most 50 in usd.");
   });
 
   it("spells out every key it has no words for, so no condition is left out", () => {
@@ -85,21 +79,19 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
       ),
     );
     expect(words).toBe(
-      "Any of your agents may read GitHub when the agent matches /^ci-/, account matches /^gh-/, args.force is true and query.per_page is at most 100, without asking you.",
+      "Any agent may read GitHub when the agent matches /^ci-/, account matches /^gh-/, args.force is true and query.per_page is at most 100.",
     );
   });
 
   it("says a hide entry only takes email away", () => {
     expect(hideInWords({ email: { looks_like: ["password_reset", "login_code"] } })).toBe(
-      "Hide email that looks like a password reset or a login code from every agent.",
+      "Hide email that looks like a password reset or a login code.",
     );
     expect(
       hideInWords({
         email: { from: { any_domain_in: ["bank.com"] }, subject: { matches: "statement" } },
       }),
-    ).toBe(
-      "Hide email from anyone at bank.com and whose subject matches /statement/ from every agent.",
-    );
+    ).toBe("Hide email from anyone at bank.com and whose subject matches /statement/.");
   });
 
   it("words heel's suggested rules: exact recipients, nobody, and leaving out what keeps acting", () => {
@@ -116,7 +108,7 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
       ),
     );
     expect(words).toContain("only to exactly ann@work.com and bob@work.com");
-    expect(words).toContain("leaving out anything that keeps acting on its own");
+    expect(words).toContain("except what keeps acting on its own");
     expect(
       ruleInWords(rule({ action: "calendar.event.create", recipients: { equals: [] } }, "allow")),
     ).toContain("with no one invited or addressed");

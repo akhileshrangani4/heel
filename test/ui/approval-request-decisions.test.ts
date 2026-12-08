@@ -102,8 +102,8 @@ describe("ApprovalRequest", () => {
     // The narrowest choice is the default; the broad ones are marked and say what they cover.
     expect(menu?.querySelector("input[value=once]")?.hasAttribute("checked")).toBe(true);
     const broad = [...(menu?.querySelectorAll(".choice.is-broad") ?? [])].map((c) => text(c));
-    expect(broad[0]).toBe("Any call the rule ‘client sends ask’ covers Broad");
-    expect(text(menu)).toContain("at most 30 days");
+    expect(broad[0]).toBe("Anything ‘client sends ask’ asks about Broad");
+    expect(text(menu)).toContain("At most 30 days");
     expect(text(menu)).not.toMatch(/standing|rules\/|yaml/i);
   });
 
@@ -112,7 +112,7 @@ describe("ApprovalRequest", () => {
     expect(button(doc, "approve-once")).not.toBeNull();
     expect(button(doc, "approve-standing")).toBeNull();
     expect(doc.querySelector(".ap-menu")).toBeNull();
-    expect(text(doc)).toContain("only an org admin can approve it, once");
+    expect(text(doc)).toContain("Only an org admin can approve, once");
   });
 
   it("I-61: while paused, approving is disabled and deny stays available", () => {
@@ -123,7 +123,7 @@ describe("ApprovalRequest", () => {
     }
     expect(doc.querySelector(".ap-menu fieldset")?.hasAttribute("disabled")).toBe(true);
     expect(button(doc, "deny")?.hasAttribute("disabled")).toBe(false);
-    expect(text(doc)).toContain("Approving is unavailable while agent inbox-bot is paused");
+    expect(text(doc)).toContain("agent inbox-bot is paused, so you can only deny");
   });
 
   it("I-55: an expired request can't be approved: it has no decision control at all", () => {
@@ -157,6 +157,6 @@ describe("ApprovalRequest", () => {
     expect(JSON.parse(asked?.querySelector("pre.args")?.textContent ?? "null")).toEqual(
       request.args,
     );
-    expect(text(doc.querySelector(".ap-details"))).toContain("same call again");
+    expect(text(doc.querySelector(".ap-details"))).toContain("If sent again");
   });
 });

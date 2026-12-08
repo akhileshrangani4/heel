@@ -43,7 +43,7 @@ export function renameAgentDialog(props: {
     ${dialog({
       id: `${id}-dialog`,
       title: `Rename ${props.name}`,
-      description: "It keeps its token, grants and history. The old name stays taken.",
+      description: "Keeps its token, grants and history. The old name stays taken.",
       body: html`<form method="post" action="${renameAction(props.name)}" class="stack-form dialog-form">
         <input type="hidden" name="csrf" value="${props.csrfToken}" />
         <div class="row">

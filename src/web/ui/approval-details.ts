@@ -21,8 +21,7 @@ function countsText(request: ApprovalRequestView): string {
   return [
     `${plural(request.items, "item")} in this call`,
     ...request.counts.map(
-      (w) =>
-        `${plural(w.total, "item")} this ${w.per}, including this call (the rule asks over ${w.over})`,
+      (w) => `${plural(w.total, "item")} this ${w.per}, with this call (rule asks over ${w.over})`,
     ),
   ].join("; ");
 }
@@ -36,17 +35,17 @@ function hintsView(request: ApprovalRequestView): Html | "" {
   const id = `hints-${request.id}`;
   return html`<section class="ap-hints" aria-labelledby="${id}">
     <h3 id="${id}" class="ap-sub">Hints</h3>
-    <p class="muted ap-note">Advice from ${request.hints.map((h) => h.adapter).join(", ")}. It can't approve or deny anything: you decide.</p>
+    <p class="muted ap-note">Advice from ${request.hints.map((h) => h.adapter).join(", ")}. You decide.</p>
     ${request.hints.map(adapterHints)}
   </section>`;
 }
 
 function adapterHints({ adapter, result }: ApprovalRequestView["hints"][number]): Html {
   if (result.status === "pending") {
-    return html`<p class="muted">Hints from ${adapter} are on the way. Reload in a few seconds.</p>`;
+    return html`<p class="muted">Hints from ${adapter} are loading. Reload shortly.</p>`;
   }
   if (result.status === "unavailable") {
-    return html`<p class="muted">Hints from ${adapter} are unavailable for this request.</p>`;
+    return html`<p class="muted">No hints from ${adapter}.</p>`;
   }
   if (result.hints.length === 0)
     return html`<p class="muted">${adapter} has nothing to point out.</p>`;
@@ -65,15 +64,15 @@ function afterwards(request: ApprovalRequestView): string | null {
       return null;
     case "approved":
       if (request.script === null) {
-        return "It runs once, when the agent sends the same call again and your rules still ask about it. Unused, it lapses at the expiry time.";
+        return "Runs once, when the agent sends it again.";
       }
-      return "It runs once, when the task goes on from this step and your rules still ask about it. Unused, it lapses at the expiry time.";
+      return "Runs once, when the task continues.";
     case "denied":
-      return "If the agent sends the same call again before the expiry time, heel denies it without asking you.";
+      return "Denied without asking, until it expires.";
     case "expired":
-      return "If the agent sends the same call again, you get a new request.";
+      return "You get a new request.";
     case "executed":
-      return "If the agent sends the same call again, your rules decide it as a new call.";
+      return "Your rules decide again.";
   }
 }
 

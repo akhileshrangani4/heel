@@ -105,7 +105,7 @@ describe("what the Modes page says", () => {
       at: new Date(),
     });
     const page = text(await (await h.fetch("/modes", { as: admin })).text());
-    expect(page).toContain("Calls your rules would deny or send for approval run anyway.");
+    expect(page).toContain("Calls run even where rules deny or ask.");
     // record is stored, but shown as Watch: one name.
     expect(page).not.toMatch(/\b(shadow|record)\b/);
     expect(page).toContain("Switch Everyone (org default) to Enforce");
@@ -135,7 +135,7 @@ describe("what the Modes page says", () => {
       await (await h.fetch(`/modes?switched=shadow&owner=${h.t.ownerId}`, { as: admin })).text(),
     );
     expect(page).not.toContain("is now in Watch mode");
-    expect(page).toContain("own mode is set to Watch, but the org default is Enforce");
+    expect(page).toContain("is set to Watch, but stays in Enforce: the org default is stricter");
     expect(page).toContain("Enforce (own setting Watch; the org default is stricter)");
     // A person's own Watch can't loosen the org's Enforce, so it isn't offered.
     expect(page).toContain("Follows the org default");
@@ -162,6 +162,6 @@ describe("what the Modes page says", () => {
     expect(page).toContain("Watch (from --watch)");
     expect(page).toContain("Switch Everyone (org default) to Enforce");
     expect(page).not.toContain("Switch Everyone (org default) to Watch");
-    expect(page).toContain("heel was started with --watch");
+    expect(page).toContain("heel started with --watch");
   });
 });

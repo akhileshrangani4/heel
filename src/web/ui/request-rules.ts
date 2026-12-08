@@ -172,9 +172,9 @@ interface Decidable {
  */
 export function decideButtons(request: Decidable, helpId: string) {
   const plain = {
-    yes: connectButton(request, helpId, "Connect it", "primary"),
+    yes: connectButton(request, helpId, "Connect", "primary"),
     alt: "" as const,
-    help: "Your passkey confirms it. Nothing is connected or contacted until then.",
+    help: "Your passkey confirms it.",
     showHelp: false,
   };
   const rules = request.withRules;
@@ -226,10 +226,7 @@ export function activeRulesNote(props: ActiveRulesProps | null, alias: string): 
   if (props === null) return "";
   const link = html`<a href="/proposals/${encodeURIComponent(props.proposalId)}">${plural(props.count, "rule")}</a>`;
   if (props.here) {
-    return notice(
-      "info",
-      html`<p>Added with it: ${link}, active now. They stay if ${alias} is removed.</p>`,
-    );
+    return notice("info", html`<p>Added with it: ${link}. They stay if ${alias} is removed.</p>`);
   }
-  return notice("info", html`<p>Already added ${time(props.at)}: ${link}, active now.</p>`);
+  return notice("info", html`<p>Already added ${time(props.at)}: ${link}.</p>`);
 }

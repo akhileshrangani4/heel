@@ -39,10 +39,10 @@ function allowAgainOptions(
     </label>`;
   return html`<fieldset id="${fieldsetId}" class="ap-allow"${flag("disabled", locked)}>
     <legend>Approve</legend>
-    ${scope("once", "Just this once", false, true)}
-    ${scope("exact_call", "This exact call, and again without asking", false, false)}
-    ${scope("rule", html`Any call the rule ${ruleWords(request.rule)} covers`, true, false)}
-    ${request.runId !== null && scope("run", "Any call that rule covers in this run", true, false)}
+    ${scope("once", "Once", false, true)}
+    ${scope("exact_call", "This exact call, every time", false, false)}
+    ${scope("rule", html`Anything ${ruleWords(request.rule)} asks about`, true, false)}
+    ${request.runId !== null && scope("run", "Anything it asks about in this run", true, false)}
     <div class="ap-pills" role="radiogroup" aria-label="For how long">
       ${STANDING_DURATIONS.map(
         (d) => html`<label class="ap-pill" for="${fieldsetId}-for-${d.value}">
@@ -51,7 +51,7 @@ function allowAgainOptions(
         </label>`,
       )}
     </div>
-    <p class="muted ap-note">Ends sooner if the rule changes; at most ${STANDING_LONGEST_DAYS} days${request.runId !== null && "; a run, at most a day"}.</p>
+    <p class="muted ap-note">Ends if the rule changes. At most ${STANDING_LONGEST_DAYS} days${request.runId !== null && "; a run, a day"}.</p>
   </fieldset>`;
 }
 
@@ -143,11 +143,11 @@ export function decisionControls(
         describedBy: helpId,
       }),
       helpId,
-      help: "Your passkey confirms every decision. Nothing runs until you approve.",
+      help: "Nothing runs until you approve with your passkey.",
     })}
     ${
       request.origin === "org" &&
-      html`<p class="muted ap-note">An org rule asked: only an org admin can approve it, once.</p>`
+      html`<p class="muted ap-note">An org rule asked. Only an org admin can approve, once.</p>`
     }
   </section>`;
 }
@@ -155,7 +155,7 @@ export function decisionControls(
 /**
  * One primary button that always says what it does: Approve once by default;
  * choosing to allow it again swaps in the allow button, labelled with that
- * choice. The menu goes back to "Just this once" when it closes. An org rule
+ * choice. The menu goes back to "Once" when it closes. An org rule
  * can only be approved once, so it has no menu.
  */
 function approveButton(

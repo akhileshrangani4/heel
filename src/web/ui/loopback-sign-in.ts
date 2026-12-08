@@ -95,17 +95,16 @@ function googleButton(props: LoopbackSignInProps): Html {
       >
     </p>
     <p class="muted">
-      If Google says heel isn't verified, choose <strong>Advanced</strong>, then
-      <strong>Go to heel</strong>.
+      Not verified? Choose <strong>Advanced</strong>, then <strong>Go to heel</strong>.
     </p>`;
 }
 
 /** Off heel's host Google's last page can't load: the person copies its address back here. */
 function remoteSteps(props: LoopbackSignInProps): Html {
   return html`<ol class="steps">
-    <li><p>Sign in on Google, in the new tab.</p>${googleButton(props)}</li>
+    <li><p>Sign in on Google.</p>${googleButton(props)}</li>
     <li>
-      <p>Google ends on a page that won't load. Copy its address (it starts <code>http://127.0.0.1</code>).</p>
+      <p>Its last page won't load. Copy that address (it starts <code>http://127.0.0.1</code>).</p>
     </li>
     <li>${pasteForm(props)}</li>
   </ol>`;
@@ -113,11 +112,11 @@ function remoteSteps(props: LoopbackSignInProps): Html {
 
 /** On heel's host the sign-in finishes by itself; the paste is there if it doesn't. */
 function localSteps(props: LoopbackSignInProps): Html {
-  return html`<p>Google opens in a new tab. When you're done there, ${props.alias} connects.</p>
+  return html`<p>Sign in on Google, then ${props.alias} connects.</p>
     ${googleButton(props)}
     <details class="signin-help">
       <summary>Google's last page didn't load?</summary>
-      <p class="muted">Copy its address (it starts <code>http://127.0.0.1</code>), then:</p>
+      <p class="muted">Copy its address (it starts <code>http://127.0.0.1</code>):</p>
       ${pasteForm(props)}
     </details>`;
 }

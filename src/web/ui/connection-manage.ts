@@ -1,4 +1,4 @@
-import { ceremonyButton } from "./ceremony.ts";
+import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import type { ConnectionRow, ConnectionsProps } from "./connections.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
@@ -29,7 +29,7 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
   const repos = [...new Set(byRepo.flatMap((a) => a.repo ?? []))];
   return html`<h3>Who can use it</h3>
     <ul class="plain-list">
-      <li>You (it's yours)</li>
+      <li>You (owner)</li>
       ${sharing.sharedWith.map(
         (p) => html`<li>${principalName(p)}
           ${postForm(
@@ -55,13 +55,14 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
       ${ceremonyButton({
         callback: { handler: "manageAccount" },
         intent: "manage-account",
-        label: "Share with your passkey",
+        label: "Share",
+        icon: KEY_ICON,
         tone: "secondary",
         binding: { alias: row.alias },
         optionsFrom: `share-${key}`,
       })}
     </div>
-    <h3>Who approves its requests</h3>
+    <h3>Who approves</h3>
     <p class="muted">${whoApproves(general)}${repos
       .map(
         (repo) =>
@@ -85,7 +86,7 @@ function shareKind(key: string, groups: boolean): Html {
               </select>
             </div>
             <div class="row">
-              <label for="share-${key}-group">Group (if a group)</label>
+              <label for="share-${key}-group">Group</label>
               <input id="share-${key}-group" name="group" maxlength="256" autocomplete="off" />
             </div>`;
 }
@@ -105,7 +106,7 @@ function approverForms(
   repos: readonly string[],
 ): Html {
   if (manage.admin !== true) {
-    return html`<p class="muted">An admin sets who approves an account's requests.</p>`;
+    return html`<p class="muted">An admin sets approvers.</p>`;
   }
   const isGitHub = row.provider === "github" || row.provider === "cli:gh";
   return html`${approversForm(row, manage, `${key}-all`, null, general)}
@@ -124,17 +125,17 @@ function approverForms(
 /** What one approvers form covers, and what naming nobody there means. */
 function scopeWords(repo: string | null): { title: string; note: string } {
   if (repo === null) {
-    return { title: "For every call", note: "Nobody named means the owner decides again." };
+    return { title: "For every call", note: "Nobody named: the owner decides." };
   }
   if (repo === "") {
     return {
       title: "For one repo",
-      note: "Calls on that repo go to them instead, replacing any approvers it already has.",
+      note: "Replaces that repo's approvers.",
     };
   }
   return {
     title: `For ${repo} only`,
-    note: "Nobody named means calls on this repo go back to the approvers for every call.",
+    note: "Nobody named: the approvers for every call decide.",
   };
 }
 
@@ -190,7 +191,8 @@ ${groups.join("\n")}</textarea>
     ${ceremonyButton({
       callback: { handler: "manageAccount" },
       intent: "manage-account",
-      label: "Save with your passkey",
+      label: "Save",
+      icon: KEY_ICON,
       tone: "secondary",
       binding: { alias: row.alias },
       optionsFrom: `approvers-${id}`,
@@ -216,7 +218,8 @@ export function rowControls(row: ConnectionRow, manage: Manage, index: number): 
             ${ceremonyButton({
               callback: { handler: "manageAccount" },
               intent: "manage-account",
-              label: "Replace with your passkey",
+              label: "Replace",
+              icon: KEY_ICON,
               tone: "secondary",
               binding: { op: "rekey", alias: row.alias },
               optionsFrom: `rekey-${key}`,
@@ -224,11 +227,11 @@ export function rowControls(row: ConnectionRow, manage: Manage, index: number): 
           </div>`
     }
     ${sharingControls(row, manage, key)}
-    <h3>Remove it</h3>
+    <h3>Remove</h3>
     ${postForm(
       { action: `/connections/${encodeURIComponent(row.alias)}/remove`, csrfToken },
       {},
-      html`<button type="submit" class="${btn("danger")}" onclick="return confirm('Remove ${row.alias}? Its stored key goes, and agents can no longer use it.')">Remove ${row.alias}</button>`,
+      html`<button type="submit" class="${btn("danger")}" onclick="return confirm('Remove ${row.alias}? Its key is deleted and agents can\\'t use it.')">Remove ${row.alias}</button>`,
     )}
     </div>
   </details>`;

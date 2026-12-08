@@ -1,5 +1,5 @@
 import type { RulesEdit, RulesFileView } from "../../proposals/edit.ts";
-import { ceremonyButton } from "./ceremony.ts";
+import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import { DIFF_SIGNS, diffLines } from "./diff-lines.ts";
 import { hideInWords } from "./hide-words.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
@@ -32,9 +32,9 @@ export interface RulesPreview {
 }
 
 const DECISION_WORDS: Record<string, string> = {
-  allow: "lets it happen",
-  ask: "asks you first",
-  deny: "refuses it",
+  allow: "allows",
+  ask: "asks",
+  deny: "denies",
 };
 
 /** A rule in words, or "?" when the index no longer points at one. */
@@ -53,17 +53,17 @@ function describe(edit: RulesEdit, before: RulesFileView, after: RulesFileView):
   switch (edit.kind) {
     case "decision": {
       const rule = after.rules[edit.index];
-      if (rule === undefined) return "This changes what one rule decides.";
-      return `This rule will read: ${ruleInWords(rule.rule)}`;
+      if (rule === undefined) return "Changes one rule's decision.";
+      return `New rule: ${ruleInWords(rule.rule)}`;
     }
     case "remove-rule":
-      return `This removes the rule "${ruleSaid(before.rules[edit.index])}". Calls it decided go on to the rules below it.`;
+      return `Removes "${ruleSaid(before.rules[edit.index])}". Its calls fall to the rules below.`;
     case "remove-hide":
-      return `This removes the hide entry "${hideSaid(before.hide[edit.index])}". Agents may see that email again.`;
+      return `Removes "${hideSaid(before.hide[edit.index])}". Agents may see that email again.`;
     case "unhide":
-      return `This hide entry will read: ${hideSaid(after.hide[edit.index])} Agents may see email from ${edit.from} again.`;
+      return `New hide entry: ${hideSaid(after.hide[edit.index])} Agents may see email from ${edit.from} again.`;
     case "replace":
-      return "Your rules file as you edited it.";
+      return "Your edited rules file.";
   }
 }
 
@@ -105,7 +105,7 @@ function changeView(diff: string): Html {
   const hunks = changedHunks(diff);
   return html`<div class="rules-diff">
     <p class="rules-diff-head">
-      <span>The change to your rules file</span>
+      <span>Changes</span>
       <span class="rules-diff-count"><span class="add">+${String(hunks.added)}</span> <span class="remove">−${String(hunks.removed)}</span></span>
     </p>
     <ul class="diff" aria-label="The change to your rules file">
@@ -153,12 +153,12 @@ function previewPanel(preview: RulesPreview, current: RulesFileView): Html {
       preview.warnings.length > 0 &&
       notice(
         "warn",
-        html`<p><strong>It would load, with a warning:</strong></p>${problemsList(preview.warnings)}`,
+        html`<p><strong>Loads, with a warning:</strong></p>${problemsList(preview.warnings)}`,
       )
     }
     ${changeView(preview.diff)}
     <details class="fold">
-      <summary>The whole file after the change${trusted(CHEVRON_DOWN)}</summary>
+      <summary>Whole file${trusted(CHEVRON_DOWN)}</summary>
       ${diffLines(preview.diff, "Your rules file after the change")}
     </details>
     ${saveOrBack(preview)}
@@ -170,10 +170,10 @@ function afterwards(preview: RulesPreview): Html {
   if (preview.problems !== null) {
     return notice(
       "error",
-      html`<p><strong>This wouldn't load, so it can't be saved:</strong></p>${problemsList(preview.problems)}`,
+      html`<p><strong>Won't load, so it can't be saved:</strong></p>${problemsList(preview.problems)}`,
     );
   }
-  return html`<p class="muted">Afterwards, your rules read like this:</p>
+  return html`<p class="muted">Your rules after:</p>
           <ol class="rule-sentences">
             ${preview.view.rules.map((r) => html`<li>${ruleInWords(r.rule)}</li>`)}
           </ol>`;
@@ -187,7 +187,7 @@ function saveOrBack(preview: RulesPreview): Html {
   if (!preview.trusted) {
     return notice(
       "warn",
-      html`<p>This change came from a link, so it can't be saved from here. Make it from <a href="/rules">your rules</a>.</p>`,
+      html`<p>A change from a link can't be saved. Make it from <a href="/rules">your rules</a>.</p>`,
     );
   }
   return html`<div id="rules-save" class="form">
@@ -196,7 +196,8 @@ ${preview.text}</textarea>
             ${ceremonyButton({
               callback: { handler: "saveRules" },
               intent: "save-rules",
-              label: "Save with your passkey",
+              label: "Save",
+              icon: KEY_ICON,
               tone: "primary",
               binding: { before: preview.before, after: preview.after },
               optionsFrom: "rules-save",
@@ -253,13 +254,13 @@ export function rulesEditorPage(props: {
     return html`${heading}
       <div class="req-empty">
         <span class="req-empty-icon rules-empty-icon">${trusted(FILE_LOCK_ICON)}</span>
-        <p class="req-empty-title">heel can't edit rules files from here</p>
-        <p class="muted">Change them where they live, and <code>heel rules check</code> says whether they load.</p>
+        <p class="req-empty-title">Rules can't be edited here</p>
+        <p class="muted">Edit the files, then run <code>heel rules check</code>.</p>
       </div>`;
   }
   const { view } = props.file;
   return html`${heading}
-    <p class="rules-lede">The first rule that matches decides; anything else is refused.</p>
+    <p class="rules-lede">First match decides. Anything else is denied.</p>
     <p class="rules-file muted">
       <span class="mono">${props.file.display}</span> · <a href="/rules/history">Rule history</a>
     </p>
@@ -268,7 +269,7 @@ export function rulesEditorPage(props: {
       props.saved === "pending" &&
       notice(
         "warn",
-        html`<p>Saved, but heel isn't using it yet: another rules file has a problem. <code>heel rules check</code> says which.</p>`,
+        html`<p>Saved, but not in use: another rules file has a problem. Run <code>heel rules check</code>.</p>`,
       )
     }
     ${props.problem !== null && notice("error", html`<p>${props.problem}</p>`)}
@@ -277,21 +278,21 @@ export function rulesEditorPage(props: {
       view.problems !== null &&
       notice(
         "error",
-        html`<p><strong>Your rules file has problems.</strong> Until they're fixed, heel keeps using the last version that loaded.</p>${problemsList(view.problems)}`,
+        html`<p><strong>Your rules file has problems.</strong> heel is using the last version that loaded.</p>${problemsList(view.problems)}`,
       )
     }
     <h2>Your rules</h2>
     ${ruleList(view, props.csrfToken)}
     ${hideSection(view, props.csrfToken, props.hidden ?? NO_HITS)}
     <details class="rules-yaml fold">
-      <summary>Edit the file directly (YAML)${trusted(CHEVRON_DOWN)}</summary>
-      <p class="muted">heel checks it before you save. <a href="https://useheel.dev/docs/rules-reference" target="_blank" rel="noopener">Every key</a>.</p>
+      <summary>Edit as YAML${trusted(CHEVRON_DOWN)}</summary>
+      <p class="muted">Checked before you save. <a href="https://useheel.dev/docs/rules-reference" target="_blank" rel="noopener">Every key</a>.</p>
       <form method="post" action="/rules/check">
         <input type="hidden" name="csrf" value="${props.csrfToken}" />
         <label for="rules-yaml-text" class="visually-hidden">Your rules file (YAML)</label>
         <textarea id="rules-yaml-text" name="text" rows="18" class="mono" spellcheck="false">
 ${props.file.text}</textarea>
-        <button type="submit" class="${btn("outline")}">Check it</button>
+        <button type="submit" class="${btn("outline")}">Check</button>
       </form>
     </details>`;
 }

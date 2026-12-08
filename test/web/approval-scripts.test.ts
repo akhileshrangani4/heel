@@ -115,9 +115,9 @@ describe("the approval page", () => {
       })
       .run();
     const page = await (await h.fetch(`/approvals/${approvalId}`, { as: owner })).text();
-    expect(page).toContain("If you approve, the rest runs without asking again.");
+    expect(page).toContain("Approve and the rest runs without asking.");
     expect(page).toContain("Deny ends it.");
-    expect(page).toContain("Nothing runs until you approve.");
+    expect(page).toContain("Nothing runs until you approve");
 
     const callHash = h.audit().find((r) => r.approvalId === approvalId)?.callHash ?? "";
     const done = await decide(h, owner, approvalId, { callHash, intent: "approve" });
@@ -131,7 +131,7 @@ describe("the approval page", () => {
       /<h1 class="ap-title"><span class="ap-outcome"[^>]*>[\s\S]*?Approved<\/span/,
     );
     expect(afterPage).not.toContain("If you approve, the rest runs");
-    expect(afterPage).toContain("when the task goes on from this step");
+    expect(afterPage).toContain("when the task continues");
 
     const agentsPage = await (await h.fetch("/agents", { as: owner })).text();
     expect(agentsPage).toContain("Running scripts");

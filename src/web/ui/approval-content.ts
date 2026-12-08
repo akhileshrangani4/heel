@@ -234,7 +234,7 @@ export function rawArguments(request: ApprovalRequestView, folds: Folds): Html {
     folds,
     "args",
     false,
-    html`<span id="args-${request.id}">See raw arguments</span>`,
+    html`<span id="args-${request.id}">Raw arguments</span>`,
     html`<pre class="args" tabindex="0" aria-labelledby="args-${request.id}">${formatArguments(
       request.args,
     )}</pre>`,

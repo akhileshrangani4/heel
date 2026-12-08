@@ -1,6 +1,6 @@
 import { TOKEN_WARNING_DAYS } from "../../gateway/agents.ts";
 import type { AgentActivity } from "../../store/activity.ts";
-import { ceremonyButton } from "./ceremony.ts";
+import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
 import { formatRelative, formatUtc, plural } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
@@ -19,7 +19,7 @@ const DAYS = [
   { value: "90", label: "90 days" },
   { value: "30", label: "30 days" },
   { value: "365", label: "A year" },
-  { value: "never", label: "Never expires" },
+  { value: "never", label: "Never" },
 ];
 
 function daysSelect(id: string): Html {
@@ -43,7 +43,8 @@ export function addAgentForm(): Html {
       ${ceremonyButton({
         callback: { handler: "manageAgent" },
         intent: "manage-agent",
-        label: "Add with your passkey",
+        label: "Add",
+        icon: KEY_ICON,
         tone: "primary",
         binding: {},
         optionsFrom: "add-agent-form",
@@ -82,21 +83,22 @@ export function agentControls(props: AgentControlsProps): Html {
         binding: { op: "rotate", name: props.name },
         optionsFrom: `rotate-${key}`,
       })}
-      <p class="muted">The old token stops working at once.</p>
+      <p class="muted">The old one stops working.</p>
     </form>`
     }
     ${props.own && renameAgentDialog({ name: props.name, key, csrfToken: props.csrfToken, naming: props.naming })}
-    <h3>Folders its heel run may work in</h3>
+    <h3>heel run folders</h3>
     ${workdirList(props)}
     ${
       props.own &&
       html`<form id="workdir-${key}" onsubmit="return false">
-      <label for="workdir-${key}-path">Add a folder (an absolute path on heel's machine)</label>
+      <label for="workdir-${key}-path">Absolute path on heel's machine</label>
       <input id="workdir-${key}-path" name="path" placeholder="/home/you/project" autocomplete="off" />
       ${ceremonyButton({
         callback: { handler: "manageAgent" },
         intent: "manage-agent",
-        label: "Add with your passkey",
+        label: "Add",
+        icon: KEY_ICON,
         tone: "secondary",
         binding: { op: "workdir", name: props.name },
         optionsFrom: `workdir-${key}`,
@@ -106,7 +108,7 @@ export function agentControls(props: AgentControlsProps): Html {
     ${postForm(
       { action: `/agents/${encodeURIComponent(props.name)}/revoke`, csrfToken: props.csrfToken },
       {},
-      html`<button type="submit" class="${btn("danger")}" onclick="return confirm('Revoke ${props.name}? Its tokens stop working at once, and its name can\\'t be used again.')">Revoke ${props.name}</button>`,
+      html`<button type="submit" class="${btn("danger")}" onclick="return confirm('Revoke ${props.name}? Its tokens stop working and its name can\\'t be reused.')">Revoke ${props.name}</button>`,
     )}
     </div>
   </details>`;
@@ -137,15 +139,13 @@ export function newTokenPage(
     return html`<h1>New agent token</h1>
       ${notice(
         "info",
-        html`<p>This token was already shown, or more than 5 minutes have passed. Give the agent
-          another from <a href="/agents">Agents</a>.</p>`,
+        html`<p>Already shown, or over 5 minutes old. Make another from <a href="/agents">Agents</a>.</p>`,
       )}`;
   }
   return html`<h1>${view.name}'s token</h1>
     ${notice(
       "warn",
-      html`<p><strong>Copy it now: heel shows it only this once.</strong> Anyone with it can act as
-        ${view.name}.</p>`,
+      html`<p><strong>Copy it now: it's shown once.</strong> Anyone with it can act as ${view.name}.</p>`,
     )}
     <p><label for="new-token">Token</label></p>
     <input id="new-token" class="mono" readonly value="${view.token}" onclick="this.select()" />
@@ -153,7 +153,7 @@ export function newTokenPage(
     ${
       view.mcpUrl !== null &&
       html`<h2>Add it to the agent</h2>
-          <p>MCP address: <code>${view.mcpUrl}</code>, with the token as a bearer token.</p>
+          <p>MCP address: <code>${view.mcpUrl}</code>, token as a bearer token.</p>
           <p>For Claude Code:</p>
           <input class="mono" readonly value="${claudeCommand(view.mcpUrl, view.token)}" onclick="this.select()" />`
     }
@@ -161,8 +161,8 @@ export function newTokenPage(
 }
 
 function tokenExpiry(expiresAt: string | null): Html | string {
-  if (expiresAt === null) return "It never expires.";
-  return html`It expires ${time(new Date(expiresAt))}.`;
+  if (expiresAt === null) return "Never expires.";
+  return html`Expires ${time(new Date(expiresAt))}.`;
 }
 
 /** The command that adds heel to Claude Code with this token. */
@@ -281,7 +281,7 @@ function runningScripts(scripts: readonly RunningScript[], now: Date): Html | ""
                 ${scripts.map(
                   (s) => html`<tr>
                     <td><strong>${s.agentName}</strong>
-                      <span class="cell-sub"><a href="/activity?script=${encodeURIComponent(s.id)}">Its calls</a>${s.approvalId !== null && html` · <a href="/approvals/${encodeURIComponent(s.approvalId)}">The approval it waits on</a>`}</span></td>
+                      <span class="cell-sub"><a href="/activity?script=${encodeURIComponent(s.id)}">Calls</a>${s.approvalId !== null && html` · <a href="/approvals/${encodeURIComponent(s.approvalId)}">Its approval</a>`}</span></td>
                     <td>${scriptBadge(s.status)}</td>
                     <td class="muted">${relative(s.startedAt, now)}</td>
                     <td>${String(s.calls)}</td>

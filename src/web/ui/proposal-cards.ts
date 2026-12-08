@@ -55,7 +55,7 @@ export function proposalCards(cards: readonly ProposalCard[], now: Date): Html |
 function cardTitle(card: ProposalCard): Html {
   const what = describeProposal(card.rules, card.hide, card.workdirs);
   if (card.origin === "heel") {
-    return html`heel suggests <mark>${what}</mark> for ${shorten(card.agent, 12, 8)}, from your decisions`;
+    return html`heel suggests <mark>${what}</mark> for ${shorten(card.agent, 12, 8)}`;
   }
   return html`${shorten(card.agent, 12, 8)} wants to add <mark>${what}</mark>${cardDestination(card)}`;
 }

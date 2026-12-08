@@ -91,17 +91,7 @@ type Effect = Extract<ProposalPageProps["effect"], { ok: true }>;
 
 function hidingNote(props: ProposalPageProps): Html | "" {
   if (props.hide.length === 0) return "";
-  return html`<p>
-          The hide ${entriesGo(props.hide.length)} at the end of
-          ${props.file}'s hide list. Hiding only takes email away from your agents: matching
-          messages drop out of what they read, and fetching, replying to or deleting one is
-          denied.
-        </p>`;
-}
-
-function entriesGo(n: number): string {
-  if (n === 1) return "entry goes";
-  return "entries go";
+  return html`<p>Agents can't read or act on matching email.</p>`;
 }
 
 /** Where the rules go in the file, and what that means for the rules already there. */
@@ -109,35 +99,26 @@ function placementNote(props: ProposalPageProps, effect: Effect): Html | "" {
   if (props.rules.length === 0) return "";
   const placed = effect.placedBefore ?? null;
   if (placed !== null) {
-    return html`<p>
-          It goes right before <strong>${placed.rule}</strong>, the rule that asked about these
-          requests, and keeps that rule's conditions, so it only decides requests that rule would
-          have asked you about. ${rulesAbove(placed.above)}
-        </p>`;
+    return html`<p>Goes right before <strong>${placed.rule}</strong>, with its conditions. ${rulesAbove(placed.above)}</p>`;
   }
   if (effect.existing === 0) {
-    return html`<p>${props.file} has no rules yet, so these become its first.</p>`;
+    return html`<p>These are ${props.file}'s first rules.</p>`;
   }
   return html`<p>
           They go <strong>first</strong> in ${props.file}, before your ${plural(effect.existing, "rule")}${
             effect.existingNames.length > 0 && html` (${effect.existingNames.join(", ")})`
-          }. The first rule that matches decides, so a call these match is decided by them, even
-          one your own rules would have asked about or denied.
+          }, so they override them.
         </p>`;
 }
 
 function rulesAbove(above: number): string {
-  if (above === 0) return "No rule comes before it.";
-  return `Your ${plural(above, "rule")} above it still decide first.`;
+  if (above === 0) return "It comes first.";
+  return `It comes after ${plural(above, "rule")}.`;
 }
 
 function workdirNote(props: ProposalPageProps): Html | "" {
   if (props.workdirs.length === 0) return "";
-  return html`<p>
-          Commands ${props.agent} runs with heel run may then start in, and change files in,
-          ${foldersWord(props.workdirs.length)}, using only the accounts
-          your rules allow. Its other workdirs stay as they are.
-        </p>`;
+  return html`<p>${props.agent}'s heel run commands may then run in and change ${foldersWord(props.workdirs.length)}.</p>`;
 }
 
 function foldersWord(n: number): string {
@@ -148,11 +129,11 @@ function foldersWord(n: number): string {
 /** Pure: the add button's words, for what this proposal holds. */
 function addLabel(props: ProposalPageProps): string {
   const kinds = [props.rules.length, props.hide.length, props.workdirs.length].filter((n) => n > 0);
-  if (kinds.length > 1) return "Add these changes";
-  if (props.rules.length > 0) return "Add these rules";
-  if (props.hide.length > 0) return "Add to the hide list";
-  if (props.workdirs.length === 1) return "Add this workdir";
-  return "Add these workdirs";
+  if (kinds.length > 1) return "Add changes";
+  if (props.rules.length > 0) return "Add rules";
+  if (props.hide.length > 0) return "Add to hide list";
+  if (props.workdirs.length === 1) return "Add workdir";
+  return "Add workdirs";
 }
 
 function title(props: ProposalPageProps): Html {
@@ -166,7 +147,7 @@ function title(props: ProposalPageProps): Html {
     case "expired":
       return html`Expired`;
     case "superseded":
-      return html`Replaced by a newer proposal`;
+      return html`Replaced`;
     case "pending":
       if (props.origin === "heel") return html`heel suggests <mark>${what}</mark>`;
       return html`${agent} wants to add <mark>${what}</mark>`;
@@ -179,7 +160,7 @@ function placement(props: ProposalPageProps): string | null {
   if (!effect.ok || props.rules.length === 0) return null;
   const placed = effect.placedBefore ?? null;
   if (placed !== null) return `Right before ${placed.rule}.`;
-  if (effect.existing === 0) return "They're the first rules in the file.";
+  if (effect.existing === 0) return "First in the file.";
   return `First, before your ${plural(effect.existing, "rule")}.`;
 }
 
@@ -211,10 +192,7 @@ function proposalDetails(props: ProposalPageProps): Html {
           shorten(props.agent, 12, 8) !== props.agent &&
           html`<dt>Agent</dt><dd>${codeChip(props.agent, `agent-${props.id}`)}</dd>`
         }
-        ${
-          props.origin === "heel" &&
-          html`<dt>From</dt><dd>heel drafted this from requests you decided.</dd>`
-        }
+        ${props.origin === "heel" && html`<dt>From</dt><dd>Drafted from your decisions.</dd>`}
       </dl>
       ${technical(html`<dl class="facts ap-facts-list">
           <dt>File</dt>
@@ -266,14 +244,11 @@ function changesView(props: ProposalPageProps): Html {
     html`<ul class="ap-items" aria-label="Proposed workdirs">
           ${props.workdirs.map(
             (dir) => html`<li>
-              <p>${props.agent} may run commands with heel run in <code>${dir.stored ?? dir.path}</code></p>
+              <p>${props.agent} may use heel run in <code>${dir.stored ?? dir.path}</code></p>
               ${
                 dir.stored !== null &&
                 dir.stored !== dir.path.replace(/(.)[\\/]$/, "$1") &&
-                html`<p class="muted">
-                      ${props.agent} asked for <code>${dir.path}</code>, which leads to this
-                      folder. This is the one you're adding.
-                    </p>`
+                html`<p class="muted">${props.agent} asked for <code>${dir.path}</code>, which resolves here.</p>`
               }
               ${itemWhy(props, dir.why)}
             </li>`,
@@ -299,14 +274,14 @@ export function proposalPage(props: ProposalPageProps): Html {
             html`<button type="submit" class="${btn("outline")}">Reject</button>`,
           ),
           helpId,
-          help: "Your passkey confirms it. Nothing changes until then.",
+          help: "Your passkey confirms it.",
         })}
       </section>
       ${deliveryLines(props.deliveries ?? null, props.now)}`;
   const done =
     props.status === "applied" &&
     changesFile &&
-    html`<p class="ap-next-action"><a class="${btn("outline")}" href="/rules/history">See the rule history</a></p>`;
+    html`<p class="ap-next-action"><a class="${btn("outline")}" href="/rules/history">Rule history</a></p>`;
   return approvalShell({
     kind: "rules",
     crumb: "",

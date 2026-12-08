@@ -35,7 +35,7 @@ export function modeLabel(mode: Mode): "Enforce" | "Watch" {
 }
 
 /** The one note a mode needs: Watch lets calls through that the rules would stop. */
-const WATCH_NOTE = "Calls your rules would deny or send for approval run anyway.";
+const WATCH_NOTE = "Calls run even where rules deny or ask.";
 
 function tone(mode: Mode): "ok" | "warn" {
   if (mode === "enforce") return "ok";
@@ -105,8 +105,7 @@ function switchedNotice(
   return notice(
     "warn",
     html`<p>
-      ${outcome.label}'s own mode is set to ${modeLabel(outcome.mode)}, but the org default is
-      ${modeLabel(now)}, which is stricter, so ${outcome.label}'s calls stay in ${modeLabel(now)} mode.
+      ${outcome.label} is set to ${modeLabel(outcome.mode)}, but stays in ${modeLabel(now)}: the org default is stricter.
     </p>`,
   );
 }
@@ -126,8 +125,7 @@ export function modesPage(props: {
       notice(
         "info",
         html`<p>
-              heel was started with <code>--watch</code>, so anyone without a mode of their own is in
-              Watch mode.
+              heel started with <code>--watch</code>: anyone without their own mode is in Watch.
             </p>`,
       )
     }

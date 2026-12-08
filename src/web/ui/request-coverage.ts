@@ -4,10 +4,10 @@ import { type Html, html } from "./html.ts";
 import { badge, type Tone } from "./layout.ts";
 
 const OUTCOME: Record<ActionOutcome, { label: string; tone: Tone | "muted" }> = {
-  allow: { label: "Runs on its own", tone: "ok" },
-  ask: { label: "Asks you each time", tone: "warn" },
+  allow: { label: "Runs", tone: "ok" },
+  ask: { label: "Asks you", tone: "warn" },
   deny: { label: "Never runs", tone: "muted" },
-  depends: { label: "Depends on the call", tone: "info" },
+  depends: { label: "Depends", tone: "info" },
 };
 const ORDER: readonly ActionOutcome[] = ["ask", "allow", "depends", "deny"];
 /** The same outcomes, short, for one badge per row (variant B). */
@@ -29,13 +29,13 @@ export function coverageSummary(coverage: Coverage): string {
   if (actions.kind === "opaque") {
     switch (actions.outcome) {
       case "ask":
-        return "heel can't tell reads from writes here, so every call asks you.";
+        return "Every call asks you.";
       case "allow":
         return "Every call runs on its own.";
       case "deny":
-        return "Every call is denied until you add a rule for it.";
+        return "Every call is denied. No rule covers it.";
       case "depends":
-        return "heel can't tell reads from writes here. Your rules decide each call by what it contains.";
+        return "Your rules decide each call.";
     }
   }
   const all = actions.actions;
@@ -44,8 +44,8 @@ export function coverageSummary(coverage: Coverage): string {
   const reads = all.filter((a) => a.read);
   const parts: string[] = [];
   if (allow.length === all.length) return "Everything runs on its own.";
-  if (ask.length === all.length) return "Everything asks you first.";
-  if (deny.length === all.length) return "Nothing can run yet: no rule covers it.";
+  if (ask.length === all.length) return "Everything asks you.";
+  if (deny.length === all.length) return "Nothing runs. No rule covers it.";
   if (allow.length > 0) parts.push(allowSentence(allow, reads));
   if (ask.length > 0) parts.push(askSentence(allow, ask, all));
   if (depends.length > 0) {
@@ -127,10 +127,10 @@ export function listView(actions: readonly ActionDecision[]): Html {
 export function decidingRules(coverage: Coverage): Html {
   const a = coverage.actions;
   const deciding = new Map<string, number>();
-  if (a.kind === "opaque") deciding.set(a.rule ?? "No rule matches, so it is denied", 1);
+  if (a.kind === "opaque") deciding.set(a.rule ?? "No rule matches: denied", 1);
   else {
     for (const d of a.actions) {
-      const key = d.rule ?? "No rule matches, so it is denied";
+      const key = d.rule ?? "No rule matches: denied";
       deciding.set(key, (deciding.get(key) ?? 0) + 1);
     }
   }

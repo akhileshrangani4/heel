@@ -44,7 +44,7 @@ describe("people in the web app (2.9)", () => {
     expect(text).toContain(`${PUBLIC_URL.origin}/enroll/`);
     expect(text).toContain("sam's passkey link");
     // Once.
-    expect(await (await h.fetch(next, { as: owner })).text()).toContain("already shown");
+    expect(await (await h.fetch(next, { as: owner })).text()).toContain("Already shown");
     // The link works: sam enrolls with it.
     const link = /value="(https:\/\/heel\.example\.com\/enroll\/[^"]+)"/.exec(text)?.[1];
     expect(link).toBeDefined();
@@ -81,7 +81,7 @@ describe("people in the web app (2.9)", () => {
     const done = await people(h, owner, { op: "link", name: "pat" });
     expect(done.status).toBe(200);
     const { next } = (await done.json()) as { next: string };
-    expect(await (await h.fetch(next, { as: owner })).text()).toContain("A recovery link");
+    expect(await (await h.fetch(next, { as: owner })).text()).toContain("Recovery link");
     // Never for yourself: your own devices are added from Approvals, at once.
     expect((await people(h, owner, { op: "link", name: "owner" })).status).toBe(400);
   });
@@ -97,11 +97,11 @@ describe("people in the web app (2.9)", () => {
       .where(eq(passkeys.userId, pat?.id ?? ""))
       .run();
     const page = await (await h.fetch("/people", { as: owner })).text();
-    expect(page).toContain("Make a recovery link");
+    expect(page).toContain("Recovery link");
     expect(page).toContain("0 passkeys (1 retired).");
     const done = await people(h, owner, { op: "link", name: "pat" });
     const { next } = (await done.json()) as { next: string };
-    expect(await (await h.fetch(next, { as: owner })).text()).toContain("A recovery link");
+    expect(await (await h.fetch(next, { as: owner })).text()).toContain("Recovery link");
     const row = h.t.db
       .select()
       .from(enrollments)
@@ -138,7 +138,7 @@ describe("people in the web app (2.9)", () => {
     const pat = await h.signIn(await h.enroll("pat"));
     const done = await people(h, owner, { op: "add", name: "sam" });
     const { next } = (await done.json()) as { next: string };
-    expect(await (await h.fetch(next, { as: pat })).text()).toContain("already shown");
+    expect(await (await h.fetch(next, { as: pat })).text()).toContain("Already shown");
   });
 
   it("anyone sets their own notification email; only admins set someone else's", async () => {

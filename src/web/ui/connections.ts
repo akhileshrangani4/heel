@@ -97,15 +97,9 @@ function outcomeNotice(outcome: ConnectionsOutcome): Html | "" {
       );
     }
     case "sharing":
-      return notice(
-        "ok",
-        html`<p>Changed who can use <strong>${outcome.alias}</strong> and who approves its requests.</p>`,
-      );
+      return notice("ok", html`<p>Updated sharing for <strong>${outcome.alias}</strong>.</p>`);
     case "removed":
-      return notice(
-        "info",
-        html`<p>Removed <strong>${outcome.alias}</strong> and its stored key.</p>`,
-      );
+      return notice("info", html`<p>Removed <strong>${outcome.alias}</strong> and its key.</p>`);
   }
 }
 
@@ -115,7 +109,7 @@ const PLUG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 /** The commands that do the same from the machine heel runs on. */
 const CLI_FOLD = html`<details class="connect-cli">
   <summary>From the command line${trusted(CHEVRON_DOWN)}</summary>
-  <p class="muted">On the machine heel runs on.</p>
+  <p class="muted">On heel's machine.</p>
   <pre class="args">heel connect github --as github --credential-stdin
 heel connect gmail --as gmail-work
 heel connect mcp --as notes --url https://notes.example.com/mcp --oauth</pre>

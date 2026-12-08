@@ -48,7 +48,7 @@ export function grantsPage(props: {
     ${outcomeNotice(props.outcome)}
     ${dialog({
       id: "grant-dialog",
-      title: "Grant something new",
+      title: "New grant",
       body: html`<form id="grant-form" class="grant-form dialog-form" onsubmit="return false">
         <label for="grant-agent">Agent</label>
         <select id="grant-agent" name="agent">
@@ -56,7 +56,7 @@ export function grantsPage(props: {
         </select>
         <label for="grant-task">Task</label>
         <input id="grant-task" name="task" maxlength="500" placeholder="Send the Q3 numbers to the vendor" />
-        <label for="grant-match">What it may do (a rule's match)</label>
+        <label for="grant-match">Match (as in a rule)</label>
         <textarea id="grant-match" name="match" rows="3" class="mono"
           placeholder="{ action: email.send, recipients: { all_domain_in: [vendor.com], max: 5 } }"></textarea>
         <label for="grant-duration">Lasts</label>
@@ -66,7 +66,7 @@ export function grantsPage(props: {
         ${ceremonyButton({
           callback: { handler: "grant" },
           intent: "grant",
-          label: "Sign the grant",
+          label: "Sign grant",
           tone: "primary",
           binding: {},
           optionsFrom: "grant-form",

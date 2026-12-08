@@ -102,8 +102,6 @@ describe("hide entries: except", () => {
       hideInWords({
         email: { looks_like: "password_reset", except: [{ from: "receipts@apple.com" }] },
       }),
-    ).toBe(
-      "Hide email that looks like a password reset from every agent, except email from receipts@apple.com.",
-    );
+    ).toBe("Hide email that looks like a password reset, except email from receipts@apple.com.");
   });
 });
