@@ -14,7 +14,8 @@
       "!schema/heel-rules.schema.json",
       "!src/lookslike/weights.json",
       "!corpus/looks-like/manifest.json",
-      "!src/web/ui/styles/tailwind.ts"
+      "!src/web/ui/styles/tailwind.ts",
+      "!taste"
     ]
   },
   "css": {

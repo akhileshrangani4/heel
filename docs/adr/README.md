@@ -27,3 +27,4 @@ Decisions made before this folder existed are in the project's decision log, kep
 | [0014](0014-on-windows-heel-runs-as-a-virtual-service-account.md) | On Windows, heel runs as a virtual service account, and admin commands need elevation |
 | [0015](0015-on-windows-the-admin-pipe-proves-it-is-heel-and-winsw-is-pinned-by-hash.md) | On Windows, the admin pipe proves it is heel before a command says anything, and WinSW is pinned by its hash |
 | [0016](0016-on-windows-admin-commands-elevate-in-a-window-of-their-own.md) | On Windows, admin commands elevate in a window of their own, and heel.cmd goes on the machine's PATH |
+| [0017](0017-the-web-ui-follows-the-taste-in-taste-vercel.md) | The web UI follows the taste in taste/vercel, and heel's own rules win over it |
