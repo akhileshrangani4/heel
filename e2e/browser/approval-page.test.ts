@@ -162,7 +162,7 @@ describe("the approval page in a browser", () => {
       (r) =>
         r.url().endsWith("/approvals/folds") && (r.request().postData() ?? "").includes('"args"'),
     );
-    await page.getByText("See raw arguments").click();
+    await page.getByText("Raw arguments").click();
     expect((await saved).status()).toBe(200);
     await page.reload();
     expect(await args.evaluate((d) => (d as { open: boolean }).open)).toBe(true);
@@ -217,7 +217,7 @@ describe("the approval page in a browser", () => {
     await page.getByRole("link", { name: /wants to add a new rule/ }).click();
     await page.locator(".ap-quote").getByText("so I can answer the vendor thread").waitFor();
     await shot("proposal");
-    await page.getByRole("button", { name: "Add these rules" }).click();
+    await page.getByRole("button", { name: "Add rules" }).click();
     await page.waitForURL(/\?applied/);
     await shot("proposal-added");
     const written = readFileSync(join(rulesPaths(home).ownersDir, "owner.yaml"), "utf8");

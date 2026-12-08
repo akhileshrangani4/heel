@@ -13,13 +13,13 @@ Open a request to see what will run, in this order:
 - **Who asks and what:** the agent's name, then one sentence such as "Send an email to 41 people from gmail-work".
 - **The agent's note,** marked as its own words, if it gave one. It's shown whole.
 - **The risk line,** when there is one, built only from the call: "Goes to 41 people outside your domain", "Merges into main".
-- **The content itself:** for an email every recipient, the subject, the body and the attachments. **See raw arguments** shows the exact call.
+- **The content itself:** for an email every recipient, the subject, the body and the attachments. **Raw arguments** shows the exact call.
 - **Deny** and **Approve once.** On a phone they're pinned to the bottom of the screen.
 - **Details:** the account, what the call does, the rule that asked and when it expires. **Technical** inside it has the ids, tool name, counts and exact times.
 
 ![An email waiting for approval: To bob@vendor.com, subject Q3 invoice](images/approval-email.png)
 
-When the call is one step of a longer task (the agent's code mode), the page says which step it is and lists the steps already done. **See the code the agent wrote** shows the code.
+When the call is one step of a longer task (the agent's code mode), the page says which step it is and lists the steps already done. **The agent's code** shows it.
 
 ## Decide
 
