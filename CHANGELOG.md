@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.29](https://github.com/akhileshrangani4/heel/compare/v0.2.28...v0.2.29) (2026-12-13)
+
+
+### Bug Fixes
+
+* **cli:** heel update shows only what changed, not install's whole report ([#448](https://github.com/akhileshrangani4/heel/issues/448)) ([facf1c6](https://github.com/akhileshrangani4/heel/commit/facf1c6b0551fefe3e7c296a5847a23697df9d5f))
+
+
+### Documentation
+
+* README phones drawn by a script, with nothing on them drawn twice ([#449](https://github.com/akhileshrangani4/heel/issues/449)) ([9cea1b4](https://github.com/akhileshrangani4/heel/commit/9cea1b40954fa744cab8898c9888a0b88b72bdc3))
+
 ## [0.2.28](https://github.com/akhileshrangani4/heel/compare/v0.2.27...v0.2.28) (2026-12-13)
 
 
