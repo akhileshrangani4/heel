@@ -123,7 +123,7 @@ describe("ApprovalRequest", () => {
     }
     expect(doc.querySelector(".ap-menu fieldset")?.hasAttribute("disabled")).toBe(true);
     expect(button(doc, "deny")?.hasAttribute("disabled")).toBe(false);
-    expect(text(doc)).toContain("agent inbox-bot is paused, so you can only deny");
+    expect(text(doc)).toContain("Agent inbox-bot is paused, so you can only deny");
   });
 
   it("I-56: the enabled Deny button describes its own passkey check while paused", () => {

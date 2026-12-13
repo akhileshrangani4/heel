@@ -1,5 +1,6 @@
 import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import type { ConnectionRow, ConnectionsProps } from "./connections.ts";
+import { sentenceCase } from "./format.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
 import { postForm } from "./layout.ts";
@@ -8,8 +9,11 @@ import { btn } from "./shadcn/button.ts";
 type Manage = NonNullable<ConnectionsProps["manage"]>;
 type Approver = NonNullable<ConnectionRow["sharing"]>["approvers"][number];
 
-function principalName(p: { user?: string; group?: string }): string {
-  return p.user ?? `the ${p.group ?? "?"} group`;
+function principalName(p: { user?: string; group?: string }, first: boolean): string {
+  if (p.user !== undefined) return p.user;
+  const group = `the ${p.group ?? "?"} group`;
+  if (first) return sentenceCase(group);
+  return group;
 }
 
 function principalKind(p: { group?: string }): "user" | "group" {
@@ -31,7 +35,7 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
     <ul class="plain-list">
       <li>You (owner)</li>
       ${sharing.sharedWith.map(
-        (p) => html`<li>${principalName(p)}
+        (p) => html`<li>${principalName(p, true)}
           ${postForm(
             {
               action: `/connections/${encodeURIComponent(row.alias)}/unshare`,
@@ -68,7 +72,7 @@ function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html 
         (repo) =>
           ` For ${repo}: ${byRepo
             .filter((a) => a.repo === repo)
-            .map(principalName)
+            .map((p) => principalName(p, false))
             .join(", ")}.`,
       )
       .join("")}</p>
@@ -81,8 +85,8 @@ function shareKind(key: string, groups: boolean): Html {
   return html`<div class="row">
               <label for="share-${key}-kind">Share with</label>
               <select id="share-${key}-kind" name="kind">
-                <option value="user">a person</option>
-                <option value="group">a group</option>
+                <option value="user">A person</option>
+                <option value="group">A group</option>
               </select>
             </div>
             <div class="row">
@@ -93,7 +97,7 @@ function shareKind(key: string, groups: boolean): Html {
 
 function whoApproves(general: readonly Approver[]): string {
   if (general.length === 0) return "You do.";
-  return `${general.map(principalName).join(", ")}, instead of you.`;
+  return `${general.map((p, i) => principalName(p, i === 0)).join(", ")}, instead of you.`;
 }
 
 /** Admins name approvers for every call, each repo, and a new repo on GitHub; owners only see them. */

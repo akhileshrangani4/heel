@@ -183,8 +183,8 @@ describe("ApprovalRequest", () => {
 
   it("names empty cc and bcc on one line instead of a row each", () => {
     const doc = render(DRAFT_REQUEST);
-    expect(text(doc.querySelector(".ap-none"))).toBe("No cc or bcc");
-    expect(text(render(PENDING_REQUEST).querySelector(".ap-none"))).toBe("No bcc");
+    expect(text(doc.querySelector(".ap-none"))).toBe("No Cc or Bcc");
+    expect(text(render(PENDING_REQUEST).querySelector(".ap-none"))).toBe("No Bcc");
     expect(text(render(SPARSE_REQUEST).querySelector(".ap-none"))).toBe(
       "Left empty: assignee_id, cycle_id, estimate, labels, parent_id, project_id",
     );

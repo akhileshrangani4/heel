@@ -32,9 +32,9 @@ export interface RulesPreview {
 }
 
 const DECISION_WORDS: Record<string, string> = {
-  allow: "allows",
-  ask: "asks",
-  deny: "denies",
+  allow: "Allows",
+  ask: "Asks",
+  deny: "Denies",
 };
 
 /** A rule in words, or "?" when the index no longer points at one. */

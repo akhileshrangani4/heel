@@ -138,7 +138,7 @@ describe("the approval page", () => {
 
     const agentsPage = await (await h.fetch("/agents", { as: owner })).text();
     expect(agentsPage).toContain("Running scripts");
-    expect(agentsPage).toContain("waiting for approval");
+    expect(agentsPage).toContain("Waiting for approval");
     const stop = await h.fetch("/agents/scripts/scr_test/stop", {
       as: owner,
       method: "POST",

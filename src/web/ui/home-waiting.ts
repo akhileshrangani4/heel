@@ -1,4 +1,4 @@
-import { formatRelative, formatShort, middle } from "./format.ts";
+import { formatShort, middle, relativeLabel, sentenceCase, shortAge } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_RIGHT, PENCIL_LINE } from "./icons.ts";
 import { serviceLogo } from "./logos.ts";
@@ -35,10 +35,6 @@ export interface WaitingSummary {
   requests: number;
   proposals: number;
   recoveries: number;
-}
-
-export function sentenceCase(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function waitingTotal(c: WaitingSummary): number {
@@ -111,7 +107,7 @@ function waitingWhen(item: WaitingItem, now: Date): Html {
   const ends = item.expiresAt;
   const soon = ends !== null && ends.getTime() - now.getTime() <= EXPIRY_SHOWN_WITHIN_MS;
   const who = waitingWho(item);
-  return html`<span title="${who}">${middle(who)}</span> · <time datetime="${item.at.toISOString()}" title="${formatRelative(item.at, now)}">${formatShort(now.getTime() - item.at.getTime())}</time>${
+  return html`<span title="${who}">${middle(who)}</span> · <time datetime="${item.at.toISOString()}" title="${relativeLabel(item.at, now)}">${shortAge(item.at, now)}</time>${
     soon &&
     ends !== null &&
     html` · <span class="home-wait-soon">${formatShort(ends.getTime() - now.getTime())} left</span>`

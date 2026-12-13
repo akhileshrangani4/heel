@@ -2,7 +2,7 @@ import { TOKEN_WARNING_DAYS } from "../../gateway/agents.ts";
 import type { AgentActivity } from "../../store/activity.ts";
 import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
-import { formatRelative, formatUtc, plural } from "./format.ts";
+import { formatUtc, plural, relativeLabel } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
 import { badge, type FormTarget, notice, postForm, scrollRegion, time } from "./layout.ts";
@@ -173,12 +173,12 @@ function claudeCommand(mcpUrl: string, token: string): string {
 /** A token's expiry for the Agents page: a date (warned within 14 days), never, or none (also once revoked). */
 function tokenCell(revoked: boolean, expiry: Date | "never" | null | undefined, now: Date): Html {
   if (revoked || expiry === null || expiry === undefined) {
-    return html`<span class="muted">none</span>`;
+    return html`<span class="muted">None</span>`;
   }
-  if (expiry === "never") return html`<span class="muted">never</span>`;
+  if (expiry === "never") return html`<span class="muted">Never</span>`;
   const days = Math.ceil((expiry.getTime() - now.getTime()) / 86_400_000);
-  if (days <= 0) return badge("expired", "error");
-  if (days <= TOKEN_WARNING_DAYS) return html`${time(expiry)} ${badge(`in ${days}d`, "warn")}`;
+  if (days <= 0) return badge("Expired", "error");
+  if (days <= TOKEN_WARNING_DAYS) return html`${time(expiry)} ${badge(`In ${days}d`, "warn")}`;
   return time(expiry);
 }
 
@@ -295,8 +295,8 @@ function runningScripts(scripts: readonly RunningScript[], now: Date): Html | ""
 }
 
 function scriptBadge(status: string): Html {
-  if (status === "parked") return badge("waiting for approval", "warn");
-  return badge("running", "info");
+  if (status === "parked") return badge("Waiting for approval", "warn");
+  return badge("Running", "info");
 }
 
 function agentList(props: AgentsPageProps, now: Date): Html {
@@ -333,17 +333,17 @@ const BOT_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 
 /** A relative time, with the full UTC instant in the tooltip and the datetime. */
 function relative(at: Date, now: Date): Html {
-  return html`<time datetime="${at.toISOString()}" title="${formatUtc(at)}">${formatRelative(at, now)}</time>`;
+  return html`<time datetime="${at.toISOString()}" title="${formatUtc(at)}">${relativeLabel(at, now)}</time>`;
 }
 
 function lastCall(at: Date | null, now: Date): Html | string {
-  if (at === null) return "never";
+  if (at === null) return "Never";
   return relative(at, now);
 }
 
 function agentState(revoked: boolean): Html {
-  if (revoked) return badge("revoked", "muted");
-  return badge("active", "ok");
+  if (revoked) return badge("Revoked", "muted");
+  return badge("Active", "ok");
 }
 
 /** What an agent did in the window, as one line of words. */

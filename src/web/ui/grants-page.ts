@@ -122,10 +122,10 @@ function grantList(grants: readonly GrantView[], revoke: FormTarget, now: Date):
 /** A live grant shows when it ends; a finished one shows how. */
 function grantEnds(g: GrantView, now: Date): Html {
   if (g.state === "live") {
-    return html`${badge("live", "ok")}<span class="cell-sub"><time datetime="${g.expiresAt.toISOString()}" title="${formatUtc(g.expiresAt)}">ends ${formatRelative(g.expiresAt, now)}</time></span>`;
+    return html`${badge("Live", "ok")}<span class="cell-sub"><time datetime="${g.expiresAt.toISOString()}" title="${formatUtc(g.expiresAt)}">Ends ${formatRelative(g.expiresAt, now)}</time></span>`;
   }
-  if (g.state === "revoked") return badge(g.state, "error");
-  return badge(g.state, "muted");
+  if (g.state === "revoked") return badge("Revoked", "error");
+  return badge("Expired", "muted");
 }
 
 /** lucide's ticket. */

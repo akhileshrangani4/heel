@@ -1,7 +1,7 @@
 import type { PauseScope } from "../../core/call.ts";
 import type { Failure } from "../../util/result.ts";
 import { type CeremonyCallback, ceremonyButton } from "./ceremony.ts";
-import { formatPauseScope } from "./format.ts";
+import { formatPauseScope, sentenceCase } from "./format.ts";
 import { type Html, html } from "./html.ts";
 import { type FormTarget, notice, postForm, time } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
@@ -106,12 +106,12 @@ function outcomeNotice(outcome: PauseOutcome): Html | "" {
     case "resume-refused":
       return notice(
         "error",
-        html`<p><strong>${what} is still paused.</strong> The passkey check failed: ${outcome.reason}</p>`,
+        html`<p><strong>${sentenceCase(what)} is still paused.</strong> The passkey check failed: ${outcome.reason}</p>`,
       );
     case "challenge-expired":
       return notice(
         "warn",
-        html`<p><strong>${what} is still paused.</strong> The passkey check expired. Try again.</p>`,
+        html`<p><strong>${sentenceCase(what)} is still paused.</strong> The passkey check expired. Try again.</p>`,
       );
   }
 }
@@ -192,7 +192,7 @@ export function pauseControl(props: PauseControlProps): Html {
         "Other pauses",
         others.map((p) =>
           pauseRow(
-            html`<strong>${formatPauseScope(p.scope, p.target)}</strong>`,
+            html`<strong>${sentenceCase(formatPauseScope(p.scope, p.target))}</strong>`,
             pausedBy(p),
             resumeSwitch(p, props.onResume),
           ),

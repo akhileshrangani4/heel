@@ -86,7 +86,7 @@ describe("what a hide entry hid", () => {
     expect(text).toContain("Your receipt");
     expect(text).toContain("receipts@apple.example");
     expect(text).toContain("No longer in the mailbox");
-    expect(text).toContain("uncertain");
+    expect(text).toContain("Uncertain");
     expect(text).toContain("Unhide this sender");
   });
 

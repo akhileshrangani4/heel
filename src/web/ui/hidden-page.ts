@@ -1,4 +1,4 @@
-import { formatRelative, formatUtc } from "./format.ts";
+import { formatUtc, relativeLabel } from "./format.ts";
 import { type Html, html } from "./html.ts";
 import { badge, scrollRegion } from "./layout.ts";
 
@@ -33,8 +33,8 @@ export interface HiddenPageProps {
 }
 
 const VERDICT_BADGE: Record<HiddenItemView["verdict"], Html> = {
-  matched: badge("matched", "muted"),
-  uncertain: badge("uncertain", "warn"),
+  matched: badge("Matched", "muted"),
+  uncertain: badge("Uncertain", "warn"),
 };
 
 function heading(props: HiddenPageProps): Html {
@@ -54,7 +54,7 @@ function message(item: HiddenItemView): Html {
   if (item.headers.kind === "unavailable") {
     return html`<span class="muted">heel couldn't read it just now</span>`;
   }
-  return html`<strong>${item.headers.subject ?? "(no subject)"}</strong><span class="cell-sub">${item.headers.from ?? "(no sender)"}</span>`;
+  return html`<strong>${item.headers.subject ?? "(No subject)"}</strong><span class="cell-sub">${item.headers.from ?? "(No sender)"}</span>`;
 }
 
 function unhideLink(item: HiddenItemView): Html | "" {
@@ -81,7 +81,7 @@ export function hiddenPage(props: HiddenPageProps): Html {
               (item) => html`<tr>
                 <td>${message(item)}${unhideLink(item)}</td>
                 <td>${item.account}</td>
-                <td>${VERDICT_BADGE[item.verdict]}<span class="cell-sub"><time datetime="${item.hiddenAt.toISOString()}" title="${formatUtc(item.hiddenAt)}">${formatRelative(item.hiddenAt, props.now)}</time></span></td>
+                <td>${VERDICT_BADGE[item.verdict]}<span class="cell-sub"><time datetime="${item.hiddenAt.toISOString()}" title="${formatUtc(item.hiddenAt)}">${relativeLabel(item.hiddenAt, props.now)}</time></span></td>
               </tr>`,
             )}
           </tbody>
