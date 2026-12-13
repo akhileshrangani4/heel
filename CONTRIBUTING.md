@@ -15,7 +15,7 @@ node bin/heel.js serve
 
 ## Checks
 
-CI runs all of these on every PR:
+CI runs these on PRs:
 
 ```sh
 pnpm lint            # Biome, including the file-size limit and no import cycles
@@ -30,6 +30,8 @@ pnpm results:drift   # every `ok: false` in src/ has `code` and `message` (ADR 0
 pnpm test:browser    # the approval page in a real browser
 pnpm package:smoke   # the npm package installs and serves
 ```
+
+`lint, typecheck, test` runs on every PR. The other jobs run on a PR only when it changes files they can break: CI's `what changed` job sorts the PR's files into groups (`dorny/paths-filter`, in `.github/workflows/ci.yml`), and each job waits on its group. A skipped job counts as passed. `test/ci/path-filters.test.ts` keeps the groups honest on every PR: it fails on a group path that matches no file (a rename or removal), on a new file no group covers (or add it to the test's list of files only `lint, typecheck, test` needs), and on a gated job whose suite, or a file the suite imports, falls outside its group. Every job also runs on each push to `main`. Dependencies, `.node-version`, TypeScript and test config, and the workflow itself start every job.
 
 - **The sandbox suites:** `pnpm test:e2e` runs the real sandbox where the host has one. The `sandbox-*.test.ts` suites need Linux with bubblewrap; `e2e/runner/seatbelt.test.ts`, `e2e/runner/seatbelt-escape.test.ts` and `e2e/runner/seatbelt-case.test.ts` need macOS; CI's `macos-sandbox` job runs all of `e2e/runner` on `macos-15`, where the bubblewrap suites skip. Run them on a Mac when you change `src/runner/seatbelt-*.ts` (ADR 0011). On a Mac, start the suites with no `HEEL_*` secret in your environment (`HEEL_MASTER_KEY` and the like): the probe turns the sandbox off while one is set.
 - **The Windows admin pipe:** on Windows the admin socket is a named pipe, and each side proves it holds heel's pipe key before a command goes over it (ADR 0015). CI's `admin-pipe-windows` job runs `test/admin/pipe-auth.test.ts` on real pipes on `windows-2025`; elsewhere the same tests run on a Unix socket.
