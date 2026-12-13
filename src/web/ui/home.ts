@@ -1,7 +1,6 @@
 import { type AccountNeeds, accountNeedsText } from "../../core/account-needs.ts";
-import { formatRelative, formatShort, middle } from "./format.ts";
+import { middle, relativeLabel, sentenceCase, shortAge } from "./format.ts";
 import {
-  sentenceCase,
   type WaitingItem,
   type WaitingSummary,
   waitingList,
@@ -260,7 +259,7 @@ function recentList(p: HomeProps): Html {
                 >
                 <span class="home-recent-meta">
                   ${badge(outcome.word, outcome.tone)}
-                  <time class="muted" datetime="${row.at.toISOString()}" title="${formatRelative(row.at, p.now)}">${formatShort(p.now.getTime() - row.at.getTime())}</time>
+                  <time class="muted" datetime="${row.at.toISOString()}" title="${relativeLabel(row.at, p.now)}">${shortAge(row.at, p.now)}</time>
                 </span>
               </li>`;
             })}

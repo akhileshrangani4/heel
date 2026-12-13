@@ -1,6 +1,6 @@
 import type { RenameEffect } from "../../core/rules/agent-rules.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
-import { plural } from "./format.ts";
+import { plural, sentenceCase } from "./format.ts";
 import { type Html, html } from "./html.ts";
 import { notice } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
@@ -78,8 +78,7 @@ export function renameConfirmPage(props: {
 
 /** Why a rename was refused (a taken or malformed name), with the way back. */
 export function renameRefusedPage(from: string, message: string): Html {
-  const sentence = `${message.charAt(0).toUpperCase()}${message.slice(1)}.`;
   return html`<h1>${from} wasn't renamed</h1>
-    ${notice("error", html`<p>${sentence}</p>`)}
+    ${notice("error", html`<p>${sentenceCase(message)}.</p>`)}
     <p><a class="${btn("outline")}" href="/agents">Back to Agents</a></p>`;
 }

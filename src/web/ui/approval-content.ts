@@ -119,8 +119,8 @@ function toValue(email: EmailPreview, home: string | null, folds: Folds): Html {
 /** Cc and Bcc left empty, named together on one line. */
 function emptyCopies(email: EmailPreview): string[] {
   const empty: string[] = [];
-  if (email.cc.length === 0) empty.push("cc");
-  if (email.bcc.length === 0) empty.push("bcc");
+  if (email.cc.length === 0) empty.push("Cc");
+  if (email.bcc.length === 0) empty.push("Bcc");
   return empty;
 }
 

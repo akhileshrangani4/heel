@@ -1,7 +1,7 @@
 import type { PersonView } from "../../store/people.ts";
 import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
-import { plural } from "./format.ts";
+import { plural, sentenceCase } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
 import { badge, notice, scrollRegion, type Tone, time } from "./layout.ts";
@@ -98,8 +98,8 @@ function personRow(
   return html`<tr class="person" data-person="${person.name}">
     <th scope="row" class="person-name"><strong class="mono">${person.name}</strong>${you && html` <span class="muted">(you)</span>`}</th>
     <td class="person-role">
-      ${badge(person.role, ROLE_TONE[person.role])}
-      ${person.disabled && badge("disabled", "error")}
+      ${badge(sentenceCase(person.role), ROLE_TONE[person.role])}
+      ${person.disabled && badge("Disabled", "error")}
     </td>
     <td class="person-meta muted">${passkeyWords(person)} ${emailWords(person.email)}</td>
     <td class="person-manage">${

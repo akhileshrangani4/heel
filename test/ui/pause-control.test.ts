@@ -102,7 +102,7 @@ describe("PauseControl", () => {
     [
       { kind: "resume-refused", scope: "agent", target: "inbox-bot", reason: "nope" },
       "alert",
-      "agent inbox-bot is still paused",
+      "Agent inbox-bot is still paused",
     ],
     [
       { kind: "challenge-expired", scope: "global", target: null },

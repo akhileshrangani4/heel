@@ -20,7 +20,7 @@ import { taskRow, taskView } from "./approval-task.ts";
 import { askSentence, biggestRisk } from "./approval-words.ts";
 import type { CeremonyCallback } from "./ceremony.ts";
 import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
-import { formatPauseScope, formatRelative } from "./format.ts";
+import { formatPauseScope, formatRelative, sentenceCase } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { badge, notice, type PauseNotice, type Tone } from "./layout.ts";
 import { type EmailPreview, type HttpPreview, type MergePreview, middle } from "./summary.ts";
@@ -258,7 +258,7 @@ function pauseLock(pause: PauseNotice | null): Html | "" {
   if (pause === null) return "";
   return notice(
     "warn",
-    html`<p>${formatPauseScope(pause.scope, pause.target)} is paused, so you can only deny.</p>`,
+    html`<p>${sentenceCase(formatPauseScope(pause.scope, pause.target))} is paused, so you can only deny.</p>`,
   );
 }
 

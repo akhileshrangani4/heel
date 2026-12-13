@@ -9,6 +9,10 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+export function sentenceCase(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** `2026-11-13 14:05 UTC`: absolute, unambiguous across approvers' time zones. */
 export function formatUtc(at: Date): string {
   return `${at.toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -51,6 +55,14 @@ export function formatRelative(at: Date, now: Date): string {
   const delta = at.getTime() - now.getTime();
   if (delta >= 0) return `in ${formatSpan(delta)}`;
   return `${formatSpan(-delta)} ago`;
+}
+
+export function relativeLabel(at: Date, now: Date): string {
+  return sentenceCase(formatRelative(at, now));
+}
+
+export function shortAge(at: Date, now: Date): string {
+  return sentenceCase(formatShort(now.getTime() - at.getTime()));
 }
 
 /**

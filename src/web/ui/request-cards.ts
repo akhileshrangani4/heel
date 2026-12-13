@@ -1,5 +1,5 @@
 import { cardReason, shorten } from "./approval-shell.ts";
-import { formatRelative } from "./format.ts";
+import { relativeLabel } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_RIGHT, PENCIL_LINE } from "./icons.ts";
 import { serviceLogo } from "./logos.ts";
@@ -55,7 +55,7 @@ export function requestCards(cards: readonly RequestCard[], now: Date): Html | "
         (card) => html`<li class="req req-card" data-status="pending">
           <span class="req-icon">${cardIcon(card)}</span>
           <span class="req-body">
-            <span class="ap-meta"><span class="muted">${formatRelative(card.createdAt, now)}</span></span>
+            <span class="ap-meta"><span class="muted">${relativeLabel(card.createdAt, now)}</span></span>
             <a class="req-title req-link" href="/requests/${encodeURIComponent(card.id)}"
               >${cardTitle(card)}</a
             >

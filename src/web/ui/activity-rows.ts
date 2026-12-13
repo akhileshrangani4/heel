@@ -2,7 +2,7 @@ import type { AuditKind } from "../../core/audit.ts";
 import { DENY_REASONS } from "../../core/rules/evaluate.ts";
 import { HARD_DENY_REASONS } from "../../gateway/pipeline/ports.ts";
 import type { ActivityRow } from "../../store/activity.ts";
-import { formatUtc } from "./format.ts";
+import { formatUtc, sentenceCase } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_DOWN } from "./icons.ts";
 import { badge, time } from "./layout.ts";
@@ -30,17 +30,17 @@ const KIND_TONE: Record<string, "ok" | "warn" | "error" | "muted"> = {
 
 /** Each decision in words, for its pill and the Decision filter. */
 export const KIND_LABEL: Record<AuditKind, string> = {
-  allow: "allowed",
-  deny: "denied",
-  ask: "asked",
-  paused: "paused",
-  expired: "expired",
-  approved: "approved",
-  approval_denied: "you denied",
-  executed: "ran",
-  would_allow: "would allow",
-  would_deny: "would deny",
-  would_ask: "would ask",
+  allow: "Allowed",
+  deny: "Denied",
+  ask: "Asked",
+  paused: "Paused",
+  expired: "Expired",
+  approved: "Approved",
+  approval_denied: "You denied",
+  executed: "Ran",
+  would_allow: "Would allow",
+  would_deny: "Would deny",
+  would_ask: "Would ask",
 };
 
 /**
@@ -95,14 +95,14 @@ const BEFORE_RULES: ReadonlySet<string> = new Set<string>(HARD_DENY_REASONS).dif
 
 function ruleLine(rule: string | null, reason: string | null): Html {
   if (rule === null && reason !== null && BEFORE_RULES.has(reason)) {
-    return html`<span class="muted">denied before rules</span>`;
+    return html`<span class="muted">Denied before rules</span>`;
   }
-  if (rule === null) return html`<span class="muted">no rule matched</span>`;
-  return html`<span class="muted">rule <span class="mono">${rule}</span></span>`;
+  if (rule === null) return html`<span class="muted">No rule matched</span>`;
+  return html`<span class="muted">Rule <span class="mono">${rule}</span></span>`;
 }
 
 function ruleDetail(rule: ActivityRow["rule"]): Html {
-  if (rule === null) return html`<span class="muted">none</span>`;
+  if (rule === null) return html`<span class="muted">None</span>`;
   return html`<span class="mono">${rule.name ?? ""} ${rule.file}:${String(rule.line)}</span>`;
 }
 
@@ -110,15 +110,15 @@ export function activityRow(row: ActivityRow, agentName?: string): Html {
   const watch = row.mode !== null && row.mode !== "enforce";
   const rule = ruleText(row);
   return html`<tr data-id="${String(row.id)}" data-day="${dayKey(row.at)}">
-    <td class="act-kind">${badge(KIND_LABEL[row.kind] ?? row.kind.replaceAll("_", " "), KIND_TONE[row.kind] ?? "muted")}${
-      watch && html`<span class="muted act-watch">watch</span>`
+    <td class="act-kind">${badge(KIND_LABEL[row.kind] ?? sentenceCase(row.kind.replaceAll("_", " ")), KIND_TONE[row.kind] ?? "muted")}${
+      watch && html`<span class="muted act-watch">Watch</span>`
     }</td>
     <td class="act-what">
       <p class="act-sentence">${activitySentence(row, agentName ?? "An agent")}</p>
       <p class="act-meta">
         <code class="act-chip">${row.action ?? row.tool}</code>
         ${ruleLine(rule, row.reason)}
-        ${row.reason !== null && html`<span class="muted act-reason">${row.reason.replaceAll("_", " ")}</span>`}
+        ${row.reason !== null && html`<span class="muted act-reason">${sentenceCase(row.reason.replaceAll("_", " "))}</span>`}
       </p>
       <details class="act-details">
         <summary>Details${trusted(CHEVRON_DOWN)}</summary>

@@ -1,7 +1,7 @@
 import { type Folds, fold } from "./approval-fold.ts";
 import { ICONS } from "./approval-icons.ts";
 import type { ApprovalRequestView } from "./approval-request.ts";
-import { cap } from "./approval-words.ts";
+import { sentenceCase } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { actionPhrase, toolPhrase } from "./summary.ts";
 
@@ -44,7 +44,7 @@ export function taskView(
   if (script === null) return "";
   const id = `task-${request.id}`;
   const step = (tool: string, account: string) =>
-    html`${cap(toolPhrase(tool))}${account !== request.account && html` <span class="muted">on ${account}</span>`}`;
+    html`${sentenceCase(toolPhrase(tool))}${account !== request.account && html` <span class="muted">on ${account}</span>`}`;
   return html`<section class="ap-task" id="${id}" aria-labelledby="${id}-title">
     <h2 id="${id}-title" class="visually-hidden">Part of a longer task</h2>
     <ol class="ap-steps">
@@ -52,7 +52,7 @@ export function taskView(
         (c) =>
           html`<li><span>${step(c.tool, c.account)}</span> <span class="ap-step-done">${DONE_WORDS[c.decision] ?? c.decision}</span></li>`,
       )}
-      <li class="is-now"><span>${cap(actionPhrase(request.action, request.tool))}</span> <span class="ap-step-done">This step</span></li>
+      <li class="is-now"><span>${sentenceCase(actionPhrase(request.action, request.tool))}</span> <span class="ap-step-done">This step</span></li>
     </ol>
     ${
       background &&

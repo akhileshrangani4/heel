@@ -1,6 +1,6 @@
 import { describeProposal } from "../../proposals/describe.ts";
 import { cardReason, shorten } from "./approval-shell.ts";
-import { formatRelative } from "./format.ts";
+import { relativeLabel } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_RIGHT } from "./icons.ts";
 import { soonFoot } from "./requests.ts";
@@ -37,7 +37,7 @@ export function proposalCards(cards: readonly ProposalCard[], now: Date): Html |
         (card) => html`<li class="req req-card" data-status="pending">
           <span class="req-icon req-icon-rules">${trusted(RULES_ICON)}</span>
           <span class="req-body">
-            <span class="ap-meta"><span class="muted">${formatRelative(card.createdAt, now)}</span></span>
+            <span class="ap-meta"><span class="muted">${relativeLabel(card.createdAt, now)}</span></span>
             <a class="req-title req-link" href="/proposals/${encodeURIComponent(card.id)}"
               >${cardTitle(card)}</a
             >

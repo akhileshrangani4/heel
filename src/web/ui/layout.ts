@@ -1,8 +1,9 @@
 import type { PauseScope } from "../../core/call.ts";
 import { CEREMONY_SCRIPT } from "./ceremony.ts";
-import { formatPauseScope, formatUtc, LOCAL_TIME_SCRIPT } from "./format.ts";
+import { formatPauseScope, formatUtc, LOCAL_TIME_SCRIPT, sentenceCase } from "./format.ts";
 import { type Child, type Html, html, trusted } from "./html.ts";
 import { LOGO_SVG } from "./logo.ts";
+import { navIcon } from "./nav-icons.ts";
 import { SELECT_SCRIPT } from "./select.ts";
 import { STYLESHEET } from "./theme.ts";
 import { type BannerMode, documentTitle, liveScript, liveStamp, waitingBanner } from "./waiting.ts";
@@ -51,12 +52,12 @@ export const NAV = [
 
 /** The top menu: one entry per section, opening its first page. */
 export const SECTIONS = [
-  { id: "home", label: "Home" },
-  { id: "approvals", label: "Approvals" },
-  { id: "activity", label: "Activity" },
-  { id: "agents", label: "Agents" },
-  { id: "connections", label: "Connections" },
-  { id: "settings", label: "Settings" },
+  { id: "home", label: "Home", icon: "house" },
+  { id: "approvals", label: "Approvals", icon: "shield-check" },
+  { id: "activity", label: "Activity", icon: "clock-counter-clockwise" },
+  { id: "agents", label: "Agents", icon: "robot" },
+  { id: "connections", label: "Connections", icon: "link-simple" },
+  { id: "settings", label: "Settings", icon: "sliders-horizontal" },
 ] as const;
 
 export type NavId = (typeof NAV)[number]["id"];
@@ -185,32 +186,13 @@ export function pauseBanner(pause: PauseNotice): Html {
   </div>`;
 }
 
-/** lucide icons for the menu, one per section, plus More. */
-const NAV_ICONS: Record<string, string> = {
-  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  approvals:
-    '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
-  activity:
-    '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
-  agents:
-    '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
-  connections:
-    '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
-  settings:
-    '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
-  signOut:
-    '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
-};
-
-function navIcon(name: string): Html {
-  return trusted(
-    `<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_ICONS[name] ?? ""}</svg></span>`,
-  );
-}
-
 /** Sections that sit under More in the phone's bottom bar. */
 const UNDER_MORE: readonly string[] = ["connections", "settings"];
+
+function accountName(name: string): string {
+  if (/^[a-z]+$/.test(name)) return sentenceCase(name);
+  return name;
+}
 
 /**
  * The menu. On a wide screen it's the left sidebar; on a phone it's a bar
@@ -219,12 +201,12 @@ const UNDER_MORE: readonly string[] = ["connections", "settings"];
  */
 function header(viewer: Viewer, current: NavId | undefined, waiting: number): Html {
   const section = NAV.find((item) => item.id === current)?.section;
-  const signOut = (className: string, label: Html) =>
-    postForm(
-      { action: "/sign-out", csrfToken: viewer.csrfToken },
-      {},
-      html`<button type="submit" class="${className}">${label}</button>`,
-    );
+  const who = `${accountName(viewer.name)} · ${sentenceCase(viewer.role)}`;
+  const signOut = postForm(
+    { action: "/sign-out", csrfToken: viewer.csrfToken },
+    {},
+    html`<button type="submit" class="sign-out">${navIcon("sign-out")}Sign out</button>`,
+  );
   const links = SECTIONS.map((entry) => {
     const first = NAV.find((item) => item.section === entry.id);
     const here = entry.id === section;
@@ -233,30 +215,30 @@ function header(viewer: Viewer, current: NavId | undefined, waiting: number): Ht
       entry.id === "approvals" &&
       html` <span class="nav-count" data-heel-count${waiting <= 0 && trusted(" hidden")}><span class="visually-hidden">, </span><span data-heel-count-n>${String(waiting)}</span><span class="visually-hidden"> waiting</span></span>`;
     return html`<li${UNDER_MORE.includes(entry.id) && trusted(' class="nav-wide"')}>
-      <a href="${first?.href ?? "/"}"${here && trusted(' aria-current="page"')}>${navIcon(entry.id)}<span class="nav-label">${entry.label}</span>${count}</a>
+      <a href="${first?.href ?? "/"}"${here && trusted(' aria-current="page"')}>${navIcon(entry.icon)}<span class="nav-label">${entry.label}</span>${count}</a>
     </li>`;
   });
   const inMore = section !== undefined && UNDER_MORE.includes(section);
   const more = html`<li class="nav-more">
     <details>
-      <summary${inMore && trusted(' aria-current="page"')}>${navIcon("more")}<span class="nav-label">More</span></summary>
+      <summary${inMore && trusted(' aria-current="page"')}>${navIcon("dots-three-circle")}<span class="nav-label">More</span></summary>
       <div class="nav-more-panel">
-        <p class="nav-more-who">${viewer.name} · ${viewer.role}</p>
+        <p class="nav-more-who">${who}</p>
         ${SECTIONS.filter((entry) => UNDER_MORE.includes(entry.id)).map((entry) => {
           const first = NAV.find((item) => item.section === entry.id);
-          return html`<a href="${first?.href ?? "/"}"${entry.id === section && trusted(' aria-current="page"')}>${navIcon(entry.id)}${entry.label}</a>`;
+          return html`<a href="${first?.href ?? "/"}"${entry.id === section && trusted(' aria-current="page"')}>${navIcon(entry.icon)}${entry.label}</a>`;
         })}
-        ${signOut("nav-more-signout", html`${navIcon("signOut")}Sign out`)}
+        ${signOut}
       </div>
     </details>
   </li>`;
   return html`<header class="site">
     <a class="brand" href="/">${trusted(LOGO_SVG)}heel</a>
-    <nav aria-label="Main"><ul>${links}${more}</ul></nav>
-    <div class="account">
-      <span class="who">${viewer.name} · ${viewer.role}</span>
-      ${signOut("sign-out", html`Sign out`)}
-    </div>
+    <nav aria-label="Main">
+      <ul>${links}${more}</ul>
+      ${signOut}
+    </nav>
+    <div class="account"><span class="who">${who}</span></div>
   </header>`;
 }
 
@@ -316,14 +298,14 @@ heelheelheelheelheelheelheelheelheelhee*
  */
 function authShell(body: Html): Html {
   return html`<div class="auth">
-    <span class="sticker sticker-allow" aria-hidden="true">allow</span>
-    <span class="sticker sticker-deny" aria-hidden="true">deny</span>
-    <span class="sticker sticker-ask" aria-hidden="true">ask</span>
+    <span class="sticker sticker-allow" aria-hidden="true">Allow</span>
+    <span class="sticker sticker-deny" aria-hidden="true">Deny</span>
+    <span class="sticker sticker-ask" aria-hidden="true">Ask</span>
     <pre class="auth-dog" aria-hidden="true">${DOG}</pre>
     <p class="auth-word">heel</p>
-    <p class="auth-tag">access control for your ai agents</p>
+    <p class="auth-tag">Access control for your AI agents</p>
     ${body}
-    <p class="auth-foot">open source · self-hosted</p>
+    <p class="auth-foot">Open source · Self-hosted</p>
   </div>`;
 }
 

@@ -1,6 +1,6 @@
 import type { RuleChangeView } from "../../store/rule-changes.ts";
 import { diffLines } from "./diff-lines.ts";
-import { formatRelative, formatUtc } from "./format.ts";
+import { formatUtc, relativeLabel } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_DOWN } from "./icons.ts";
 import { badge, type Tone } from "./layout.ts";
@@ -69,7 +69,7 @@ function timeline(changes: readonly RuleChangeView[], now: Date): Html {
                 <p class="timeline-head">
                   ${badge(SOURCE_BADGE[change.source].label, SOURCE_BADGE[change.source].tone)}
                   <span class="mono">${change.file}</span>
-                  <time class="muted" datetime="${change.at.toISOString()}" title="${formatUtc(change.at)}">${formatRelative(change.at, now)}</time>
+                  <time class="muted" datetime="${change.at.toISOString()}" title="${formatUtc(change.at)}">${relativeLabel(change.at, now)}</time>
                 </p>
                 ${who(change) !== null && html`<p class="timeline-who">${who(change)}</p>`}
                 <details class="fold">

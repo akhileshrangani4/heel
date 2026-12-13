@@ -47,7 +47,7 @@ describe("the Activity and Agents pages", () => {
     await h.call({ args: { ...SEND, to: ["x@vendor.com"] } });
 
     const page = await (await h.fetch("/activity", { as: admin })).text();
-    expect(page).toContain("would deny");
+    expect(page).toContain("Would deny");
     expect(page).toContain("deny");
     expect(page).toContain("Suggested from Watch mode");
     expect(page).toContain("action: email.send");

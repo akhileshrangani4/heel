@@ -1,5 +1,5 @@
 import type { ActionDecision, ActionOutcome, Coverage } from "../../requests/coverage.ts";
-import { plural } from "./format.ts";
+import { plural, sentenceCase } from "./format.ts";
 import { type Html, html } from "./html.ts";
 import { badge, type Tone } from "./layout.ts";
 
@@ -17,11 +17,6 @@ const SHORT: Record<ActionOutcome, string> = {
   deny: "Never runs",
   depends: "Depends",
 };
-
-/** "merge pull request" → "Merge pull request": labels start with a capital, the rest as written. */
-function sentence(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 /** Pure: the block's one-line answer, computed from what the rules decide for each action. */
 export function coverageSummary(coverage: Coverage): string {
@@ -75,9 +70,9 @@ function askSentence(
 
 function actionName(action: ActionDecision): Html {
   return html`<li class="cov-action" title="${action.description}"${action.risk !== null && html` data-risk`}>
-    <span>${sentence(action.label)}</span>${
+    <span>${sentenceCase(action.label)}</span>${
       action.risk !== null &&
-      html` <span class="cov-risk" title="Look twice before approving">${sentence(action.risk)}</span>`
+      html` <span class="cov-risk" title="Look twice before approving">${sentenceCase(action.risk)}</span>`
     }
   </li>`;
 }
@@ -114,8 +109,8 @@ export function listView(actions: readonly ActionDecision[]): Html {
     ${sorted.map((a) => {
       const o = OUTCOME[a.outcome];
       return html`<li class="cov-row" data-outcome="${a.outcome}">
-        <span class="cov-row-name">${sentence(a.label)}${
-          a.risk !== null && html` <span class="cov-risk">${sentence(a.risk)}</span>`
+        <span class="cov-row-name">${sentenceCase(a.label)}${
+          a.risk !== null && html` <span class="cov-risk">${sentenceCase(a.risk)}</span>`
         }</span>
         ${badge(SHORT[a.outcome], o.tone)}
       </li>`;

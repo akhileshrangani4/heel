@@ -2,7 +2,7 @@ import type { RuleRef } from "../../core/call.ts";
 import type { ApprovalOrigin, ApprovalStatus } from "../../store/approvals.ts";
 import type { Failure } from "../../util/result.ts";
 import { approvalStatusBadge } from "./approval-request.ts";
-import { formatRelative, formatShort, middle, plural } from "./format.ts";
+import { formatShort, middle, plural, relativeLabel, shortAge } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_RIGHT } from "./icons.ts";
 import { notice, type PauseNotice } from "./layout.ts";
@@ -187,7 +187,7 @@ function requestRow(row: PendingRow, now: Date, showStatus: boolean): Html {
           <mark title="${said.place}">${middle(said.place)}</mark>${said.rest}</span
         >
         <span class="ap-meta">
-          <time class="muted" datetime="${row.createdAt.toISOString()}" title="${formatRelative(row.createdAt, now)}">${formatShort(now.getTime() - row.createdAt.getTime())}</time>
+          <time class="muted" datetime="${row.createdAt.toISOString()}" title="${relativeLabel(row.createdAt, now)}">${shortAge(row.createdAt, now)}</time>
           ${showStatus && approvalStatusBadge(row.status)}
           ${note !== "" && html`<span class="req-foot muted">${note}</span>`}
         </span>

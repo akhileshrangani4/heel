@@ -3,8 +3,8 @@ import type { ApprovalOrigin, ApprovalStatus } from "../../store/approvals.ts";
 import { row } from "./approval-content.ts";
 import { CHEV, type Folds, fold } from "./approval-fold.ts";
 import type { ApprovalRequestView } from "./approval-request.ts";
-import { cap, ruleWords } from "./approval-words.ts";
-import { formatRelative, formatRule, plural } from "./format.ts";
+import { ruleWords } from "./approval-words.ts";
+import { formatRelative, formatRule, plural, relativeLabel, sentenceCase } from "./format.ts";
 import { type Html, html } from "./html.ts";
 import { badge, type Tone, time } from "./layout.ts";
 import { actionPhrase, clientLabel } from "./summary.ts";
@@ -106,14 +106,20 @@ function decidedText(request: ApprovalRequestView, now: Date): string {
 function plainRows(request: ApprovalRequestView, now: Date, account: Html, rule: Html): Html {
   if (request.status === "pending") {
     return html`${account}
-          ${row("What it does", cap(actionPhrase(request.action, request.tool)))} ${rule}
-          ${row("Expires", cap(formatRelative(request.expiresAt, now)))}`;
+          ${row("What it does", sentenceCase(actionPhrase(request.action, request.tool)))} ${rule}
+          ${row("Expires", relativeLabel(request.expiresAt, now))}`;
   }
   const after = afterwards(request);
   return html`${row("Decided", decidedText(request, now))} ${row("If sent again", after ?? "")} ${account} ${rule}`;
 }
 
 const RULE_LAYER: Record<ApprovalOrigin, string> = { org: "org rules", owner: "owner's rules" };
+const SURFACE: Record<ApprovalRequestView["surface"], string> = {
+  mcp: "MCP",
+  cli: "CLI",
+  http: "HTTP",
+  code: "code",
+};
 
 const EXPIRY_LABEL: Record<ApprovalStatus, string> = {
   pending: "Expires",
@@ -149,7 +155,7 @@ export function detailsView(request: ApprovalRequestView, folds: Folds, now: Dat
           <dt>Client</dt>
           <dd>${viaText(request)}</dd>
           <dt>Tool</dt>
-          <dd><span class="mono">${request.tool}</span> via ${request.surface}</dd>
+          <dd><span class="mono">${request.tool}</span> via ${SURFACE[request.surface]}</dd>
           <dt>Action</dt>
           <dd class="mono">${request.action ?? "None"}</dd>
           <dt>Rule</dt>

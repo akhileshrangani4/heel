@@ -1,10 +1,8 @@
 import type { RuleRef } from "../../core/call.ts";
 import type { ApprovalRequestView } from "./approval-request.ts";
-import { plural } from "./format.ts";
+import { plural, sentenceCase } from "./format.ts";
 import { groupByDomain, homeDomain } from "./mail-domains.ts";
 import { actionPhrase, headline, middle } from "./summary.ts";
-
-export const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * The page's one sentence: what will happen, where. Built from the stored
@@ -17,10 +15,10 @@ export function askSentence(request: ApprovalRequestView): string {
   if (email !== null) {
     if (request.action === "email.draft") return `Save an email draft in ${place}`;
     const everyone = [...new Set([...email.to, ...email.cc, ...email.bcc])];
-    return `${cap(actionPhrase(request.action, request.tool))} to ${who(everyone)} from ${place}`;
+    return `${sentenceCase(actionPhrase(request.action, request.tool))} to ${who(everyone)} from ${place}`;
   }
   const said = headline(request);
-  return `${cap(said.action)} ${said.preposition} ${middle(said.place)}${said.rest}`;
+  return `${sentenceCase(said.action)} ${said.preposition} ${middle(said.place)}${said.rest}`;
 }
 
 /** One recipient by address, or how many people. */
