@@ -168,7 +168,12 @@ describe("the approval page in a browser", () => {
     expect(await args.evaluate((d) => (d as { open: boolean }).open)).toBe(true);
     await page.getByRole("button", { name: "Approve once" }).click();
     await expect.poll(() => h.status(approved)).toBe("approved");
+    await page.getByRole("heading", { name: "Approved", exact: true }).waitFor();
     await page.waitForLoadState("load");
+    await page.getByText("Details", { exact: true }).click();
+    await page
+      .getByText("Valid once before expiry if this rule still asks about the same call.")
+      .waitFor();
     await shot("approved");
     expect(await h.call({ args: SEND })).toMatchObject({ status: "allowed" });
 

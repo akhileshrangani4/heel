@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import { requestConnection } from "../../src/requests/connection.ts";
 import { findRequest } from "../../src/store/agent-requests.ts";
 import { revokeAgent } from "../../src/store/agents.ts";
+import { ORG_DEFAULT, setMode } from "../../src/store/modes.ts";
 import { removeAccount } from "../../src/vault/manage.ts";
+import { dom, text } from "../helpers/dom.ts";
 import { attribute, humanPlaneHarness } from "../helpers/human-plane.ts";
+import { oneRule } from "../helpers/pipeline.ts";
 import { accountNamed, READS, setUp } from "./helpers.ts";
 
 /** Connection requests on the human plane (roadmap 2.5): only the agent's owner sees and decides them. */
@@ -69,6 +72,50 @@ describe("connection requests on the approval page", () => {
       settings: { publicOnly: true },
     });
     expect(fetched()).toBe(0);
+  });
+
+  it("I-10: distinguishes an unmatched MCP call from an explicit deny in the summary and details", async () => {
+    const { h, id } = setUp({
+      service: "mcp",
+      alias: "tracker",
+      url: "https://mcp.example.com/mcp",
+    });
+    const owner = await h.signIn(await h.enroll());
+    const page = async () => dom(await (await h.fetch(`/requests/${id}`, { as: owner })).text());
+    const unmatched = await page();
+    expect(text(unmatched.querySelector(".cov-summary"))).toBe(
+      "Every call is denied. No rule covers it.",
+    );
+    expect(text(unmatched.querySelector(".cov-rules"))).toContain("No rule matches");
+
+    h.setRules({
+      owner: `rules:
+  - name: block-tracker
+    match: { account: tracker }
+    then: deny
+`,
+    });
+    const blocked = await page();
+    expect(text(blocked.querySelector(".cov-summary"))).toBe("Every call is denied.");
+    expect(text(blocked.querySelector(".cov-rules"))).toContain("block-tracker");
+  });
+
+  it("I-71: a connection's Watch notice keeps org rules in force", async () => {
+    const { h, id } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    h.setRules({ org: oneRule("{}", "ask") });
+    setMode(h.t.db, {
+      orgId: h.t.orgId,
+      ownerId: ORG_DEFAULT,
+      mode: "shadow",
+      by: h.t.ownerId,
+      at: h.clock.now,
+    });
+    const page = await (await h.fetch(`/requests/${id}`, { as: owner })).text();
+    expect(page).toContain("Everything asks you.");
+    expect(page).toContain(
+      "Watch mode is on. Calls can run when owner rules deny or ask. Org rules still apply.",
+    );
   });
 
   it("won't connect over a name that's taken, and says so to the owner only", async () => {

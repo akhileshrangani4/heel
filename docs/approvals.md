@@ -25,11 +25,11 @@ When the call is one step of a longer task (the agent's code mode), the page say
 
 Every decision asks for your passkey.
 
-- **Approve once:** this exact call runs once, when the agent sends it again (or straight away if it's still waiting).
+- **Approve once:** heel rechecks the same call now if the agent is still waiting, or when the agent sends it again. The approval applies once before expiry if the same rule still asks.
 - **Approve for longer:** the arrow beside Approve once. Pick this exact call or, marked Broad, any call the rule covers, for an hour up to 30 days. The button then names your choice, such as "Allow all for 30 days". Editing the rule ends it.
 - **Deny:** the agent gets "denied". In a longer task, the step doesn't run; a task running in the background ends.
 
-A request nobody answers expires after 24 hours.
+By default, unanswered requests expire after 24 hours and unused approvals after one hour.
 
 ![The merge request after approval](images/approval-approved.png)
 

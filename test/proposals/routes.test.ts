@@ -49,7 +49,7 @@ describe("proposed rules on the approval page", () => {
     const page = await (await h.fetch(`/proposals/${id}`, { as: owner })).text();
     expect(page).toContain("so I can summarise your inbox");
     // What the rule does, in words, from the rule itself (roadmap 2.3).
-    expect(page).toContain("Any agent may read email on any account.");
+    expect(page).toContain("Your agents may read email on any account without approval.");
     // A crafted link can't make a pending proposal look added or rejected.
     for (const crafted of ["applied", "rejected"]) {
       const shown = await (await h.fetch(`/proposals/${id}?${crafted}`, { as: owner })).text();

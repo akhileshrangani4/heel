@@ -40,7 +40,12 @@ describe("the approval page", () => {
     const done = await decide(h, owner, approvalId, { callHash, intent: "approve" });
 
     expect(done.status).toBe(200);
-    expect(await done.json()).toMatchObject({ ok: true, next: `/approvals/${approvalId}` });
+    expect(await done.json()).toMatchObject({
+      ok: true,
+      message:
+        "Approved. The call is rechecked now if the agent is still waiting, or on retry before expiry.",
+      next: `/approvals/${approvalId}`,
+    });
     expect(h.status(approvalId)).toBe("approved");
     expect(h.provider.executed).toHaveLength(0);
     expect(await h.call({ args: SEND })).toMatchObject({

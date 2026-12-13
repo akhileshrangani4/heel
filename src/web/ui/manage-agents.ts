@@ -19,7 +19,7 @@ const DAYS = [
   { value: "90", label: "90 days" },
   { value: "30", label: "30 days" },
   { value: "365", label: "A year" },
-  { value: "never", label: "Never" },
+  { value: "never", label: "Never expires" },
 ];
 
 function daysSelect(id: string): Html {

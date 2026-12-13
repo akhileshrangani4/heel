@@ -73,7 +73,8 @@ describe("the rules page (2.9)", () => {
     const owner = await h.signIn(await h.enroll());
     const page = await (await h.fetch("/rules", { as: owner })).text();
     expect(page).not.toContain("Your rules file has problems.");
-    expect(page).toContain("Any agent may read anything");
+    expect(page).toContain("Your agents may read anything on any account without approval.");
+    expect(page).toContain("Your agents must ask to do anything on any account.");
     expect(page).toContain("Edit as YAML");
   });
 
@@ -84,7 +85,7 @@ describe("the rules page (2.9)", () => {
       await h.fetch(`/rules?op=decision&index=1&then=deny&csrf=${owner.csrf}`, { as: owner })
     ).text();
     expect(preview).toContain("Before you save");
-    expect(preview).toContain("New rule: No agent can do anything");
+    expect(preview).toContain("Updated rule: None of your agents can do anything on any account.");
     const done = await save(h, owner, saveOf(preview));
     expect(done.status).toBe(200);
     const written = readFileSync(file, "utf8");

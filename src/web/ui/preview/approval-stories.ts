@@ -15,6 +15,7 @@ import {
   MCP_REQUEST,
   PROPOSAL,
   PROPOSAL_CARDS,
+  proposalRule,
   REJECTED_REQUEST,
   REQUEST_CARDS,
   SIGN_IN_REQUEST,
@@ -133,18 +134,17 @@ export const APPROVAL_STORIES: readonly Story[] = [
     reason: null,
     rules: [
       {
-        yaml: "name: read-github\nmatch: { account: github, kind: read }\nthen: allow",
-        words: "inbox-bot may read anything on github.",
+        ...proposalRule("name: read-github\nmatch: { account: github, kind: read }\nthen: allow"),
         why: "I read issues and PRs all day; asking for each would bury you.",
       },
       {
-        yaml: "name: no-merge\nmatch: { account: github, tool: merge_pull_request }\nthen: deny",
-        words: "inbox-bot can't merge a pull request on github.",
+        ...proposalRule(
+          "name: no-merge\nmatch: { account: github, tool: merge_pull_request }\nthen: deny",
+        ),
         why: "You merge. I should never be able to.",
       },
       {
-        yaml: "name: ask-the-rest\nmatch: { account: github }\nthen: ask",
-        words: "inbox-bot must ask to do anything on github.",
+        ...proposalRule("name: ask-the-rest\nmatch: { account: github }\nthen: ask"),
         why: "Comments and new issues are public, so you see each one first.",
       },
     ],
@@ -154,9 +154,9 @@ export const APPROVAL_STORIES: readonly Story[] = [
     ...PROPOSAL,
     rules: [
       {
-        yaml: "name: railway-reads\nmatch: { account: railway, tool: list_all_projects_in_the_current_workspace_with_their_services }\nthen: allow",
-        words:
-          "inbox-bot may use list all projects in the current workspace with their services on railway.",
+        ...proposalRule(
+          "name: railway-reads\nmatch: { account: railway, tool: list_all_projects_in_the_current_workspace_with_their_services }\nthen: allow",
+        ),
         why: "I check deploys before each release.",
         problem:
           'railway has no tool "list_all_projects_in_the_current_workspace_with_their_services", so this rule never matches. Did you mean "list-all-projects-in-the-current-workspace-with-their-services"?',

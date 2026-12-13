@@ -57,7 +57,7 @@ export function taskView(
     ${
       background &&
       request.status === "pending" &&
-      html`<p class="ap-note">Approve and the rest runs without asking. Deny ends it.</p>`
+      html`<p class="ap-note">Approve to retry this step. Later steps may ask again. Deny ends the task.</p>`
     }
     ${fold(
       folds,

@@ -16,9 +16,14 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
       ),
     ).toBe("claude-code may open a GitHub issue on github.");
     expect(ruleInWords(rule({ kind: "read" }, "allow"))).toBe(
-      "Any agent may read anything on any account.",
+      "Your agents may read anything on any account without approval.",
     );
-    expect(ruleInWords(rule({}, "ask"))).toBe("Any agent must ask to do anything on any account.");
+    expect(ruleInWords(rule({}, "ask"))).toBe(
+      "Your agents must ask to do anything on any account.",
+    );
+    expect(ruleInWords(rule({ agent: "buildBot", account: "GitHub" }, "deny"))).toBe(
+      "buildBot can't do anything on GitHub.",
+    );
   });
 
   it("names recipients, repos, checks, amounts and counts in words", () => {
@@ -26,7 +31,9 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
       ruleInWords(
         rule({ action: "email.send", recipients: { all_domain_in: ["work.com"] } }, "allow"),
       ),
-    ).toBe("Any agent may send an email on any account only to people at work.com.");
+    ).toBe(
+      "Your agents may send an email on any account only to people at work.com, without approval.",
+    );
     expect(
       ruleInWords(
         rule(
@@ -39,7 +46,7 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
         ),
       ),
     ).toBe(
-      "No agent can send an email on any account when anyone it goes to is at gmail.com and that's more than 5 in an hour.",
+      "None of your agents can send an email on any account when anyone it goes to is at gmail.com and that's more than 5 in an hour.",
     );
     expect(
       ruleInWords(
@@ -53,7 +60,7 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
         ),
       ),
     ).toBe(
-      "Any agent may merge a pull request or push to a GitHub repository on any account in acme/web once required checks pass.",
+      "Your agents may merge a pull request or push to a GitHub repository on any account in acme/web once required checks pass, without approval.",
     );
     expect(
       ruleInWords(
@@ -62,7 +69,9 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
           "allow",
         ),
       ),
-    ).toBe("Any agent may refund a Stripe payment on stripe of at most 50 in usd.");
+    ).toBe(
+      "Your agents may refund a Stripe payment on stripe of at most 50 in usd, without approval.",
+    );
   });
 
   it("spells out every key it has no words for, so no condition is left out", () => {
@@ -79,7 +88,7 @@ describe("a proposed rule in plain words (roadmap 2.3)", () => {
       ),
     );
     expect(words).toBe(
-      "Any agent may read GitHub when the agent matches /^ci-/, account matches /^gh-/, args.force is true and query.per_page is at most 100.",
+      "Your agents may read GitHub when the agent matches /^ci-/, account matches /^gh-/, args.force is true and query.per_page is at most 100, without approval.",
     );
   });
 

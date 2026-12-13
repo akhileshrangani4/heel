@@ -72,7 +72,27 @@ describe("whether a notification reached you", () => {
     const approvalId = pendingId(await h.call({ args: SEND }));
     notifierFor(h, [fakeSender("web_push")]).approvalRequested(approvalId);
 
-    expect(await page(h, owner, `/approvals/${approvalId}`)).toContain("No notification sent.");
+    expect(await page(h, owner, `/approvals/${approvalId}`)).toContain(
+      "No notification sent to you.",
+    );
+  });
+
+  it("reports deliveries separately for two admins on one org request", async () => {
+    const h = humanPlaneHarness({ org: ASK_SENDS });
+    h.addUser("sam", "admin");
+    const owner = await h.signIn(await h.enroll());
+    const sam = await h.signIn(await h.enroll("sam"));
+    await subscribe(h, owner, PHONE, IPHONE_SAFARI);
+    const approvalId = pendingId(await h.call({ args: SEND }));
+    const notifier = notifierFor(h, [fakeSender("web_push")]);
+    notifier.approvalRequested(approvalId);
+    await notifier.drain();
+
+    const path = `/approvals/${approvalId}`;
+    expect(await page(h, owner, path)).toContain("Sent to iPhone Safari");
+    const other = await page(h, sam, path);
+    expect(other).toContain("No notification sent to you.");
+    expect(other).not.toContain("iPhone Safari");
   });
 
   it("removes one device from Devices by its key, and only the person's own", async () => {

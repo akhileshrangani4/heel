@@ -115,14 +115,15 @@ describe("the approval page", () => {
       })
       .run();
     const page = await (await h.fetch(`/approvals/${approvalId}`, { as: owner })).text();
-    expect(page).toContain("Approve and the rest runs without asking.");
-    expect(page).toContain("Deny ends it.");
-    expect(page).toContain("Nothing runs until you approve");
+    const pendingNote =
+      "Approve to retry this step. Later steps may ask again. Deny ends the task.";
+    expect(page).toContain(pendingNote);
+    expect(page).toContain("Your passkey confirms this decision.");
 
     const callHash = h.audit().find((r) => r.approvalId === approvalId)?.callHash ?? "";
     const done = await decide(h, owner, approvalId, { callHash, intent: "approve" });
     expect(await done.json()).toMatchObject({
-      message: "Approved. The task goes on from this step.",
+      message: "Approved. The task can resume at this step.",
     });
     expect(decided).toEqual([approvalId]);
     // Once approved, the page is the outcome in a word and a line; what happens next is in Details.
@@ -130,8 +131,10 @@ describe("the approval page", () => {
     expect(afterPage).toMatch(
       /<h1 class="ap-title"><span class="ap-outcome"[^>]*>[\s\S]*?Approved<\/span/,
     );
-    expect(afterPage).not.toContain("If you approve, the rest runs");
-    expect(afterPage).toContain("when the task continues");
+    expect(afterPage).not.toContain(pendingNote);
+    expect(afterPage).toContain(
+      "Valid once if the task retries the same call before expiry and this rule still asks.",
+    );
 
     const agentsPage = await (await h.fetch("/agents", { as: owner })).text();
     expect(agentsPage).toContain("Running scripts");
