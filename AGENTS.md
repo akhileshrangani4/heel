@@ -52,7 +52,7 @@ Also run whichever of these your change touches: `pnpm test:e2e`, `pnpm test:bro
 - Buttons, dropdowns and tables use shadcn/ui's Tailwind classes through the cva helpers in `src/web/ui/shadcn/`. After changing a class there or in `scripts/ui/tailwind.css`, run `pnpm gen:ui-css`.
 - A passkey button (`data-heel-ceremony`) only works if its route passes `clientScript(csrfToken)` to `renderPage`.
 - `pnpm ui:preview` serves every page and state with fixture data, at desktop and phone sizes. Check both, and dark mode.
-- After a visible change, run `pnpm docs:screenshots` and update the README phones in `assets/readme/`.
+- After a visible change, run `pnpm docs:screenshots`, then `pnpm readme:phones` to redraw the README phones in `assets/readme/`.
 
 ## Docs and agent-facing text
 
