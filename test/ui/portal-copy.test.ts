@@ -1,3 +1,5 @@
+import LogoutSquare01Icon from "@hugeicons/core-free-icons/LogoutSquare01Icon";
+import MoreHorizontalCircle02Icon from "@hugeicons/core-free-icons/MoreHorizontalCircle02Icon";
 import { describe, expect, it } from "vitest";
 import { html } from "../../src/web/ui/html.ts";
 import { page } from "../../src/web/ui/layout.ts";
@@ -49,6 +51,26 @@ describe("account and navigation", () => {
     }
     expect(text(doc.querySelector('.nav-more summary[aria-current="page"]'))).toBe("More");
     expect(text(doc.querySelector('.nav-more-panel a[aria-current="page"]'))).toBe("Settings");
+  });
+
+  it("renders the complete Hugeicons strokes for More and both Sign out buttons", () => {
+    const doc = preview("people", "member");
+    for (const [selector, icon, count] of [
+      [".nav-more summary", MoreHorizontalCircle02Icon, 1],
+      [".site .sign-out", LogoutSquare01Icon, 2],
+    ] as const) {
+      const symbols = doc.querySelectorAll(`${selector} svg.nav-icon[aria-hidden="true"]`);
+      expect(symbols).toHaveLength(count);
+      for (const svg of symbols) {
+        expect(svg.getAttribute("stroke")).toBe("currentColor");
+        expect(svg.getAttribute("fill")).toBe("none");
+        const paths = [...svg.querySelectorAll("path")].map((p) => [
+          p.getAttribute("d"),
+          p.getAttribute("stroke-width"),
+        ]);
+        expect(paths).toEqual(icon.map(([, { d, strokeWidth }]) => [d, strokeWidth]));
+      }
+    }
   });
 });
 

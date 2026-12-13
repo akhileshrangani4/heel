@@ -53,11 +53,12 @@ const NAV_FOCUS = `(() => {
   const top = panel.getBoundingClientRect().top + panel.clientTop;
   const box = item.getBoundingClientRect();
   const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+  const strokes = [...item.querySelectorAll(".nav-icon path")];
   return {
     label: item.innerText.trim(),
     outlined: item.matches(":focus-visible") && parseFloat(style.outlineWidth) > 0,
     fits: box.top - ring >= top && box.bottom + ring <= top + panel.clientHeight,
-    systemColor: getComputedStyle(item.querySelector(".nav-icon")).fill === style.color
+    systemColor: strokes.length > 0 && strokes.every(path => getComputedStyle(path).stroke === style.color)
   };
 })()`;
 

@@ -1,3 +1,11 @@
+import Activity03Icon from "@hugeicons/core-free-icons/Activity03Icon";
+import BotIcon from "@hugeicons/core-free-icons/BotIcon";
+import Home03Icon from "@hugeicons/core-free-icons/Home03Icon";
+import Link02Icon from "@hugeicons/core-free-icons/Link02Icon";
+import LogoutSquare01Icon from "@hugeicons/core-free-icons/LogoutSquare01Icon";
+import MoreHorizontalCircle02Icon from "@hugeicons/core-free-icons/MoreHorizontalCircle02Icon";
+import SecurityCheckIcon from "@hugeicons/core-free-icons/SecurityCheckIcon";
+import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import type { PauseScope } from "../../core/call.ts";
 import { CEREMONY_SCRIPT } from "./ceremony.ts";
 import { formatPauseScope, formatUtc, LOCAL_TIME_SCRIPT, sentenceCase } from "./format.ts";
@@ -52,13 +60,16 @@ export const NAV = [
 
 /** The top menu: one entry per section, opening its first page. */
 export const SECTIONS = [
-  { id: "home", label: "Home", icon: "house" },
-  { id: "approvals", label: "Approvals", icon: "shield-check" },
-  { id: "activity", label: "Activity", icon: "clock-counter-clockwise" },
-  { id: "agents", label: "Agents", icon: "robot" },
-  { id: "connections", label: "Connections", icon: "link-simple" },
-  { id: "settings", label: "Settings", icon: "sliders-horizontal" },
+  { id: "home", label: "Home", icon: navIcon(Home03Icon) },
+  { id: "approvals", label: "Approvals", icon: navIcon(SecurityCheckIcon) },
+  { id: "activity", label: "Activity", icon: navIcon(Activity03Icon) },
+  { id: "agents", label: "Agents", icon: navIcon(BotIcon) },
+  { id: "connections", label: "Connections", icon: navIcon(Link02Icon) },
+  { id: "settings", label: "Settings", icon: navIcon(Settings02Icon) },
 ] as const;
+
+const MORE_ICON = navIcon(MoreHorizontalCircle02Icon);
+const SIGN_OUT_ICON = navIcon(LogoutSquare01Icon);
 
 export type NavId = (typeof NAV)[number]["id"];
 
@@ -205,7 +216,7 @@ function header(viewer: Viewer, current: NavId | undefined, waiting: number): Ht
   const signOut = postForm(
     { action: "/sign-out", csrfToken: viewer.csrfToken },
     {},
-    html`<button type="submit" class="sign-out">${navIcon("sign-out")}Sign out</button>`,
+    html`<button type="submit" class="sign-out">${SIGN_OUT_ICON}Sign out</button>`,
   );
   const links = SECTIONS.map((entry) => {
     const first = NAV.find((item) => item.section === entry.id);
@@ -215,18 +226,18 @@ function header(viewer: Viewer, current: NavId | undefined, waiting: number): Ht
       entry.id === "approvals" &&
       html` <span class="nav-count" data-heel-count${waiting <= 0 && trusted(" hidden")}><span class="visually-hidden">, </span><span data-heel-count-n>${String(waiting)}</span><span class="visually-hidden"> waiting</span></span>`;
     return html`<li${UNDER_MORE.includes(entry.id) && trusted(' class="nav-wide"')}>
-      <a href="${first?.href ?? "/"}"${here && trusted(' aria-current="page"')}>${navIcon(entry.icon)}<span class="nav-label">${entry.label}</span>${count}</a>
+      <a href="${first?.href ?? "/"}"${here && trusted(' aria-current="page"')}>${entry.icon}<span class="nav-label">${entry.label}</span>${count}</a>
     </li>`;
   });
   const inMore = section !== undefined && UNDER_MORE.includes(section);
   const more = html`<li class="nav-more">
     <details>
-      <summary${inMore && trusted(' aria-current="page"')}>${navIcon("dots-three-circle")}<span class="nav-label">More</span></summary>
+      <summary${inMore && trusted(' aria-current="page"')}>${MORE_ICON}<span class="nav-label">More</span></summary>
       <div class="nav-more-panel">
         <p class="nav-more-who">${who}</p>
         ${SECTIONS.filter((entry) => UNDER_MORE.includes(entry.id)).map((entry) => {
           const first = NAV.find((item) => item.section === entry.id);
-          return html`<a href="${first?.href ?? "/"}"${entry.id === section && trusted(' aria-current="page"')}>${navIcon(entry.icon)}${entry.label}</a>`;
+          return html`<a href="${first?.href ?? "/"}"${entry.id === section && trusted(' aria-current="page"')}>${entry.icon}${entry.label}</a>`;
         })}
         ${signOut}
       </div>
