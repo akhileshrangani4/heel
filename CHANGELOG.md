@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.28](https://github.com/akhileshrangani4/heel/compare/v0.2.27...v0.2.28) (2026-12-13)
+
+
+### Features
+
+* **web:** one look for every page, taken from the taste in taste/vercel ([#444](https://github.com/akhileshrangani4/heel/issues/444)) ([45365a7](https://github.com/akhileshrangani4/heel/commit/45365a756a82815e626c058230772508751391a6))
+* **web:** the web app says the same things in fewer words ([#443](https://github.com/akhileshrangani4/heel/issues/443)) ([c22a908](https://github.com/akhileshrangani4/heel/commit/c22a90875da3faf488a07309f003f584e5bb5a9f))
+
+
+### Bug Fixes
+
+* **web:** use sentence case and align portal navigation ([#445](https://github.com/akhileshrangani4/heel/issues/445)) ([b885ed6](https://github.com/akhileshrangani4/heel/commit/b885ed6a9566cdc7858d252f25b5cbbf0b6050f7))
+
 ## [0.2.27](https://github.com/akhileshrangani4/heel/compare/v0.2.26...v0.2.27) (2026-12-07)
 
 
