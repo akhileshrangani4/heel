@@ -105,7 +105,7 @@ describe("what the Modes page says", () => {
       at: new Date(),
     });
     const page = text(await (await h.fetch("/modes", { as: admin })).text());
-    expect(page).toContain("Calls run even where rules deny or ask.");
+    expect(page).toContain("Calls can run when owner rules deny or ask. Org rules still apply.");
     // record is stored, but shown as Watch: one name.
     expect(page).not.toMatch(/\b(shadow|record)\b/);
     expect(page).toContain("Switch Everyone (org default) to Enforce");

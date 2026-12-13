@@ -15,6 +15,7 @@ import { type DeliveryView, deliveryLines } from "./delivery-lines.ts";
 import { formatRelative } from "./format.ts";
 import { type Html, html } from "./html.ts";
 import { type FormTarget, notice, postForm, time } from "./layout.ts";
+import { WATCH_NOTE } from "./modes-page.ts";
 import { coverageSummary, decidingRules, groupsView, listView } from "./request-coverage.ts";
 import { type KeyPrompt, keyField } from "./request-key.ts";
 import {
@@ -191,7 +192,7 @@ function coverageView(props: RequestPageProps): Html {
     ${coverageFold(props)}
     ${
       props.coverage.mode === "watch" &&
-      notice("warn", html`<p>Watch mode: calls run even where this says ask.</p>`)
+      notice("warn", html`<p>Watch mode is on. ${WATCH_NOTE}</p>`)
     }
     <div class="ap-folds">${detailsFold(props)}</div>
   </section>`;

@@ -205,12 +205,6 @@ function span(per: unknown): string {
   return " in one call";
 }
 
-/** "any agent" starts a sentence capitalized; an agent's own name stays as it is. */
-function capital(who: string): string {
-  if (who === "any agent") return "Any agent";
-  return who;
-}
-
 /** A rule's `match` or a hide entry's `email`, or nothing to match when it isn't a mapping. */
 export function mapping(value: unknown): Record<string, Condition> {
   if (isOps(value)) return value;
@@ -228,7 +222,6 @@ export function ruleInWords(rule: Record<string, unknown>): string {
   const used = new Set<string>();
   const agent = listedKey(match["agent"], (a) => a);
   if (agent !== null) used.add("agent");
-  const who = agent ?? "any agent";
   const action = doing(match);
   for (const key of action.used) used.add(key);
   const place = where(match);
@@ -245,11 +238,13 @@ export function ruleInWords(rule: Record<string, unknown>): string {
   const watch = watchNote(rule["watch"]);
   switch (rule["then"]) {
     case "allow":
-      return `${capital(who)} may ${body}.${watch}`;
+      if (agent !== null) return `${agent} may ${body}.${watch}`;
+      if (rest.length > 0) return `Your agents may ${body}, without approval.${watch}`;
+      return `Your agents may ${body} without approval.${watch}`;
     case "deny":
-      if (agent === null) return `No agent can ${body}.${watch}`;
-      return `${who} can't ${body}.${watch}`;
+      if (agent === null) return `None of your agents can ${body}.${watch}`;
+      return `${agent} can't ${body}.${watch}`;
     default:
-      return `${capital(who)} must ask to ${body}.${watch}`;
+      return `${agent ?? "Your agents"} must ask to ${body}.${watch}`;
   }
 }
