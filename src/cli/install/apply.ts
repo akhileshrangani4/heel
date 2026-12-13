@@ -118,7 +118,7 @@ interface ApplyOptions {
   askYes: ((question: string) => Promise<boolean>) | undefined;
   user: string;
   logFile: string;
-  /** Says only what changed or went wrong, for a heel that was already installed (rerunScreen). */
+  /** Says only what went wrong, or changed beyond a routine step, for a heel that was already installed (rerunScreen). */
   quiet?: boolean;
   out: (line: string) => void;
   p: Paint;
@@ -177,7 +177,8 @@ export async function applyPlan(
       unchanged = unchanged || result.unchanged === true;
     }
     if (!unchanged) changed++;
-    if (!unchanged || options.quiet !== true) say(done(p, title ?? step.title));
+    const shown = !unchanged && step.routine !== true;
+    if (shown || options.quiet !== true) say(done(p, title ?? step.title));
   }
   for (const note of plan.notes) say(warn(p, note));
   if (!(await verify(sys, plan.verify))) {

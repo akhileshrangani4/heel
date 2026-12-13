@@ -251,13 +251,11 @@ Run `heel update`. When npm has a newer heel, it runs `sudo /usr/local/bin/heel 
 ```sh
 heel update
 ```
-It prints what changed and one line at the end:
+It says one line, and a line more only for something else it had to fix:
 ```text
-Updating heel from 0.2.26 to 0.2.28. sudo asks for your password.
-✓ Moved heel in /opt/heel from 0.2.26 to 0.2.28
-✓ Made /opt/heel root's, so agents can't change what heel runs
-✓ Restarted heel
-✓ heel 0.2.28 runs as _heel.
+To update heel to 0.2.28, sudo asks for your password.
+Password:
+✓ Updated heel from 0.2.26 to 0.2.28.
 ```
 It always runs the root-owned `/usr/local/bin/heel`, never an npm heel earlier on your PATH. Without a terminal for sudo's password, it prints the line to type instead. Typing `sudo heel install` yourself does the same. Another heel never moves `/opt/heel` back to an older version: it refuses and names the heel to run.
 

@@ -44,6 +44,12 @@ export interface Step {
   title: string;
   /** Said before the step runs, when the owner has something to do during it. */
   intro?: string;
+  /**
+   * Part of moving heel to another version (installing it, making it root's,
+   * restarting it): a heel that was already installed says that in one closing
+   * line instead (rerunScreen).
+   */
+  routine?: boolean;
   actions: readonly Action[];
 }
 

@@ -100,9 +100,10 @@ describe("sudo heel install on a Mac with no heel yet", () => {
     await install(["--yes"], machine.system());
     machine.file("/opt/heel/lib/node_modules/useheel/package.json", '{"version":"0.0.1"}', 0);
     const again = await install(["--yes"], machine.system());
-    expect(again.stdout).toContain(`✓ Moved heel in /opt/heel from 0.0.1 to ${HEEL_VERSION}`);
-    expect(again.stdout).toContain("✓ Restarted heel");
-    expect(again.stdout).toContain(`✓ heel ${HEEL_VERSION} runs as _heel.`);
+    // Moving, making /opt/heel root's and restarting are one change: one line.
+    expect(again.stdout.split("\n")[0]).toBe(`✓ Updated heel from 0.0.1 to ${HEEL_VERSION}.`);
+    expect(again.stdout).not.toContain("Moved heel");
+    expect(again.stdout).not.toContain("Restarted heel");
     expect(again.stdout).not.toContain("(already there)");
     expect(again.stdout).not.toContain("Approve at");
   });

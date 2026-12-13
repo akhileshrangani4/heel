@@ -34,8 +34,8 @@ describe("sudo heel install from the heel on the PATH", () => {
     expect(machine.fetched).toContain(REGISTRY_LATEST);
     expect(machine.ran("useheel@99.0.0")).toBe(true);
     expect(machine.files.get(PACKAGE_JSON)?.text).toContain("99.0.0");
-    expect(again.stdout).toContain(`✓ Moved heel in /opt/heel from ${HEEL_VERSION} to 99.0.0`);
-    expect(again.stdout).toContain("✓ Restarted heel");
+    expect(again.stdout).toContain(`✓ Updated heel from ${HEEL_VERSION} to 99.0.0.`);
+    expect(machine.ran("kickstart")).toBe(true);
     expect(again.stdout).not.toContain("This heel is the one in");
   });
 

@@ -92,9 +92,7 @@ async function updateSystem(host: Host, layout: Layout, io: CliIo): Promise<numb
     io.stdout.write(`${done(p, `heel ${current} is the latest version.`)}\n`);
     return EXIT.ok;
   }
-  let from = "";
-  if (current !== null) from = ` from ${current}`;
-  io.stdout.write(`Updating heel${from} to ${asked.version}. sudo asks for your password.\n`);
+  io.stdout.write(`To update heel to ${asked.version}, sudo asks for your password.\n`);
   const ran = await host.run(SUDO, [layout.launcher, "install"], { capture: false });
   if (ran.code !== 0) {
     io.stderr.write(

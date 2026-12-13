@@ -90,9 +90,7 @@ describe("heel update, where heel runs as its own user", () => {
     expect(host.calls).toEqual([
       { command: "/usr/bin/sudo", args: ["/usr/local/bin/heel", "install"], capture: false },
     ]);
-    expect(out.stdout).toContain(
-      `Updating heel from ${HEEL_VERSION} to 9.9.9. sudo asks for your password.`,
-    );
+    expect(out.stdout).toContain("To update heel to 9.9.9, sudo asks for your password.");
     expect(out.stderr).toBe("");
   });
 

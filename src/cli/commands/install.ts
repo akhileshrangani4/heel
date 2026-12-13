@@ -168,7 +168,8 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
   const changed = applied.changed;
   let screen = installScreen(p, layout, { checks, isNew: plan.mode === "new", changed, other });
   if (rerun) {
-    screen = rerunScreen(p, layout, { checks, version: picked.version, changed, other });
+    const from = state.heelVersion;
+    screen = rerunScreen(p, layout, { checks, from, version: picked.version, changed, other });
   }
   io.stdout.write(screen);
   if (checks.runsAs === false || checks.ownerLockedOut === false) return EXIT.failed;

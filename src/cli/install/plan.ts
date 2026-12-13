@@ -87,7 +87,8 @@ function installSteps(
     if (state.heelVersion !== null && state.heelVersion !== options.version) {
       title = `Moved heel in ${prefix} from ${state.heelVersion} to ${options.version}`;
     }
-    steps.push({ id: "heel", title, actions: [npmInstall(dir, options.version)] });
+    const routine = true;
+    steps.push({ id: "heel", title, routine, actions: [npmInstall(dir, options.version)] });
   }
   if (tunnel && (rebuild || !state.cloudflared.installed)) {
     steps.push({
@@ -122,6 +123,7 @@ function installSteps(
     steps.push({
       id: "own-install",
       title: `Made ${prefix} root's, so agents can't change what heel runs`,
+      routine: true,
       actions: own,
     });
   } else {
