@@ -89,9 +89,10 @@ describe("sudo heel install on a Mac with no heel yet", () => {
     expect(ids(plan)).toEqual([]);
     const again = await install(["--yes"], machine.system());
     expect(again.code).toBe(EXIT.ok);
-    expect(again.stdout).toContain("· The _heel user (UID 450) (already there)");
-    expect(again.stdout).toContain("nothing needed changing");
-    expect(again.stdout).not.toContain("✓ Created");
+    expect(again.stdout.split("\n")[0]).toBe(
+      `✓ heel ${HEEL_VERSION} is up to date. Nothing changed.`,
+    );
+    expect(again.stdout).not.toContain("(already there)");
   });
 
   it("moves to the running version, and says it changed", async () => {
@@ -99,9 +100,12 @@ describe("sudo heel install on a Mac with no heel yet", () => {
     await install(["--yes"], machine.system());
     machine.file("/opt/heel/lib/node_modules/useheel/package.json", '{"version":"0.0.1"}', 0);
     const again = await install(["--yes"], machine.system());
-    expect(again.stdout).toContain(`✓ Moved heel in /opt/heel from 0.0.1 to ${HEEL_VERSION}`);
-    expect(again.stdout).toContain("✓ Restarted heel");
-    expect(again.stdout).not.toContain("nothing needed changing");
+    // Moving, making /opt/heel root's and restarting are one change: one line.
+    expect(again.stdout.split("\n")[0]).toBe(`✓ Updated heel from 0.0.1 to ${HEEL_VERSION}.`);
+    expect(again.stdout).not.toContain("Moved heel");
+    expect(again.stdout).not.toContain("Restarted heel");
+    expect(again.stdout).not.toContain("(already there)");
+    expect(again.stdout).not.toContain("Approve at");
   });
 
   it("reinstalls Node an agent could have replaced", async () => {

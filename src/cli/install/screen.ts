@@ -107,3 +107,38 @@ export function installScreen(
     "",
   );
 }
+
+/**
+ * Pure: the closing line when heel was already installed, as for `heel
+ * update`: one line when all is well, and only the checks that failed when
+ * it isn't. Steps beyond the routine ones (Step.routine) have already said so.
+ */
+export function rerunScreen(
+  p: Paint,
+  layout: Layout,
+  input: {
+    checks: InstallChecks;
+    /** The version /opt/heel had before. */
+    from: string | null;
+    version: string;
+    changed: number;
+    other: string | null;
+  },
+): string {
+  const { checks } = input;
+  const { user, home } = layout;
+  let headline = `heel ${input.version} runs as ${user}.`;
+  if (input.from !== null && input.from !== input.version) {
+    headline = `Updated heel from ${input.from} to ${input.version}.`;
+  }
+  if (input.changed === 0) headline = `heel ${input.version} is up to date. Nothing changed.`;
+  const problems: string[] = [];
+  if (checks.runsAs === false) problems.push(failed(p, `heel isn't running as ${user}`));
+  if (checks.ownerLockedOut === false) {
+    problems.push(failed(p, `Your user can read ${home}: check its owner and mode (700)`));
+  }
+  const other: string[] = [];
+  if (input.other !== null) other.push(warn(p, input.other));
+  if (problems.length > 0) return lines(...problems, ...other, "");
+  return lines(done(p, headline), ...other, "");
+}

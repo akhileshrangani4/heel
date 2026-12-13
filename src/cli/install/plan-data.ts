@@ -217,6 +217,7 @@ export function servicePlan(
       steps.push({
         id: "start",
         title,
+        routine: restart,
         actions: [run("/bin/launchctl", ["kickstart", "-k", target])],
       });
     } else {
@@ -233,7 +234,13 @@ export function servicePlan(
   } else if (changed || restart || !running) {
     let title = "Restarted heel";
     if (!running && !changed && !restart) title = "Started heel, which was stopped";
-    steps.push({ id: "start", title, actions: [run("/bin/systemctl", ["restart", name])] });
+    const routine = restart && !changed;
+    steps.push({
+      id: "start",
+      title,
+      routine,
+      actions: [run("/bin/systemctl", ["restart", name])],
+    });
   } else {
     found.push("heel, running under systemd");
   }

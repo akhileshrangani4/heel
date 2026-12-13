@@ -65,8 +65,8 @@ describe("the heel sudo heel install puts on the PATH", () => {
     const machine = new FakeMachine();
     await install(["--yes"], machine.system());
     const again = await install(["--yes"], machine.system());
-    expect(again.stdout).toContain("· /usr/local/bin/heel, the heel on your PATH (already there)");
-    expect(again.stdout).toContain("nothing needed changing");
+    expect(again.stdout).toContain("is up to date. Nothing changed.");
+    expect(again.stdout).not.toContain("(already there)");
   });
 
   it("is put back on its own when it's gone, without restarting heel", async () => {
