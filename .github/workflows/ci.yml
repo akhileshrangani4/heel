@@ -70,18 +70,27 @@ jobs:
               - src/codemode/**
               - src/security/**
               - src/gateway/**
+              - src/definitions/**
+              - src/store/**
+              - src/log.ts
               - e2e/runner/**
+              - test/helpers/**
             codemode:
               - *base
               - src/codemode/**
               - src/runner/**
+              - src/gateway/**
+              - src/definitions/**
+              - src/store/**
               - test/codemode/**
+              - test/helpers/**
               - e2e/codemode/**
             admin_pipe:
               - *base
               - src/admin/**
               - src/config/**
               - test/admin/**
+              - test/helpers/**
             windows_install:
               - *base
               - bin/**
@@ -93,6 +102,7 @@ jobs:
               - src/vault/**
               - src/serve.ts
               - src/serve/**
+              - src/version.ts
               - test/e2e/windows/**
             docs_site:
               - .node-version
@@ -101,6 +111,7 @@ jobs:
               - README.md
               - CHANGELOG.md
               - assets/**
+              - .vercelignore
 
   check:
     name: lint, typecheck, test
