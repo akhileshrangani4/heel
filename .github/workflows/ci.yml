@@ -13,8 +13,101 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    # Which of the slow or OS-specific jobs a pull request can break, from the
+    # files it changes. A job skipped this way counts as passed for the
+    # required checks. Pushes to main and release branches run every job, so
+    # anything a filter misses is caught right after merge. "lint, typecheck,
+    # test" always runs.
+    name: what changed
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      runtime: ${{ steps.filter.outputs.runtime }}
+      looks_like: ${{ steps.filter.outputs.looks_like }}
+      sandbox: ${{ steps.filter.outputs.sandbox }}
+      codemode: ${{ steps.filter.outputs.codemode }}
+      admin_pipe: ${{ steps.filter.outputs.admin_pipe }}
+      windows_install: ${{ steps.filter.outputs.windows_install }}
+      docs_site: ${{ steps.filter.outputs.docs_site }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: github.event_name == 'pull_request'
+        id: filter
+        with:
+          # Every group also takes what every job builds on: dependencies,
+          # Node's version, TypeScript and test config, and this workflow.
+          filters: |
+            base: &base
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - .node-version
+              - tsconfig*.json
+              - vitest*.config.ts
+              - .github/workflows/ci.yml
+            runtime:
+              - *base
+              - src/**
+              - bin/**
+              - e2e/**
+              - scripts/**
+              - examples/**
+              - schema/**
+              - skills/**
+              - Dockerfile
+              - .dockerignore
+            looks_like:
+              - *base
+              - src/lookslike/**
+              - corpus/looks-like/**
+              - scripts/eval-looks-like.ts
+              - scripts/lib/lookslike/**
+            sandbox:
+              - *base
+              - src/runner/**
+              - src/codemode/**
+              - src/security/**
+              - src/gateway/**
+              - e2e/runner/**
+            codemode:
+              - *base
+              - src/codemode/**
+              - src/runner/**
+              - test/codemode/**
+              - e2e/codemode/**
+            admin_pipe:
+              - *base
+              - src/admin/**
+              - src/config/**
+              - test/admin/**
+            windows_install:
+              - *base
+              - bin/**
+              - src/cli/**
+              - src/admin/**
+              - src/config/**
+              - src/store/**
+              - src/util/**
+              - src/vault/**
+              - src/serve.ts
+              - src/serve/**
+              - test/e2e/windows/**
+            docs_site:
+              - .node-version
+              - .github/workflows/ci.yml
+              - docs/**
+              - README.md
+              - CHANGELOG.md
+              - assets/**
+
   check:
     name: lint, typecheck, test
+    # A failed "what changed" skips the jobs that wait on it, and a skipped
+    # required check counts as passed, so this one fails in its place.
+    needs: changes
+    if: always()
     runs-on: ubuntu-24.04
     env:
       # Tests that need a second Unix user (e.g. the admin socket refusing a
@@ -27,6 +120,11 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      - name: Knowing what changed didn't fail
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::The what-changed job ${{ needs.changes.result }}, so the jobs that wait on it didn't run"
+          exit 1
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -42,6 +140,8 @@ jobs:
         run: pnpm results:drift
 
   oci-image:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime == 'true'
     # D14: the image builds, starts with the example config, and answers on
     # both planes. Only the docker CLI on the runner; no extra actions.
     name: OCI image starts with the example config
@@ -70,6 +170,8 @@ jobs:
         run: docker logs heel
 
   npm-package:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime == 'true'
     # The npm package: built, packed, installed with npm into an empty
     # project (dependencies hoisted, as npm does), started, and answering.
     # The release workflow runs the same check before it publishes.
@@ -86,6 +188,8 @@ jobs:
       - run: pnpm package:smoke
 
   docs-site:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.docs_site == 'true'
     # useheel.dev (docs/site/): built from README.md and docs/, so a change to
     # either can't break the site unnoticed.
     name: docs site builds
@@ -104,6 +208,8 @@ jobs:
       - run: npm run build
 
   looks-like:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.looks_like == 'true'
     # The looks_like release gate (spec D10 row): recall >= 0.99 per category
     # and <= 5% false positives on held-out ordinary mail. The ~440 MB Enron
     # archive is never committed. Its URL and SHA-256 are read from the
@@ -147,6 +253,8 @@ jobs:
         run: pnpm eval:looks-like
 
   mcp-conformance:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime == 'true'
     # D5: the MCP conformance suite against heel's /mcp/<account> endpoint.
     # Scenarios for features heel doesn't proxy by design are listed in
     # scripts/mcp-conformance-baseline.yml; any other failure fails the job,
@@ -165,6 +273,8 @@ jobs:
         run: pnpm mcp:conformance
 
   approval-page-browser:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime == 'true'
     # D4: the approval page's passkey ceremonies in real Chromium with a
     # virtual WebAuthn authenticator. Screenshots of each step and a WebM are kept.
     name: approval page in a browser
@@ -203,6 +313,8 @@ jobs:
           if-no-files-found: ignore
 
   linux-sandbox:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime == 'true'
     # Code mode (D6) and the CLI runner (D8) run under bubblewrap, which needs
     # unprivileged user namespaces. Ubuntu 24.04 restricts them through
     # AppArmor by default, so this job lifts that and runs the e2e suites
@@ -236,6 +348,8 @@ jobs:
         run: bwrap --version && pnpm test:e2e
 
   macos-sandbox:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.sandbox == 'true'
     # heel run, local MCP servers and code mode's worker under Seatbelt
     # (ADR 0011) on a real Mac: the sandbox's red team, its escape trials
     # (trustd, direct connections) and the I-75 credential suites. The
@@ -257,6 +371,8 @@ jobs:
         run: pnpm exec vitest run --config vitest.e2e.config.ts e2e/runner
 
   admin-pipe-windows:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.admin_pipe == 'true'
     # On Windows the admin socket is a named pipe, and anyone can take a pipe's
     # name while heel is stopped (ADR 0015). This runs the handshake tests on
     # real pipes, so I-86 is checked where it matters.
@@ -273,6 +389,8 @@ jobs:
       - run: pnpm exec vitest run test/admin/pipe-auth.test.ts
 
   install-windows:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.windows_install == 'true'
     # heel install on a real Windows machine (ADR 0014, 0015): packs this
     # checkout, installs it as a service with an account of its own, then
     # checks the account, the data folder's ACL, what a standard user can
@@ -297,6 +415,8 @@ jobs:
         run: pwsh -NoProfile -File test/e2e/windows/install.ps1 $env:HEEL_PACKAGE
 
   code-mode-other-os:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.codemode == 'true'
     # Code mode runs on every OS: without bubblewrap, on the locked-down
     # WebAssembly helper. This runs its tests and the escape corpus on the
     # hosts that use that path, so "runs on Windows and macOS" is checked,
