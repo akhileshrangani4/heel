@@ -54,14 +54,14 @@ function describe(edit: RulesEdit, before: RulesFileView, after: RulesFileView):
     case "decision": {
       const rule = after.rules[edit.index];
       if (rule === undefined) return "Changes one rule's decision.";
-      return `New rule: ${ruleInWords(rule.rule)}`;
+      return `Updated rule: ${ruleInWords(rule.rule)}`;
     }
     case "remove-rule":
       return `Removes "${ruleSaid(before.rules[edit.index])}". Its calls fall to the rules below.`;
     case "remove-hide":
       return `Removes "${hideSaid(before.hide[edit.index])}". Agents may see that email again.`;
     case "unhide":
-      return `New hide entry: ${hideSaid(after.hide[edit.index])} Agents may see email from ${edit.from} again.`;
+      return `Updated hide entry: ${hideSaid(after.hide[edit.index])} Agents may see email from ${edit.from} again.`;
     case "replace":
       return "Your edited rules file.";
   }

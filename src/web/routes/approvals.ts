@@ -100,8 +100,8 @@ function standingChoice(value: unknown): Record<string, unknown> | null {
 /** What the page says once a decision has committed. */
 function decidedMessage(status: string, resumesScript: boolean): string {
   if (status === "approved") {
-    if (resumesScript) return "Approved. The task goes on from this step.";
-    return "Approved. It runs now, or when the agent sends it again.";
+    if (resumesScript) return "Approved. The task can resume at this step.";
+    return "Approved. The call is rechecked now if the agent is still waiting, or on retry before expiry.";
   }
   if (resumesScript) return "Denied. The task has ended.";
   return "Denied.";

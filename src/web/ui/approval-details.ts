@@ -45,7 +45,7 @@ function adapterHints({ adapter, result }: ApprovalRequestView["hints"][number])
     return html`<p class="muted">Hints from ${adapter} are loading. Reload shortly.</p>`;
   }
   if (result.status === "unavailable") {
-    return html`<p class="muted">No hints from ${adapter}.</p>`;
+    return html`<p class="muted">Hints from ${adapter} are unavailable.</p>`;
   }
   if (result.hints.length === 0)
     return html`<p class="muted">${adapter} has nothing to point out.</p>`;
@@ -64,9 +64,9 @@ function afterwards(request: ApprovalRequestView): string | null {
       return null;
     case "approved":
       if (request.script === null) {
-        return "Runs once, when the agent sends it again.";
+        return "Valid once before expiry if this rule still asks about the same call.";
       }
-      return "Runs once, when the task continues.";
+      return "Valid once if the task retries the same call before expiry and this rule still asks.";
     case "denied":
       return "Denied without asking, until it expires.";
     case "expired":

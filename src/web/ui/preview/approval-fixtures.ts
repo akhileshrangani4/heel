@@ -1,3 +1,4 @@
+import { parse } from "yaml";
 import { compileRulesText } from "../../../config/rules.ts";
 import { serviceActions } from "../../../requests/actions.ts";
 import { KEY_HELP } from "../../../requests/connection.ts";
@@ -8,6 +9,7 @@ import type { ProposalCard } from "../proposal-cards.ts";
 import type { ProposalPageProps } from "../proposals.ts";
 import type { RequestCard } from "../request-cards.ts";
 import type { RequestPageProps } from "../requests.ts";
+import { ruleInWords } from "../rule-words.ts";
 import { NOW } from "./fixtures.ts";
 
 /**
@@ -210,6 +212,10 @@ export const REQUEST_CARDS: readonly RequestCard[] = [
 const DIFF =
   "  rules:\n+   - name: vendor-mail\n+     match: { action: email.send, recipients: { all_domain_in: [vendor.com] } }\n+     then: allow\n    - name: reads\n      match: { kind: read }\n      then: allow\n";
 
+export function proposalRule(yaml: string) {
+  return { yaml, words: ruleInWords(parse(yaml)) };
+}
+
 export const PROPOSAL: ProposalPageProps = {
   id: "prp_01JD8Q6VENDOR0000000000001",
   agent: "inbox-bot",
@@ -219,8 +225,9 @@ export const PROPOSAL: ProposalPageProps = {
   file: "rules/michael.yaml",
   rules: [
     {
-      yaml: "name: vendor-mail\nmatch: { action: email.send, recipients: { all_domain_in: [vendor.com] } }\nthen: allow",
-      words: "inbox-bot may send an email on any account only to people at vendor.com.",
+      ...proposalRule(
+        "name: vendor-mail\nmatch: { action: email.send, recipients: { all_domain_in: [vendor.com] } }\nthen: allow",
+      ),
       why: "Bob and the vendor team are the only people on that thread.",
     },
   ],
@@ -251,8 +258,9 @@ export const STRESS_PROPOSAL: ProposalPageProps = {
   file: "rules/michael-on-the-work-laptop-with-a-long-file-name.yaml",
   rules: [
     {
-      yaml: `name: ${LONG_RULE}\nmatch: { tool: merge_pull_request, repo: tambo-ai/charming-with-an-unreasonably-long-repository-name }\nthen: ask`,
-      words: `${LONG_AGENT} must ask to merge a pull request in tambo-ai/charming-with-an-unreasonably-long-repository-name.`,
+      ...proposalRule(
+        `name: ${LONG_RULE}\nmatch: { tool: merge_pull_request, repo: tambo-ai/charming-with-an-unreasonably-long-repository-name }\nthen: ask`,
+      ),
       why: null,
     },
   ],

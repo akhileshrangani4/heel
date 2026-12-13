@@ -82,7 +82,7 @@ export function deliveryLine(d: DeliveryView, now: Date): Html {
 /** Nothing went out, or everything that did ended without arriving. */
 function nothingReached(deliveries: readonly DeliveryView[]): Html | "" {
   if (deliveries.length === 0) {
-    return html`<p>No notification sent. Set them up in ${DEVICES_LINK}.</p>`;
+    return html`<p>No notification sent to you. Set them up in ${DEVICES_LINK}.</p>`;
   }
   const arrivedOrTrying = deliveries.some((d) => {
     const outcome = deliveryOutcome(d);

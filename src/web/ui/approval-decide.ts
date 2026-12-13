@@ -143,7 +143,7 @@ export function decisionControls(
         describedBy: helpId,
       }),
       helpId,
-      help: "Nothing runs until you approve with your passkey.",
+      help: "Your passkey confirms this decision.",
     })}
     ${
       request.origin === "org" &&

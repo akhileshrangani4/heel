@@ -28,7 +28,8 @@ export function coverageSummary(coverage: Coverage): string {
       case "allow":
         return "Every call runs on its own.";
       case "deny":
-        return "Every call is denied. No rule covers it.";
+        if (actions.rule === null) return "Every call is denied. No rule covers it.";
+        return "Every call is denied.";
       case "depends":
         return "Your rules decide each call.";
     }

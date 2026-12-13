@@ -367,6 +367,12 @@ body.focus main{max-width:30rem;padding:3rem 1.25rem}
   .site .nav-more-panel a:hover,.nav-more-panel .sign-out:hover,.site .nav-more-panel a[aria-current="page"]{background:var(--surface);font-weight:500}
   .nav-more-panel form{margin:0;border-top:1px solid var(--line);margin-top:.25rem;padding-top:.25rem}
   .subnav ul{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .subnav:focus-within{display:flow-root;box-shadow:inset 0 -1px 0 var(--line)}
+  .subnav ul:focus-within{max-width:none;margin:-5px;padding:5px;box-shadow:none;scroll-snap-type:x proximity}
+  .subnav a:focus-visible{scroll-snap-align:center}
+}
+@media (forced-colors:active){
+  .site nav [aria-current="page"],.subnav [aria-current="page"]{text-decoration:underline 2px}
 }
 .nav-count{display:inline-block;min-width:1.35rem;margin-left:.3rem;padding:0 .4rem;border-radius:999px;background:var(--accent);color:var(--accent-text);font-size:.75rem;font-weight:500;line-height:1.35rem;text-align:center;vertical-align:1px}
 @media (min-width:56rem){

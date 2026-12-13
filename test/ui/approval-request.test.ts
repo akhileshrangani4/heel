@@ -24,7 +24,14 @@ describe("ApprovalRequest", () => {
     const section = text(hinted.querySelector("section[aria-labelledby^='hints-']"));
     expect(section).toContain("Asks someone for money, a payment or account access.");
     expect(section).toContain("You decide.");
-    expect(text(render(HINTS_UNAVAILABLE_REQUEST).body)).toContain("No hints from jev.");
+    expect(text(render(HINTS_UNAVAILABLE_REQUEST).querySelector(".ap-hints"))).toContain(
+      "Hints from jev are unavailable.",
+    );
+    const empty = render({
+      ...PENDING_REQUEST,
+      hints: [{ adapter: "jev", result: { status: "ok", hints: [] } }],
+    });
+    expect(text(empty.querySelector(".ap-hints"))).toContain("jev has nothing to point out.");
     expect(render(PENDING_REQUEST).querySelector("section[aria-labelledby^='hints-']")).toBeNull();
     expect(
       text(

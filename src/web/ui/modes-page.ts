@@ -35,7 +35,7 @@ export function modeLabel(mode: Mode): "Enforce" | "Watch" {
 }
 
 /** The one note a mode needs: Watch lets calls through that the rules would stop. */
-const WATCH_NOTE = "Calls run even where rules deny or ask.";
+export const WATCH_NOTE = "Calls can run when owner rules deny or ask. Org rules still apply.";
 
 function tone(mode: Mode): "ok" | "warn" {
   if (mode === "enforce") return "ok";

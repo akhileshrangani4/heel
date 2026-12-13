@@ -126,6 +126,18 @@ describe("ApprovalRequest", () => {
     expect(text(doc)).toContain("Agent inbox-bot is paused, so you can only deny");
   });
 
+  it("I-56: the enabled Deny button describes its own passkey check while paused", () => {
+    const doc = render(PENDING_REQUEST, { pause: AGENT_PAUSE });
+    const help = button(doc, "deny")?.getAttribute("aria-describedby");
+    expect(text(doc.getElementById(help ?? ""))).toBe("Your passkey confirms this decision.");
+  });
+
+  it("I-53, I-54, I-55: an unused approval only covers the same call once, before expiry", () => {
+    expect(text(render(APPROVED_REQUEST).querySelector(".ap-details"))).toContain(
+      "Valid once before expiry if this rule still asks about the same call.",
+    );
+  });
+
   it("I-55: an expired request can't be approved: it has no decision control at all", () => {
     const doc = render(EXPIRED_REQUEST);
     expect(doc.querySelectorAll("button")).toHaveLength(0);
