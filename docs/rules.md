@@ -88,7 +88,7 @@ Pause, org rules, hidden mail and calls heel can't check safely still apply in W
 2. Read the change: your rules in words afterwards, and the lines that change in the file.
 3. Save with your passkey.
 
-**Edit the file directly** (a fold under the list) opens the YAML, with the same check before saving. **Activity**, **Rule history** shows every change, newest first, including edits made outside heel.
+**Edit as YAML** (a fold under the list) opens the YAML, with the same check before saving. **Activity**, **Rule history** shows every change, newest first, including edits made outside heel.
 
 **In the file:** heel reloads it on its own. Before you rely on a change, run:
 
@@ -105,7 +105,7 @@ During setup, or when a call keeps asking or is denied, your agent can propose r
 
 ![A proposed rule: vendor-mail, with the agent's why and where it goes](images/proposal.png)
 
-- **Nothing changes until you add it.** heel notifies you, and the proposal waits under **Rule changes** on **Approvals**. Its page says what each rule does in plain words, written by heel from the rule itself, then the agent's why and the file after the change. **Add these rules** asks for your passkey.
+- **Nothing changes until you add it.** heel notifies you, and the proposal waits under **Rule changes** on **Approvals**. Its page says what each rule does in plain words, written by heel from the rule itself, then the agent's why and the file after the change. **Add rules** asks for your passkey.
 - **Proposed rules go first in your file,** so a proposed `allow` decides before your own rules. The page says so.
 - **With a connection, one passkey adds both.** When the agent also asks to connect an account its proposal names (as setup does), that connection's page shows every rule in the proposal, grouped as this account, all accounts and other accounts, each numbered by its place in your rules file, and what the account could do with them. **Connect + add rules** connects the account and adds them, or does neither if the request or the proposal changed since you opened the page. It's offered only when heel can write your rules file. **Connect only** leaves the rules waiting on their own page. The other connections' pages then show the rules as added.
 - **heel writes the file, never the agent.** The agent sends rule objects for its own owner's file only and never sees your file.

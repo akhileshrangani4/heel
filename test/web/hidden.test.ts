@@ -131,8 +131,9 @@ describe("what a hide entry hid", () => {
     const link = /href="(\/rules\?op=unhide[^"]+)"/.exec(text)?.[1]?.replaceAll("&amp;", "&");
     if (link === undefined) throw new Error("no unhide link");
     const preview = await (await h.fetch(link, { as: owner })).text();
+    expect(preview).toContain("Updated hide entry:");
     expect(preview).toContain("except email from receipts@apple.example");
-    expect(preview).toContain("Save with your passkey");
+    expect(preview).toContain('data-heel-ceremony="save-rules"');
     const s = saveOf(preview);
     const done = await h.ceremony(owner, { url: "/rules/challenge", body: s }, "/rules/confirm", {
       text: s.text,

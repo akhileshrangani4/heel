@@ -64,5 +64,5 @@ export function hideInWords(entry: Record<string, unknown>): string {
     });
   let except = "";
   if (email["except"] !== undefined) except = exceptWords(email["except"]);
-  return `Hide email ${both(parts)} from every agent${except}.`;
+  return `Hide email ${both(parts)}${except}.`;
 }

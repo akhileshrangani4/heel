@@ -5,6 +5,7 @@ import { hashAgentToken } from "../../src/gateway/agent-tokens.ts";
 import { addAgent, setWorkRoots } from "../../src/gateway/agents.ts";
 import { workRootsOf } from "../../src/store/agents.ts";
 import { agents, agentTokens, users } from "../../src/store/schema/org.ts";
+import { dom, text } from "../helpers/dom.ts";
 import {
   type Browser,
   type HumanPlaneHarness,
@@ -30,7 +31,7 @@ async function tokenFrom(h: HumanPlaneHarness, as: Browser, done: Response): Pro
   const token = /id="new-token"[^>]*value="([^"]+)"/.exec(page)?.[1];
   if (token === undefined) throw new Error("no token on the page");
   // Shown once: the same link is empty now.
-  expect(await (await h.fetch(next, { as })).text()).toContain("already shown");
+  expect(await (await h.fetch(next, { as })).text()).toContain("Already shown");
   return token;
 }
 
@@ -42,6 +43,15 @@ const form = (as: Browser, fields: Record<string, string> = {}): RequestInit & {
 });
 
 describe("agents in the web app (2.9)", () => {
+  it("names the non-expiring duration in both the add and new token forms", async () => {
+    const h = humanPlaneHarness();
+    const owner = await h.signIn(await h.enroll());
+    const page = dom(await (await h.fetch("/agents", { as: owner })).text());
+    for (const id of ["add-agent-days", `rotate-${h.agent.agentName}-days`]) {
+      expect(text(page.querySelector(`#${id} option[value="never"]`))).toBe("Never expires");
+    }
+  });
+
   it("adds an agent with a passkey and shows its token once, with the MCP address", async () => {
     const h = humanPlaneHarness();
     const owner = await h.signIn(await h.enroll());
@@ -84,6 +94,7 @@ describe("agents in the web app (2.9)", () => {
       .filter((t) => t.agentId === h.agent.agentId && t.revokedAt === null);
     expect(live.map((t) => t.tokenHash)).toEqual([hashAgentToken(fresh)]);
     expect(live[0]?.id).not.toBe(old?.id);
+    expect(live[0]?.expiresAt).toBeNull();
 
     // Someone else's token page shows nothing, and they can't touch this agent.
     h.addUser("sam", "member");

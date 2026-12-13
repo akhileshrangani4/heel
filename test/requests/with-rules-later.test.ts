@@ -20,7 +20,6 @@ describe("after a connection and its rules are approved together", () => {
 
     const after = await (await h.fetch(`/requests/${inbox}`, { as: owner })).text();
     expect(after).toContain("Already added");
-    expect(after).toContain("active now");
     expect(after).toContain(`/proposals/${proposalId}`);
     expect(after).not.toContain("Proposed rules");
     expect(after).not.toContain("data-sha");
@@ -59,7 +58,7 @@ describe("after a connection and its rules are approved together", () => {
     const page = await (await h.fetch(`/requests/${github}`, { as: owner })).text();
     expect(page).not.toContain("Proposed rules");
     expect(page).not.toContain("data-sha");
-    expect(page).toContain("Connect it");
+    expect(page).toContain("Connect");
     const refused = await challenge(h, owner, {
       requestId: github,
       hash: "x",

@@ -82,10 +82,10 @@ describe("PendingList", () => {
 
   it.each([
     ["pending", PENDING_ROWS, "Needs you", "Expires in"],
-    ["approved", APPROVED_ROWS, "Approved", "Runs when the agent tries again"],
+    ["approved", APPROVED_ROWS, "Approved", "Runs when retried"],
     ["denied", DENIED_ROWS, "Denied", "Denied"],
     ["expired", EXPIRED_ROWS, "Expired", "Expired"],
-    ["paused", PAUSED_ROWS, "Needs you", "On hold until you resume"],
+    ["paused", PAUSED_ROWS, "Needs you", "On hold"],
   ] as const)("spells out the %s state in words", (_s, rows, badge, note) => {
     const page = text(render({ ok: true, rows }));
     expect(page).toContain(badge);
@@ -93,7 +93,7 @@ describe("PendingList", () => {
   });
 
   it("shows an empty state and a load-error alert", () => {
-    expect(text(render({ ok: true, rows: [] }))).toContain("You're all caught up");
+    expect(text(render({ ok: true, rows: [] }))).toContain("All caught up");
     const failed = render({ ok: false, code: "load_failed", message: "db down" });
     expect(text(failed.querySelector("[role=alert]"))).toContain("db down");
   });

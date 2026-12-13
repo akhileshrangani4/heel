@@ -71,7 +71,7 @@ describe("sharing accounts in the web app (2.9)", () => {
     expect(sharingIn(h, "gh-web").sharedWith).toEqual([{ user: "sam" }]);
     const { next } = (await done.json()) as { next: string };
     expect(await (await h.fetch(next, { as: owner })).text()).toContain(
-      "Changed who can use <strong>gh-web</strong>",
+      "Updated sharing for <strong>gh-web</strong>",
     );
 
     const stopped = await h.fetch("/connections/gh-web/unshare", {
@@ -190,7 +190,7 @@ describe("sharing accounts in the web app (2.9)", () => {
     expect((await manage(h, sam, { op: "approvers", alias: "sam-gh2" })).status).toBe(400);
     expect(sharingIn(h, "sam-gh2").approvers).toEqual([{ user: "owner" }]);
     const page = await (await h.fetch("/connections", { as: sam })).text();
-    expect(page).toContain("An admin sets who approves");
+    expect(page).toContain("An admin sets approvers");
     expect(page).not.toContain("approvers-row0-all");
     // The owner here is an admin.
     expect(

@@ -24,8 +24,7 @@ export function welcomePage(props: { vapidPublicKey: string; devices: number }):
         <div class="settings-row-text">
           <h2 id="iphone-heading" class="settings-row-title">Add heel to your Home Screen</h2>
           <p class="muted">
-            iPhone and iPad only. Tap the Share button, choose <strong>Add to Home Screen</strong>,
-            open heel from there, and sign in.
+            iPhone and iPad: tap Share, then <strong>Add to Home Screen</strong>. Sign in from there.
           </p>
         </div>
       </div>

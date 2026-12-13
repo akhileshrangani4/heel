@@ -25,8 +25,7 @@ export function enrollPage(props: EnrollProps): Html {
     // The same page for an unknown, used or expired link: it never says which.
     return errorPage({
       title: html`This link can't be used`,
-      message: html`It was already used, or more than 15 minutes have passed. Run this on the heel
-        host for a new one.`,
+      message: html`Already used, or over 15 minutes old. For a new one, on the heel host:`,
       icon: LINK_OFF_ICON,
       more: html`<div class="signin-command">
         <code id="enroll-command">heel user enroll &lt;user&gt;</code>
@@ -40,15 +39,14 @@ export function enrollPage(props: EnrollProps): Html {
       ${notice(
         "info",
         html`<p>
-          <strong>This recovery link works from ${time(props.until)}.</strong> Come back to this link
-          then.
+          <strong>This recovery link works from ${time(props.until)}.</strong>
         </p>`,
       )}
     </div>`;
   }
   return html`<div class="signin">
     <h1>Enroll a passkey</h1>
-    <p id="enroll-help">This adds a passkey for <strong>${props.userName}</strong>.</p>
+    <p id="enroll-help">Adds a passkey for <strong>${props.userName}</strong>.</p>
     <div class="actions">
       ${ceremonyButton({
         callback: { handler: "enroll" },

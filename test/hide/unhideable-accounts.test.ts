@@ -119,7 +119,7 @@ describe("hide entries an account's responses can't take (I-46)", () => {
     h.rules.set = compileRules({ owner: HIDE });
     const page = await (await h.fetch("/connections", { as: owner })).text();
     expect(page).toContain(
-      "Your rules can&#39;t hide anything in 4 of this account&#39;s responses. Agents see them in full.",
+      "Hiding can&#39;t reach 4 of this account&#39;s responses. Agents see them in full.",
     );
     expect(page).toContain("See which</summary>");
     for (const op of ["GET /threads", "GET /threads/{id}", "GET /contacts", "GET /drafts"]) {
@@ -134,7 +134,7 @@ describe("hide entries an account's responses can't take (I-46)", () => {
 
   it("I-46: the web note says 1 response in the singular, and nothing with none", () => {
     expect(String(hideGapNote(["GET /items"]))).toContain(
-      "Your rules can&#39;t hide anything in 1 of this account&#39;s responses. Agents see it in full.",
+      "Hiding can&#39;t reach 1 of this account&#39;s responses. Agents see it in full.",
     );
     expect(hideGapNote([])).toBe("");
   });

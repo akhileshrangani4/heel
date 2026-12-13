@@ -48,9 +48,9 @@ describe("heel_request_connection key help", () => {
     });
     const answer = result.structuredContent as Record<string, unknown>;
     const help = answer["keyHelp"] as { login: { note: string }; tradeoff: string };
-    expect(help.login.note).toContain("nothing to make, and heel's rules decide");
-    expect(help.login.note).toContain("revoking GitHub CLI on GitHub does");
-    expect(help.tradeoff).toContain("lets GitHub itself limit");
+    expect(help.login.note).toContain("Paste what gh auth token prints");
+    expect(help.login.note).toContain("Revoking GitHub CLI on GitHub revokes it here too");
+    expect(help.tradeoff).toContain("lets GitHub limit");
     expect(answer["message"]).toMatch(/^With keyHelp\.login \(GitHub\), offer that first/);
     expect(answer["message"]).toContain("never --show-token");
 

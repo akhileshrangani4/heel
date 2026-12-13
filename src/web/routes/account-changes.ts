@@ -83,7 +83,7 @@ export function intentOf(
   if (deps.upstreamOAuth === null) {
     return {
       problem:
-        "heel's vault isn't open (no master key), so it can't store accounts. Start heel with its master key.",
+        "heel's vault isn't open, so it can't store accounts. Start heel with its master key.",
     };
   }
   const alias = aliasOf(op, (stringField(body, "alias") ?? "").trim());

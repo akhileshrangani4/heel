@@ -44,36 +44,12 @@ export const KIND_LABEL: Record<AuditKind, string> = {
 };
 
 /**
- * What happened, as a sentence built only from the audit row: who, the
- * action in heel's own words, and the account. Never the agent's text.
+ * What was called, built only from the audit row: who, the action in heel's
+ * own words, and the account. Never the agent's text. The row's pill says
+ * how it was decided.
  */
 export function activitySentence(row: ActivityRow, agent: string): string {
-  const what = actionPhrase(row.action, row.tool);
-  const on = `on ${row.account}`;
-  switch (row.kind) {
-    case "allow":
-      return `${agent} was allowed to ${what} ${on}`;
-    case "deny":
-      return `${agent} was stopped from trying to ${what} ${on}`;
-    case "ask":
-      return `${agent} asked to ${what} ${on}`;
-    case "paused":
-      return `${agent} tried to ${what} ${on} while paused`;
-    case "expired":
-      return `${agent}'s request to ${what} ${on} expired`;
-    case "approved":
-      return `${agent}'s request to ${what} ${on} was approved`;
-    case "approval_denied":
-      return `${agent}'s request to ${what} ${on} was denied`;
-    case "executed":
-      return `${agent}'s approved request to ${what} ${on} ran`;
-    case "would_allow":
-      return `${agent} would have been allowed to ${what} ${on}`;
-    case "would_deny":
-      return `${agent} would have been stopped from trying to ${what} ${on}`;
-    case "would_ask":
-      return `${agent} would have had to ask to ${what} ${on}`;
-  }
+  return `${agent}: ${actionPhrase(row.action, row.tool)} on ${row.account}`;
 }
 
 /** The UTC day a row falls on, as `YYYY-MM-DD`; headings and the live stream group by it. */
@@ -119,7 +95,7 @@ const BEFORE_RULES: ReadonlySet<string> = new Set<string>(HARD_DENY_REASONS).dif
 
 function ruleLine(rule: string | null, reason: string | null): Html {
   if (rule === null && reason !== null && BEFORE_RULES.has(reason)) {
-    return html`<span class="muted">denied before any rule ran</span>`;
+    return html`<span class="muted">denied before rules</span>`;
   }
   if (rule === null) return html`<span class="muted">no rule matched</span>`;
   return html`<span class="muted">rule <span class="mono">${rule}</span></span>`;
@@ -152,7 +128,7 @@ export function activityRow(row: ActivityRow, agentName?: string): Html {
           <dt>Tool</dt><dd class="mono">${row.tool}</dd>
           <dt>Rule</dt><dd>${ruleDetail(row.rule)}</dd>
           ${row.reason !== null && html`<dt>Reason</dt><dd>${row.reason}</dd>`}
-          ${watch && html`<dt>Mode</dt><dd>${row.mode ?? ""} (the call ran; this is what your rules would have done)</dd>`}
+          ${watch && html`<dt>Mode</dt><dd>${row.mode ?? ""} (it ran; this is what your rules would do)</dd>`}
           ${row.approvalId !== null && html`<dt>Approval</dt><dd><a class="mono" href="/approvals/${encodeURIComponent(row.approvalId)}">${row.approvalId}</a></dd>`}
           ${row.scriptId !== null && html`<dt>Script</dt><dd><a href="/activity?script=${encodeURIComponent(row.scriptId)}">This script's calls</a></dd>`}
         </dl>

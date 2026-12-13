@@ -57,15 +57,15 @@ export function taskView(
     ${
       background &&
       request.status === "pending" &&
-      html`<p class="ap-note">If you approve, the rest runs without asking again. Deny ends it.</p>`
+      html`<p class="ap-note">Approve to retry this step. Later steps may ask again. Deny ends the task.</p>`
     }
     ${fold(
       folds,
       "code",
       false,
-      html`See the code the agent wrote`,
+      html`The agent's code`,
       html`<pre class="body mono">${script.code}</pre>
-        ${script.truncated && html`<p class="muted ap-note">Cut here: the code is longer than heel keeps.</p>`}`,
+        ${script.truncated && html`<p class="muted ap-note">Cut here: too long to keep.</p>`}`,
       "ap-fold ap-code-fold",
       true,
     )}

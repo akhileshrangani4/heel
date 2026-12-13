@@ -215,7 +215,7 @@ export function connectionSignInRoutes(
         back({
           failed: failures.add(
             "",
-            "That isn't the address Google sent you to for this sign-in. Start the sign-in again and paste the address of the page that didn't load.",
+            "That isn't the address Google sent you to. Start again and paste the address of the page that didn't load.",
           ),
         }),
         303,

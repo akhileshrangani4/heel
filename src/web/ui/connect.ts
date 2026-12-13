@@ -77,7 +77,7 @@ export function connectPage(props: ConnectProps): Html {
     return html`<div class="consent">
       <div class="signin-empty consent-invalid">
         <span class="signin-empty-icon">${trusted(CIRCLE_X)}</span>
-        <h1>This connection request can't be used</h1>
+        <h1>This request can't be used</h1>
         <p class="muted">${props.message}</p>
       </div>
     </div>`;
@@ -97,14 +97,14 @@ export function connectPage(props: ConnectProps): Html {
     ${nameField(props)}
     ${notice(
       "warn",
-      html`<p>Only continue if you just started this sign-in yourself; an app on your own computer returns to localhost or 127.0.0.1.</p>`,
+      html`<p>Only continue if you started this. A local app returns to localhost or 127.0.0.1.</p>`,
     )}
     <div class="consent-actions">
       <a class="${btn("outline")}" href="${props.declineHref}">Don't connect</a>
       ${ceremonyButton({
         callback: { handler: "connect" },
         intent: "connect",
-        label: "Connect with a passkey",
+        label: "Connect",
         tone: "primary",
         binding: { ...props.request },
         ...(props.newAgent !== false && { optionsFrom: "connect-name" }),

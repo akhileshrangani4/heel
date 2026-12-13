@@ -1,4 +1,4 @@
-import { ceremonyButton } from "./ceremony.ts";
+import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { serviceLogo } from "./logos.ts";
 import { LIST_AFTER, OTHER_CHOICES, type ServiceChoice } from "./service-choices.ts";
@@ -189,8 +189,8 @@ export function connectForm(
       <div class="connect-field" data-for="mcp">
         <label for="connect-oauth">Signs in with OAuth?</label>
         <select id="connect-oauth" name="oauth">
-          <option value="yes">Yes (most do): sign in after</option>
-          <option value="no">No: it needs no sign-in</option>
+          <option value="yes">Yes (most do)</option>
+          <option value="no">No</option>
         </select>
       </div>
       <div class="connect-field" data-for="key">
@@ -208,7 +208,8 @@ export function connectForm(
         ${ceremonyButton({
           callback: { handler: "manageAccount" },
           intent: "manage-account",
-          label: "Connect with your passkey",
+          label: "Connect",
+          icon: KEY_ICON,
           tone: "primary",
           binding: {},
           optionsFrom: "connect-form",

@@ -76,7 +76,7 @@ function rulesView(props: RenamePageProps): Html {
   const none =
     stop.length === 0 &&
     start.length === 0 &&
-    html`<p>No rule names ${whole(props.from)} or ${whole(props.to)}, so the same rules apply.</p>`;
+    html`<p>No rule names ${whole(props.from)} or ${whole(props.to)}.</p>`;
   return html`<section class="cov" aria-label="Rules">
     ${none}
     ${ruleGroup(stop, props.from, change.stop)}
@@ -135,7 +135,7 @@ function pendingPage(props: RenamePageProps): Html {
     title: html`${whole(props.from)} wants to be called ${whole(props.to)}`,
     quote: quote(props.from, props.why),
     status: expiryBadge(props.expiresAt, props.now),
-    side: html`<p>It keeps its token and history. The old name stays taken.</p>
+    side: html`<p>Keeps its token and history. The old name stays taken.</p>
       ${props.problem !== null && notice("error", html`<p>${props.problem}</p>`)}
       <section class="ap-decide" aria-label="Decide">
         ${actionBar({
@@ -146,7 +146,7 @@ function pendingPage(props: RenamePageProps): Html {
             html`<button type="submit" class="${btn("outline")}">Reject</button>`,
           ),
           helpId,
-          help: "Your passkey confirms it. Nothing changes until then.",
+          help: "Your passkey confirms it.",
         })}
       </section>`,
     main: rulesView(props),
@@ -161,7 +161,7 @@ export function renamePage(props: RenamePageProps): Html {
       crumb: "",
       dock: "inline",
       title: html`${whole(props.from)} is now ${whole(props.to)}`,
-      ...(props.approved && { why: "It keeps its token and history." }),
+      ...(props.approved && { why: "Keeps its token and history." }),
       side: html``,
       main: rulesView(props),
     });

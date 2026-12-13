@@ -27,11 +27,11 @@ export function keyField(open: boolean, key: KeyPrompt | null, service: string):
     <div class="ap-key-head">
       <label for="request-key-input">${service} key</label>
       ${pageFold(
-        "Where do I get this key?",
+        "Where to get a key",
         html`${makeOne(key)}
           <p>${key.permissions}</p>
           <p>${key.tradeoff}</p>
-          <p>Only heel keeps it. The agent never sees it.</p>`,
+          <p>The agent never sees it.</p>`,
         "ap-hint",
       )}
     </div>

@@ -40,10 +40,10 @@ const MESSAGES: Record<string, string> = {
   no_role: "Your account isn't in a group that may use heel. Ask an admin.",
   disabled: "Your heel account is disabled. Ask an admin.",
   name_unavailable:
-    "Your organization's user name is already taken in heel, or can't be used as a name. Ask an admin.",
+    "Your organization's user name is already taken or can't be used here. Ask an admin.",
   busy: "Too many sign-ins are in progress. Try again in a few minutes.",
   discovery_failed: "Your organization's sign-in isn't reachable right now. Try again shortly.",
-  pkce_unsupported: "Your organization's sign-in isn't set up the way heel needs. Ask an admin.",
+  pkce_unsupported: "Your organization's sign-in isn't set up for heel. Ask an admin.",
   expired: "That sign-in has expired or was already used. Start again.",
   sign_in_expired: "That sign-in took too long. Start again.",
   idp_error: "Your organization's sign-in was cancelled or refused.",

@@ -156,7 +156,7 @@ describe("pause and resume", () => {
     h.pause({ scope: "global", target: "" });
     const after = await (await h.fetch("/pause", { as: sam })).text();
     expect(after).toContain("everything");
-    expect(after).toContain("Only an admin, or whoever paused it, can resume this.");
+    expect(after).toContain("Only an admin or whoever paused it can resume.");
     expect(after).not.toContain('data-heel-ceremony="resume"');
     expect(after).not.toContain("inbox-bot");
   });

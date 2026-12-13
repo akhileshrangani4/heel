@@ -48,7 +48,7 @@ export const EXPIRY_SHOWN_WITHIN_MS = 60 * 60_000;
  * approved and waiting for the agent to try again.
  */
 function stateNote(row: PendingRow, now: Date): Html | "" {
-  if (row.pausedBy) return html`On hold until you resume`;
+  if (row.pausedBy) return html`On hold`;
   switch (row.status) {
     case "pending": {
       const left = row.expiresAt.getTime() - now.getTime();
@@ -58,7 +58,7 @@ function stateNote(row: PendingRow, now: Date): Html | "" {
       return "";
     }
     case "approved":
-      return html`Runs when the agent tries again`;
+      return html`Runs when retried`;
     default:
       return "";
   }
@@ -138,7 +138,7 @@ export function pendingList(props: PendingListProps): Html {
     return html`${heading}
       <div class="req-empty">
         <span class="req-empty-icon">${trusted(CHECK_CIRCLE)}</span>
-        <p class="req-empty-title">You're all caught up</p>
+        <p class="req-empty-title">All caught up</p>
       </div>`;
   }
   // Each section heading carries its own count, so the list needs no count line.

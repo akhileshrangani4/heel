@@ -59,13 +59,13 @@ export const KEY_HELP: Readonly<
 > = {
   github: {
     login:
-      "Already logged in to gh? Use its token, what gh auth token prints: nothing to make, and heel's rules decide what agents can do. Logging gh out later doesn't affect heel; revoking GitHub CLI on GitHub does.",
+      "Logged in to gh? Paste what gh auth token prints. Revoking GitHub CLI on GitHub revokes it here too.",
     key: "A fine-grained personal access token",
     url: "https://github.com/settings/personal-access-tokens/new",
     permissions:
       "Only the repositories it needs. Contents, Issues and Pull requests: read and write. Checks and Commit statuses: read. Workflows: write, only if it edits workflow files. Expiration: 30 days.",
     tradeoff:
-      "A fine-grained key lets GitHub itself limit which repositories and permissions heel has. Your gh login's token is simpler, and heel's rules still decide every call.",
+      "A fine-grained key lets GitHub limit the repositories and permissions. Either way, heel's rules decide every call.",
   },
   slack: {
     key: "A bot token (xoxb-…) from your Slack app",

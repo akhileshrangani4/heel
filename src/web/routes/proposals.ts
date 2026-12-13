@@ -80,7 +80,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       ),
     );
     if (fits) return null;
-    return "heel wouldn't suggest this now: you decided a request it covers differently since, or your rules changed. Reject it.";
+    return "heel wouldn't suggest this now: you decided differently since, or your rules changed. Reject it.";
   }
 
   const preview = (row: ProposalRow) => proposalEffect(deps, row);
@@ -145,8 +145,7 @@ export function proposalRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       return c.json(
         {
           ok: false,
-          message:
-            "The rules file or the agent's workdirs changed since you opened this page. Reload it.",
+          message: "Your rules file or the agent's workdirs changed. Reload the page.",
         },
         409,
       );
