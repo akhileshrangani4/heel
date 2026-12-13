@@ -45,3 +45,43 @@ it.each(["light", "dark"])(
     }
   },
 );
+
+const NAV_FOCUS = `(() => {
+  const item = document.activeElement;
+  const style = getComputedStyle(item);
+  const panel = item.closest(".nav-more-panel, .site");
+  const top = panel.getBoundingClientRect().top + panel.clientTop;
+  const box = item.getBoundingClientRect();
+  const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+  return {
+    label: item.innerText.trim(),
+    outlined: item.matches(":focus-visible") && parseFloat(style.outlineWidth) > 0,
+    fits: box.top - ring >= top && box.bottom + ring <= top + panel.clientHeight,
+    systemColor: getComputedStyle(item.querySelector(".nav-icon")).fill === style.color
+  };
+})()`;
+
+it.each([
+  { width: 568, height: 220 },
+  { width: 896, height: 256 },
+])("keeps focus and icons visible in forced colors ($width x $height)", async (size) => {
+  const page = await open("/devices/several", size.width, "light");
+  try {
+    await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+    await page.setViewportSize(size);
+    const more = page.locator(".nav-more summary");
+    if (await more.isVisible()) await more.press("Enter");
+    await page.getByRole("link", { name: "Connections" }).focus();
+    for (const label of ["Settings", "Sign out"]) {
+      await page.keyboard.press("Tab");
+      const expected = { label, outlined: true, fits: true, systemColor: true };
+      expect(await page.evaluate(NAV_FOCUS)).toEqual(expected);
+      await page.setViewportSize({ width: size.width, height: 640 });
+      expect(await page.evaluate(NAV_FOCUS)).toEqual(expected);
+      await page.setViewportSize(size);
+      await expect.poll(() => page.evaluate(NAV_FOCUS)).toEqual(expected);
+    }
+  } finally {
+    await page.context().close();
+  }
+});
