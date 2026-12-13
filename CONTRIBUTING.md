@@ -43,7 +43,7 @@ pnpm package:smoke   # the npm package installs and serves
 - **No ternaries** (ADR 0002): write `if` with early returns, a lookup table or `??` instead of `?:`. Biome refuses them everywhere except `docs/design/`, which is an archive. For a key that is present only sometimes, spread a boolean: `...(x !== undefined && { x })` (ADR 0006).
 - **Errors are values** (ADRs 0003 and 0007): a function that can fail returns `{ ok: false, code, message }`. `pnpm results:drift` refuses one without both. The few `ok: false` shapes that aren't a function's failure, such as HTTP bodies and call denials, are listed with a reason at the top of `scripts/check-result-shape.ts`.
 - **File size:** every hand-written file, tests, scripts and the docs site included, has at most 300 lines as Biome counts them, so a reader can hold it in their head (ADRs 0001 and 0005). Only generated CLI tables, the looks_like training set and the design reference in `taste/` are exempt. When a file grows past it, split it by meaning, never by line count. Biome also refuses import cycles, and `process.env` outside `src/serve.ts` and `src/cli/tui.ts`.
-- **Screenshots:** after a UI change, run `pnpm docs:screenshots` to regenerate `docs/images/`, and update the README phones in `assets/readme/` too.
+- **Screenshots:** after a UI change, run `pnpm docs:screenshots` to regenerate `docs/images/`, then `pnpm readme:phones` to draw the README phones in `assets/readme/` from them.
 
 ## PR titles
 
