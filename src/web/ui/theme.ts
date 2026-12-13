@@ -341,10 +341,9 @@ body.focus main{max-width:30rem;padding:3rem 1.25rem}
 @keyframes heel-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.heel-spin{animation:none}}
 @media (max-width:36rem){.auth{padding-top:4.5rem}.auth-dog{font-size:9px}.signin{padding:1.4rem 1.25rem;border-radius:8px}}
-.site,.nav-more-panel{scroll-padding-block:6px}
+.site,.nav-more-panel{scroll-padding-block:25%}
 :is(.site,.nav-more-panel):has(:focus-visible){scroll-snap-type:y proximity}
-.site :focus-visible{scroll-snap-align:end}
-:is(.site,.nav-more-panel) > :is(:first-child,:last-child){scroll-snap-align:center}
+.site :focus-visible,:is(.site,.nav-more-panel) > :is(:first-child,:last-child){scroll-snap-align:center}
 .nav-icon{flex:none;width:1.25rem;height:1.25rem}
 @media (forced-colors:none){
   .nav-icon{color:color-mix(in srgb,var(--muted) 80%,var(--page))}

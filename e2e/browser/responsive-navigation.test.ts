@@ -63,23 +63,33 @@ const NAV_FOCUS = `(() => {
 
 it.each([
   { width: 568, height: 220 },
+  { width: 568, height: 200 },
   { width: 896, height: 256 },
+  { width: 896, height: 220 },
 ])("keeps focus and icons visible in forced colors ($width x $height)", async (size) => {
   const page = await open("/devices/several", size.width, "light");
   try {
     await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
     await page.setViewportSize(size);
     const more = page.locator(".nav-more summary");
-    if (await more.isVisible()) await more.press("Enter");
+    const compact = await more.isVisible();
+    if (compact) await more.press("Enter");
     await page.getByRole("link", { name: "Connections" }).focus();
+    const visible = { outlined: true, fits: true, systemColor: true };
     for (const label of ["Settings", "Sign out"]) {
       await page.keyboard.press("Tab");
-      const expected = { label, outlined: true, fits: true, systemColor: true };
+      const expected = { label, ...visible };
       expect(await page.evaluate(NAV_FOCUS)).toEqual(expected);
       await page.setViewportSize({ width: size.width, height: 640 });
       expect(await page.evaluate(NAV_FOCUS)).toEqual(expected);
       await page.setViewportSize(size);
       await expect.poll(() => page.evaluate(NAV_FOCUS)).toEqual(expected);
+    }
+    const back = ["Settings", "Connections"];
+    if (!compact) back.push("Agents", "Activity", "Approvals");
+    for (const label of back) {
+      await page.keyboard.press("Shift+Tab");
+      expect(await page.evaluate(NAV_FOCUS)).toEqual({ label, ...visible });
     }
   } finally {
     await page.context().close();
