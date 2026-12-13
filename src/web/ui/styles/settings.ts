@@ -79,6 +79,6 @@ button.seg-item:hover{color:var(--text);background:color-mix(in srgb,var(--bg) 6
   table.modes-table tr{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;padding:.75rem .85rem;border-bottom:1px solid var(--line)}
   table.modes-table tr:last-child{border-bottom:0}
   table.modes-table tr > *{padding:0!important;border:0;height:auto!important;white-space:normal!important;overflow-wrap:anywhere}
-  table.modes-table .badge{white-space:normal}
+  table.modes-table .badge{height:auto;min-height:1.5rem;padding-block:.125rem;white-space:normal}
 }
 `;
