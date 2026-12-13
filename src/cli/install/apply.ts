@@ -118,6 +118,8 @@ interface ApplyOptions {
   askYes: ((question: string) => Promise<boolean>) | undefined;
   user: string;
   logFile: string;
+  /** Says only what changed or went wrong, for a heel that was already installed (rerunScreen). */
+  quiet?: boolean;
   out: (line: string) => void;
   p: Paint;
 }
@@ -154,7 +156,11 @@ export async function applyPlan(
   sys: InstallSystem,
   options: ApplyOptions,
 ): Promise<Applied | Failure<"step_failed" | "not_answering">> {
-  const { out, p } = options;
+  const { p } = options;
+  const say = options.out;
+  const out = (line: string) => {
+    if (options.quiet !== true) say(line);
+  };
   for (const found of plan.found) out(`${p.dim("·")} ${found} ${p.dim("(already there)")}`);
   let changed = 0;
   for (const step of plan.steps) {
@@ -164,18 +170,18 @@ export async function applyPlan(
     for (const action of step.actions) {
       const result = await apply(sys, action);
       if (!result.ok) {
-        out(failed(p, step.title));
+        say(failed(p, step.title));
         return { ok: false, code: "step_failed", message: result.message };
       }
       title = result.title ?? title;
       unchanged = unchanged || result.unchanged === true;
     }
     if (!unchanged) changed++;
-    out(done(p, title ?? step.title));
+    if (!unchanged || options.quiet !== true) say(done(p, title ?? step.title));
   }
-  for (const note of plan.notes) out(warn(p, note));
+  for (const note of plan.notes) say(warn(p, note));
   if (!(await verify(sys, plan.verify))) {
-    out(failed(p, `heel isn't answering as ${options.user}`));
+    say(failed(p, `heel isn't answering as ${options.user}`));
     return {
       ok: false,
       code: "not_answering",

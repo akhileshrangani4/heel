@@ -42,7 +42,7 @@ describe("sudo heel install from the heel on the PATH", () => {
   it("changes nothing when it's already npm's newest", async () => {
     const machine = await installed();
     const again = await install(["--yes"], machine.system({ packageDir: INSTALLED }));
-    expect(again.stdout).toContain("nothing needed changing");
+    expect(again.stdout).toContain("is up to date. Nothing changed.");
     expect(machine.ran("npm")).toBe(false);
   });
 

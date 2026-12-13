@@ -7,7 +7,7 @@ import { otherHeel } from "../install/launcher.ts";
 import { installedPackage, layoutFor, stopServiceLine } from "../install/layout.ts";
 import { planInstall } from "../install/plan.ts";
 import { probeInstall } from "../install/probe.ts";
-import { checkInstall, installScreen } from "../install/screen.ts";
+import { checkInstall, installScreen, rerunScreen } from "../install/screen.ts";
 import { pickVersion, releaseIn } from "../install/version.ts";
 import { installOnWindows } from "../install/windows/command.ts";
 import { errorPrefix, paint, warn } from "../style.ts";
@@ -101,20 +101,6 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
     throw new RefusedError(`heel install makes a user for heel, so it needs root. Run:\n  ${line}`);
   }
   const owner = sudoOwner(io.env);
-  if (values.yes !== true) {
-    if (io.askYes === undefined) {
-      throw new UsageError(
-        "heel install asks before changing anything; pass --yes to run it without a terminal",
-      );
-    }
-    const ok = await io.askYes(
-      `Set heel up as its own user, ${layout.user}, with its data in ${layout.home}?`,
-    );
-    if (!ok) {
-      io.stderr.write("Nothing was changed.\n");
-      return EXIT.ok;
-    }
-  }
   const p = paint(io.color === true);
   const state = await probeInstall(sys, layout, owner);
   const fromInstall = sys.packageDir === installedPackage(layout);
@@ -143,11 +129,28 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
     io.stderr.write(`${errorPrefix(p)} ${plan.message}\n`);
     return EXIT.failed;
   }
+  // Already installed (heel update, or this run again): nothing new to agree to, so no question.
+  const rerun = plan.mode === "kept" && state.heelVersion !== null;
+  if (values.yes !== true && !rerun) {
+    if (io.askYes === undefined) {
+      throw new UsageError(
+        "heel install asks before changing anything; pass --yes to run it without a terminal",
+      );
+    }
+    const ok = await io.askYes(
+      `Set heel up as its own user, ${layout.user}, with its data in ${layout.home}?`,
+    );
+    if (!ok) {
+      io.stderr.write("Nothing was changed.\n");
+      return EXIT.ok;
+    }
+  }
   const applied = await applyPlan(plan, sys, {
     yes: values.yes === true,
     askYes: io.askYes,
     user: layout.user,
     logFile: `${layout.home}/logs/heel.log`,
+    quiet: rerun,
     out: (line) => io.stdout.write(`${line}\n`),
     p,
   });
@@ -161,14 +164,13 @@ export async function installCommand(args: string[], io: CliIo): Promise<number>
     return EXIT.failed;
   }
   const checks = await checkInstall(sys, layout, state.owner?.name ?? null);
-  io.stdout.write(
-    installScreen(p, layout, {
-      checks,
-      isNew: plan.mode === "new",
-      changed: applied.changed,
-      other: otherHeel(sys.packageDir, layout),
-    }),
-  );
+  const other = otherHeel(sys.packageDir, layout);
+  const changed = applied.changed;
+  let screen = installScreen(p, layout, { checks, isNew: plan.mode === "new", changed, other });
+  if (rerun) {
+    screen = rerunScreen(p, layout, { checks, version: picked.version, changed, other });
+  }
+  io.stdout.write(screen);
   if (checks.runsAs === false || checks.ownerLockedOut === false) return EXIT.failed;
   return EXIT.ok;
 }

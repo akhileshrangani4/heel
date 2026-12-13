@@ -37,7 +37,7 @@ On a Mac, Linux or Windows machine you use every day, run heel as a user of its 
    ```
    heel asks for your password, then runs it as heel's user. Open the link it prints.
 
-`heel install` asks before it starts, then says what it did and what was already there:
+`heel install` asks before it starts, then says what it did. On a heel that is already installed, it asks nothing and shows only what changed.
 
 ```text
 ✓ Created the _heel group (GID 450)
@@ -250,6 +250,14 @@ The first lets `_heel` change the files that are there and the ones added later.
 Run `heel update`. When npm has a newer heel, it runs `sudo /usr/local/bin/heel install`, which asks for your password, moves `/opt/heel` to the newest heel and restarts heel:
 ```sh
 heel update
+```
+It prints what changed and one line at the end:
+```text
+Updating heel from 0.2.26 to 0.2.28. sudo asks for your password.
+✓ Moved heel in /opt/heel from 0.2.26 to 0.2.28
+✓ Made /opt/heel root's, so agents can't change what heel runs
+✓ Restarted heel
+✓ heel 0.2.28 runs as _heel.
 ```
 It always runs the root-owned `/usr/local/bin/heel`, never an npm heel earlier on your PATH. Without a terminal for sudo's password, it prints the line to type instead. Typing `sudo heel install` yourself does the same. Another heel never moves `/opt/heel` back to an older version: it refuses and names the heel to run.
 

@@ -122,6 +122,10 @@ describe("sudo heel install: before it changes anything", () => {
     expect(noTerminal.code).toBe(EXIT.usage);
     const declined = await install([], machine.system(), async () => false);
     expect(declined.stderr).toContain("Nothing was changed.");
-    expect(machine.calls).toEqual([]);
+    // It looks around first (dscl, launchctl print), but makes and starts nothing.
+    expect([...machine.files.keys()]).toEqual(["/Users/avi"]);
+    for (const changes of ["sysadminctl", "dseditgroup", "npm", "launchctl bootstrap", "chown"]) {
+      expect(machine.ran(changes)).toBe(false);
+    }
   });
 });
