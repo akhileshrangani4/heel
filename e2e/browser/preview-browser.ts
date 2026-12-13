@@ -37,12 +37,14 @@ export interface El {
 }
 export interface Paint {
   fillStyle: string;
+  drawImage(image: unknown, x: number, y: number): void;
   clearRect(x: number, y: number, w: number, h: number): void;
   fillRect(x: number, y: number, w: number, h: number): void;
   getImageData(x: number, y: number, w: number, h: number): { data: Iterable<number> };
 }
 export interface Win {
   innerWidth: number;
+  createImageBitmap(blob: Blob): Promise<{ width: number; height: number }>;
   getComputedStyle(el: El): {
     overflowX: string;
     overflowY: string;
@@ -50,12 +52,17 @@ export interface Win {
     backgroundColor: string;
     color: string;
     opacity: string;
+    textDecorationLine: string;
   };
   document: {
     documentElement: { scrollWidth: number };
     querySelectorAll(selector: string): Iterable<El>;
     elementFromPoint(x: number, y: number): El | null;
-    createElement(tag: "canvas"): { getContext(kind: "2d"): Paint | null };
+    createElement(tag: "canvas"): {
+      width: number;
+      height: number;
+      getContext(kind: "2d"): Paint | null;
+    };
   };
 }
 

@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Vercel</title>
+<!-- Geist and Geist Mono are SIL OFL 1.1; loaded from Google Fonts, never from the source. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&display=swap">
+<style>
+  /* The canvas around the pieces, never the pieces themselves. */
+  :root { --canvas: #141414; --canvas-ink: #8a8a8a; --canvas-ink-strong: #ededed; --canvas-panel: rgba(28,28,28,.92); --canvas-line: rgba(255,255,255,.1); }
+  /* The taste's values, named by role. Pieces use these, so they can be lifted in one go. */
+  :root {
+    --taste-ground: #fafafa;
+    --taste-ink: #171717;
+    --taste-ink-soft: #4d4d4d;
+    --taste-line: rgba(0,0,0,.08);
+    --taste-dark-ground: #000000;
+    --taste-dark-ink: #ededed;
+    --taste-dark-line: rgba(255,255,255,.145);
+    --taste-accent: #0072f5;
+    --taste-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --taste-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+    --taste-radius: 6px;
+    --taste-ease: cubic-bezier(.4,0,.2,1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · VERCEL
+Source:   https://vercel.com (dark first screen) and https://vercel.com/geist (its components, light and dark) · captured 2026-12-07
+          source.png is the reference: not committed, remove it before sharing
+Feels:    exact and quiet; black, white and hueless greys; hairlines where others use shadows; colour means status
+Rules:    - Greys have no hue: ink #171717 / #4d4d4d / #8f8f8f on #fafafa, panels #fff; dark #ededed / #a1a1a1 on #000, panels #0a0a0a
+          - Hairlines are 1px rings of black at 8% (white at 14.5% on dark), never a solid grey; shadows stop at 0 2px 2px black 4%
+          - Radius 6 on controls, 8 on panels, 12 on anything raised; a full pill only on badges and hero actions
+          - Headings 600, tracked -0.06em at 40, -0.04em at 24, -0.02em at 16; UI text 400 at 14/20; labels and buttons 500
+          - Primary action is solid ink at 32, 36 or 40 tall; hover shifts the fill only, 150ms cubic-bezier(.4,0,.2,1), nothing moves
+          - Colour is status only: blue #0072f5, red #da2f35, amber #ff990a, green #297a3a, each on a tint near 96% lightness
+Swaps:    none: Geist and Geist Mono are open licence (OFL). The source's pixel display faces are left out.
+Avoid:    tinted greys (zinc, slate, warm off-white), dots or textures behind content, drop shadows as elevation,
+          radius above 12 outside pills, weights above 600, a second accent colour, movement on hover
+-->
+
+<template id="source" data-name="Source · vercel.com, first screen" data-w="720">
+  <style>
+    :host { display: block; background: #000; color: #a1a1a1; font: 12px/16px var(--taste-sans); }
+    img { display: block; width: 100%; height: auto; }
+    p { margin: 0; padding: 12px 16px 14px; }
+  </style>
+  <img src="source.png" alt="The first screen of vercel.com: a dark page, a tight white headline at the left and a black triangle lit from behind">
+  <p>vercel.com · 1440 × 900 · captured 2026-12-07 · reference only</p>
+</template>
+
+<template id="palette" data-name="Palette · hueless greys, light and dark, four status colours" data-w="720">
+  <style>
+    :host { display: block; background: #fff; color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 96px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--taste-line); }
+    .strip + .strip { margin-top: 12px; height: 56px; }
+    h3 { margin: 24px 0 12px; font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .keys i { display: block; width: 100%; height: 32px; border-radius: 6px; margin-bottom: 8px; box-shadow: 0 0 0 1px var(--taste-line); }
+    .hex { font-family: var(--taste-mono); font-size: 12px; }
+    .role { color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip" role="img" aria-label="Dark page: mostly black, some light grey ink">
+      <div style="flex:62;background:#000"></div><div style="flex:8;background:#0a0a0a"></div><div style="flex:3;background:#1a1a1a"></div><div style="flex:14;background:#ededed"></div><div style="flex:11;background:#a1a1a1"></div><div style="flex:2;background:#2e2e2e"></div>
+    </div>
+    <div class="strip" role="img" aria-label="Light pages: mostly off-white and white, near-black ink">
+      <div style="flex:44;background:#fafafa"></div><div style="flex:30;background:#fff"></div><div style="flex:4;background:#f2f2f2"></div><div style="flex:2;background:#ebebeb"></div><div style="flex:10;background:#171717"></div><div style="flex:8;background:#4d4d4d"></div><div style="flex:2;background:#8f8f8f"></div>
+    </div>
+    <h3>Light</h3>
+    <div class="keys">
+      <div><i style="background:#fafafa"></i><span class="hex">#fafafa</span><div class="role">page</div></div>
+      <div><i style="background:#fff"></i><span class="hex">#ffffff</span><div class="role">panels, inputs</div></div>
+      <div><i style="background:#f2f2f2"></i><span class="hex">#f2f2f2</span><div class="role">hover, selected row</div></div>
+      <div><i style="background:#ebebeb"></i><span class="hex">#ebebeb</span><div class="role">hairline · black 8%</div></div>
+      <div><i style="background:#171717"></i><span class="hex">#171717</span><div class="role">ink, primary action</div></div>
+      <div><i style="background:#4d4d4d"></i><span class="hex">#4d4d4d</span><div class="role">secondary text</div></div>
+      <div><i style="background:#8f8f8f"></i><span class="hex">#8f8f8f</span><div class="role">placeholder, disabled</div></div>
+      <div><i style="background:#383838"></i><span class="hex">#383838</span><div class="role">primary, hovered</div></div>
+    </div>
+    <h3>Dark</h3>
+    <div class="keys">
+      <div><i style="background:#000"></i><span class="hex">#000000</span><div class="role">page</div></div>
+      <div><i style="background:#0a0a0a"></i><span class="hex">#0a0a0a</span><div class="role">panels, inputs</div></div>
+      <div><i style="background:#1a1a1a"></i><span class="hex">#1a1a1a</span><div class="role">hover, selected row</div></div>
+      <div><i style="background:#2e2e2e"></i><span class="hex">#2e2e2e</span><div class="role">hairline · white 14.5%</div></div>
+      <div><i style="background:#ededed"></i><span class="hex">#ededed</span><div class="role">ink, primary action</div></div>
+      <div><i style="background:#a1a1a1"></i><span class="hex">#a1a1a1</span><div class="role">secondary text</div></div>
+      <div><i style="background:#8f8f8f"></i><span class="hex">#8f8f8f</span><div class="role">placeholder, disabled</div></div>
+      <div><i style="background:#cccccc"></i><span class="hex">#cccccc</span><div class="role">primary, hovered</div></div>
+    </div>
+    <h3>Status, the only colour</h3>
+    <div class="keys">
+      <div><i style="background:linear-gradient(90deg,#0072f5 50%,#ebf5ff 50%)"></i><span class="hex">#0072f5 · #ebf5ff</span><div class="role">blue · focus, links, info<br>text #0068d6, dark #52a8ff</div></div>
+      <div><i style="background:linear-gradient(90deg,#da2f35 50%,#ffebeb 50%)"></i><span class="hex">#da2f35 · #ffebeb</span><div class="role">red · errors, destroy<br>text #cb2a2f, dark #ff6166</div></div>
+      <div><i style="background:linear-gradient(90deg,#ff990a 50%,#fff4d6 50%)"></i><span class="hex">#ff990a · #fff4d6</span><div class="role">amber · warnings<br>text #a35200, dark #f2a20d</div></div>
+      <div><i style="background:linear-gradient(90deg,#297a3a 50%,#ebfaeb 50%)"></i><span class="hex">#297a3a · #ebfaeb</span><div class="role">green · success<br>text #297a3a, dark #62c073</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Geist and Geist Mono" data-w="640">
+  <style>
+    :host { display: block; background: #fff; color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: end; }
+    .card + .card { border-top: 1px solid var(--taste-line); }
+    .aa { font-size: 120px; line-height: .8; letter-spacing: -0.06em; font-weight: 600; }
+    .set { font-size: 15px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 22px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 22px; letter-spacing: -0.02em; }
+    .weights span { font: 400 12px/16px var(--taste-sans); letter-spacing: 0; color: var(--taste-ink-soft); }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 13px; line-height: 18px; color: var(--taste-ink-soft); }
+    .mono, .mono .aa, .mono .weights div { font-family: var(--taste-mono); letter-spacing: 0; }
+    .mono .aa { font-weight: 400; }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:600">Roll back in one step <span>600 · headings</span></div>
+      <div style="font-weight:500">Roll back in one step <span>500 · buttons, labels, table heads</span></div>
+      <div style="font-weight:450">Roll back in one step <span>450 · marketing display only</span></div>
+      <div style="font-weight:400">Roll back in one step <span>400 · everything else</span></div>
+    </div>
+    <div class="name">Geist · open licence, no swap. Where a product already has its own neutral grotesque, keep it and carry the weights and tracking.</div>
+  </div>
+  <div class="card mono">
+    <div class="aa">Aa</div>
+    <div class="set" style="font-family:var(--taste-mono)">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:400">build --prod <span>400 · code, ids, file paths, at 13</span></div>
+    </div>
+    <div class="name">Geist Mono · open licence, no swap.</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · display to caption" data-w="720">
+  <style>
+    :host { display: block; background: #fff; color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 210px; align-items: baseline; gap: 24px; padding: 14px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font: 400 12px/16px var(--taste-mono); color: var(--taste-ink-soft); }
+  </style>
+  <div class="row"><span style="font: 400 64px/64px var(--taste-sans); letter-spacing: -0.06em">Every region</span><span class="label">hero · 400 · 64/64 · −0.06em</span></div>
+  <div class="row"><span style="font: 450 56px/56px var(--taste-sans); letter-spacing: -0.06em">Cold starts, gone</span><span class="label">section · 450 · 56/56 · −0.06em</span></div>
+  <div class="row"><span style="font: 600 40px/48px var(--taste-sans); letter-spacing: -0.06em">Environment variables</span><span class="label">page title · 600 · 40/48 · −0.06em</span></div>
+  <div class="row"><span style="font: 600 24px/32px var(--taste-sans); letter-spacing: -0.04em">Preview deployments</span><span class="label">heading · 600 · 24/32 · −0.04em</span></div>
+  <div class="row"><span style="font: 400 20px/30px var(--taste-sans); color: var(--taste-ink-soft)">A new address for every push, live in seconds.</span><span class="label">lede · 400 · 20/30 · 0</span></div>
+  <div class="row"><span style="font: 600 16px/24px var(--taste-sans); letter-spacing: -0.02em">Team settings</span><span class="label">subheading · 600 · 16/24 · −0.02em</span></div>
+  <div class="row"><span style="font: 400 16px/24px var(--taste-sans); color: var(--taste-ink-soft)">Each branch gets its own copy of production to try things in.</span><span class="label">prose · 400 · 16/24 · 0</span></div>
+  <div class="row"><span style="font: 500 14px/20px var(--taste-sans)">Promote to production</span><span class="label">label, button · 500 · 14/20 · 0</span></div>
+  <div class="row"><span style="font: 400 14px/20px var(--taste-sans); color: var(--taste-ink-soft)">Deployed from main by the last commit</span><span class="label">UI text · 400 · 14/20 · 0</span></div>
+  <div class="row"><span style="font: 400 13px/18px var(--taste-mono); color: var(--taste-ink-soft)">dpl_8fK2…q9 · iad1</span><span class="label">mono · 400 · 13/18 · 0</span></div>
+  <div class="row"><span style="font: 500 12px/16px var(--taste-sans)">Ready</span><span class="label">badge · 500 · 12/16 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · a black shape lit from behind, beside a tight headline" data-w="960" data-h="560">
+  <style>
+    :host { display: block; position: relative; height: 100%; background: #000; color: #ededed; font-family: var(--taste-sans); overflow: hidden; }
+    .stage { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 240px 1fr; align-items: center; padding: 0 24px; }
+    h2 { margin: 0 0 24px; font: 400 64px/64px var(--taste-sans); letter-spacing: -0.06em; }
+    .acts { display: flex; gap: 12px; }
+    .pill { font: 500 16px/24px var(--taste-sans); height: 40px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer; transition: background-color 150ms var(--taste-ease); }
+    .pill.one { background: #ededed; color: #0a0a0a; } .pill.one:hover { background: #ccc; }
+    .pill.two { background: #0a0a0a; color: #ededed; box-shadow: 0 0 0 1px var(--taste-dark-line); } .pill.two:hover { background: #1a1a1a; }
+    .pill:focus-visible { outline: 2px solid #52a8ff; outline-offset: 2px; }
+    .eclipse { position: relative; width: 240px; height: 240px; justify-self: center; }
+    .halo { position: absolute; inset: -150px; background: radial-gradient(closest-side, rgba(255,255,255,.2), rgba(255,255,255,.07) 45%, transparent 72%); }
+    .rim { position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(from 300deg, transparent 0deg, #fff 60deg, #fff 60deg, transparent 120deg, transparent 360deg); filter: blur(7px); opacity: .95; }
+    .glow { position: absolute; left: 10px; right: 10px; top: -26px; height: 120px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.75), transparent); filter: blur(18px); }
+    .disc { position: absolute; inset: 0; border-radius: 50%; background: #000; box-shadow: 0 18px 30px 6px #000; }
+    .grain { position: absolute; inset: 0; opacity: .5; pointer-events: none; background-image: radial-gradient(rgba(255,255,255,.07) .6px, transparent .7px); background-size: 3px 3px; -webkit-mask-image: radial-gradient(closest-side at 50% 45%, #000, transparent); mask-image: radial-gradient(closest-side at 50% 45%, #000, transparent); }
+    ul { list-style: none; margin: 0; padding: 0 0 0 72px; font: 450 16px/32px var(--taste-sans); letter-spacing: -0.02em; }
+    @media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
+  </style>
+  <div class="stage">
+    <div>
+      <h2>Permissioned<br>by default</h2>
+      <div class="acts"><button class="pill one" type="button">Start now</button><button class="pill two" type="button">Read the docs</button></div>
+    </div>
+    <div class="eclipse" role="img" aria-label="A black disc lit from behind, its upper rim glowing white and fading into the dark">
+      <div class="halo"></div><div class="glow"></div><div class="rim"></div><div class="disc"></div>
+    </div>
+    <ul><li>For every agent</li><li>On every account</li><li>Decided by your rules</li></ul>
+  </div>
+  <div class="grain"></div>
+</template>
+
+<template id="buttons" data-name="Button · five kinds, three sizes, every state" data-w="700">
+  <style>
+    :host { display: block; background: #fff; font-family: var(--taste-sans); }
+    .half { padding: 28px; display: grid; grid-template-columns: 84px repeat(4, max-content); gap: 14px 20px; align-items: center; }
+    .light { background: #fff; color: var(--taste-ink); --fill: #171717; --fill-h: #383838; --on: #fff; --panel: #fff; --panel-h: #f2f2f2; --line: #ebebeb; --soft: #4d4d4d; --ring: #0072f5; --gap: #fff; }
+    .dark { background: #0a0a0a; color: var(--taste-dark-ink); --fill: #ededed; --fill-h: #ccc; --on: #0a0a0a; --panel: #0a0a0a; --panel-h: #1a1a1a; --line: #2e2e2e; --soft: #a1a1a1; --ring: #52a8ff; --gap: #0a0a0a; }
+    .label { font: 400 12px/16px var(--taste-sans); color: var(--soft); }
+    button { font: 500 14px/20px var(--taste-sans); height: 36px; padding: 0 12px; border: 0; border-radius: var(--taste-radius); cursor: pointer; transition: background-color 150ms var(--taste-ease), box-shadow 150ms var(--taste-ease); }
+    .sm { height: 32px; padding: 0 10px; } .lg { height: 40px; padding: 0 16px; font-size: 16px; line-height: 24px; border-radius: 8px; }
+    .primary { background: var(--fill); color: var(--on); } .primary:hover, .primary.is-hover { background: var(--fill-h); }
+    .secondary { background: var(--panel); color: inherit; box-shadow: 0 0 0 1px var(--line); } .secondary:hover, .secondary.is-hover { background: var(--panel-h); }
+    .tertiary { background: transparent; color: inherit; } .tertiary:hover, .tertiary.is-hover { background: var(--panel-h); }
+    .error { background: #da2f35; color: #fff; } .error:hover, .error.is-hover { background: #ae292f; }
+    .warning { background: #ff990a; color: #0a0a0a; } .warning:hover, .warning.is-hover { background: #d27504; }
+    button.is-focus, button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--gap), 0 0 0 4px var(--ring); }
+    button.is-off { background: var(--panel-h); color: #8f8f8f; box-shadow: 0 0 0 1px var(--line); cursor: not-allowed; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="half light">
+    <span></span><span class="label">rest</span><span class="label">hover</span><span class="label">focus</span><span class="label">disabled</span>
+    <span class="label">primary</span><button class="primary" type="button">Deploy</button><button class="primary is-hover" type="button">Deploy</button><button class="primary is-focus" type="button">Deploy</button><button class="is-off" type="button" disabled>Deploy</button>
+    <span class="label">secondary</span><button class="secondary" type="button">Cancel</button><button class="secondary is-hover" type="button">Cancel</button><button class="secondary is-focus" type="button">Cancel</button><button class="is-off" type="button" disabled>Cancel</button>
+    <span class="label">tertiary</span><button class="tertiary" type="button">Skip</button><button class="tertiary is-hover" type="button">Skip</button><button class="tertiary is-focus" type="button">Skip</button><span></span>
+    <span class="label">error</span><button class="error" type="button">Delete</button><button class="error is-hover" type="button">Delete</button><button class="error is-focus" type="button">Delete</button><span></span>
+    <span class="label">warning</span><button class="warning" type="button">Pause</button><button class="warning is-hover" type="button">Pause</button><button class="warning is-focus" type="button">Pause</button><span></span>
+    <span class="label">32 · 36 · 40</span><button class="primary sm" type="button">Small</button><button class="primary" type="button">Medium</button><button class="primary lg" type="button">Large</button><span></span>
+  </div>
+  <div class="half dark">
+    <span class="label">on dark</span><button class="primary" type="button">Deploy</button><button class="secondary" type="button">Cancel</button><button class="tertiary is-hover" type="button">Skip</button><button class="error" type="button">Delete</button>
+  </div>
+</template>
+
+<template id="inputs" data-name="Input · rest, focus, disabled, with a prefix" data-w="640">
+  <style>
+    :host { display: block; background: #fff; color: var(--taste-ink); font-family: var(--taste-sans); }
+    .grid { padding: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px; }
+    label { display: grid; gap: 8px; font: 400 13px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .field { display: flex; height: 36px; border-radius: var(--taste-radius); background: #fff; box-shadow: 0 0 0 1px var(--taste-line); transition: box-shadow 150ms var(--taste-ease); }
+    .field:hover { box-shadow: 0 0 0 1px rgba(0,0,0,.21); }
+    .field:focus-within, .field.is-focus { box-shadow: 0 0 0 1px rgba(0,0,0,.34), 0 0 0 4px rgba(0,0,0,.16); }
+    .field input:focus-visible { outline: 0; }
+    .field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; padding: 0 12px; font: 400 14px/20px var(--taste-sans); color: var(--taste-ink); border-radius: inherit; }
+    .field input::placeholder { color: #8f8f8f; }
+    .field.is-off { background: #f2f2f2; } .field.is-off input { color: #8f8f8f; cursor: not-allowed; }
+    .pre { display: grid; place-items: center; padding: 0 12px; font: 400 14px/20px var(--taste-sans); color: var(--taste-ink-soft); background: #fafafa; box-shadow: 1px 0 0 var(--taste-line); border-radius: 6px 0 0 6px; }
+    .err .field { box-shadow: 0 0 0 1px #da2f35, 0 0 0 4px rgba(218,47,53,.16); }
+    .msg { color: #cb2a2f; }
+    @media (prefers-reduced-motion: reduce) { .field { transition: none; } }
+  </style>
+  <div class="grid">
+    <label>Project name<span class="field"><input type="text" placeholder="orbit-web"></span></label>
+    <label>Focused<span class="field is-focus"><input type="text" value="orbit-web"></span></label>
+    <label>Domain<span class="field"><span class="pre">https://</span><input type="text" placeholder="example.com"></span></label>
+    <label>Disabled<span class="field is-off"><input type="text" value="Read only" disabled></span></label>
+    <label class="err">Token<span class="field"><input type="text" value="tok_live"></span><span class="msg">Too short: tokens are 32 characters.</span></label>
+  </div>
+</template>
+
+<template id="badges" data-name="Badge · pills, solid and subtle" data-w="560">
+  <style>
+    :host { display: block; background: #fff; font-family: var(--taste-sans); }
+    .rows { padding: 28px; display: grid; gap: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .b { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font: 500 12px/16px var(--taste-sans); white-space: nowrap; }
+    .dark { background: #0a0a0a; margin: 8px -28px -28px; padding: 20px 28px; }
+  </style>
+  <div class="rows">
+    <div class="row">
+      <span class="b" style="background:#4d4d4d;color:#fff">Queued</span>
+      <span class="b" style="background:#0062d1;color:#fff">Building</span>
+      <span class="b" style="background:#297a3a;color:#fff">Ready</span>
+      <span class="b" style="background:#ffb224;color:#000">Paused</span>
+      <span class="b" style="background:#cb2a2f;color:#fff">Failed</span>
+    </div>
+    <div class="row">
+      <span class="b" style="background:#ebebeb;color:#171717">Queued</span>
+      <span class="b" style="background:#ebf5ff;color:#0068d6">Building</span>
+      <span class="b" style="background:#ebfaeb;color:#297a3a">Ready</span>
+      <span class="b" style="background:#fff4d6;color:#a35200">Paused</span>
+      <span class="b" style="background:#ffebeb;color:#cb2a2f">Failed</span>
+    </div>
+    <div class="row dark">
+      <span class="b" style="background:#1f1f1f;color:#ededed">Queued</span>
+      <span class="b" style="background:#102340;color:#52a8ff">Building</span>
+      <span class="b" style="background:#0f2e18;color:#62c073">Ready</span>
+      <span class="b" style="background:#331b00;color:#f2a20d">Paused</span>
+      <span class="b" style="background:#3c1618;color:#ff6166">Failed</span>
+    </div>
+  </div>
+</template>
+
+<template id="tabs" data-name="Tabs and side links · underline, and a filled row for the current page" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 28px; display: grid; grid-template-columns: 200px 1fr; gap: 32px; align-items: start; }
+    nav.side { display: grid; gap: 2px; }
+    nav.side a { display: block; padding: 10px 12px; border-radius: var(--taste-radius); font: 400 14px/20px var(--taste-sans); color: var(--taste-ink-soft); text-decoration: none; transition: color 100ms var(--taste-ease), background-color 100ms var(--taste-ease); }
+    nav.side a:hover { color: var(--taste-ink); }
+    nav.side a[aria-current] { background: #ebebeb; color: var(--taste-ink); }
+    .tabs { display: flex; gap: 24px; box-shadow: inset 0 -1px 0 var(--taste-line); }
+    .tabs a { padding: 14px 2px; font: 400 14px/20px var(--taste-sans); color: var(--taste-ink-soft); text-decoration: none; box-shadow: inset 0 -2px 0 transparent; transition: color 150ms var(--taste-ease), box-shadow 150ms var(--taste-ease); }
+    .tabs a:hover { color: var(--taste-ink); }
+    .tabs a[aria-current] { color: var(--taste-ink); box-shadow: inset 0 -2px 0 var(--taste-ink); }
+    a:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .seg { display: inline-flex; gap: 2px; margin-top: 28px; }
+    .seg a { padding: 8px 12px; border-radius: var(--taste-radius); font: 400 13px/16px var(--taste-sans); color: var(--taste-ink-soft); text-decoration: none; }
+    .seg a[aria-current] { background: #ebebeb; color: var(--taste-ink); }
+    @media (prefers-reduced-motion: reduce) { a { transition: none !important; } }
+  </style>
+  <div class="wrap">
+    <nav class="side" aria-label="Sections"><a href="#">Overview</a><a href="#" aria-current="page">Deployments</a><a href="#">Domains</a><a href="#">Storage</a></nav>
+    <div>
+      <div class="tabs"><a href="#" aria-current="page">Production</a><a href="#">Preview</a><a href="#">Development</a></div>
+      <div class="seg"><a href="#" aria-current="page">All</a><a href="#">Mine</a><a href="#">Failed</a></div>
+    </div>
+  </div>
+</template>
+
+<template id="surfaces" data-name="Corners and depth · 6, 8 and 12, a ring first and a shadow second" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink-soft); font: 400 12px/16px var(--taste-sans); }
+    .grid { padding: 28px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    .tile { height: 96px; background: #fff; margin-bottom: 10px; }
+    b { display: block; font-weight: 500; color: var(--taste-ink); }
+    .dark { background: #000; color: #a1a1a1; } .dark .tile { background: #0a0a0a; } .dark b { color: #ededed; }
+  </style>
+  <div class="grid">
+    <div><div class="tile" style="border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.08)"></div><b>On the page</b>6 · ring only</div>
+    <div><div class="tile" style="border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 2px rgba(0,0,0,.04)"></div><b>Panel</b>8 · ring, 2px at 4%</div>
+    <div><div class="tile" style="border-radius:12px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 1px 1px rgba(0,0,0,.02),0 4px 8px -4px rgba(0,0,0,.04),0 16px 24px -8px rgba(0,0,0,.06)"></div><b>Menu</b>12 · ring, soft drop</div>
+    <div><div class="tile" style="border-radius:12px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 1px 1px rgba(0,0,0,.02),0 8px 16px -4px rgba(0,0,0,.04),0 24px 32px -8px rgba(0,0,0,.06)"></div><b>Dialog</b>12 · ring, long drop</div>
+  </div>
+  <div class="grid dark">
+    <div><div class="tile" style="border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.145)"></div><b>On the page</b>6 · ring only</div>
+    <div><div class="tile" style="border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.145),0 1px 2px rgba(0,0,0,.16)"></div><b>Panel</b>8 · ring does the work</div>
+    <div><div class="tile" style="border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.145),0 4px 8px -4px rgba(0,0,0,.04)"></div><b>Menu</b>12 · no visible drop</div>
+    <div><div class="tile" style="border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.145)"></div><b>Dialog</b>12 · no visible drop</div>
+  </div>
+</template>
+
+<template id="table" data-name="Table · quiet head, rows that round on hover" data-w="640">
+  <style>
+    :host { display: block; background: #fff; color: var(--taste-ink-soft); font: 400 14px/20px var(--taste-sans); }
+    .wrap { padding: 20px 28px 24px; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    th { height: 36px; padding: 0 8px; text-align: left; font-weight: 500; box-shadow: inset 0 -1px 0 var(--taste-line); }
+    td { padding: 10px 8px; }
+    tbody tr:first-child td { padding-top: 16px; }
+    td:first-child { color: var(--taste-ink); border-radius: 6px 0 0 6px; } td:last-child, th:last-child { text-align: right; border-radius: 0 6px 6px 0; }
+    tbody tr:hover td, tbody tr.is-hover td { background: #fafafa; }
+    code { font: 400 13px/18px var(--taste-mono); }
+  </style>
+  <div class="wrap">
+    <table>
+      <thead><tr><th scope="col">Branch</th><th scope="col">Commit</th><th scope="col">Age</th></tr></thead>
+      <tbody>
+        <tr><td>main</td><td><code>4c1e9a2</code></td><td>2m</td></tr>
+        <tr class="is-hover"><td>fix/cache-keys</td><td><code>9b07d51</code></td><td>18m</td></tr>
+        <tr><td>feat/regions</td><td><code>e3aa0f8</code></td><td>3h</td></tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<template id="application" data-name="Application · a permission request, which the source does not have" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 32px; }
+    .card { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px var(--taste-line), 0 2px 2px rgba(0,0,0,.04); }
+    .head { padding: 20px 24px 16px; }
+    .who { display: flex; align-items: center; gap: 8px; font: 400 14px/20px var(--taste-sans); color: var(--taste-ink-soft); }
+    .b { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font: 500 12px/16px var(--taste-sans); background: #fff4d6; color: #a35200; margin-left: auto; }
+    h3 { margin: 8px 0 0; font: 600 24px/32px var(--taste-sans); letter-spacing: -0.04em; }
+    dl { margin: 0; padding: 4px 24px 16px; display: grid; grid-template-columns: 96px 1fr; gap: 8px 16px; font: 400 14px/20px var(--taste-sans); }
+    dt { color: var(--taste-ink-soft); } dd { margin: 0; }
+    code { font: 400 13px/18px var(--taste-mono); }
+    .foot { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--taste-ground); border-radius: 0 0 8px 8px; box-shadow: inset 0 1px 0 var(--taste-line); }
+    .foot p { margin: 0 auto 0 0; font: 400 13px/18px var(--taste-sans); color: var(--taste-ink-soft); }
+    button { font: 500 14px/20px var(--taste-sans); height: 36px; padding: 0 12px; border: 0; border-radius: var(--taste-radius); cursor: pointer; transition: background-color 150ms var(--taste-ease); }
+    .no { background: #fff; color: #cb2a2f; box-shadow: 0 0 0 1px var(--taste-line); } .no:hover { background: #ffebeb; }
+    .yes { background: var(--taste-ink); color: #fff; } .yes:hover { background: #383838; }
+    button:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--taste-accent); }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="wrap">
+    <div class="card">
+      <div class="head">
+        <div class="who">release-bot <span class="b">Waiting</span></div>
+        <h3>Merge a pull request</h3>
+      </div>
+      <dl>
+        <dt>Repository</dt><dd><code>orbit/web</code></dd>
+        <dt>Change</dt><dd>#482 · Cache keys per region</dd>
+        <dt>Checks</dt><dd>12 of 12 passed</dd>
+        <dt>Expires</dt><dd>In 14 minutes</dd>
+      </dl>
+      <div class="foot"><p>Runs once.</p><button class="no" type="button">Deny</button><button class="yes" type="button">Approve</button></div>
+    </div>
+  </div>
+</template>
+</body>
+</html>

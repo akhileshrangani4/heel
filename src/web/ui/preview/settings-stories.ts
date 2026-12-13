@@ -106,6 +106,17 @@ export const SETTINGS_STORIES: readonly Story[] = [
       watchFallback: false,
     }),
   ),
+  pageStory("modes", "stricter-default", "Enforce overrides Watch", "Modes", "modes", () =>
+    modesPage({
+      rows: [
+        { ownerId: "", label: "Everyone (org default)", mode: "enforce", effective: "enforce" },
+        { ownerId: "usr_dana", label: "dana", mode: "shadow", effective: "enforce" },
+      ],
+      outcome: { kind: "none" },
+      tighten: form("/modes/tighten"),
+      watchFallback: false,
+    }),
+  ),
   pageStory("modes", "switched", "Just switched someone to Enforce", "Modes", "modes", () =>
     modesPage({
       rows: MODES,

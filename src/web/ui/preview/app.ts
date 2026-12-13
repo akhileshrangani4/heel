@@ -51,7 +51,7 @@ section > h2{font-size:1.15rem;margin:1.5rem 0 .75rem;scroll-margin-top:4rem}
 .desk iframe{width:1280px;height:800px;transform:scale(.4)}
 .phone .frame{width:176px;height:380px;border-radius:14px}
 .phone iframe{width:390px;height:844px;transform:scale(.45)}
-.dark .frame{background:#0f0f10}
+.dark .frame{background:#000000}
 .cap{display:block;margin-top:.3rem}
 body.no-dark .dark{display:none}
 `;
