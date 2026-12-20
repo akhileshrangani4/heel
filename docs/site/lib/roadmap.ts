@@ -3,7 +3,7 @@
 // Written by hand, unlike /changelog: update an item's state (and this date)
 // in the same PR as the roadmap work it describes. The site deploys on
 // release, so it shows what that release ships.
-export const UPDATED = 'december 6, 2026';
+export const UPDATED = 'december 19, 2026';
 
 export type Status = 'done' | 'now' | 'next' | 'later';
 
@@ -188,6 +188,11 @@ export const PHASES: Phase[] = [
       [
         'readable by agents',
         'useheel.dev serves llms.txt, every docs page as markdown, and the setup prompt at /setup.md, so an agent can find heel and set it up.',
+        'shipped',
+      ],
+      [
+        'a calmer web app',
+        'every page says the same things in fewer words, on one scale of greys, hairlines, radii and type sizes that a test keeps in place.',
         'shipped',
       ],
       [
