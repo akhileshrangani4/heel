@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.30](https://github.com/akhileshrangani4/heel/compare/v0.2.29...v0.2.30) (2026-12-20)
+
+
+### Documentation
+
+* **site:** the roadmap lists the calmer web app and says it was updated december 19 ([#452](https://github.com/akhileshrangani4/heel/issues/452)) ([b94762e](https://github.com/akhileshrangani4/heel/commit/b94762e5e133a677b6f88f28e4196606f7eb09ef))
+
 ## [0.2.29](https://github.com/akhileshrangani4/heel/compare/v0.2.28...v0.2.29) (2026-12-13)
 
 
