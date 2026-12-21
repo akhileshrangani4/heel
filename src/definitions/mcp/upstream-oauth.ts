@@ -129,14 +129,17 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
   }
 
   /**
-   * Stores new tokens in the vault, which also marks the account usable. A
-   * refresh that rotates no refresh token keeps the old one; a sign-in
+   * Stores new tokens in the vault. Only a sign-in marks the account usable:
+   * the SDK also saves tokens while refreshing (and to stamp their issuer),
+   * and that must not undo an account its server has said needs its owner.
+   * A refresh that rotates no refresh token keeps the old one; a sign-in
    * never does, since the person may have signed in as someone else.
    */
   saveTokens(tokens: StoredOAuthTokens): void {
+    const signingIn = this.#signIn !== null;
     let refreshToken = tokens.refresh_token;
-    if (this.#signIn === null) refreshToken ??= this.tokens()?.refresh_token;
-    this.#deps.vault.put(this.#accountId, {
+    if (!signingIn) refreshToken ??= this.tokens()?.refresh_token;
+    const payload = {
       type: "oauth",
       accessToken: tokens.access_token,
       ...(refreshToken !== undefined && { refreshToken }),
@@ -144,11 +147,38 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
         expiresAt: this.#deps.now().getTime() + tokens.expires_in * 1_000,
       }),
       ...(tokens.scope !== undefined && { scope: tokens.scope }),
-    });
+    } as const;
+    this.#deps.vault.put(this.#accountId, payload, { activate: signingIn });
   }
 
+  /**
+   * During a sign-in, where to send the person. Outside one (a call), the
+   * server wants a person to sign in again and no refresh will do: the
+   * account stops being ready, so its owner sees it on Connections and
+   * every call is refused until they sign in.
+   */
   redirectToAuthorization(url: URL): void {
     this.authorizationUrl = url;
+    if (this.#signIn === null) this.#deps.vault.requireReconnect(this.#accountId);
+  }
+
+  /**
+   * The server said something heel holds is no longer good. Tokens: the
+   * account needs a new sign-in (outside one; a sign-in replaces them
+   * anyway). The registered client: forgotten, so the next sign-in
+   * registers heel again instead of failing with the old one forever.
+   */
+  invalidateCredentials(scope: "all" | "client" | "tokens" | "verifier" | "discovery"): void {
+    if (scope === "client" || scope === "all") {
+      const upstream = httpUpstream(this.#deps.db, this.#accountId);
+      const kept = Object.fromEntries(
+        Object.entries(upstream).filter(([key]) => key !== "oauthClient"),
+      );
+      setAccountSettings(this.#deps.db, this.#accountId, kept);
+    }
+    if ((scope === "tokens" || scope === "all") && this.#signIn === null) {
+      this.#deps.vault.requireReconnect(this.#accountId);
+    }
   }
 
   saveCodeVerifier(verifier: string): void {
