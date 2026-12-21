@@ -167,6 +167,47 @@ describe("remote MCP servers that want OAuth sign-in", () => {
     expect(after.refreshToken).toBeNull();
   });
 
+  it("needs a new sign-in once its server refuses heel's tokens during a call", async () => {
+    const { h, upstream, pool } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    const first = await signIn(h, upstream, owner);
+    await h.fetch(first.pathname + first.search, { as: owner });
+    const account = findAccount(h.t.db, h.t.orgId, "linear");
+    if (account === null) throw new Error("no account");
+
+    // The person revoked heel at the server: the access token and the refresh are both refused.
+    upstream.revokeAll();
+    await expect(pool.listTools(account, AbortSignal.timeout(10_000))).rejects.toThrow();
+    expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("reconnect_required");
+    const page = await (await h.fetch("/connections", { as: owner })).text();
+    expect(page).toContain("Sign-in expired");
+  });
+
+  it("registers again once its server forgets the client heel registered as", async () => {
+    const { h, upstream, pool } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    const first = await signIn(h, upstream, owner);
+    await h.fetch(first.pathname + first.search, { as: owner });
+    const account = findAccount(h.t.db, h.t.orgId, "linear");
+    if (account === null) throw new Error("no account");
+
+    // The server dropped heel's registration: its tokens stop working and refreshing says invalid_client.
+    upstream.forgetClients();
+    upstream.revokeAll();
+    await expect(pool.listTools(account, AbortSignal.timeout(10_000))).rejects.toThrow();
+    expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("reconnect_required");
+
+    // Signing in again uses a fresh registration, not the client the server forgot.
+    const again = await signIn(h, upstream, owner);
+    const landed = await h.fetch(again.pathname + again.search, { as: owner });
+    expect(landed.headers.get("location")).toMatch(/connected=1/);
+    expect(
+      upstreamSettings(findAccount(h.t.db, h.t.orgId, "linear")?.settings ?? {}),
+    ).toMatchObject({
+      oauthClient: { client_id: "client-2" },
+    });
+  });
+
   it("lets only the person who started a sign-in finish it, once", async () => {
     const { h, upstream } = setUp();
     const owner = await h.signIn(await h.enroll());

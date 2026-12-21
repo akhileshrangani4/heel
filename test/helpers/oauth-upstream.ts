@@ -26,6 +26,8 @@ const AUTH = UPSTREAM_AUTH_ISSUER;
 
 export function oauthUpstream(options: { iss?: string | null; registers?: boolean } = {}) {
   const clients = new Map<string, string[]>();
+  /** Counts every registration, so a forgotten client's id is never handed out again. */
+  let registrations = 0;
   const codes = new Map<string, { challenge: string; clientId: string }>();
   const accessTokens = new Set<string>();
   const refreshTokens = new Set<string>();
@@ -115,7 +117,8 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
         });
       case "/register": {
         const body = (await request.json()) as { redirect_uris: string[] };
-        const clientId = `client-${clients.size + 1}`;
+        registrations += 1;
+        const clientId = `client-${registrations}`;
         clients.set(clientId, body.redirect_uris);
         return Response.json({ ...body, client_id: clientId }, { status: 201 });
       }
@@ -134,6 +137,9 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
       }
       case "/token": {
         const form = new URLSearchParams(await request.text());
+        if (!clients.has(form.get("client_id") ?? "")) {
+          return Response.json({ error: "invalid_client" }, { status: 401 });
+        }
         if (form.get("grant_type") === "refresh_token") {
           const refresh = form.get("refresh_token") ?? "";
           if (!refreshTokens.delete(refresh))
@@ -154,5 +160,8 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
     }
   }
 
-  return { fetch, issued, clients, behaviour, revokeAll };
+  /** The server forgot every client that registered: their next token request is refused. */
+  const forgetClients = () => clients.clear();
+
+  return { fetch, issued, clients, behaviour, revokeAll, forgetClients };
 }

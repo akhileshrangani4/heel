@@ -119,16 +119,19 @@ export class Vault {
 
   /**
    * Stores (or replaces) an account's credential and marks the account
-   * active: storing a fresh credential is what reconnecting means.
+   * active: storing a fresh credential is what reconnecting means. A
+   * refresh passes `activate: false`, as the vault's own refresh does: it
+   * keeps an account usable, and never makes one that needs its owner
+   * usable again.
    */
-  put(accountId: string, payload: CredentialPayload): void {
+  put(accountId: string, payload: CredentialPayload, options: { activate?: boolean } = {}): void {
     const parsed = parsePayload(payload);
     if (!parsed.ok) throw new TypeError(parsed.message);
     const stored = storeSealedCredential(
       this.#db,
       accountId,
       (credentialId) => this.#seal(credentialId, accountId, parsed.payload),
-      { activate: true },
+      { activate: options.activate ?? true },
     );
     if (!stored) throw new VaultError("no_credential", `account ${accountId} does not exist`);
   }
@@ -212,6 +215,16 @@ export class Vault {
     );
     if (!stored) throw new VaultError("no_credential", `account ${accountId} does not exist`);
     return new Secret(tokens.accessToken);
+  }
+
+  /**
+   * Marks an account `reconnect_required` from outside the vault: an OAuth
+   * MCP server's tokens are refreshed by the MCP SDK, so the vault only
+   * hears that they're dead when the SDK says so. Its owner is told, as
+   * after a failed refresh here.
+   */
+  requireReconnect(accountId: string): void {
+    this.#markReconnectRequired(accountId);
   }
 
   #markReconnectRequired(accountId: string): void {
