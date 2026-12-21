@@ -38,7 +38,7 @@ export const CONNECTIONS_CSS = `
 .acct-logo{flex:none}
 .acct-id{min-width:0;flex:1}
 .acct-id h1{margin:0;font-size:1.5rem;line-height:1.25;font-weight:600;letter-spacing:-.02em;overflow-wrap:anywhere}
-.acct-id p{margin:.15rem 0 0;font-size:.875rem}
+.acct-id p{margin:.15rem 0 0;font-size:.875rem;overflow-wrap:anywhere}
 .acct-side{display:flex;align-items:center;gap:.75rem;flex:none}
 .acct-side form{margin:0}
 .acct > .notice,.acct > .conn-hint{margin:0 0 1rem}
