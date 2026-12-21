@@ -1,10 +1,15 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { resolveAll } from "../../definitions/mcp/public-only.ts";
 import { needsKey, publicHostProblem } from "../../requests/connection.ts";
 import { unshareAccount } from "../../store/sharing.ts";
 import { connectAccount } from "../../vault/connect.ts";
 import type { KeyCheck } from "../../vault/key-check.ts";
-import { removeAccount, setAccountCredential } from "../../vault/manage.ts";
+import {
+  MAX_CLIENT_SECRET_CHARS,
+  removeAccount,
+  setAccountCredential,
+  setOwnClient,
+} from "../../vault/manage.ts";
 import { accountNotes } from "../account-notes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import {
@@ -66,6 +71,45 @@ function principalKind(kind: unknown): "group" | "user" {
   return "user";
 }
 
+/**
+ * Sets, replaces or clears an MCP account's own OAuth app. The id comes from
+ * the signed challenge; the secret, like a key, only from this body, after
+ * the passkey, and goes to the vault and nowhere else.
+ */
+function setClient(
+  c: Context<SignedInEnv>,
+  deps: HumanPlaneDeps,
+  session: SessionView,
+  binding: Record<string, unknown>,
+  body: Record<string, unknown> | null,
+): Response {
+  const { alias, account, clientId } = binding;
+  const name = String(alias);
+  const current = owned(deps, session, name);
+  if (current === null || current.id !== account || typeof clientId !== "string") {
+    return c.json({ ok: false, message: "That change isn't yours to make." }, 409);
+  }
+  // The secret travels as `key`, so the page sends it only with the signed answer and clears it.
+  const secret = stringField(body, "key")?.trim() ?? "";
+  if (secret.length > MAX_CLIENT_SECRET_CHARS) {
+    return c.json({ ok: false, message: "That client secret is too long. Nothing changed." }, 400);
+  }
+  let client: { clientId: string; clientSecret?: string } | null = null;
+  if (clientId !== "") client = { clientId, ...(secret !== "" && { clientSecret: secret }) };
+  const set = setOwnClient(deps.db, deps.upstreamOAuth?.vault ?? null, current.id, client);
+  if (!set.ok) return c.json({ ok: false, message: set.message }, 409);
+  deps.log.warn(
+    { account: name, ownClient: client !== null, by: session.userId },
+    "account's OAuth app changed from the web app",
+  );
+  const note = accountNotes(deps).add(session.userId, {
+    kind: "client",
+    alias: name,
+    unchecked: false,
+  });
+  return c.json({ ok: true, next: `/connections?note=${note}` });
+}
+
 export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
@@ -100,6 +144,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     }
     if (typeof alias !== "string")
       return c.json({ ok: false, message: "That change isn't yours to make." }, 409);
+    if (op === "client") return setClient(c, deps, session, binding, body);
     const pasted = stringField(body, "key")?.trim() ?? "";
     const wantsKey =
       op === "rekey" || (op === "connect" && typeof service === "string" && needsKey(service));

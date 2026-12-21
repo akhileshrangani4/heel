@@ -1,3 +1,5 @@
+import { upstreamSettings } from "../definitions/mcp/settings.ts";
+import { accountSettings, setAccountSettings } from "../store/accounts.ts";
 import { hasCredential } from "../store/credentials.ts";
 import type { HeelDb } from "../store/db.ts";
 import { type DeletedAccount, deleteAccount } from "../store/remove-account.ts";
@@ -68,4 +70,59 @@ export function setAccountCredential(
   }
   vault.put(row.id, credential);
   return { ok: true, account: { alias, accountId: row.id } };
+}
+
+/** The longest client id and secret heel takes; real ones are far shorter. */
+export const MAX_CLIENT_ID_CHARS = 512;
+export const MAX_CLIENT_SECRET_CHARS = 4_096;
+
+/** Pure: why text can't be an OAuth client id, or null. Printable, no spaces. */
+export function clientIdProblem(clientId: string): string | null {
+  if (clientId === "") return "Enter the app's client id.";
+  if (clientId.length > MAX_CLIENT_ID_CHARS) return "That client id is too long.";
+  if (/[\s\p{Cc}]/u.test(clientId)) return "A client id has no spaces or line breaks.";
+  return null;
+}
+
+/**
+ * Sets, replaces or clears the OAuth app a remote MCP account signs in
+ * through. With a client, the account uses the owner's own app: its id goes
+ * in the settings, marked as the owner's, its secret (if any) is sealed in
+ * the vault (I-02). With null, heel goes back to registering itself, and
+ * any secret is deleted.
+ *
+ * Tokens the account holds came from the old client and won't refresh with
+ * the new one, so a signed-in account needs signing in again; one that never
+ * signed in stays as it was.
+ */
+export function setOwnClient(
+  db: HeelDb,
+  vault: Vault | null,
+  accountId: string,
+  client: { clientId: string; clientSecret?: string } | null,
+): { ok: true } | ConnectFailure {
+  if (vault === null) {
+    return {
+      ok: false,
+      code: "vault_unavailable",
+      message: "the vault is not open (no master key), so a client secret cannot be stored",
+    };
+  }
+  const upstream = upstreamSettings(accountSettings(db, accountId) ?? {});
+  if (upstream?.transport !== "http" || !upstream.oauth) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: "only a remote MCP server that signs in with OAuth takes an OAuth app",
+    };
+  }
+  const kept = Object.fromEntries(
+    Object.entries(upstream).filter(([key]) => key !== "oauthClient" && key !== "identityClientId"),
+  );
+  if (client !== null) kept["oauthClient"] = { client_id: client.clientId, source: "owner" };
+  setAccountSettings(db, accountId, kept);
+  if (client?.clientSecret !== undefined) vault.putClientSecret(accountId, client.clientSecret);
+  else vault.deleteClientSecret(accountId);
+  if (hasCredential(db, accountId)) vault.requireReconnect(accountId);
+  return { ok: true };
 }

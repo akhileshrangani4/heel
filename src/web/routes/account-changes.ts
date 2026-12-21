@@ -1,6 +1,8 @@
 import { detectAuth } from "../../definitions/mcp/detect-auth.ts";
 import { publicOnlyFetch, resolveAll } from "../../definitions/mcp/public-only.ts";
+import { upstreamSettings } from "../../definitions/mcp/settings.ts";
 import { agentUrlProblem, needsKey, REQUESTABLE_SERVICES } from "../../requests/connection.ts";
+import { accountSettings } from "../../store/accounts.ts";
 import { aliasTaken, ownedAccount, ownedAccountById } from "../../store/directory.ts";
 import { findPerson, findPersonNamed } from "../../store/people.ts";
 import {
@@ -11,6 +13,7 @@ import {
 } from "../../store/sharing.ts";
 import type { Failure } from "../../util/result.ts";
 import { isValidAlias } from "../../vault/connect.ts";
+import { clientIdProblem } from "../../vault/manage.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { stringField } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
@@ -117,6 +120,21 @@ export function intentOf(
     }
     // The account itself, not just its name: one removed and reconnected meanwhile isn't it.
     return { binding: { op, alias, account: account.id } };
+  }
+  if (op === "client") {
+    const account = owned(deps, session, alias);
+    if (account === null) return { problem: "There's no account of yours by that name." };
+    const upstream = upstreamSettings(accountSettings(deps.db, account.id) ?? {});
+    if (upstream?.transport !== "http" || !upstream.oauth) {
+      return { problem: "Only an MCP server that signs in with OAuth takes an OAuth app." };
+    }
+    // Empty: back to heel registering itself. The id is public, so the passkey signs it.
+    const clientId = (stringField(body, "clientId") ?? "").trim();
+    if (clientId !== "") {
+      const problem = clientIdProblem(clientId);
+      if (problem !== null) return { problem };
+    }
+    return { binding: { op, alias, account: account.id, clientId } };
   }
   if (op === "share") {
     const account = owned(deps, session, alias);

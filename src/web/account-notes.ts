@@ -8,7 +8,7 @@ import type { HumanPlaneDeps } from "./deps.ts";
  * removed. A note is read once, by the person it's for, within ten minutes.
  */
 export interface AccountNote {
-  kind: "added" | "rekeyed" | "removed" | "sharing";
+  kind: "added" | "rekeyed" | "removed" | "sharing" | "client";
   alias: string;
   unchecked: boolean;
 }

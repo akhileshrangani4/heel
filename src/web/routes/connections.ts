@@ -8,6 +8,7 @@ import {
   hasOwnClient,
   upstreamSettings,
 } from "../../definitions/mcp/settings.ts";
+import { UPSTREAM_CALLBACK_PATH } from "../../definitions/mcp/upstream-oauth.ts";
 import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
@@ -170,6 +171,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
             .sort(),
           groups: deps.oidc != null,
           admin: session.role === "admin",
+          callbackUrl: new URL(UPSTREAM_CALLBACK_PATH, deps.publicUrl).toString(),
         },
       }),
     });

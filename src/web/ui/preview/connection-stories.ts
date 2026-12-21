@@ -62,7 +62,12 @@ const connections = (
       ...(connect !== undefined && { connect }),
       signInForm: form("/connections/sign-in"),
       now: NOW,
-      manage: { csrfToken: "preview", people: ["alice", "bo"], admin: true },
+      manage: {
+        csrfToken: "preview",
+        people: ["alice", "bo"],
+        admin: true,
+        callbackUrl: PREVIEW_CALLBACK,
+      },
     }),
   );
 

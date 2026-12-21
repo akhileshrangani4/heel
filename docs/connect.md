@@ -117,7 +117,7 @@ printf %s "$CLIENT_SECRET" | heel connect mcp --as github \
   --url https://api.githubcopilot.com/mcp/ --client-id <client id> --client-secret-stdin
 ```
 
-`--client-id` means the server signs in with OAuth, so heel doesn't ask it. heel prints the redirect URI to register, and you sign in from **Connections** as usual. The client id is shown in the account's **Manage** panel as **Your OAuth app**. The secret is sealed in heel's vault, sent only to the server's token endpoint, and deleted with the account. To change the app, remove the account and connect it again. If the server refuses the app, heel keeps it and says to check its client id, secret and redirect URI at the service.
+`--client-id` means the server signs in with OAuth, so heel doesn't ask it. heel prints the redirect URI to register, and you sign in from **Connections** as usual. The client id is shown in the account's **Manage** panel as **Your OAuth app**. The secret is sealed in heel's vault, sent only to the server's token endpoint, and deleted with the account. You can also set, change or clear the app from the account's **Manage** panel, under **OAuth app**: enter the client id and, for an app with one, the secret, and confirm with your passkey. A new app needs signing in again, since the account's tokens came from the old one; **Let heel register itself** goes back to heel registering with the server. If the server refuses the app, heel keeps it and says to check its client id, secret and redirect URI at the service.
 
 Without an app, connect the server with an API key and `--credential-stdin`, if the service has one.
 

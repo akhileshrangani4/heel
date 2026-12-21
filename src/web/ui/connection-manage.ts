@@ -238,6 +238,55 @@ function serverDetails(row: ConnectionRow): Html | "" {
 }
 
 /**
+ * The OAuth app a remote MCP account signs in through: heel registering
+ * itself, or one its owner registered with the service (for servers with no
+ * registration, such as GitHub's). Saving asks for a passkey. The secret
+ * field is named `key` so the page sends it only with the signed answer and
+ * clears it after, as a pasted key.
+ */
+function oauthAppForm(row: ConnectionRow, manage: Manage, key: string): Html | "" {
+  const server = row.server;
+  if (server?.transport !== "http" || server.auth !== "oauth") return "";
+  const own = server.ownClient === true;
+  let current = "heel registers itself with the server.";
+  if (own) current = "It signs in through your own OAuth app.";
+  return html`<h3>OAuth app</h3>
+    <p class="muted">${current} For a server that won't register heel, register an app with the service, with this redirect URI, and enter it here.</p>
+    ${manage.callbackUrl !== undefined && html`<dl class="facts"><dt>Redirect URI</dt><dd><code class="mono">${manage.callbackUrl}</code></dd></dl>`}
+    <div id="client-${key}" class="stack-form">
+      <div class="row">
+        <label for="client-${key}-id">Client id</label>
+        <input id="client-${key}-id" name="clientId" autocomplete="off" spellcheck="false" value="${(own && server.clientId) || ""}" />
+      </div>
+      <div class="row">
+        <label for="client-${key}-secret">Client secret</label>
+        <input id="client-${key}-secret" name="key" type="password" autocomplete="off" placeholder="None for a public app" />
+      </div>
+      ${ceremonyButton({
+        callback: { handler: "manageAccount" },
+        intent: "manage-account",
+        label: "Save",
+        icon: KEY_ICON,
+        tone: "secondary",
+        binding: { op: "client", alias: row.alias },
+        optionsFrom: `client-${key}`,
+      })}
+    </div>
+    ${own && html`<p class="muted">Or stop using your app, and let heel register itself with the server:</p>`}
+    ${
+      own &&
+      ceremonyButton({
+        callback: { handler: "manageAccount" },
+        intent: "manage-account",
+        label: "Let heel register itself",
+        icon: KEY_ICON,
+        tone: "secondary",
+        binding: { op: "client", alias: row.alias, clientId: "" },
+      })
+    }`;
+}
+
+/**
  * Signing a ready account in again: to switch the account it uses, or to
  * replace a sign-in. An account that isn't ready has its Sign in button on
  * its row instead.
@@ -268,6 +317,7 @@ export function rowControls(
     <p class="conn-manage-title">Manage <span class="mono">${row.alias}</span></p>
     ${serverDetails(row)}
     ${signInAgain(row, signInForm)}
+    ${oauthAppForm(row, manage, key)}
     ${
       row.holdsKey === true &&
       html`<div id="rekey-${key}" class="stack-form">
