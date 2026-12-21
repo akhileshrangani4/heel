@@ -3,6 +3,7 @@ import { parse } from "yaml";
 import type { HeelDb, HeelTx } from "./db.ts";
 import { approvals, grants, standingApprovals } from "./schema/approvals.ts";
 import { hiddenMessages } from "./schema/hidden.ts";
+import { accountIcons } from "./schema/icons.ts";
 import { accounts, clientSecrets, credentials } from "./schema/org.ts";
 import { agentRequests } from "./schema/proposals.ts";
 import { accountApprovers, accountShares } from "./schema/sharing.ts";
@@ -53,7 +54,7 @@ function revokeExactCalls(
 }
 
 /**
- * Deletes an account, its stored credential and client secret, and who it is shared with and
+ * Deletes an account, its stored credential, client secret and logo, and who it is shared with and
  * decided by, in one transaction. Pending approvals on its alias expire, and
  * standing approvals and grants that name the alias are revoked.
  */
@@ -107,6 +108,7 @@ export function deleteAccount(
 
     tx.delete(credentials).where(eq(credentials.accountId, account.id)).run();
     tx.delete(clientSecrets).where(eq(clientSecrets.accountId, account.id)).run();
+    tx.delete(accountIcons).where(eq(accountIcons.accountId, account.id)).run();
     tx.delete(hiddenMessages).where(eq(hiddenMessages.accountId, account.id)).run();
     tx.delete(accountShares).where(eq(accountShares.accountId, account.id)).run();
     tx.delete(accountApprovers).where(eq(accountApprovers.accountId, account.id)).run();

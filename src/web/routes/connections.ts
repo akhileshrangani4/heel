@@ -14,6 +14,7 @@ import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { needsKey } from "../../requests/connection.ts";
+import { type IconState, iconStates } from "../../store/account-icons.ts";
 import { lastUsedByAccount } from "../../store/activity.ts";
 import { sealedClientSecret } from "../../store/client-secrets.ts";
 import { hasCredential } from "../../store/credentials.ts";
@@ -27,6 +28,7 @@ import type { HumanPlaneDeps } from "../deps.ts";
 import { renderPage, requireSession, type SignedInEnv, viewerOf } from "../http.ts";
 import { clientScript } from "../ui/client.ts";
 import { connectionsPage, type ServerDetails } from "../ui/connections.ts";
+import { connectionIconRoutes, iconPath } from "./connection-icon.ts";
 import { FailureNotes, outcomeFrom } from "./connection-notices.ts";
 import {
   connectionSignInRoutes,
@@ -76,6 +78,12 @@ function serverDetails(db: HeelDb, account: AccountRecord): { server?: ServerDet
       ...signedInAs(upstream),
     },
   };
+}
+
+/** The row's logo, when heel has one stored for the account. */
+function iconOf(alias: string, state: IconState | undefined): { icon?: string } {
+  if (state?.digest == null) return {};
+  return { icon: iconPath(alias, state.digest) };
 }
 
 export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -130,8 +138,15 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         unhideable: unhideableOperations(a.settings),
       })),
     );
+    const icons = iconStates(
+      deps.db,
+      owned.map((a) => a.id),
+    );
+    // In the background, a week after heel last looked; this page shows what it has now.
+    for (const account of owned) if (isMcpProvider(account.provider)) deps.icons?.refresh(account);
     const rows = owned.map((account) => ({
       alias: account.alias,
+      ...iconOf(account.alias, icons.get(account.id)),
       unhideable: gaps.find((gap) => gap.alias === account.alias)?.operations ?? [],
       lastUsedAt: lastUsed.get(account.alias) ?? null,
       provider: account.provider,
@@ -179,6 +194,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     });
   });
 
+  app.route("/", connectionIconRoutes(deps));
   if (oauth === null) return app;
   return app.route("/", connectionSignInRoutes(deps, { oauth, providers, failures }));
 }

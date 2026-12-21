@@ -93,5 +93,6 @@ export function connectFromRequest(
     now,
   );
   if (!connected.ok) return connected;
+  deps.icons?.connected(connected.account.accountId);
   return { ok: true as const, accountId: connected.account.accountId };
 }

@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { HeelDb } from "./db.ts";
+import { accountIcons } from "./schema/icons.ts";
 import { type AccountStatus, accounts, clientSecrets, users } from "./schema/org.ts";
 
 /** Connected accounts: registering one, and reading and changing its status and settings. */
@@ -31,6 +32,7 @@ export function addAccount(db: HeelDb, row: AccountRow): boolean {
  */
 export function unregisterAccount(db: HeelDb, accountId: string): void {
   db.delete(clientSecrets).where(eq(clientSecrets.accountId, accountId)).run();
+  db.delete(accountIcons).where(eq(accountIcons.accountId, accountId)).run();
   db.delete(accounts).where(eq(accounts.id, accountId)).run();
 }
 

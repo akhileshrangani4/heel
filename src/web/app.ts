@@ -47,7 +47,8 @@ export function createHumanApp(deps: HumanPlaneDeps): Hono {
     c.header("X-Frame-Options", "DENY");
     c.header(
       "Content-Security-Policy",
-      "frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+      // Images only from heel itself: an MCP server's logo is served from heel's copy.
+      "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; img-src 'self' data:",
     );
     c.header("X-Content-Type-Options", "nosniff");
     // same-origin, not no-referrer: with no-referrer browsers send `Origin: null` on form posts,

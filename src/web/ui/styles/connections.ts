@@ -3,6 +3,8 @@ export const CONNECTIONS_CSS = `
 .svc-logo{display:inline-grid;place-items:center;flex:none;width:2.25rem;height:2.25rem;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);color:var(--text)}
 .svc-logo svg{width:1.25rem;height:1.25rem;display:block}
 .svc-letter{background:var(--surface);color:var(--muted);font-weight:500;font-size:1rem}
+.svc-image{background:#fff;overflow:hidden}
+.svc-image img{width:1.5rem;height:1.5rem;display:block;object-fit:contain}
 .conn-page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:.5rem}
 .conn-page-head h1{margin-bottom:.25rem}
 .conn-page-head p{margin:0;max-width:40rem}

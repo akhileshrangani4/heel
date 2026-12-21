@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { Icon } from "@modelcontextprotocol/client";
 import { createMcpHandler, Server } from "@modelcontextprotocol/server";
 import { type Oidc, oidcIdToken } from "./oauth-upstream-oidc.ts";
 
@@ -104,6 +105,8 @@ export function oauthUpstream(
     oidc: null as Oidc | null,
     /** Who the person signs in as. */
     email: "avi@example.com",
+    /** The `icons` the MCP server lists in its `initialize` answer (MCP 2025-11-25). */
+    serverIcons: undefined as Icon[] | undefined,
   };
 
   /** The `id_token` for a code's sign-in, when it asked for `openid` and the fake sends one. */
@@ -146,7 +149,11 @@ export function oauthUpstream(
 
   const mcp = createMcpHandler(({ requestInfo }) => {
     const server = new Server(
-      { name: "linear", version: "1.0.0" },
+      {
+        name: "linear",
+        version: "1.0.0",
+        ...(behaviour.serverIcons !== undefined && { icons: behaviour.serverIcons }),
+      },
       { capabilities: { tools: {} } },
     );
     server.setRequestHandler("tools/list", async () => ({

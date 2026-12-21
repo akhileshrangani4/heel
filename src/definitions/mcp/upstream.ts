@@ -1,4 +1,4 @@
-import type { CallToolResult, FetchLike } from "@modelcontextprotocol/client";
+import type { CallToolResult, FetchLike, Implementation } from "@modelcontextprotocol/client";
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -63,6 +63,8 @@ export interface UpstreamDeps {
    * is a sandbox too, so it holds a place in the count while it runs.
    */
   slots?: { holdServer(): () => void };
+  /** Told each time a server is connected, with what it says it is (its `icons`, for its logo). */
+  onConnected?: (account: AccountRecord, server: Implementation | undefined) => void;
 }
 
 /**
@@ -247,6 +249,8 @@ export class UpstreamPool {
       { account: account.alias, transport: upstream.transport },
       "connected to upstream MCP server",
     );
+    // Only starts work in the background: the call never waits on it.
+    this.#deps.onConnected?.(account, client.getServerVersion());
     return { client, transport, ...(capped !== undefined && { capped }) };
   }
 
