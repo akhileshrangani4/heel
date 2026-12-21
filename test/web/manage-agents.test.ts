@@ -5,6 +5,7 @@ import { hashAgentToken } from "../../src/gateway/agent-tokens.ts";
 import { addAgent, setWorkRoots } from "../../src/gateway/agents.ts";
 import { workRootsOf } from "../../src/store/agents.ts";
 import { agents, agentTokens, users } from "../../src/store/schema/org.ts";
+import { agentControls } from "../../src/web/ui/manage-agents.ts";
 import { dom, text } from "../helpers/dom.ts";
 import {
   type Browser,
@@ -40,6 +41,20 @@ const form = (as: Browser, fields: Record<string, string> = {}): RequestInit & {
   method: "POST",
   headers: { "content-type": "application/x-www-form-urlencoded" },
   body: new URLSearchParams({ csrf: as.csrf, ...fields }).toString(),
+});
+
+it("gives agents whose names differ only in . and - their own revoke dialogs", () => {
+  const ids = ["a.b", "a-b", "a_b", "a_db"].map((name) => {
+    const page = agentControls({
+      name,
+      workRoots: [],
+      csrfToken: "t",
+      own: true,
+      naming: 0,
+    }).toString();
+    return /<dialog id="(revoke-[^"]*)"/.exec(page)?.[1];
+  });
+  expect(new Set(ids).size).toBe(4);
 });
 
 describe("agents in the web app (2.9)", () => {
@@ -103,6 +118,16 @@ describe("agents in the web app (2.9)", () => {
       (await manage(h, sam, { op: "rotate", name: h.agent.agentName, days: "90" })).status,
     ).toBe(400);
     expect((await h.fetch(`/agents/${h.agent.agentName}/revoke`, form(sam))).status).toBe(404);
+
+    // Revoke asks in heel's own dialog, which posts the same form, not in the browser's confirm().
+    const listed = await (await h.fetch("/agents", { as: owner })).text();
+    expect(listed).not.toMatch(/confirm\(|alert\(|prompt\(/);
+    const dialog = /<dialog id="revoke-[^"]*-dialog"[\s\S]*?<\/dialog>/.exec(listed)?.[0];
+    expect(dialog).toContain(`Revoke ${h.agent.agentName}?`);
+    expect(dialog).toMatch(
+      /<form method="dialog"><button type="submit"[^>]*autofocus>Cancel<\/button>/,
+    );
+    expect(dialog).toContain(`action="/agents/${h.agent.agentName}/revoke"`);
 
     const revoked = await h.fetch(`/agents/${h.agent.agentName}/revoke`, form(owner));
     expect(revoked.status).toBe(303);

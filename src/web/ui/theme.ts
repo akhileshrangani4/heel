@@ -115,6 +115,8 @@ html:has(dialog.ui-dialog[open]){overflow:hidden}
 .ui-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.25rem}
 .ui-dialog-title{font-size:1rem;margin:0}
 .ui-dialog-desc{margin:0 0 1rem;font-size:.875rem}
+.ui-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}
+.ui-dialog-actions form{margin:0}
 html{color-scheme:light dark}
 :root{--shadow-raised:0 1px 1px rgb(0 0 0 / .02),0 4px 8px -4px rgb(0 0 0 / .04),0 16px 24px -8px rgb(0 0 0 / .06);--ease:cubic-bezier(.4,0,.2,1)}
 body{margin:0;background-color:var(--page);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
