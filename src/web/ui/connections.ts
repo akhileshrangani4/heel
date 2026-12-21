@@ -52,6 +52,8 @@ export type ServerDetails =
        */
       clientId?: string;
       ownClient?: boolean;
+      /** The own app has a secret in the vault. Only whether: never the secret. */
+      clientSecretStored?: boolean;
       /** Whose account the last sign-in was, when the server said (OpenID Connect), and when. */
       signedInAs?: { email: string; at: Date };
     }
@@ -69,7 +71,11 @@ export type ConnectionsOutcome =
   | { kind: "none" }
   | { kind: "connected"; alias: string }
   | { kind: "failed"; alias: string; message: string }
-  | { kind: "added" | "rekeyed" | "removed" | "sharing"; alias: string; unchecked: boolean };
+  | {
+      kind: "added" | "rekeyed" | "removed" | "sharing" | "client";
+      alias: string;
+      unchecked: boolean;
+    };
 
 export interface ConnectionsProps {
   rows: readonly ConnectionRow[];
@@ -86,6 +92,8 @@ export interface ConnectionsProps {
     groups?: boolean;
     /** Admins name approvers; owners see who they are. */
     admin?: boolean;
+    /** The redirect URI an owner registers their own OAuth app with. */
+    callbackUrl?: string;
   };
   /** The add-a-connection dialog open on load, optionally with a service picked (preview states). */
   connect?: {
@@ -117,6 +125,11 @@ function outcomeNotice(outcome: ConnectionsOutcome): Html | "" {
         html`<p>${said}${outcome.unchecked && " heel couldn't check the key."}</p>`,
       );
     }
+    case "client":
+      return notice(
+        "ok",
+        html`<p>Changed how <strong>${outcome.alias}</strong> signs in. Sign in to finish.</p>`,
+      );
     case "sharing":
       return notice("ok", html`<p>Updated sharing for <strong>${outcome.alias}</strong>.</p>`);
     case "removed":
