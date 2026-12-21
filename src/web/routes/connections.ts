@@ -13,7 +13,6 @@ import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.t
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
-import { needsKey } from "../../requests/connection.ts";
 import { type IconState, iconStates } from "../../store/account-icons.ts";
 import { lastUsedByAccount } from "../../store/activity.ts";
 import { sealedClientSecret } from "../../store/client-secrets.ts";
@@ -26,8 +25,11 @@ import { isMcpProvider } from "../../vault/providers.ts";
 import { accountNotes } from "../account-notes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { renderPage, requireSession, type SignedInEnv, viewerOf } from "../http.ts";
+import type { SessionView } from "../sessions.ts";
+import { accountPage } from "../ui/account-page.ts";
 import { clientScript } from "../ui/client.ts";
 import { connectionsPage, type ServerDetails } from "../ui/connections.ts";
+import { holdsReplaceableKey } from "./account-key.ts";
 import { connectionIconRoutes, iconPath } from "./connection-icon.ts";
 import { FailureNotes, outcomeFrom } from "./connection-notices.ts";
 import {
@@ -122,8 +124,8 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     }
   }
 
-  app.get("/connections", signedIn, (c) => {
-    const session = c.get("session");
+  /** Every account this person owns, as Connections shows them. */
+  const rowsFor = (session: SessionView) => {
     const owned = accountsOwnedBy(deps.db, session.orgId, session.userId);
     const lastUsed = lastUsedByAccount(
       deps.db,
@@ -155,7 +157,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         providers.has(account.provider) || (oauth !== null && isOAuthUpstream(account.settings)),
       ...stuck(oauth?.signIns.lastFailure(account.id) ?? null),
       // From the config, not `providers`: that's also empty when the vault is closed.
-      holdsKey: needsKey(account.provider),
+      holdsKey: holdsReplaceableKey(deps.db, account),
       sharing: sharingById(deps.db, session.orgId, account.id),
       ...serverDetails(deps.db, account),
       setup: missingSignInSetup(account.provider, {
@@ -163,6 +165,23 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         microsoft: deps.providerClients.microsoft !== null,
       }),
     }));
+    return rows;
+  };
+
+  const manageFor = (session: SessionView) => ({
+    csrfToken: session.csrfToken,
+    people: activePeople(deps.db, session.orgId)
+      .filter((u) => u.id !== session.userId)
+      .map((u) => u.name)
+      .sort(),
+    groups: deps.oidc != null,
+    admin: session.role === "admin",
+    callbackUrl: new URL(UPSTREAM_CALLBACK_PATH, deps.publicUrl).toString(),
+  });
+
+  app.get("/connections", signedIn, (c) => {
+    const session = c.get("session");
+    const rows = rowsFor(session);
     return renderPage(c, {
       title: "Connections",
       viewer: viewerOf(session),
@@ -180,16 +199,34 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         ),
         signInForm: { action: "/connections/sign-in", csrfToken: session.csrfToken },
         now: deps.now(),
-        manage: {
-          csrfToken: session.csrfToken,
-          people: activePeople(deps.db, session.orgId)
-            .filter((u) => u.id !== session.userId)
-            .map((u) => u.name)
-            .sort(),
-          groups: deps.oidc != null,
-          admin: session.role === "admin",
-          callbackUrl: new URL(UPSTREAM_CALLBACK_PATH, deps.publicUrl).toString(),
-        },
+        manage: manageFor(session),
+      }),
+    });
+  });
+
+  // One account's own page; only its owner manages it.
+  app.get("/connections/:alias", signedIn, (c) => {
+    const session = c.get("session");
+    const rows = rowsFor(session);
+    const row = rows.find((r) => r.alias === c.req.param("alias"));
+    if (row === undefined) return c.text("There's no account of yours by that name.", 404);
+    return renderPage(c, {
+      title: row.alias,
+      viewer: viewerOf(session),
+      script: clientScript(session.csrfToken),
+      current: "connections",
+      body: accountPage({
+        row,
+        manage: manageFor(session),
+        signInForm: { action: "/connections/sign-in", csrfToken: session.csrfToken },
+        outcome: outcomeFrom(
+          c.req.query(),
+          failures,
+          new Set(rows.filter((r) => r.status === "active").map((r) => r.alias)),
+          new Set(rows.map((r) => r.alias)),
+          accountNotes(deps).take(session.userId, c.req.query("note") ?? ""),
+        ),
+        now: deps.now(),
       }),
     });
   });

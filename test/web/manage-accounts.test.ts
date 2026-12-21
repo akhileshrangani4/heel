@@ -134,9 +134,9 @@ describe("accounts in the web app (2.9)", () => {
     expect((await h.fetch("/connections/gh-web/remove", form(sam))).status).toBe(404);
 
     // Remove asks in heel's own dialog, which posts the same form, not in the browser's confirm().
-    const listed = await (await h.fetch("/connections", { as: owner })).text();
+    const listed = await (await h.fetch("/connections/gh-web", { as: owner })).text();
     expect(listed).not.toMatch(/confirm\(|alert\(|prompt\(/);
-    const dialog = /<dialog id="(remove-row\d+-dialog)"[\s\S]*?<\/dialog>/.exec(listed);
+    const dialog = /<dialog id="(remove-acct-dialog)"[\s\S]*?<\/dialog>/.exec(listed);
     expect(listed).toContain(`aria-controls="${dialog?.[1] ?? "missing"}"`);
     expect(dialog?.[0]).toContain("Remove gh-web?");
     expect(dialog?.[0]).toContain("Its key is deleted and agents can&#39;t use it.");

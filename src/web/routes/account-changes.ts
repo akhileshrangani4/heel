@@ -1,7 +1,7 @@
 import { detectAuth } from "../../definitions/mcp/detect-auth.ts";
 import { publicOnlyFetch, resolveAll } from "../../definitions/mcp/public-only.ts";
 import { upstreamSettings } from "../../definitions/mcp/settings.ts";
-import { agentUrlProblem, needsKey, REQUESTABLE_SERVICES } from "../../requests/connection.ts";
+import { agentUrlProblem, REQUESTABLE_SERVICES } from "../../requests/connection.ts";
 import { accountSettings } from "../../store/accounts.ts";
 import { aliasTaken, ownedAccount, ownedAccountById } from "../../store/directory.ts";
 import { findPerson, findPersonNamed } from "../../store/people.ts";
@@ -18,6 +18,7 @@ import type { HumanPlaneDeps } from "../deps.ts";
 import { stringField } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
 import { typedName } from "../typed-name.ts";
+import { holdsReplaceableKey } from "./account-key.ts";
 
 /**
  * What a person may change about an account from the web app: the change
@@ -115,7 +116,7 @@ export function intentOf(
   if (op === "rekey") {
     const account = owned(deps, session, alias);
     if (account === null) return { problem: "There's no account of yours by that name." };
-    if (!needsKey(account.provider)) {
+    if (!holdsReplaceableKey(deps.db, account)) {
       return { problem: "This account signs in instead of holding a key: sign in again below." };
     }
     // The account itself, not just its name: one removed and reconnected meanwhile isn't it.

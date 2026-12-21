@@ -5,7 +5,7 @@ import { SAMPLE_LOGO_DARK, SAMPLE_LOGO_LIGHT } from "./sample-logos.ts";
 
 import { ago, form, LONG_ALIAS, pageStory, type Story } from "./story.ts";
 
-const conn = (
+export const conn = (
   alias: string,
   provider: string,
   over: Partial<ConnectionRow> = {},
@@ -20,7 +20,18 @@ const conn = (
 });
 
 /** The redirect URI a preview heel's OAuth apps would list. */
-const PREVIEW_CALLBACK = "https://heel.example.com/oauth/upstream/callback";
+export const PREVIEW_CALLBACK = "https://heel.example.com/oauth/upstream/callback";
+
+const GRANOLA = conn("granola", "mcp:granola", {
+  signsIn: true,
+  server: {
+    transport: "http",
+    url: "https://mcp.granola.ai/mcp",
+    auth: "oauth",
+    clientId: "1b2f0c6e-7a4d-4e8b-9f13-5c2d8a7e41b0",
+    signedInAs: { email: "avi@example.com", at: new Date("2026-12-18T16:42:00Z") },
+  },
+});
 
 const CONNECTIONS: ConnectionRow[] = [
   conn("gmail-work", "gmail", { signsIn: true }),
@@ -37,16 +48,7 @@ const CONNECTIONS: ConnectionRow[] = [
   }),
   conn("github", "github"),
   conn("stripe", "http", { holdsKey: true, status: "reconnect_required" }),
-  conn("granola", "mcp:granola", {
-    signsIn: true,
-    server: {
-      transport: "http",
-      url: "https://mcp.granola.ai/mcp",
-      auth: "oauth",
-      clientId: "1b2f0c6e-7a4d-4e8b-9f13-5c2d8a7e41b0",
-      signedInAs: { email: "avi@example.com", at: new Date("2026-12-18T16:42:00Z") },
-    },
-  }),
+  GRANOLA,
 ];
 
 const connections = (

@@ -1,17 +1,15 @@
 import type { SignInSetup } from "../../definitions/sign-in-setup.ts";
 import type { AccountStatus } from "../../store/directory.ts";
 import { connectForm } from "./connect-form.ts";
-import { rowControls } from "./connection-manage.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
 import { formatRelative, middle, plural } from "./format.ts";
 import { hideGapNote } from "./hide-gap-note.ts";
 import { type Html, html, trusted } from "./html.ts";
-import { CHEVRON_DOWN } from "./icons.ts";
-import { badge, type FormTarget, notice, postForm, time } from "./layout.ts";
+import { CHEVRON_DOWN, CHEVRON_RIGHT } from "./icons.ts";
+import { badge, type FormTarget, notice, time } from "./layout.ts";
 import { serviceLogo } from "./logos.ts";
 import { type ServiceChoice, serviceChoices } from "./service-choices.ts";
 import { btn } from "./shadcn/button.ts";
-import { stuckLine } from "./sign-in-failure.ts";
 
 export interface ConnectionRow {
   alias: string;
@@ -61,14 +59,6 @@ export type ServerDetails =
     }
   | { transport: "stdio"; command: string; args: readonly string[] };
 
-/** Why the last sign-in failed for good, as the row's own line, while the account still needs signing in. */
-function stuckRow(row: ConnectionRow): Html | "" {
-  if (row.signInStuck === undefined || row.status === "active") return "";
-  return html`<p class="conn-step conn-hint">
-    <span class="muted">${stuckLine(row.signInStuck)}</span>
-  </p>`;
-}
-
 export type ConnectionsOutcome =
   | { kind: "none" }
   | { kind: "connected"; alias: string }
@@ -108,7 +98,7 @@ export interface ConnectionsProps {
   };
 }
 
-function outcomeNotice(outcome: ConnectionsOutcome): Html | "" {
+export function outcomeNotice(outcome: ConnectionsOutcome): Html | "" {
   switch (outcome.kind) {
     case "none":
       return "";
@@ -152,7 +142,7 @@ heel connect mcp --as notes --url https://notes.example.com/mcp</pre>
 </details>`;
 
 /** Signing in needs the operator's own OAuth client first: say which key, and where the steps are. */
-function setupNeeded(setup: SignInSetup): Html {
+export function setupNeeded(setup: SignInSetup): Html {
   return html`<span class="muted"
     >Needs ${setup.label} sign-in set up: <code>${setup.configKey}</code>.
     <a href="${setup.docsUrl}" target="_blank" rel="noopener">How</a></span
@@ -186,43 +176,13 @@ function keySaved(kind: string, alias: string): Html {
   return html`Replaced <strong>${alias}</strong>'s key.`;
 }
 
-/**
- * The one next step a row shows, or nothing when the account is ready and
- * needs none: a sign-in button (on the right of the row) or a hint to set
- * something up first (a muted line under the name). A ready account signs
- * in again from its Manage panel instead: on the row, the button would
- * read as something to do.
- */
-function nextStep(
-  row: ConnectionRow,
-  signInForm: FormTarget,
-): { kind: "action" | "hint"; html: Html } | null {
-  const ready = row.status === "active";
-  // A client to configure matters only to an account that still has to sign in.
-  if (row.setup !== null && !ready) return { kind: "hint", html: setupNeeded(row.setup) };
-  if (row.signsIn && row.setup === null && !ready) {
-    return {
-      kind: "action",
-      html: postForm(
-        signInForm,
-        { alias: row.alias },
-        html`<button type="submit" class="${btn("default", "sm")}">Sign in</button>`,
-      ),
-    };
-  }
-  if (!ready) {
-    return {
-      kind: "hint",
-      html: html`<span class="muted"
-        >Give heel a new key: <code>heel account set ${row.alias} --credential-stdin</code></span
-      >`,
-    };
-  }
-  return null;
+/** An account's own page. */
+export function accountHref(alias: string): string {
+  return `/connections/${encodeURIComponent(alias)}`;
 }
 
 /** The status in words; colour only repeats it. */
-function statusPill(row: ConnectionRow): Html {
+export function statusPill(row: ConnectionRow): Html {
   if (row.status === "active") return badge("Ready", "ok");
   if (row.setup !== null) return badge("Set up first", "warn");
   if (row.status === "sign_in_needed") return badge("Needs sign-in", "warn");
@@ -271,23 +231,17 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
               ${plural(props.rows.length, "account")}${needYou(waiting)}
             </p>
             <ul class="conn-rows" aria-label="Your accounts">
-              ${props.rows.map((row, index) => {
-                const step = nextStep(row, props.signInForm);
+              ${props.rows.map((row) => {
                 return html`<li class="conn" data-alias="${row.alias}" data-status="${row.status}">
                   <div class="conn-main">
                     <span class="conn-icon">${serviceLogo(row.provider, row.alias, row.icon)}</span>
                     <div class="conn-id">
-                      <h2 class="conn-name mono" title="${row.alias}">${middle(row.alias)}</h2>
+                      <h2 class="conn-name mono" title="${row.alias}"><a class="conn-link" href="${accountHref(row.alias)}">${middle(row.alias)}</a></h2>
                       <p class="muted conn-kind">${providerLabel(row.provider)} · ${lastUsed(row, now)}</p>
-                      ${step?.kind === "hint" && html`<p class="conn-step conn-hint">${step.html}</p>`}
-                      ${stuckRow(row)}
                       ${hideGapNote(row.unhideable ?? [])}
                     </div>
                     <div class="conn-status">${statusPill(row)}</div>
-                    <div class="conn-actions">
-                      ${step?.kind === "action" && html`<div class="conn-step">${step.html}</div>`}
-                      ${props.manage !== undefined && rowControls(row, props.manage, index, props.signInForm)}
-                    </div>
+                    <span class="conn-chev" aria-hidden="true">${trusted(CHEVRON_RIGHT)}</span>
                   </div>
                 </li>`;
               })}
@@ -295,14 +249,9 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
           </section>`;
 }
 
-function firstAccountHint(canAdd: boolean): Html {
-  if (canAdd) {
-    return dialogTrigger({
-      dialogId: "connect-another",
-      label: "Add connection",
-      className: btn("outline", "sm"),
-    });
-  }
+function firstAccountHint(canAdd: boolean): Html | "" {
+  // The page's own Add connection button is the one way in.
+  if (canAdd) return "";
   return html`<p class="muted">From the command line: <code>heel connect &lt;service&gt; --as &lt;name&gt;</code></p>`;
 }
 

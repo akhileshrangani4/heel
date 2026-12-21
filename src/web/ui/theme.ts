@@ -57,7 +57,7 @@ const DARK: Palette = {
   surface: "#1a1a1a",
   text: "#ededed",
   muted: "#a1a1a1",
-  border: "#707070",
+  border: "#5f5f5f",
   line: "#2e2e2e",
   accent: "#ededed",
   "accent-text": "#0a0a0a",
@@ -244,7 +244,6 @@ button:not(:disabled),[role="button"],summary,select,input[type="radio"],input[t
 .plain-list{list-style:none;padding:0;margin:.25rem 0 .75rem}
 .plain-list li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.2rem 0}
 .plain-list form{display:inline;margin:0}
-.conn-manage h3{font-size:1rem;margin:1rem 0 .4rem}
 @media (max-width:36rem){.stack-form{grid-template-columns:1fr}.stack-form .btn{grid-column:1}}
 .grant-form h2{grid-column:1/-1;font-size:1rem;margin:0 0 .25rem}
 .grant-form label{color:var(--muted);font-size:.875rem}

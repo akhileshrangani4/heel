@@ -26,6 +26,7 @@ import {
 } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
 import { applySharing, intentOf, owned, SERVICES, withSignIn } from "./account-changes.ts";
+import { holdsReplaceableKey } from "./account-key.ts";
 
 /**
  * Accounts from the web app, as `heel connect`, `heel account
@@ -43,6 +44,11 @@ import { applySharing, intentOf, owned, SERVICES, withSignIn } from "./account-c
  * member can't remove the reviewer an admin put on their account. Unsharing
  * only takes access away, so it's a plain form.
  */
+
+/** An account's own page, where a change to it lands. */
+function accountPath(alias: string): string {
+  return `/connections/${encodeURIComponent(alias)}`;
+}
 
 const MAX_KEY_CHARS = 8_192;
 
@@ -112,7 +118,7 @@ function setClient(
     alias: name,
     unchecked: false,
   });
-  return c.json({ ok: true, next: `/connections?note=${note}` });
+  return c.json({ ok: true, next: `${accountPath(name)}?note=${note}` });
 }
 
 export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -144,7 +150,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       );
       return c.json({
         ok: true,
-        next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "sharing", alias: done.alias, unchecked: false })}`,
+        next: `${accountPath(done.alias)}?note=${accountNotes(deps).add(session.userId, { kind: "sharing", alias: done.alias, unchecked: false })}`,
       });
     }
     if (typeof alias !== "string")
@@ -192,7 +198,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     }
     if (op === "rekey") {
       const current = owned(deps, session, alias);
-      if (current !== null && current.id === account && needsKey(current.provider)) {
+      if (current !== null && current.id === account && holdsReplaceableKey(deps.db, current)) {
         const set = setAccountCredential(
           deps.db,
           deps.upstreamOAuth?.vault ?? null,
@@ -211,7 +217,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         );
         return c.json({
           ok: true,
-          next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "rekeyed", alias, unchecked: isUnchecked })}`,
+          next: `${accountPath(alias)}?note=${accountNotes(deps).add(session.userId, { kind: "rekeyed", alias, unchecked: isUnchecked })}`,
         });
       }
     }
@@ -253,7 +259,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       alias,
       unchecked: false,
     });
-    return c.redirect(`/connections?note=${note}`, 303);
+    return c.redirect(`${accountPath(alias)}?note=${note}`, 303);
   });
 
   return app;

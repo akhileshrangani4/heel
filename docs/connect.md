@@ -100,7 +100,7 @@ heel connect mcp --as notes --url https://mcp.example.com/mcp
 
 heel asks the server how it signs in and says what it found. One that signs in with OAuth is connected for you to sign in from **Connections**; one that needs no sign-in works at once. A server that takes a token is refused with the command to use instead: pipe the token in with `--credential-stdin`. If heel can't reach the server, it connects nothing. `--oauth` or `--credential-stdin` says how it signs in, and heel doesn't ask.
 
-In the web app, **Add connection**, then **MCP server**, asks the server the same way before your passkey. A server that takes a token is connected from the command line, as above.
+In the web app, **Add connection**, then **MCP server**, asks the server the same way before your passkey. A server that takes a token is connected from the command line, as above. After that, its page on **Connections** replaces the token with your passkey; heel never shows it.
 
 ### Servers that need you to register an app
 
@@ -117,11 +117,11 @@ printf %s "$CLIENT_SECRET" | heel connect mcp --as github \
   --url https://api.githubcopilot.com/mcp/ --client-id <client id> --client-secret-stdin
 ```
 
-`--client-id` means the server signs in with OAuth, so heel doesn't ask it. heel prints the redirect URI to register, and you sign in from **Connections** as usual. The client id is shown in the account's **Manage** panel as **Your OAuth app**. The secret is sealed in heel's vault, sent only to the server's token endpoint, and deleted with the account. You can also set, change or clear the app from the account's **Manage** panel, under **OAuth app**: enter the client id and, for an app with one, the secret, and confirm with your passkey. A new app needs signing in again, since the account's tokens came from the old one; **Let heel register itself** goes back to heel registering with the server. If the server refuses the app, heel keeps it and says to check its client id, secret and redirect URI at the service.
+`--client-id` means the server signs in with OAuth, so heel doesn't ask it. heel prints the redirect URI to register, and you sign in from **Connections** as usual. The client id is shown on the account's own page (select it on Connections) as **Your OAuth app**. The secret is sealed in heel's vault, sent only to the server's token endpoint, and deleted with the account. You can also set, change or clear the app on that page, under **OAuth app**: enter the client id and, for an app with one, the secret, and confirm with your passkey. A new app needs signing in again, since the account's tokens came from the old one; **Use heel's registration** goes back to heel registering with the server. If the server refuses the app, heel keeps it and says to check its client id, secret and redirect URI at the service.
 
 Without an app, connect the server with an API key and `--credential-stdin`, if the service has one.
 
-When a server supports OpenID Connect, its consent screen also asks for your email: heel asks for it so the server's **Manage** panel can say "Signed in as" which account you used. Agents never see it. For a server you connected before heel asked, **Sign in again** from **Manage** picks it up: heel registers with the server once more, and keeps its old registration if you don't finish signing in.
+When a server supports OpenID Connect, its consent screen also asks for your email: heel asks for it so the account's page can say "Signed in as" which account you used. Agents never see it. For a server you connected before heel asked, **Sign in again** from **Manage** picks it up: heel registers with the server once more, and keeps its old registration if you don't finish signing in.
 
 On **Connections**, a remote server shows its own logo: the one the server lists once you've signed in, or else its website's icon. heel keeps a copy and serves it to you itself, so your browser never loads it from another site, and looks again once a week. Until it finds one, the row shows a letter.
 
@@ -220,7 +220,7 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 
 ## From the web app
 
-On **Connections**, **Add connection** opens a grid of services. Pick one, give it a name (and a key, for services that use one), and confirm with your passkey. Each account's **⋯** menu replaces its key or removes it, with your passkey.
+On **Connections**, **Add connection** opens a grid of services. Pick one, give it a name (and a key, for services that use one), and confirm with your passkey. Select an account to open its own page: who it's signed in as, the server it connects to, a new key or a new sign-in, who can use it, and removing it.
 
 ## Your agent can ask
 

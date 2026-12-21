@@ -2,6 +2,7 @@ import { MENU_RESET_SCRIPT } from "../approval-request.ts";
 import type { Html } from "../html.ts";
 import { page, type Theme } from "../layout.ts";
 import type { BannerMode } from "../waiting.ts";
+import { ACCOUNT_STORIES } from "./account-stories.ts";
 import { ACTIVITY_STORIES } from "./activity-stories.ts";
 import { AGENT_STORIES } from "./agent-stories.ts";
 import { APPROVAL_STORIES } from "./approval-stories.ts";
@@ -37,6 +38,7 @@ export const ALL_STORIES: readonly Story[] = [
   ...ACTIVITY_STORIES,
   ...AGENT_STORIES,
   ...CONNECTION_STORIES,
+  ...ACCOUNT_STORIES,
   ...SETTINGS_STORIES,
   ...OFF_MENU_STORIES,
   ...SETTINGS_EDGE_STORIES,

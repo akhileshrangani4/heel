@@ -96,8 +96,8 @@ describe("an authorization server that names itself on the way back (RFC 9207)",
     expect(page).toContain("It failed a security check, so trying again won&#39;t help.");
     // Never the value the callback sent: it's the attacker's in a mix-up.
     expect(page).not.toContain("evil.example");
-    // The row says so too, after the notice is gone, and still offers to sign in.
-    const later = await (await setup.h.fetch("/connections", { as: owner })).text();
+    // The account's page says so too, after the notice is gone, and still offers to sign in.
+    const later = await (await setup.h.fetch("/connections/railway", { as: owner })).text();
     expect(later).toContain("Sign-in failed a security check, so trying again won&#39;t help.");
     expect(later).toContain(">Sign in</button>");
   });
@@ -154,13 +154,17 @@ describe("a server that signs in only apps it registered ahead of time, like Ren
       count: 1,
     });
     const page = await (await h.fetch(landed, { as: owner })).text();
-    expect(page).toContain("signs in only apps registered ahead of time");
-    expect(page).toContain("--client-id");
+    expect(page).toContain("only signs in apps registered with it");
     expect(page).toContain(new URL(UPSTREAM_CALLBACK_PATH, PUBLIC_URL).toString());
-    expect(page).toContain("--credential-stdin");
+    expect(page).toContain("under OAuth app");
     expect(page).not.toContain("security check");
-    const later = await (await h.fetch("/connections", { as: owner })).text();
-    expect(later).toContain("only apps registered ahead of time");
-    expect(later).toContain("--client-id");
+    // Its page says the same, with a prompt to copy for an agent that helps register one.
+    const later = await (await h.fetch("/connections/railway", { as: owner })).text();
+    expect(later).toContain("only signs in apps registered with it");
+    expect(later).toContain('data-heel-copy="acct-agent-prompt"');
+    expect(later).toContain(
+      `set the redirect (callback) URL to exactly ${new URL(UPSTREAM_CALLBACK_PATH, PUBLIC_URL).toString()}`,
+    );
+    expect(later).toContain("Don&#39;t ask me to paste the client secret to you");
   });
 });

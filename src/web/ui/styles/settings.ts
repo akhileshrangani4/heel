@@ -4,7 +4,7 @@ export const SETTINGS_CSS = `
 .ui-switch:disabled,.ui-switch[aria-disabled="true"]{cursor:not-allowed;opacity:.55}
 .ui-switch-track{position:relative;display:inline-block;width:2.25rem;height:1.25rem;border-radius:999px;background:var(--border);transition:background-color .15s;flex:none}
 .ui-switch-track[data-on="true"]{background:var(--accent)}
-.ui-switch-thumb{position:absolute;top:2px;left:2px;width:calc(1.25rem - 4px);height:calc(1.25rem - 4px);border-radius:999px;background:var(--bg);box-shadow:0 1px 2px rgb(0 0 0 / .25);transition:transform .15s}
+.ui-switch-thumb,.ui-toggle::after{position:absolute;top:2px;left:2px;width:calc(1.25rem - 4px);height:calc(1.25rem - 4px);border-radius:999px;background:var(--bg);box-shadow:0 1px 2px rgb(0 0 0 / .25);transition:transform .15s}
 .ui-switch-track[data-on="true"] .ui-switch-thumb{transform:translateX(1rem)}
 .ui-switch-word{min-width:3.6rem;text-align:left;color:var(--muted)}
 .ui-switch[aria-checked="true"] .ui-switch-word{color:var(--text)}

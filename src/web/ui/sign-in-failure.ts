@@ -8,7 +8,7 @@ const CLIENT_REFUSED_LINE =
 
 /** Pure: what to do about a server that signs in only apps registered ahead of time. */
 function needsOwnClient(callbackUrl: string): string {
-  return `This server signs in only apps registered ahead of time. Register an OAuth app with the service, with the redirect URI ${callbackUrl}, then remove this account and connect it again: heel connect mcp --as <name> --url <its address> --client-id <id>, adding --client-secret-stdin for its secret. Or use an API key with --credential-stdin.`;
+  return `This server only signs in apps registered with it. Register one with the redirect URI ${callbackUrl}, then add it under OAuth app on the account's page.`;
 }
 
 /**
@@ -27,7 +27,7 @@ export function stuckNotice(reason: string, callbackUrl: string): string {
 /** Pure: the same, as the account's own line on Connections. */
 export function stuckLine(reason: string): string {
   if (reason === NO_CLIENT_REGISTRATION) {
-    return "Signs in only apps registered ahead of time: connect it again with an OAuth app of your own (--client-id).";
+    return "This server only signs in apps registered with it. Register one, then add it under OAuth app below.";
   }
   if (reason === CLIENT_REFUSED)
     return "The server refused your OAuth app: check it at the service.";

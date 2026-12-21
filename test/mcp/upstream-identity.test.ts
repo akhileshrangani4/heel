@@ -71,9 +71,7 @@ const clientIdOf = (h: Set["h"]) => {
 };
 
 async function panel(h: Set["h"], as: Owner): Promise<string> {
-  const page = await (await h.fetch("/connections", { as })).text();
-  const start = page.indexOf('data-alias="granola"');
-  return page.slice(start, page.indexOf("</li>", start));
+  return (await h.fetch("/connections/granola", { as })).text();
 }
 
 describe("which account a remote MCP server sign-in belongs to", () => {
@@ -89,8 +87,7 @@ describe("which account a remote MCP server sign-in belongs to", () => {
       signedInAt: set.h.clock.now.toISOString(),
     });
     const row = await panel(set.h, owner);
-    expect(row).toContain("<dt>Signed in as</dt><dd>avi@example.com</dd>");
-    expect(row).toContain(`datetime="${set.h.clock.now.toISOString()}"`);
+    expect(row).toContain("MCP server · avi@example.com");
   });
 
   it("I-02: keeps the email only: the id_token is never stored or logged", async () => {
