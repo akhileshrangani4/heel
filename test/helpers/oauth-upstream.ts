@@ -16,6 +16,12 @@ import { createMcpHandler, Server } from "@modelcontextprotocol/server";
  * advertises RFC 9207's `authorization_response_iss_parameter_supported`
  * and its redirect back carries `iss`, the issuer (or another value, to
  * play a mix-up). `null` leaves `iss` off a redirect that should carry it.
+ *
+ * `registers: false` plays a server like GitHub's, with no registration
+ * endpoint. `preRegistered` is an app its owner registered there ahead of
+ * time; with a `secret`, its token requests must carry it (HTTP Basic or the
+ * form). `authMethods` is what the metadata lists for the token endpoint.
+ * Every request is kept in `requests`, so a test can see where a secret went.
  */
 
 /** The authorization server's issuer: another host than the MCP server, like Railway's. */
@@ -24,8 +30,54 @@ export const UPSTREAM_AUTH_ISSUER = "https://auth.upstream.test";
 export const UPSTREAM_MCP_URL = "https://mcp.upstream.test/mcp";
 const AUTH = UPSTREAM_AUTH_ISSUER;
 
-export function oauthUpstream(options: { iss?: string | null; registers?: boolean } = {}) {
+export interface PreRegisteredClient {
+  clientId: string;
+  redirectUris: string[];
+  secret?: string;
+}
+
+/** One request the fake saw: where it went, its Authorization header and its body. */
+export interface SeenRequest {
+  url: string;
+  authorization: string | null;
+  body: string;
+}
+
+/** Pure: the id and secret a token request authenticates with, from HTTP Basic or the form. */
+function clientCredentials(
+  authorization: string | null,
+  form: URLSearchParams,
+): { id: string; secret: string | null; via: "basic" | "post" | "none" } {
+  if (authorization?.startsWith("Basic ") === true) {
+    const decoded = Buffer.from(authorization.slice(6), "base64").toString("utf8");
+    const colon = decoded.indexOf(":");
+    const id = decodeURIComponent(decoded.slice(0, colon).replaceAll("+", " "));
+    const secret = decodeURIComponent(decoded.slice(colon + 1).replaceAll("+", " "));
+    return { id, secret, via: "basic" };
+  }
+  const secret = form.get("client_secret");
+  if (secret !== null) return { id: form.get("client_id") ?? "", secret, via: "post" };
+  return { id: form.get("client_id") ?? "", secret: null, via: "none" };
+}
+
+export function oauthUpstream(
+  options: {
+    iss?: string | null;
+    registers?: boolean;
+    preRegistered?: PreRegisteredClient;
+    authMethods?: string[];
+  } = {},
+) {
   const clients = new Map<string, string[]>();
+  const secrets = new Map<string, string>();
+  if (options.preRegistered !== undefined) {
+    const { clientId, redirectUris, secret } = options.preRegistered;
+    clients.set(clientId, redirectUris);
+    if (secret !== undefined) secrets.set(clientId, secret);
+  }
+  const requests: SeenRequest[] = [];
+  /** How each token request authenticated its client. */
+  const tokenAuth: ("basic" | "post" | "none")[] = [];
   /** Counts every registration, so a forgotten client's id is never handed out again. */
   let registrations = 0;
   const codes = new Map<string, { challenge: string; clientId: string }>();
@@ -84,6 +136,11 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
   async function fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    requests.push({
+      url: request.url,
+      authorization: request.headers.get("authorization"),
+      body: await request.clone().text(),
+    });
     if (url.origin === "https://mcp.upstream.test") {
       if (url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
         return Response.json({ resource: UPSTREAM_MCP_URL, authorization_servers: [AUTH] });
@@ -110,7 +167,7 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
           response_types_supported: ["code"],
           grant_types_supported: ["authorization_code", "refresh_token"],
           code_challenge_methods_supported: ["S256"],
-          token_endpoint_auth_methods_supported: ["none"],
+          token_endpoint_auth_methods_supported: options.authMethods ?? ["none"],
           ...(options.iss !== undefined && {
             authorization_response_iss_parameter_supported: true,
           }),
@@ -137,7 +194,13 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
       }
       case "/token": {
         const form = new URLSearchParams(await request.text());
-        if (!clients.has(form.get("client_id") ?? "")) {
+        const client = clientCredentials(request.headers.get("authorization"), form);
+        tokenAuth.push(client.via);
+        if (!clients.has(client.id)) {
+          return Response.json({ error: "invalid_client" }, { status: 401 });
+        }
+        const secret = secrets.get(client.id);
+        if (secret !== undefined && client.secret !== secret) {
           return Response.json({ error: "invalid_client" }, { status: 401 });
         }
         if (form.get("grant_type") === "refresh_token") {
@@ -163,5 +226,18 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
   /** The server forgot every client that registered: their next token request is refused. */
   const forgetClients = () => clients.clear();
 
-  return { fetch, issued, clients, behaviour, revokeAll, forgetClients };
+  /** Every access token expires; refresh tokens still work. */
+  const expireAccessTokens = () => accessTokens.clear();
+
+  return {
+    fetch,
+    issued,
+    clients,
+    behaviour,
+    revokeAll,
+    forgetClients,
+    expireAccessTokens,
+    requests,
+    tokenAuth,
+  };
 }

@@ -52,6 +52,17 @@ export const AdminRequestSchema = z.discriminatedUnion("method", [
       cli: CliConnectSchema.optional(),
       /** The remote server wants OAuth sign-in; its owner signs in from the Connections page. */
       oauth: z.boolean().optional(),
+      /**
+       * An OAuth client the owner registered with the remote server's
+       * service, for one that signs in only apps registered ahead of time.
+       * The secret is sealed in the vault, as a credential is.
+       */
+      oauthClient: z
+        .strictObject({
+          clientId: z.string().min(1).max(512),
+          clientSecret: z.string().min(1).max(4_096).optional(),
+        })
+        .optional(),
       /** For an MCP passthrough: a local server heel starts in the sandbox, instead of a URL. */
       stdio: StdioConnectSchema.optional(),
     }),

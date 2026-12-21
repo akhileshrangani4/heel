@@ -1,4 +1,5 @@
 import {
+  type AuthorizationServerMetadata,
   auth,
   type FetchLike,
   type OAuthClientMetadata,
@@ -13,7 +14,7 @@ import type { AccountRecord } from "../../store/directory.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { VaultError } from "../../vault/vault-error.ts";
 import { publicOnlyFetch } from "./public-only.ts";
-import { type HttpUpstream, upstreamSettings } from "./settings.ts";
+import { type HttpUpstream, hasOwnClient, upstreamSettings } from "./settings.ts";
 import type { PendingSignIn, UpstreamSignIns } from "./upstream-sign-ins.ts";
 
 /**
@@ -28,6 +29,12 @@ import type { PendingSignIn, UpstreamSignIns } from "./upstream-sign-ins.ts";
  *
  * A server that answers registration with a client secret is refused, so no
  * secret ever lands in settings: heel registers as a public client.
+ *
+ * A server without registration signs in only clients registered ahead of
+ * time. For one of those the owner brings their own client: its id is in
+ * the settings, marked as the owner's, and its secret, if it has one, is
+ * sealed in the vault. heel never registers over that client, never
+ * forgets it, and sends its secret only to the token endpoint.
  */
 
 /** Where every upstream sends the person back after they sign in. */
@@ -91,10 +98,17 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
     return this.#signIn.state;
   }
 
+  /**
+   * The client heel signs in as. An owner's client is only its id: no
+   * secret (that goes through `addClientAuthentication`) and no issuer, so
+   * the SDK never sets it aside for another and registers.
+   */
   clientInformation(): StoredOAuthClientInformation | undefined {
-    return httpUpstream(this.#deps.db, this.#accountId).oauthClient as
-      | StoredOAuthClientInformation
-      | undefined;
+    const upstream = httpUpstream(this.#deps.db, this.#accountId);
+    if (upstream.oauthClient !== undefined && hasOwnClient(upstream)) {
+      return { client_id: upstream.oauthClient.client_id };
+    }
+    return upstream.oauthClient as StoredOAuthClientInformation | undefined;
   }
 
   saveClientInformation(info: StoredOAuthClientInformation): void {
@@ -104,8 +118,44 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
       );
     }
     const upstream = httpUpstream(this.#deps.db, this.#accountId);
+    if (hasOwnClient(upstream)) {
+      // The SDK stamping the issuer it found on the owner's client: kept as the owner set it.
+      if (info.client_id === upstream.oauthClient?.client_id) return;
+      throw new Error(
+        "this account signs in with its owner's own OAuth client; heel won't register",
+      );
+    }
     setAccountSettings(this.#deps.db, this.#accountId, { ...upstream, oauthClient: info });
   }
+
+  /**
+   * Says who heel is on every request to the token endpoint, and nowhere
+   * else: the SDK calls this only there. A client with a secret (the
+   * owner's own, sealed in the vault) sends it with HTTP Basic, or in the
+   * form when the server only takes that; any other client sends its id.
+   * An arrow, since the SDK calls it detached from the provider.
+   */
+  readonly addClientAuthentication = (
+    headers: Headers,
+    params: URLSearchParams,
+    _url: string | URL,
+    metadata?: AuthorizationServerMetadata,
+  ): void => {
+    const client = this.clientInformation();
+    if (client === undefined) throw new Error("no OAuth client for this account");
+    const secret = this.#deps.vault.clientSecret(this.#accountId);
+    if (secret === null) {
+      params.set("client_id", client.client_id);
+      return;
+    }
+    if (secretMethod(metadata?.token_endpoint_auth_methods_supported ?? []) === "post") {
+      params.set("client_id", client.client_id);
+      params.set("client_secret", secret.reveal());
+      return;
+    }
+    const pair = `${formEncode(client.client_id)}:${formEncode(secret.reveal())}`;
+    headers.set("Authorization", `Basic ${Buffer.from(pair, "utf8").toString("base64")}`);
+  };
 
   tokens(): StoredOAuthTokens | undefined {
     let credential: ReturnType<Vault["get"]>;
@@ -166,19 +216,24 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
    * The server said something heel holds is no longer good. Tokens: the
    * account needs a new sign-in (outside one; a sign-in replaces them
    * anyway). The registered client: forgotten, so the next sign-in
-   * registers heel again instead of failing with the old one forever.
+   * registers heel again instead of failing with the old one forever. An
+   * owner's own client is kept: heel can't register another, and a server
+   * refusing it is for its owner to fix at the service.
    */
   invalidateCredentials(scope: "all" | "client" | "tokens" | "verifier" | "discovery"): void {
-    if (scope === "client" || scope === "all") {
-      const upstream = httpUpstream(this.#deps.db, this.#accountId);
-      const kept = Object.fromEntries(
-        Object.entries(upstream).filter(([key]) => key !== "oauthClient"),
-      );
-      setAccountSettings(this.#deps.db, this.#accountId, kept);
-    }
+    if (scope === "client" || scope === "all") this.#forgetRegisteredClient();
     if ((scope === "tokens" || scope === "all") && this.#signIn === null) {
       this.#deps.vault.requireReconnect(this.#accountId);
     }
+  }
+
+  #forgetRegisteredClient(): void {
+    const upstream = httpUpstream(this.#deps.db, this.#accountId);
+    if (hasOwnClient(upstream)) return;
+    const kept = Object.fromEntries(
+      Object.entries(upstream).filter(([key]) => key !== "oauthClient"),
+    );
+    setAccountSettings(this.#deps.db, this.#accountId, kept);
   }
 
   saveCodeVerifier(verifier: string): void {
@@ -206,6 +261,23 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
   discoveryState(): OAuthDiscoveryState | undefined {
     return this.#signIn?.pending.discovery;
   }
+}
+
+/**
+ * Pure: how a client secret goes to a token endpoint that lists these
+ * methods. HTTP Basic unless the server lists only the form; RFC 6749 has
+ * every server take Basic, so a list naming neither still gets Basic.
+ */
+export function secretMethod(supported: readonly string[]): "basic" | "post" {
+  if (supported.includes("client_secret_post") && !supported.includes("client_secret_basic")) {
+    return "post";
+  }
+  return "basic";
+}
+
+/** Pure: RFC 6749 section 2.3.1 form-encodes the id and secret before Basic joins them. */
+function formEncode(text: string): string {
+  return new URLSearchParams({ v: text }).toString().slice(2);
 }
 
 /**

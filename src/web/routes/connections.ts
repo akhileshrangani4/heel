@@ -3,7 +3,7 @@ import { GOOGLE_CALLBACK_PATH, MICROSOFT_CALLBACK_PATH } from "../../config/inte
 import { hideGaps } from "../../core/rules/hide-gaps.ts";
 import { CALENDAR_PROFILE, GMAIL_PROFILE, googleSignIn } from "../../definitions/google/oauth.ts";
 import { unhideableOperations } from "../../definitions/http/unhideable.ts";
-import { upstreamSettings } from "../../definitions/mcp/settings.ts";
+import { hasOwnClient, upstreamSettings } from "../../definitions/mcp/settings.ts";
 import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
@@ -57,6 +57,7 @@ function serverDetails(db: HeelDb, account: AccountRecord): { server?: ServerDet
       url: upstream.url,
       auth,
       ...(upstream.oauthClient !== undefined && { clientId: upstream.oauthClient.client_id }),
+      ...(hasOwnClient(upstream) && { ownClient: true }),
     },
   };
 }

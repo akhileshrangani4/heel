@@ -197,4 +197,65 @@ describe("heel CLI", () => {
     expect(listed.stdout).not.toContain("keyed ");
     expect(listed.stdout).not.toContain("down ");
   });
+
+  it("I-02: connect mcp --client-id signs in with the owner's own app, its secret from stdin only", async () => {
+    const home = heelHome();
+    await serveIn(home);
+    const secret = `app-secret-${randomBytes(8).toString("hex")}`;
+    const url = "https://api.githubcopilot.com/mcp/";
+
+    // --client-id says how it signs in, so heel asks the server nothing.
+    const connected = await run(
+      ["connect", "mcp", "--as", "copilot", "--url", url, "--client-id", "Iv1.abc"],
+      { HEEL_HOME: home },
+    );
+    expect(connected.code).toBe(EXIT.ok);
+    expect(connected.stdout).toContain("Connected mcp:copilot as copilot (sign in needed)");
+    expect(connected.stdout).toContain(
+      "Redirect URI  http://localhost:7301/oauth/upstream/callback: list it in your OAuth app's settings",
+    );
+
+    const confidential = await run(
+      [
+        "connect",
+        "mcp",
+        "--as",
+        "copilot-2",
+        "--url",
+        url,
+        "--client-id",
+        "Iv1.def",
+        "--client-secret-stdin",
+      ],
+      { HEEL_HOME: home },
+      [`${secret}\n`],
+    );
+    expect(confidential.code).toBe(EXIT.ok);
+    expect(confidential.stdout + confidential.stderr).not.toContain(secret);
+    const listed = await run(["account", "list"], { HEEL_HOME: home });
+    expect(listed.stdout).toContain("copilot-2");
+    expect(listed.stdout).not.toContain(secret);
+  });
+
+  it("connect mcp refuses client flags that don't fit together", async () => {
+    const home = heelHome();
+    await serveIn(home);
+    const url = "https://api.githubcopilot.com/mcp/";
+    const refused = async (args: string[], message: string) => {
+      const result = await run(["connect", "mcp", "--as", "x", ...args], { HEEL_HOME: home }, [
+        "s\n",
+      ]);
+      expect(result.code).toBe(EXIT.usage);
+      expect(result.stderr).toContain(message);
+    };
+    await refused(
+      ["--url", url, "--client-secret-stdin"],
+      "--client-secret-stdin needs --client-id",
+    );
+    await refused(
+      ["--url", url, "--client-id", "a", "--credential-stdin"],
+      "give no --credential-stdin",
+    );
+    await refused(["--command", "/bin/true", "--client-id", "a"], "--client-id is for remote");
+  });
 });

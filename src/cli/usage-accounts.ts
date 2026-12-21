@@ -31,6 +31,10 @@ export const ACCOUNT_COMMANDS: Readonly<Record<string, CommandHelp>> = {
         "heel connect mcp --as notes --url https://mcp.example.com/mcp",
         "heel asks how it signs in",
       ],
+      [
+        "heel connect mcp --as github --url https://api.githubcopilot.com/mcp/ --client-id <id> --client-secret-stdin",
+        "With an OAuth app you registered",
+      ],
       ["gh auth token | heel connect cli gh --as gh --bin /usr/bin/gh --credential-stdin", ""],
     ],
     flags: [
@@ -38,6 +42,8 @@ export const ACCOUNT_COMMANDS: Readonly<Record<string, CommandHelp>> = {
       ["--owner <user>", "Whose account it is"],
       ["--url <url>", "The remote MCP server"],
       ["--oauth", "It signs in with OAuth; skips asking the server"],
+      ["--client-id <id>", "Sign in with an OAuth app you registered; implies --oauth"],
+      ["--client-secret-stdin", "Read that app's client secret from stdin"],
       ["--base-url <url>", "The API's address"],
       ["--openapi <file>", "The API's OpenAPI file"],
       ["--auth <how>", "bearer, basic, header:<name> or query:<name>"],

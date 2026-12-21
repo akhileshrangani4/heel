@@ -138,7 +138,7 @@ describe("what a sign-in keeps of the authorization server it discovered", () =>
 });
 
 describe("a server that signs in only apps it registered ahead of time, like Render's", () => {
-  it("says to connect it with a key, and that trying again won't help", async () => {
+  it("says to bring an OAuth app of the owner's own, with heel's redirect URI, or a key", async () => {
     const { h } = setUp(UPSTREAM_AUTH_ISSUER, false);
     const owner = await h.signIn(await h.enroll());
     const started = await h.fetch("/connections/sign-in", {
@@ -154,10 +154,12 @@ describe("a server that signs in only apps it registered ahead of time, like Ren
       count: 1,
     });
     const page = await (await h.fetch(landed, { as: owner })).text();
-    expect(page).toContain("signs in only apps it registered ahead of time");
+    expect(page).toContain("signs in only apps registered ahead of time");
+    expect(page).toContain("--client-id");
+    expect(page).toContain(new URL(UPSTREAM_CALLBACK_PATH, PUBLIC_URL).toString());
     expect(page).toContain("--credential-stdin");
     expect(page).not.toContain("security check");
     const later = await (await h.fetch("/connections", { as: owner })).text();
-    expect(later).toContain("signs in only apps it registered ahead of time");
+    expect(later).toContain("signs in only apps registered ahead of time");
   });
 });

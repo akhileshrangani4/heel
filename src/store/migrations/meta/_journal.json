@@ -302,6 +302,13 @@
       "when": 1796154082378,
       "tag": "0042_sign_in_needed",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797819979933,
+      "tag": "0043_client_secrets",
+      "breakpoints": true
     }
   ]
 }

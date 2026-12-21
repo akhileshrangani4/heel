@@ -28,6 +28,12 @@ export interface ConnectInput {
   };
   /** For a remote `mcp` server that wants OAuth sign-in. */
   oauth?: boolean;
+  /**
+   * For a remote `mcp` server that signs in only apps registered ahead of
+   * time: the OAuth client its owner registered there. Implies `oauth`. The
+   * secret, if any, is sealed in the vault, never stored in settings.
+   */
+  oauthClient?: { clientId: string; clientSecret?: string | undefined };
   /** For a remote `mcp` server an agent asked for: contacted only on public https hosts. */
   publicOnly?: boolean;
   /** For `mcp`: a local server heel starts in the sandbox, instead of a URL. */
