@@ -134,6 +134,44 @@ describe("an MCP account's own OAuth app, from its Manage panel", () => {
     expect(upstreamSettings(set.account().settings)).not.toHaveProperty("oauthClient");
   });
 
+  it("I-02: keeps the stored secret, and the sign-in, when the app is saved unchanged", async () => {
+    const set = setUp();
+    const owner = await set.h.signIn(await set.h.enroll());
+    await manage(set.h, owner, { op: "client", alias: "copilot", clientId: CLIENT_ID }, SECRET);
+    expect(await signIn(set, owner)).toMatch(/connected=1/);
+    // The form comes back with the id filled in and the secret blank: saving it changes nothing.
+    expect(await rowOf(set.h, owner)).toContain("Stored; leave empty to keep it");
+    const unchanged = await manage(set.h, owner, {
+      op: "client",
+      alias: "copilot",
+      clientId: CLIENT_ID,
+    });
+    expect(unchanged.status).toBe(200);
+    expect(set.h.vault.clientSecret(set.account().id)?.reveal()).toBe(SECRET);
+    expect(set.account().status).toBe("active");
+    // A new secret for the same app keeps the sign-in too: the tokens were issued to that app.
+    await manage(set.h, owner, { op: "client", alias: "copilot", clientId: CLIENT_ID }, "rotated");
+    expect(set.h.vault.clientSecret(set.account().id)?.reveal()).toBe("rotated");
+    expect(set.account().status).toBe("active");
+  });
+
+  it("drops the stored secret only when asked, making the app a public one", async () => {
+    const set = setUp();
+    const owner = await set.h.signIn(await set.h.enroll());
+    await manage(set.h, owner, { op: "client", alias: "copilot", clientId: CLIENT_ID }, SECRET);
+    const dropped = await manage(set.h, owner, {
+      op: "client",
+      alias: "copilot",
+      clientId: CLIENT_ID,
+      dropSecret: "yes",
+    });
+    expect(dropped.status).toBe(200);
+    expect(set.h.vault.clientSecret(set.account().id)).toBeNull();
+    expect(upstreamSettings(set.account().settings)).toMatchObject({
+      oauthClient: { client_id: CLIENT_ID, source: "owner" },
+    });
+  });
+
   it("refuses a bad client id, another person's account, and an account that doesn't sign in with OAuth", async () => {
     const set = setUp();
     const owner = await set.h.signIn(await set.h.enroll());

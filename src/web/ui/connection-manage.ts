@@ -237,6 +237,12 @@ function serverDetails(row: ConnectionRow): Html | "" {
     </dl>`;
 }
 
+/** Pure: what the secret field says while it's empty. */
+function secretPlaceholder(stored: boolean): string {
+  if (stored) return "Stored; leave empty to keep it";
+  return "None for a public app";
+}
+
 /**
  * The OAuth app a remote MCP account signs in through: heel registering
  * itself, or one its owner registered with the service (for servers with no
@@ -260,8 +266,15 @@ function oauthAppForm(row: ConnectionRow, manage: Manage, key: string): Html | "
       </div>
       <div class="row">
         <label for="client-${key}-secret">Client secret</label>
-        <input id="client-${key}-secret" name="key" type="password" autocomplete="off" placeholder="None for a public app" />
+        <input id="client-${key}-secret" name="key" type="password" autocomplete="off" placeholder="${secretPlaceholder(server.clientSecretStored === true)}" />
       </div>
+      ${
+        server.clientSecretStored === true &&
+        html`<div class="row">
+          <label for="client-${key}-drop">Public app</label>
+          <input id="client-${key}-drop" type="checkbox" name="dropSecret" value="yes" />
+        </div>`
+      }
       ${ceremonyButton({
         callback: { handler: "manageAccount" },
         intent: "manage-account",

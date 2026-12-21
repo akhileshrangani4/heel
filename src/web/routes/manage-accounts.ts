@@ -5,6 +5,7 @@ import { unshareAccount } from "../../store/sharing.ts";
 import { connectAccount } from "../../vault/connect.ts";
 import type { KeyCheck } from "../../vault/key-check.ts";
 import {
+  type ClientSecretChange,
   MAX_CLIENT_SECRET_CHARS,
   removeAccount,
   setAccountCredential,
@@ -94,8 +95,12 @@ function setClient(
   if (secret.length > MAX_CLIENT_SECRET_CHARS) {
     return c.json({ ok: false, message: "That client secret is too long. Nothing changed." }, 400);
   }
-  let client: { clientId: string; clientSecret?: string } | null = null;
-  if (clientId !== "") client = { clientId, ...(secret !== "" && { clientSecret: secret }) };
+  // A blank secret keeps the stored one, unless the signed change says to drop it.
+  let change: ClientSecretChange = { kind: "keep" };
+  if (secret !== "") change = { kind: "set", value: secret };
+  else if (binding["dropSecret"] === "yes") change = { kind: "none" };
+  let client: { clientId: string; secret: ClientSecretChange } | null = null;
+  if (clientId !== "") client = { clientId, secret: change };
   const set = setOwnClient(deps.db, deps.upstreamOAuth?.vault ?? null, current.id, client);
   if (!set.ok) return c.json({ ok: false, message: set.message }, 409);
   deps.log.warn(

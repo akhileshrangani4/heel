@@ -134,7 +134,17 @@ export function intentOf(
       const problem = clientIdProblem(clientId);
       if (problem !== null) return { problem };
     }
-    return { binding: { op, alias, account: account.id, clientId } };
+    // Dropping a stored secret turns the app public: the passkey signs that too.
+    const dropSecret = stringField(body, "dropSecret") === "yes" && clientId !== "";
+    return {
+      binding: {
+        op,
+        alias,
+        account: account.id,
+        clientId,
+        ...(dropSecret && { dropSecret: "yes" }),
+      },
+    };
   }
   if (op === "share") {
     const account = owned(deps, session, alias);

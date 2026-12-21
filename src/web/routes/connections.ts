@@ -15,6 +15,7 @@ import type { ProviderSignIn } from "../../definitions/sign-in.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { needsKey } from "../../requests/connection.ts";
 import { lastUsedByAccount } from "../../store/activity.ts";
+import { sealedClientSecret } from "../../store/client-secrets.ts";
 import { hasCredential } from "../../store/credentials.ts";
 import type { HeelDb } from "../../store/db.ts";
 import { type AccountRecord, accountsOwnedBy } from "../../store/directory.ts";
@@ -71,6 +72,7 @@ function serverDetails(db: HeelDb, account: AccountRecord): { server?: ServerDet
       auth,
       ...(upstream.oauthClient !== undefined && { clientId: upstream.oauthClient.client_id }),
       ...(hasOwnClient(upstream) && { ownClient: true }),
+      ...(sealedClientSecret(db, account.id) !== null && { clientSecretStored: true }),
       ...signedInAs(upstream),
     },
   };

@@ -52,6 +52,8 @@ export type ServerDetails =
        */
       clientId?: string;
       ownClient?: boolean;
+      /** The own app has a secret in the vault. Only whether: never the secret. */
+      clientSecretStored?: boolean;
       /** Whose account the last sign-in was, when the server said (OpenID Connect), and when. */
       signedInAs?: { email: string; at: Date };
     }
