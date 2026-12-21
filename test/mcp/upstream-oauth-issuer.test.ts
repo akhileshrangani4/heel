@@ -160,6 +160,7 @@ describe("a server that signs in only apps it registered ahead of time, like Ren
     expect(page).toContain("--credential-stdin");
     expect(page).not.toContain("security check");
     const later = await (await h.fetch("/connections", { as: owner })).text();
-    expect(later).toContain("signs in only apps registered ahead of time");
+    expect(later).toContain("only apps registered ahead of time");
+    expect(later).toContain("--client-id");
   });
 });

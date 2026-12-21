@@ -66,6 +66,8 @@ export function oauthUpstream(
     registers?: boolean;
     preRegistered?: PreRegisteredClient;
     authMethods?: string[];
+    /** More fields for the registration answer, as a server might add. */
+    registrationExtra?: Record<string, unknown>;
   } = {},
 ) {
   const clients = new Map<string, string[]>();
@@ -177,7 +179,10 @@ export function oauthUpstream(
         registrations += 1;
         const clientId = `client-${registrations}`;
         clients.set(clientId, body.redirect_uris);
-        return Response.json({ ...body, client_id: clientId }, { status: 201 });
+        return Response.json(
+          { ...body, ...options.registrationExtra, client_id: clientId },
+          { status: 201 },
+        );
       }
       case "/authorize": {
         const clientId = url.searchParams.get("client_id") ?? "";

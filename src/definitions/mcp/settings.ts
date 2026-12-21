@@ -50,9 +50,7 @@ const HttpSettings = z.object({
    * service themselves. heel never registers over an owner's client and
    * never forgets it; its secret, if it has one, is in the vault.
    */
-  oauthClient: z
-    .looseObject({ client_id: z.string(), source: z.literal("owner").optional() })
-    .optional(),
+  oauthClient: z.looseObject({ client_id: z.string(), source: z.string().optional() }).optional(),
 });
 
 const StdioSettings = z.object({

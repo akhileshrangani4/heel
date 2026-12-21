@@ -13,6 +13,7 @@ import type { HeelDb } from "../../store/db.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { VaultError } from "../../vault/vault-error.ts";
+import { authenticateClient } from "./client-auth.ts";
 import { publicOnlyFetch } from "./public-only.ts";
 import { type HttpUpstream, hasOwnClient, upstreamSettings } from "./settings.ts";
 import type { PendingSignIn, UpstreamSignIns } from "./upstream-sign-ins.ts";
@@ -99,16 +100,21 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
   }
 
   /**
-   * The client heel signs in as. An owner's client is only its id: no
-   * secret (that goes through `addClientAuthentication`) and no issuer, so
-   * the SDK never sets it aside for another and registers.
+   * The client heel signs in as. An owner's client is its id and the issuer
+   * its first sign-in found, never its secret (that goes through
+   * `addClientAuthentication`). Should the server later name another
+   * issuer, the SDK sets the client aside and tries to register, which
+   * `saveClientInformation` refuses: the secret never reaches a token
+   * endpoint of another authorization server.
    */
   clientInformation(): StoredOAuthClientInformation | undefined {
     const upstream = httpUpstream(this.#deps.db, this.#accountId);
-    if (upstream.oauthClient !== undefined && hasOwnClient(upstream)) {
-      return { client_id: upstream.oauthClient.client_id };
+    const client = upstream.oauthClient;
+    if (client !== undefined && hasOwnClient(upstream)) {
+      const { issuer } = client;
+      return { client_id: client.client_id, ...(typeof issuer === "string" && { issuer }) };
     }
-    return upstream.oauthClient as StoredOAuthClientInformation | undefined;
+    return client as StoredOAuthClientInformation | undefined;
   }
 
   saveClientInformation(info: StoredOAuthClientInformation): void {
@@ -119,21 +125,31 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
     }
     const upstream = httpUpstream(this.#deps.db, this.#accountId);
     if (hasOwnClient(upstream)) {
-      // The SDK stamping the issuer it found on the owner's client: kept as the owner set it.
-      if (info.client_id === upstream.oauthClient?.client_id) return;
-      throw new Error(
-        "this account signs in with its owner's own OAuth client; heel won't register",
-      );
+      if (info.client_id !== upstream.oauthClient?.client_id) {
+        throw new Error(
+          "this account signs in with its owner's own OAuth client; heel won't register",
+        );
+      }
+      // The SDK stamping the issuer it found on the owner's client: only that is kept.
+      const oauthClient = {
+        client_id: info.client_id,
+        source: "owner",
+        ...(info.issuer !== undefined && { issuer: info.issuer }),
+      };
+      setAccountSettings(this.#deps.db, this.#accountId, { ...upstream, oauthClient });
+      return;
     }
-    setAccountSettings(this.#deps.db, this.#accountId, { ...upstream, oauthClient: info });
+    // Only heel marks a client as the owner's, never a server's registration answer.
+    const registered = Object.fromEntries(
+      Object.entries(info).filter(([key]) => key !== "source"),
+    ) as StoredOAuthClientInformation;
+    setAccountSettings(this.#deps.db, this.#accountId, { ...upstream, oauthClient: registered });
   }
 
   /**
    * Says who heel is on every request to the token endpoint, and nowhere
-   * else: the SDK calls this only there. A client with a secret (the
-   * owner's own, sealed in the vault) sends it with HTTP Basic, or in the
-   * form when the server only takes that; any other client sends its id.
-   * An arrow, since the SDK calls it detached from the provider.
+   * else: the SDK calls this only there (`./client-auth.ts`). An arrow,
+   * since the SDK calls it detached from the provider.
    */
   readonly addClientAuthentication = (
     headers: Headers,
@@ -144,17 +160,7 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
     const client = this.clientInformation();
     if (client === undefined) throw new Error("no OAuth client for this account");
     const secret = this.#deps.vault.clientSecret(this.#accountId);
-    if (secret === null) {
-      params.set("client_id", client.client_id);
-      return;
-    }
-    if (secretMethod(metadata?.token_endpoint_auth_methods_supported ?? []) === "post") {
-      params.set("client_id", client.client_id);
-      params.set("client_secret", secret.reveal());
-      return;
-    }
-    const pair = `${formEncode(client.client_id)}:${formEncode(secret.reveal())}`;
-    headers.set("Authorization", `Basic ${Buffer.from(pair, "utf8").toString("base64")}`);
+    authenticateClient({ headers, params }, client.client_id, secret, metadata);
   };
 
   tokens(): StoredOAuthTokens | undefined {
@@ -261,23 +267,6 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
   discoveryState(): OAuthDiscoveryState | undefined {
     return this.#signIn?.pending.discovery;
   }
-}
-
-/**
- * Pure: how a client secret goes to a token endpoint that lists these
- * methods. HTTP Basic unless the server lists only the form; RFC 6749 has
- * every server take Basic, so a list naming neither still gets Basic.
- */
-export function secretMethod(supported: readonly string[]): "basic" | "post" {
-  if (supported.includes("client_secret_post") && !supported.includes("client_secret_basic")) {
-    return "post";
-  }
-  return "basic";
-}
-
-/** Pure: RFC 6749 section 2.3.1 form-encodes the id and secret before Basic joins them. */
-function formEncode(text: string): string {
-  return new URLSearchParams({ v: text }).toString().slice(2);
 }
 
 /**

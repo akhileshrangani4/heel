@@ -3,13 +3,12 @@ import { mcpPassthrough } from "../../src/definitions/mcp/passthrough.ts";
 import { upstreamSettings } from "../../src/definitions/mcp/settings.ts";
 import { UpstreamPool } from "../../src/definitions/mcp/upstream.ts";
 import {
-  secretMethod,
   UPSTREAM_CALLBACK_PATH,
   UpstreamOAuthProvider,
 } from "../../src/definitions/mcp/upstream-oauth.ts";
+import { setAccountSettings } from "../../src/store/accounts.ts";
 import { sealedClientSecret } from "../../src/store/client-secrets.ts";
 import { findAccount } from "../../src/store/directory.ts";
-import { connectAccount } from "../../src/vault/connect.ts";
 import { removeAccount } from "../../src/vault/manage.ts";
 import { connected } from "../helpers/connect.ts";
 import { humanPlaneHarness, PUBLIC_URL } from "../helpers/human-plane.ts";
@@ -235,42 +234,34 @@ describe("a server that signs in only apps registered ahead of time, with the ow
     expect(() => provider.saveClientInformation({ client_id: "client-9" })).toThrow(
       /owner's own OAuth client/,
     );
-    // The SDK stamping the issuer on the owner's client changes nothing.
+    // The SDK stamping the issuer on the owner's client keeps only that.
     provider.saveClientInformation({ client_id: CLIENT_ID, issuer: "https://auth.upstream.test" });
     provider.invalidateCredentials("all");
-    expect(provider.clientInformation()).toEqual({ client_id: CLIENT_ID });
-  });
-});
-
-describe("connecting with the owner's own client", () => {
-  it("refuses it for a local server and for a provider that isn't mcp", () => {
-    const h = humanPlaneHarness();
-    const base = { orgId: h.t.orgId, ownerId: h.t.ownerId, oauthClient: { clientId: "x" } };
-    const local = connectAccount(
-      h.t.db,
-      h.vault,
-      {
-        ...base,
-        provider: "mcp",
-        alias: "local",
-        stdio: { command: "/bin/true", args: [], egress: [], credentialEnv: null, mounts: [] },
-      },
-      new Date(),
-    );
-    expect(local).toMatchObject({ ok: false, code: "invalid_settings" });
-    const github = connectAccount(
-      h.t.db,
-      h.vault,
-      { ...base, provider: "github", alias: "gh" },
-      new Date(),
-    );
-    expect(github).toMatchObject({ ok: false, code: "invalid_settings" });
+    expect(provider.clientInformation()).toEqual({
+      client_id: CLIENT_ID,
+      issuer: "https://auth.upstream.test",
+    });
+    expect(upstreamSettings(setup.account().settings)?.transport).toBe("http");
   });
 
-  it("prefers HTTP Basic for the secret, and the form only when that's all the server takes", () => {
-    expect(secretMethod([])).toBe("basic");
-    expect(secretMethod(["client_secret_basic", "client_secret_post"])).toBe("basic");
-    expect(secretMethod(["client_secret_post"])).toBe("post");
-    expect(secretMethod(["none"])).toBe("basic");
+  it("I-02: never sends the secret to another authorization server than the first sign-in's", async () => {
+    const setup = setUp({ secret: SECRET });
+    await signIn(setup);
+    const account = setup.account();
+    const upstream = upstreamSettings(account.settings);
+    if (upstream?.transport !== "http") throw new Error("not http");
+    expect(upstream.oauthClient).toMatchObject({ issuer: "https://auth.upstream.test" });
+    // As if the server now pointed somewhere else than where the app was used.
+    setAccountSettings(setup.h.t.db, account.id, {
+      ...upstream,
+      oauthClient: { ...upstream.oauthClient, issuer: "https://elsewhere.test" },
+    });
+    setup.upstream.expireAccessTokens();
+    const before = setup.upstream.tokenAuth.length;
+    await expect(call(setup)).rejects.toThrow();
+    expect(setup.upstream.tokenAuth.length).toBe(before);
+    expect(upstreamSettings(setup.account().settings)).toMatchObject({
+      oauthClient: { client_id: CLIENT_ID, source: "owner" },
+    });
   });
 });

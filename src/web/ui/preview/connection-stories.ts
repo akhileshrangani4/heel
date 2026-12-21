@@ -1,5 +1,5 @@
 import { type ConnectionRow, connectionsPage } from "../connections.ts";
-import { WONT_WORK_ON_RETRY } from "../sign-in-failure.ts";
+import { stuckNotice, WONT_WORK_ON_RETRY } from "../sign-in-failure.ts";
 import { connectChoices, NOW } from "./fixtures.ts";
 
 import { ago, form, LONG_ALIAS, pageStory, type Story } from "./story.ts";
@@ -17,6 +17,9 @@ const conn = (
   lastUsedAt: ago(3 * 3_600_000),
   ...over,
 });
+
+/** The redirect URI a preview heel's OAuth apps would list. */
+const PREVIEW_CALLBACK = "https://heel.example.com/oauth/upstream/callback";
 
 const CONNECTIONS: ConnectionRow[] = [
   conn("gmail-work", "gmail", { signsIn: true }),
@@ -92,6 +95,45 @@ export const CONNECTION_STORIES: readonly Story[] = [
       }),
     ],
     { kind: "failed", alias: "railway", message: WONT_WORK_ON_RETRY },
+  ),
+  connections(
+    "needs-own-client",
+    "A server that signs in only apps registered ahead of time: bring your own OAuth app",
+    [
+      conn("github-mcp", "mcp:github-mcp", {
+        signsIn: true,
+        status: "sign_in_needed",
+        signInStuck: "no_client_registration",
+      }),
+    ],
+    {
+      kind: "failed",
+      alias: "github-mcp",
+      message: stuckNotice("no_client_registration", PREVIEW_CALLBACK),
+    },
+  ),
+  connections(
+    "own-client-refused",
+    "Signed in with the owner's own OAuth app, which the server refused",
+    [
+      conn("copilot", "mcp:copilot", {
+        signsIn: true,
+        status: "sign_in_needed",
+        signInStuck: "client_refused",
+        server: {
+          transport: "http",
+          url: "https://api.githubcopilot.com/mcp/",
+          auth: "oauth",
+          clientId: "Iv23liP3e8Rk2YqZb1xA",
+          ownClient: true,
+        },
+      }),
+    ],
+    {
+      kind: "failed",
+      alias: "copilot",
+      message: stuckNotice("client_refused", PREVIEW_CALLBACK),
+    },
   ),
   connections("empty", "Nothing connected yet", []),
   connections(
