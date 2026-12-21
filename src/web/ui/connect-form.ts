@@ -185,13 +185,7 @@ export function connectForm(
       <div class="connect-field" data-for="mcp">
         <label for="connect-url">Server URL</label>
         <input id="connect-url" name="url" placeholder="https://notes.example.com/mcp" autocomplete="off" />
-      </div>
-      <div class="connect-field" data-for="mcp">
-        <label for="connect-oauth">Signs in with OAuth?</label>
-        <select id="connect-oauth" name="oauth">
-          <option value="yes">Yes (most do)</option>
-          <option value="no">No</option>
-        </select>
+        <p class="muted">heel asks the server how it signs in.</p>
       </div>
       <div class="connect-field" data-for="key">
         <label for="connect-key">Key or token</label>

@@ -110,7 +110,7 @@ export const CONNECTION_STORIES: readonly Story[] = [
   ),
   connections(
     "connect-mcp",
-    "Step 2 for an MCP server: name, URL, sign-in choice",
+    "Step 2 for an MCP server: name and URL; heel asks the server how it signs in",
     CONNECTIONS,
     { kind: "none" },
     { open: true, picked: "mcp" },

@@ -1,3 +1,5 @@
+import { detectAuth } from "../../definitions/mcp/detect-auth.ts";
+import { publicOnlyFetch, resolveAll } from "../../definitions/mcp/public-only.ts";
 import { agentUrlProblem, needsKey, REQUESTABLE_SERVICES } from "../../requests/connection.ts";
 import { aliasTaken, ownedAccount, ownedAccountById } from "../../store/directory.ts";
 import { findPerson, findPersonNamed } from "../../store/people.ts";
@@ -102,11 +104,8 @@ export function intentOf(
       const url = (stringField(body, "url") ?? "").trim();
       const problem = agentUrlProblem(url);
       if (problem !== null) return { problem };
-      // Whether it signs in with OAuth (most do); one that doesn't connects as it is.
-      if (stringField(body, "oauth") === "no") {
-        return { binding: { op, service, alias, url, oauth: "no" } };
-      }
-      return { binding: { op, service, alias, url, oauth: "yes" } };
+      // How it signs in is asked of the server itself, before the passkey (`withSignIn`).
+      return { binding: { op, service, alias, url } };
     }
     return { binding: { op, service, alias } };
   }
@@ -165,6 +164,41 @@ export function intentOf(
     };
   }
   return { problem: "Unknown change." };
+}
+
+/** Pure: `text` as one shell word, so a pasted command runs as shown. */
+function shellWord(text: string): string {
+  if (/^[\w@%+=:,./-]+$/.test(text)) return text;
+  return `'${text.replaceAll("'", `'\\''`)}'`;
+}
+
+/**
+ * A new MCP server's binding with how it signs in, which heel asks the
+ * server itself before the passkey, so the passkey signs what heel will do.
+ * The probe runs before anyone has approved anything, so it reaches only
+ * public hosts. A server that takes a key, or one heel couldn't reach, is
+ * refused: "couldn't tell" never becomes "no sign-in".
+ */
+export async function withSignIn(
+  deps: HumanPlaneDeps,
+  binding: Readonly<Record<string, string>>,
+): Promise<{ binding: Record<string, string> } | { problem: string }> {
+  const { service, alias, url } = binding;
+  if (service !== "mcp" || url === undefined || alias === undefined)
+    return { binding: { ...binding } };
+  const inner = deps.upstreamOAuth?.fetch ?? fetch;
+  const detected = await detectAuth(url, publicOnlyFetch(inner, deps.resolveHost ?? resolveAll));
+  if (detected.kind === "oauth") return { binding: { ...binding, oauth: "yes" } };
+  if (detected.kind === "none") return { binding: { ...binding, oauth: "no" } };
+  if (detected.kind === "key") {
+    return {
+      problem: `This server takes a key or token. Connect it on heel's host: heel connect mcp --as ${alias} --url ${shellWord(url)} --credential-stdin`,
+    };
+  }
+  if (detected.refused !== null) return { problem: `${detected.refused}.` };
+  return {
+    problem: `heel couldn't reach ${url} to see how it signs in. Check the URL and try again.`,
+  };
 }
 
 /** Shares an account, or names its approvers, exactly as a passkey signed it. */

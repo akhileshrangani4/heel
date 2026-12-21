@@ -126,7 +126,7 @@ const CLI_FOLD = html`<details class="connect-cli">
   <p class="muted">On heel's machine.</p>
   <pre class="args">heel connect github --as github --credential-stdin
 heel connect gmail --as gmail-work
-heel connect mcp --as notes --url https://notes.example.com/mcp --oauth</pre>
+heel connect mcp --as notes --url https://notes.example.com/mcp</pre>
 </details>`;
 
 /** Signing in needs the operator's own OAuth client first: say which key, and where the steps are. */

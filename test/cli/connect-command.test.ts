@@ -137,4 +137,64 @@ describe("heel CLI", () => {
     expect(gmail.stdout).not.toContain("providers.google");
     expect(gmail.stdout).toContain("http://localhost:7301/connections");
   });
+
+  it("connect mcp --url asks the server how it signs in, and says what it found", async () => {
+    const home = heelHome();
+    await serveIn(home);
+    const asked: string[] = [];
+    let output = "";
+    const io: CliIo = {
+      env: { HEEL_HOME: home },
+      stdin: (async function* () {
+        yield* [];
+      })(),
+      stdout: { write: (text) => (output += text) },
+      stderr: { write: (text) => (output += text) },
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        asked.push(url.host);
+        const path = url.pathname;
+        if (
+          url.host === "oauth.example.com" &&
+          path === "/.well-known/oauth-protected-resource/mcp"
+        ) {
+          return Response.json({ resource: "https://oauth.example.com/mcp" });
+        }
+        if (path !== "/mcp" || init?.method !== "POST") return new Response(null, { status: 404 });
+        if (url.host === "plain.example.com") return Response.json({ jsonrpc: "2.0", id: 1 });
+        if (url.host === "down.example.com") throw new TypeError("fetch failed");
+        return new Response(null, { status: 401 });
+      },
+    };
+    const connect = (alias: string, host: string, ...flags: string[]) =>
+      main(["connect", "mcp", "--as", alias, "--url", `https://${host}/mcp`, ...flags], io);
+
+    expect(await connect("signs-in", "oauth.example.com")).toBe(EXIT.ok);
+    expect(output).toContain("Connected mcp:signs-in as signs-in (sign in needed)");
+    expect(output).toContain(
+      "Found  the server signs in with OAuth: sign in at http://localhost:7301/connections",
+    );
+
+    output = "";
+    expect(await connect("plain", "plain.example.com")).toBe(EXIT.ok);
+    expect(output).toContain("Found  the server needs no sign-in");
+    expect(output).not.toContain("sign in needed");
+
+    output = "";
+    expect(await connect("keyed", "keyed.example.com")).toBe(EXIT.failed);
+    expect(output).toContain("takes a key or token: pipe it in with --credential-stdin");
+
+    output = "";
+    expect(await connect("down", "down.example.com")).toBe(EXIT.failed);
+    expect(output).toContain("heel couldn't reach https://down.example.com/mcp");
+
+    // --oauth says how, so heel doesn't ask.
+    asked.length = 0;
+    expect(await connect("told", "keyed.example.com", "--oauth")).toBe(EXIT.ok);
+    expect(asked).toEqual([]);
+
+    const listed = await run(["account", "list"], { HEEL_HOME: home });
+    expect(listed.stdout).not.toContain("keyed ");
+    expect(listed.stdout).not.toContain("down ");
+  });
 });

@@ -24,6 +24,7 @@ The CLI works on the machine heel runs on, through a local admin socket (except 
 | See everyone, their passkeys and when they last used one | `heel user list` |
 | Remove a person, their passkeys and sessions | `heel user remove <name>` (asks first; `--yes` doesn't). Someone whose agents, accounts or history name them is disabled instead, and the last admin can't be removed |
 | Connect an account | `heel connect <service> --as <alias>` ([all of them](connect.md)) |
+| Connect a remote MCP server | `heel connect mcp --as <alias> --url <url>`: heel asks the server how it signs in ([how](connect.md#any-mcp-server)) |
 | Add an agent | `heel agent add <name>` |
 | New token for an agent | `heel agent rotate <name>` |
 | Rename an agent | `heel agent rename <old> <new>` ([what changes](agents.md#rename-an-agent)) |
