@@ -1,10 +1,8 @@
 import { Hono } from "hono";
 import { isLoopbackUrl } from "../../config/schema.ts";
 import { upstreamSettings } from "../../definitions/mcp/settings.ts";
-import {
-  finishUpstreamSignIn,
-  UPSTREAM_CALLBACK_PATH,
-} from "../../definitions/mcp/upstream-oauth.ts";
+import { UPSTREAM_CALLBACK_PATH } from "../../definitions/mcp/upstream-oauth.ts";
+import { finishUpstreamSignIn } from "../../definitions/mcp/upstream-sign-in.ts";
 import { failedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { finishSignIn, type ProviderSignIn, startSignIn } from "../../definitions/sign-in.ts";
 import { accountsOwnedBy } from "../../store/directory.ts";

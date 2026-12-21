@@ -33,6 +33,14 @@ export interface PendingSignIn {
    * A server that refuses them is asked again without (`./upstream-identity.ts`).
    */
   identity?: boolean;
+  /**
+   * This sign-in registers heel afresh, so it can ask for `openid email`
+   * where heel's old registration didn't. The new registration waits here,
+   * in `client`, until the sign-in finishes: abandoned halfway, the account
+   * keeps its old client, which its tokens were issued to.
+   */
+  fresh?: boolean;
+  client?: Record<string, unknown>;
   expiresAt: number;
 }
 

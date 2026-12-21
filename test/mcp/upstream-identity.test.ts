@@ -63,6 +63,13 @@ async function signIn({ h, upstream }: Set, as: Owner): Promise<string> {
 const settingsOf = (h: Set["h"]) =>
   upstreamSettings(findAccount(h.t.db, h.t.orgId, "granola")?.settings ?? {});
 
+/** The client id heel signs in to the server as, from the account's settings. */
+const clientIdOf = (h: Set["h"]) => {
+  const upstream = settingsOf(h);
+  if (upstream?.transport !== "http") return undefined;
+  return upstream.oauthClient?.client_id;
+};
+
 async function panel(h: Set["h"], as: Owner): Promise<string> {
   const page = await (await h.fetch("/connections", { as })).text();
   const start = page.indexOf('data-alias="granola"');
@@ -151,16 +158,58 @@ describe("which account a remote MCP server sign-in belongs to", () => {
     expect(settingsOf(set.h)).not.toHaveProperty("signedInAs");
   });
 
-  it("keeps asking only for what an account was registered with before the server offered identity", async () => {
+  it("registers again to learn whose account it is, when heel's registration predates identity", async () => {
     const set = setUp(null);
     const owner = await set.h.signIn(await set.h.enroll());
     await signIn(set, owner);
+    const before = clientIdOf(set.h);
     // The server starts offering OpenID Connect; heel's registration predates it.
     set.upstream.behaviour.oidc = { idToken: "good" };
     expect(await signIn(set, owner)).toMatch(/connected=1/);
-    expect(set.upstream.seen.registered).toEqual([null]);
-    expect(set.upstream.seen.authorized.at(-1)).toBe("mcp offline_access");
-    expect(settingsOf(set.h)).not.toHaveProperty("signedInAs");
+    expect(set.upstream.seen.registered).toEqual([null, "mcp openid email offline_access"]);
+    expect(set.upstream.seen.authorized.at(-1)).toBe("mcp openid email offline_access");
+    expect(clientIdOf(set.h)).not.toBe(before);
+    expect(settingsOf(set.h)).toMatchObject({ signedInAs: "avi@example.com" });
+  });
+
+  it("keeps the old registration, and its tokens working, when that sign-in is abandoned", async () => {
+    const set = setUp(null);
+    const owner = await set.h.signIn(await set.h.enroll());
+    await signIn(set, owner);
+    const before = clientIdOf(set.h);
+    set.upstream.behaviour.oidc = { idToken: "good" };
+    // Sign in again, registered afresh, then never come back from the server's page.
+    const started = await set.h.fetch("/connections/sign-in", {
+      as: owner,
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ csrf: owner.csrf, alias: "granola" }).toString(),
+    });
+    expect(new URL(started.headers.get("location") ?? "").origin).toBe(
+      "https://auth.upstream.test",
+    );
+    expect(set.upstream.seen.registered).toHaveLength(2);
+    expect(clientIdOf(set.h)).toBe(before);
+
+    // A call still refreshes with the client its tokens were issued to.
+    set.upstream.expireAccessTokens();
+    const pool = new UpstreamPool({
+      vault: set.h.vault,
+      log: captureLogger().logger,
+      fetch: set.upstream.fetch,
+      oauth: {
+        db: set.h.t.db,
+        vault: set.h.vault,
+        publicUrl: PUBLIC_URL,
+        now: () => set.h.clock.now,
+      },
+    });
+    onTestFinished(() => pool.close());
+    const account = findAccount(set.h.t.db, set.h.t.orgId, "granola");
+    if (account === null) throw new Error("no account");
+    const tools = await pool.listTools(account, AbortSignal.timeout(10_000));
+    expect(tools.map((tool) => tool.name)).toEqual(["echo_auth"]);
+    expect(findAccount(set.h.t.db, set.h.t.orgId, "granola")?.status).toBe("active");
   });
 
   it("shows the new email after signing in again as someone else", async () => {

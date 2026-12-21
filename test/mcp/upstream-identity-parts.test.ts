@@ -4,6 +4,7 @@ import {
   emailFromIdToken,
   emailFromUserinfo,
   identityScope,
+  registersForIdentity,
 } from "../../src/definitions/mcp/upstream-identity.ts";
 import { accountSettings, setAccountSettings } from "../../src/store/accounts.ts";
 import { accounts } from "../../src/store/schema/org.ts";
@@ -124,5 +125,38 @@ describe("agents", () => {
     expect(JSON.stringify(answer)).toContain('"notes"');
     expect(JSON.stringify(answer)).not.toContain("avi@example.com");
     expect(JSON.stringify(await client.listTools())).not.toContain("avi@example.com");
+  });
+});
+
+describe("registering heel again to learn whose account a sign-in is", () => {
+  const offers = discovery(["openid", "email", "offline_access"], ["mcp"]);
+  const registers = {
+    ...offers,
+    authorizationServerMetadata: {
+      ...offers.authorizationServerMetadata,
+      registration_endpoint: `${ISSUER}/register`,
+    },
+  };
+  const old = { client_id: "client-1", scope: "mcp offline_access" };
+
+  it("registers again when heel's registration predates identity and the server registers clients", () => {
+    expect(registersForIdentity(registers, old, undefined)).toBe(true);
+  });
+
+  it("keeps the registration it has otherwise", () => {
+    // Nothing registered yet: the sign-in registers anyway.
+    expect(registersForIdentity(registers, undefined, undefined)).toBe(false);
+    // Already registered for identity, by its scope or by heel's own note.
+    expect(
+      registersForIdentity(
+        registers,
+        { client_id: "client-1", scope: "mcp openid email" },
+        undefined,
+      ),
+    ).toBe(false);
+    expect(registersForIdentity(registers, { client_id: "client-1" }, "client-1")).toBe(false);
+    // The server registers no clients (an owner's app), or offers no identity.
+    expect(registersForIdentity(offers, old, undefined)).toBe(false);
+    expect(registersForIdentity(discovery(["mcp"], ["mcp"]), old, undefined)).toBe(false);
   });
 });

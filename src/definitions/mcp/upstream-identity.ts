@@ -93,6 +93,22 @@ async function discoverForSignIn(
  * server refuses to register heel with the wider scope, it runs once more
  * without. The pending sign-in says which went through, for its callback.
  */
+/**
+ * Pure: whether a sign-in should register heel afresh to learn whose account
+ * it is. heel's registration predates asking for `openid email`, the
+ * server offers them, and it registers clients, so a new one costs nothing.
+ */
+export function registersForIdentity(
+  discovery: OAuthDiscoveryState,
+  client: Record<string, unknown> | undefined,
+  identityClientId: string | undefined,
+): boolean {
+  if (client === undefined) return false;
+  if (identityScope(discovery, client, identityClientId) !== undefined) return false;
+  if (identityScope(discovery, undefined) === undefined) return false;
+  return typeof discovery.authorizationServerMetadata?.registration_endpoint === "string";
+}
+
 export async function startWithIdentity<T>(
   asking: {
     pending: PendingSignIn;
@@ -103,6 +119,8 @@ export async function startWithIdentity<T>(
     };
     fetchFn: FetchLike | undefined;
     identity: boolean;
+    /** The account signs in with its owner's own client, which heel never registers over. */
+    ownClient: boolean;
   },
   run: (scope: string | undefined) => Promise<T>,
 ): Promise<T> {
@@ -112,7 +130,12 @@ export async function startWithIdentity<T>(
   if (discovery !== null) {
     pending.discovery = discovery;
     if (asking.identity) {
-      scope = identityScope(discovery, upstream.oauthClient, upstream.identityClientId);
+      let client = upstream.oauthClient;
+      if (!asking.ownClient && registersForIdentity(discovery, client, upstream.identityClientId)) {
+        pending.fresh = true;
+        client = undefined;
+      }
+      scope = identityScope(discovery, client, upstream.identityClientId);
     }
   }
   pending.identity = scope !== undefined;
@@ -121,7 +144,10 @@ export async function startWithIdentity<T>(
     return await run(scope);
   } catch (error) {
     if (!RegistrationRejectedError.isInstance(error)) throw error;
+    // Refused: sign in as before, with the client heel already had, if any.
     pending.identity = false;
+    pending.fresh = false;
+    delete pending.client;
     return run(undefined);
   }
 }

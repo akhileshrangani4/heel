@@ -121,7 +121,7 @@ printf %s "$CLIENT_SECRET" | heel connect mcp --as github \
 
 Without an app, connect the server with an API key and `--credential-stdin`, if the service has one.
 
-When a server supports OpenID Connect, its consent screen also asks for your email: heel asks for it so the server's **Manage** panel can say "Signed in as" which account you used. Agents never see it.
+When a server supports OpenID Connect, its consent screen also asks for your email: heel asks for it so the server's **Manage** panel can say "Signed in as" which account you used. Agents never see it. For a server you connected before heel asked, **Sign in again** from **Manage** picks it up: heel registers with the server once more, and keeps its old registration if you don't finish signing in.
 
 **A local server** (a command heel starts) runs in heel's sandbox, on Linux or macOS; elsewhere `heel connect` refuses it. Name the hosts it talks to, and it gets a placeholder instead of the credential:
 

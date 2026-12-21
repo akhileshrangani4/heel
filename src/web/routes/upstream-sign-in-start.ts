@@ -1,7 +1,5 @@
-import {
-  startUpstreamSignIn,
-  UPSTREAM_CALLBACK_PATH,
-} from "../../definitions/mcp/upstream-oauth.ts";
+import { UPSTREAM_CALLBACK_PATH } from "../../definitions/mcp/upstream-oauth.ts";
+import { startUpstreamSignIn } from "../../definitions/mcp/upstream-sign-in.ts";
 import { failedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import { errorShape } from "../../util/error-shape.ts";
