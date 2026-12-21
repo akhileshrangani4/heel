@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { accounts, users } from "../../src/store/schema/org.ts";
 import { setApprovers, sharingOf } from "../../src/store/sharing.ts";
 import { groupLines } from "../../src/web/routes/account-changes.ts";
-import { connectionsPage } from "../../src/web/ui/connections.ts";
+import { accountPage } from "../../src/web/ui/account-page.ts";
 import {
   type Browser,
   type HumanPlaneHarness,
@@ -57,7 +57,7 @@ async function setUp() {
 describe("sharing accounts in the web app (2.9)", () => {
   it("shares an account with someone after a passkey, and stops sharing with a plain form", async () => {
     const { h, owner } = await setUp();
-    const page = await (await h.fetch("/connections", { as: owner })).text();
+    const page = await (await h.fetch("/connections/gh-web", { as: owner })).text();
     expect(page).toContain("Who can use it");
     expect(page).toContain('<option value="sam">sam</option>');
 
@@ -189,9 +189,9 @@ describe("sharing accounts in the web app (2.9)", () => {
     );
     expect((await manage(h, sam, { op: "approvers", alias: "sam-gh2" })).status).toBe(400);
     expect(sharingIn(h, "sam-gh2").approvers).toEqual([{ user: "owner" }]);
-    const page = await (await h.fetch("/connections", { as: sam })).text();
+    const page = await (await h.fetch("/connections/sam-gh2", { as: sam })).text();
     expect(page).toContain("An admin sets approvers");
-    expect(page).not.toContain("approvers-row0-all");
+    expect(page).not.toContain("approvers-acct-all");
     // The owner here is an admin.
     expect(
       (await manage(h, owner, { op: "approvers", alias: "gh-web", "user:sam": "on" })).status,
@@ -214,27 +214,26 @@ describe("sharing accounts in the web app (2.9)", () => {
       repo: "acme/prod",
       "user:sam": "on",
     });
-    const page = await (await h.fetch("/connections", { as: owner })).text();
-    expect(page).toMatch(/id="approvers-row0-all-0" type="checkbox" name="user:sam" checked/);
+    const page = await (await h.fetch("/connections/gh-web", { as: owner })).text();
+    expect(page).toMatch(/id="approvers-acct-all-0" type="checkbox" name="user:sam" checked/);
     expect(page).toContain("For acme/prod only");
   });
 
   it("keeps a group whose name holds a comma when the form is saved as it was filled", () => {
     const page = String(
-      connectionsPage({
-        rows: [
-          {
-            alias: "gh",
-            provider: "github",
-            status: "active",
-            signsIn: false,
-            setup: null,
-            sharing: { sharedWith: [], approvers: [{ group: "Eng, Platform" }, { group: "sec" }] },
-          },
-        ],
+      accountPage({
+        row: {
+          alias: "gh",
+          provider: "github",
+          status: "active",
+          signsIn: false,
+          setup: null,
+          sharing: { sharedWith: [], approvers: [{ group: "Eng, Platform" }, { group: "sec" }] },
+        },
         outcome: { kind: "none" },
         signInForm: { action: "/connections/sign-in", csrfToken: "t" },
         manage: { csrfToken: "t", people: ["sam"], groups: true, admin: true },
+        now: new Date(),
       }),
     );
     const filled = /name="groups"[^>]*>\n([^<]*)<\/textarea>/.exec(page)?.[1] ?? "";

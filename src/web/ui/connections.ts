@@ -1,7 +1,6 @@
 import type { SignInSetup } from "../../definitions/sign-in-setup.ts";
 import type { AccountStatus } from "../../store/directory.ts";
 import { connectForm } from "./connect-form.ts";
-import { rowControls } from "./connection-manage.ts";
 import { dialog, dialogTrigger } from "./dialog.ts";
 import { formatRelative, middle, plural } from "./format.ts";
 import { hideGapNote } from "./hide-gap-note.ts";
@@ -62,7 +61,7 @@ export type ServerDetails =
   | { transport: "stdio"; command: string; args: readonly string[] };
 
 /** Why the last sign-in failed for good, as the row's own line, while the account still needs signing in. */
-function stuckRow(row: ConnectionRow): Html | "" {
+export function stuckRow(row: ConnectionRow): Html | "" {
   if (row.signInStuck === undefined || row.status === "active") return "";
   return html`<p class="conn-step conn-hint">
     <span class="muted">${stuckLine(row.signInStuck)}</span>
@@ -108,7 +107,7 @@ export interface ConnectionsProps {
   };
 }
 
-function outcomeNotice(outcome: ConnectionsOutcome): Html | "" {
+export function outcomeNotice(outcome: ConnectionsOutcome): Html | "" {
   switch (outcome.kind) {
     case "none":
       return "";
@@ -222,7 +221,7 @@ function nextStep(
 }
 
 /** The status in words; colour only repeats it. */
-function statusPill(row: ConnectionRow): Html {
+export function statusPill(row: ConnectionRow): Html {
   if (row.status === "active") return badge("Ready", "ok");
   if (row.setup !== null) return badge("Set up first", "warn");
   if (row.status === "sign_in_needed") return badge("Needs sign-in", "warn");
@@ -271,7 +270,7 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
               ${plural(props.rows.length, "account")}${needYou(waiting)}
             </p>
             <ul class="conn-rows" aria-label="Your accounts">
-              ${props.rows.map((row, index) => {
+              ${props.rows.map((row) => {
                 const step = nextStep(row, props.signInForm);
                 return html`<li class="conn" data-alias="${row.alias}" data-status="${row.status}">
                   <div class="conn-main">
@@ -286,7 +285,7 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
                     <div class="conn-status">${statusPill(row)}</div>
                     <div class="conn-actions">
                       ${step?.kind === "action" && html`<div class="conn-step">${step.html}</div>`}
-                      ${props.manage !== undefined && rowControls(row, props.manage, index, props.signInForm)}
+                      ${props.manage !== undefined && html`<a class="${btn("ghost", "sm")}" href="/connections/${encodeURIComponent(row.alias)}">Manage<span class="visually-hidden"> ${row.alias}</span></a>`}
                     </div>
                   </div>
                 </li>`;

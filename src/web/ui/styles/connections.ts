@@ -24,13 +24,17 @@ export const CONNECTIONS_CSS = `
 .conn-actions{display:flex;align-items:center;gap:.4rem;justify-self:end}
 .conn-actions .conn-step{border:0;padding:0}
 .conn-actions form{display:inline;margin:0}
-.conn-manage{position:relative}
-.conn-manage > summary{list-style:none}
-.conn-manage > summary::-webkit-details-marker{display:none}
-.conn-manage[open] > summary{background:var(--surface)}
-.conn-manage-panel{position:absolute;right:0;top:calc(100% + .4rem);z-index:6;width:min(26rem,calc(100vw - 2rem));max-height:min(32rem,70vh);overflow:auto;padding:1rem;border:1px solid var(--line);border-radius:12px;background:var(--bg);box-shadow:var(--shadow-raised);font-size:.875rem;text-align:left}
-.conn-manage-title{margin:0 0 .5rem;font-weight:600}
-.conn-manage-panel h3{font-size:.875rem;margin:1rem 0 .4rem}
+.acct{max-width:44rem}
+.acct-crumbs{margin:0 0 1rem;font-size:.875rem}
+.acct-crumbs a{color:inherit}
+.acct-head{display:flex;align-items:center;gap:.85rem;margin:0 0 1.25rem}
+.acct-id{min-width:0;flex:1}
+.acct-id h1{margin:0;font-size:1.5rem;line-height:1.2;overflow-wrap:anywhere}
+.acct-id p{margin:.15rem 0 0;font-size:.875rem}
+.acct-card h2{font-size:1rem;margin:0 0 .6rem}
+.acct-card h3{font-size:.875rem;margin:1rem 0 .4rem}
+.acct-card > h3:first-child{margin-top:0}
+.acct-card > p:last-child,.acct-card form:last-child{margin-bottom:0}
 .conn-empty-icon{background:var(--surface);color:var(--muted)}
 .conn-empty .btn{margin-top:.6rem}
 .connect-form{display:grid;gap:.75rem}
@@ -100,8 +104,6 @@ export const CONNECTIONS_CSS = `
   .conn-status{grid-column:2;grid-row:2;justify-self:start}
   .conn-actions{grid-column:2;grid-row:3;justify-self:start}
   .conn-actions:empty{display:none}
-  /* A sheet above the tab bar, as Activity's filters: anchored to its button, it ran off the right edge and under the bar. */
-  .conn-manage-panel{position:fixed;left:calc(.75rem + var(--safe-l));right:calc(.75rem + var(--safe-r));top:auto;bottom:calc(5.4rem + var(--safe-b));width:auto;max-height:70dvh;overflow-y:auto}
   .conn-page-head .btn{width:100%}
   .connect-form[data-layout="grid"] .svc-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
   .connect-form[data-layout="grid"] .svc-tile{gap:.5rem;padding:.5rem .55rem}

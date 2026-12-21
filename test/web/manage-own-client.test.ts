@@ -78,11 +78,9 @@ async function signIn({ h, upstream }: ReturnType<typeof setUp>, as: Browser): P
   return landed.headers.get("location") ?? "";
 }
 
-/** The account's row on Connections, its Manage panel included. */
+/** The account's own page, `/connections/copilot`. */
 async function rowOf(h: HumanPlaneHarness, as: Browser): Promise<string> {
-  const page = await (await h.fetch("/connections", { as })).text();
-  const start = page.indexOf('data-alias="copilot"');
-  return page.slice(start, page.indexOf("</li>", start));
+  return (await h.fetch("/connections/copilot", { as })).text();
 }
 
 describe("an MCP account's own OAuth app, from its Manage panel", () => {

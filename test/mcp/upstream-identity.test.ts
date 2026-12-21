@@ -71,9 +71,7 @@ const clientIdOf = (h: Set["h"]) => {
 };
 
 async function panel(h: Set["h"], as: Owner): Promise<string> {
-  const page = await (await h.fetch("/connections", { as })).text();
-  const start = page.indexOf('data-alias="granola"');
-  return page.slice(start, page.indexOf("</li>", start));
+  return (await h.fetch("/connections/granola", { as })).text();
 }
 
 describe("which account a remote MCP server sign-in belongs to", () => {

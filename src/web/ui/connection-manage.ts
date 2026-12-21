@@ -1,13 +1,11 @@
 import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
-import type { ConnectionRow, ConnectionsProps, ServerDetails } from "./connections.ts";
-import { confirmDialog } from "./dialog.ts";
+import type { ConnectionRow, ConnectionsProps } from "./connections.ts";
 import { sentenceCase } from "./format.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
-import { ELLIPSIS } from "./icons.ts";
-import { type FormTarget, postForm, time } from "./layout.ts";
+import { postForm } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
 
-type Manage = NonNullable<ConnectionsProps["manage"]>;
+export type Manage = NonNullable<ConnectionsProps["manage"]>;
 type Approver = NonNullable<ConnectionRow["sharing"]>["approvers"][number];
 
 function principalName(p: { user?: string; group?: string }, first: boolean): string {
@@ -23,7 +21,7 @@ function principalKind(p: { group?: string }): "user" | "group" {
 }
 
 /** Who else may use an account, and who decides its asks. */
-function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html {
+export function sharingControls(row: ConnectionRow, manage: Manage, key: string): Html {
   const people = manage.people ?? [];
   const sharing = row.sharing ?? { sharedWith: [], approvers: [] };
   if (people.length === 0 && manage.groups !== true && sharing.sharedWith.length === 0) {
@@ -203,162 +201,4 @@ ${groups.join("\n")}</textarea>
       optionsFrom: `approvers-${id}`,
     })}
   </div>`;
-}
-
-const SERVER_AUTH: Record<Extract<ServerDetails, { transport: "http" }>["auth"], string> = {
-  oauth: "You sign in to it (OAuth)",
-  key: "A key heel holds",
-  none: "None",
-};
-
-/** Pure: what the client heel signs in as is called, by who registered it. */
-function clientLabel(ownClient: boolean | undefined): string {
-  if (ownClient === true) return "Your OAuth app";
-  return "Registered as";
-}
-
-/** Where an MCP server is and how heel reaches it: what was stored when it was connected. */
-function serverDetails(row: ConnectionRow): Html | "" {
-  const server = row.server;
-  if (server === undefined) return "";
-  if (server.transport === "stdio") {
-    return html`<h3>Server</h3>
-      <dl class="facts">
-        <dt>Runs</dt><dd><code class="mono">${[server.command, ...server.args].join(" ")}</code></dd>
-        <dt>Where</dt><dd>On heel's host, in a sandbox</dd>
-      </dl>`;
-  }
-  return html`<h3>Server</h3>
-    <dl class="facts">
-      <dt>URL</dt><dd><code class="mono">${server.url}</code></dd>
-      <dt>Sign-in</dt><dd>${SERVER_AUTH[server.auth]}</dd>
-      ${server.clientId !== undefined && html`<dt>${clientLabel(server.ownClient)}</dt><dd><code class="mono">${server.clientId}</code></dd>`}
-      ${server.signedInAs !== undefined && html`<dt>Signed in as</dt><dd>${server.signedInAs.email}</dd><dt>Signed in</dt><dd>${time(server.signedInAs.at)}</dd>`}
-    </dl>`;
-}
-
-/** Pure: what the secret field says while it's empty. */
-function secretPlaceholder(stored: boolean): string {
-  if (stored) return "Stored; leave empty to keep it";
-  return "None for a public app";
-}
-
-/**
- * The OAuth app a remote MCP account signs in through: heel registering
- * itself, or one its owner registered with the service (for servers with no
- * registration, such as GitHub's). Saving asks for a passkey. The secret
- * field is named `key` so the page sends it only with the signed answer and
- * clears it after, as a pasted key.
- */
-function oauthAppForm(row: ConnectionRow, manage: Manage, key: string): Html | "" {
-  const server = row.server;
-  if (server?.transport !== "http" || server.auth !== "oauth") return "";
-  const own = server.ownClient === true;
-  let current = "heel registers itself with the server.";
-  if (own) current = "It signs in through your own OAuth app.";
-  return html`<h3>OAuth app</h3>
-    <p class="muted">${current} For a server that won't register heel, register an app with the service, with this redirect URI, and enter it here.</p>
-    ${manage.callbackUrl !== undefined && html`<dl class="facts"><dt>Redirect URI</dt><dd><code class="mono">${manage.callbackUrl}</code></dd></dl>`}
-    <div id="client-${key}" class="stack-form">
-      <div class="row">
-        <label for="client-${key}-id">Client id</label>
-        <input id="client-${key}-id" name="clientId" autocomplete="off" spellcheck="false" value="${(own && server.clientId) || ""}" />
-      </div>
-      <div class="row">
-        <label for="client-${key}-secret">Client secret</label>
-        <input id="client-${key}-secret" name="key" type="password" autocomplete="off" placeholder="${secretPlaceholder(server.clientSecretStored === true)}" />
-      </div>
-      ${
-        server.clientSecretStored === true &&
-        html`<div class="row">
-          <label for="client-${key}-drop">Public app</label>
-          <input id="client-${key}-drop" type="checkbox" name="dropSecret" value="yes" />
-        </div>`
-      }
-      ${ceremonyButton({
-        callback: { handler: "manageAccount" },
-        intent: "manage-account",
-        label: "Save",
-        icon: KEY_ICON,
-        tone: "secondary",
-        binding: { op: "client", alias: row.alias },
-        optionsFrom: `client-${key}`,
-      })}
-    </div>
-    ${own && html`<p class="muted">Or stop using your app, and let heel register itself with the server:</p>`}
-    ${
-      own &&
-      ceremonyButton({
-        callback: { handler: "manageAccount" },
-        intent: "manage-account",
-        label: "Let heel register itself",
-        icon: KEY_ICON,
-        tone: "secondary",
-        binding: { op: "client", alias: row.alias, clientId: "" },
-      })
-    }`;
-}
-
-/**
- * Signing a ready account in again: to switch the account it uses, or to
- * replace a sign-in. An account that isn't ready has its Sign in button on
- * its row instead.
- */
-function signInAgain(row: ConnectionRow, signInForm: FormTarget): Html | "" {
-  if (!row.signsIn || row.status !== "active") return "";
-  return html`<h3>Sign in</h3>
-    <p class="muted">Sign in again to use another account, or to renew access.</p>
-    ${postForm(
-      signInForm,
-      { alias: row.alias },
-      html`<button type="submit" class="${btn("outline", "sm")}">Sign in again</button>`,
-    )}`;
-}
-
-export function rowControls(
-  row: ConnectionRow,
-  manage: Manage,
-  index: number,
-  signInForm: FormTarget,
-): Html {
-  const { csrfToken } = manage;
-  // By row, not by name: no two names can make the same id.
-  const key = `row${String(index)}`;
-  return html`<details class="conn-manage">
-    <summary class="${btn("ghost", "icon-sm")}" title="Manage ${row.alias}"><span class="visually-hidden">Manage ${row.alias}</span>${trusted(ELLIPSIS)}</summary>
-    <div class="conn-manage-panel">
-    <p class="conn-manage-title">Manage <span class="mono">${row.alias}</span></p>
-    ${serverDetails(row)}
-    ${signInAgain(row, signInForm)}
-    ${oauthAppForm(row, manage, key)}
-    ${
-      row.holdsKey === true &&
-      html`<div id="rekey-${key}" class="stack-form">
-            <div class="row">
-              <label for="rekey-${key}-key">New key</label>
-              <input id="rekey-${key}-key" name="key" type="password" autocomplete="off" />
-            </div>
-            ${ceremonyButton({
-              callback: { handler: "manageAccount" },
-              intent: "manage-account",
-              label: "Replace",
-              icon: KEY_ICON,
-              tone: "secondary",
-              binding: { op: "rekey", alias: row.alias },
-              optionsFrom: `rekey-${key}`,
-            })}
-          </div>`
-    }
-    ${sharingControls(row, manage, key)}
-    <h3>Remove</h3>
-    ${confirmDialog({
-      id: `remove-${key}-dialog`,
-      label: `Remove ${row.alias}`,
-      title: `Remove ${row.alias}?`,
-      description: "Its key is deleted and agents can't use it.",
-      target: { action: `/connections/${encodeURIComponent(row.alias)}/remove`, csrfToken },
-      confirmLabel: "Remove",
-    })}
-    </div>
-  </details>`;
 }

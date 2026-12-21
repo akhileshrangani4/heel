@@ -8,7 +8,7 @@ import { shellBrowser } from "./shell-browser.ts";
  */
 
 const shell = shellBrowser();
-const OPEN = `document.getElementById("remove-row0-dialog").open`;
+const OPEN = `document.getElementById("remove-acct-dialog").open`;
 
 describe("the passkey status and dialogs in a browser", () => {
   it("shows the passkey status above the phone tab bar", async () => {
@@ -49,36 +49,14 @@ describe("the passkey status and dialogs in a browser", () => {
     );
     await context.close();
   });
-  it("opens an account's Manage panel as a sheet inside a phone screen, above the tab bar", async () => {
+  it("fits an account's own page in a phone screen, with Remove reachable", async () => {
     const origin = await shell.preview();
     const page = await shell.phone(390);
-    await page.goto(`${origin}/connections/mixed?theme=light`);
-    await page
-      .locator(".conn-manage:has(button[aria-controls=remove-row0-dialog]) > summary")
-      .click();
-    const box = await page.evaluate<{
-      left: number;
-      right: number;
-      bottom: number;
-      nav: number;
-      scroll: number;
-    }>(`(() => {
-      const panel = document.querySelector(".conn-manage[open] .conn-manage-panel").getBoundingClientRect();
-      return {
-        left: panel.left,
-        right: panel.right,
-        bottom: panel.bottom,
-        nav: document.querySelector(".site nav").getBoundingClientRect().top,
-        scroll: document.documentElement.scrollWidth,
-      };
-    })()`);
-    expect(box.left).toBeGreaterThanOrEqual(0);
-    expect(box.right).toBeLessThanOrEqual(390);
-    expect(box.bottom).toBeLessThanOrEqual(box.nav);
+    await page.goto(`${origin}/connections/account-own-client?theme=light`);
     // Nothing runs off the side: the page doesn't scroll sideways.
-    expect(box.scroll).toBe(390);
-    // Remove, at the panel's end, is reachable and asks first.
-    await page.locator("button[aria-controls=remove-row0-dialog]").click();
+    expect(await page.evaluate<number>("document.documentElement.scrollWidth")).toBe(390);
+    // Remove, at the page's end, scrolls into view above the tab bar and asks first.
+    await page.locator("button[aria-controls=remove-acct-dialog]").click();
     expect(await page.evaluate<boolean>(OPEN)).toBe(true);
   });
 
@@ -91,13 +69,10 @@ describe("the passkey status and dialogs in a browser", () => {
       nativeDialogs += 1;
       await d.dismiss();
     });
-    await page.goto(`${origin}/connections/mixed?theme=light`);
-    const trigger = page.locator("button[aria-controls=remove-row0-dialog]");
-    await page
-      .locator(".conn-manage:has(button[aria-controls=remove-row0-dialog]) > summary")
-      .click();
+    await page.goto(`${origin}/connections/account-mcp?theme=light`);
+    const trigger = page.locator("button[aria-controls=remove-acct-dialog]");
     await trigger.click();
-    const dialog = page.locator("#remove-row0-dialog");
+    const dialog = page.locator("#remove-acct-dialog");
     expect(await page.evaluate<boolean>(OPEN)).toBe(true);
     // Cancel has focus, so a stray Enter keeps the account.
     expect(await page.evaluate<string>("document.activeElement.textContent")).toBe("Cancel");
@@ -108,9 +83,9 @@ describe("the passkey status and dialogs in a browser", () => {
     expect(await page.evaluate<boolean>(OPEN)).toBe(false);
     expect(
       await page.evaluate<string>("document.activeElement.getAttribute('aria-controls')"),
-    ).toBe("remove-row0-dialog");
+    ).toBe("remove-acct-dialog");
     expect(
-      await dialog.locator('form[action="/connections/gmail-work/remove"] button').textContent(),
+      await dialog.locator('form[action="/connections/granola/remove"] button').textContent(),
     ).toBe("Remove");
     expect(nativeDialogs).toBe(0);
     await context.close();

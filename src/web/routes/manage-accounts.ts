@@ -44,6 +44,11 @@ import { applySharing, intentOf, owned, SERVICES, withSignIn } from "./account-c
  * only takes access away, so it's a plain form.
  */
 
+/** An account's own page, where a change to it lands. */
+function accountPath(alias: string): string {
+  return `/connections/${encodeURIComponent(alias)}`;
+}
+
 const MAX_KEY_CHARS = 8_192;
 
 /** The service a pasted key is for: the account's own when replacing one, else the new one's. */
@@ -112,7 +117,7 @@ function setClient(
     alias: name,
     unchecked: false,
   });
-  return c.json({ ok: true, next: `/connections?note=${note}` });
+  return c.json({ ok: true, next: `${accountPath(name)}?note=${note}` });
 }
 
 export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -144,7 +149,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       );
       return c.json({
         ok: true,
-        next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "sharing", alias: done.alias, unchecked: false })}`,
+        next: `${accountPath(done.alias)}?note=${accountNotes(deps).add(session.userId, { kind: "sharing", alias: done.alias, unchecked: false })}`,
       });
     }
     if (typeof alias !== "string")
@@ -211,7 +216,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         );
         return c.json({
           ok: true,
-          next: `/connections?note=${accountNotes(deps).add(session.userId, { kind: "rekeyed", alias, unchecked: isUnchecked })}`,
+          next: `${accountPath(alias)}?note=${accountNotes(deps).add(session.userId, { kind: "rekeyed", alias, unchecked: isUnchecked })}`,
         });
       }
     }
@@ -253,7 +258,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       alias,
       unchecked: false,
     });
-    return c.redirect(`/connections?note=${note}`, 303);
+    return c.redirect(`${accountPath(alias)}?note=${note}`, 303);
   });
 
   return app;

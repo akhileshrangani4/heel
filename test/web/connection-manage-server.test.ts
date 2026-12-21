@@ -1,31 +1,28 @@
 import { describe, expect, it } from "vitest";
+import { accountPage } from "../../src/web/ui/account-page.ts";
 import { type ConnectionRow, connectionsPage } from "../../src/web/ui/connections.ts";
 
 /**
- * A signed-in account's row shows no sign-in button: signing in again
- * (another account, renewed access) is in its Manage panel. An MCP
- * server's panel says where the server is and how heel gets in, from what
- * was stored when it was connected.
+ * A signed-in account's row on Connections shows no sign-in button: its own
+ * page (Manage) has Sign in again, for another account or renewed access.
+ * An MCP server's page says where the server is and how heel gets in, from
+ * what was stored when it was connected.
  */
 
 const manage = { csrfToken: "t", people: [], groups: false, admin: true };
 const signInForm = { action: "/connections/sign-in", csrfToken: "t" };
 
-function render(rows: ConnectionRow[]): string {
-  return String(connectionsPage({ rows, outcome: { kind: "none" }, signInForm, manage }));
+/** The account's row on the Connections list. */
+function rowOf(rows: ConnectionRow[], alias: string): string {
+  const page = String(connectionsPage({ rows, outcome: { kind: "none" }, signInForm, manage }));
+  const start = page.indexOf(`data-alias="${alias}"`);
+  return page.slice(start, page.indexOf("</li>", start));
 }
 
-/** The row itself, without its Manage panel. */
-function rowOf(page: string, alias: string): string {
-  const start = page.indexOf(`data-alias="${alias}"`);
-  const row = page.slice(start, page.indexOf("</li>", start));
-  return row.slice(0, row.indexOf('<details class="conn-manage"'));
-}
-
-function panelOf(page: string, alias: string): string {
-  const start = page.indexOf(`data-alias="${alias}"`);
-  const row = page.slice(start, page.indexOf("</li>", start));
-  return row.slice(row.indexOf('<details class="conn-manage"'));
+function pageOf(row: ConnectionRow): string {
+  return String(
+    accountPage({ row, outcome: { kind: "none" }, signInForm, manage, now: new Date() }),
+  );
 }
 
 const granola = (status: ConnectionRow["status"]): ConnectionRow => ({
@@ -42,39 +39,40 @@ const granola = (status: ConnectionRow["status"]): ConnectionRow => ({
   },
 });
 
-describe("signing in again, and an MCP server's details, on Connections", () => {
-  it("puts Sign in again in a ready account's Manage panel, not on its row", () => {
-    const page = render([granola("active")]);
-    expect(rowOf(page, "granola")).not.toContain("Sign in");
-    expect(panelOf(page, "granola")).toContain("Sign in again");
+describe("signing in again, and an MCP server's details", () => {
+  it("puts Sign in again on a ready account's own page, and a Manage link on its row", () => {
+    const row = rowOf([granola("active")], "granola");
+    expect(row).not.toContain("Sign in");
+    expect(row).toContain('href="/connections/granola"');
+    expect(pageOf(granola("active"))).toContain("Sign in again");
   });
 
-  it("keeps Sign in on the row while the account needs it", () => {
+  it("keeps Sign in on the row while the account needs it, and on its page", () => {
     for (const status of ["sign_in_needed", "reconnect_required"] as const) {
-      const page = render([granola(status)]);
-      expect(rowOf(page, "granola")).toContain(">Sign in</button>");
-      expect(panelOf(page, "granola")).not.toContain("Sign in again");
+      expect(rowOf([granola(status)], "granola")).toContain(">Sign in</button>");
+      const page = pageOf(granola(status));
+      expect(page).toContain(">Sign in</button>");
+      expect(page).not.toContain("Sign in again");
     }
   });
 
   it("shows a remote server's URL, how heel signs in and the client it registered as", () => {
-    const panel = panelOf(render([granola("active")]), "granola");
-    expect(panel).toContain("https://mcp.granola.ai/mcp");
-    expect(panel).toContain("You sign in to it (OAuth)");
-    expect(panel).toContain("client-1");
+    const page = pageOf(granola("active"));
+    expect(page).toContain("https://mcp.granola.ai/mcp");
+    expect(page).toContain("You sign in to it (OAuth)");
+    expect(page).toContain("client-1");
   });
 
   it("shows a local server's command", () => {
-    const local: ConnectionRow = {
+    const page = pageOf({
       alias: "notes",
       provider: "mcp:notes",
       status: "active",
       signsIn: false,
       setup: null,
       server: { transport: "stdio", command: "/usr/bin/notes-mcp", args: ["--stdio"] },
-    };
-    const panel = panelOf(render([local]), "notes");
-    expect(panel).toContain("/usr/bin/notes-mcp --stdio");
-    expect(panel).not.toContain("Sign in again");
+    });
+    expect(page).toContain("/usr/bin/notes-mcp --stdio");
+    expect(page).not.toContain("Sign in again");
   });
 });

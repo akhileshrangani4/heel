@@ -1,3 +1,4 @@
+import { accountPage } from "../account-page.ts";
 import { type ConnectionRow, connectionsPage } from "../connections.ts";
 import { stuckNotice, WONT_WORK_ON_RETRY } from "../sign-in-failure.ts";
 import { connectChoices, NOW } from "./fixtures.ts";
@@ -22,6 +23,17 @@ const conn = (
 /** The redirect URI a preview heel's OAuth apps would list. */
 const PREVIEW_CALLBACK = "https://heel.example.com/oauth/upstream/callback";
 
+const GRANOLA = conn("granola", "mcp:granola", {
+  signsIn: true,
+  server: {
+    transport: "http",
+    url: "https://mcp.granola.ai/mcp",
+    auth: "oauth",
+    clientId: "1b2f0c6e-7a4d-4e8b-9f13-5c2d8a7e41b0",
+    signedInAs: { email: "avi@example.com", at: new Date("2026-12-18T16:42:00Z") },
+  },
+});
+
 const CONNECTIONS: ConnectionRow[] = [
   conn("gmail-work", "gmail", { signsIn: true }),
   conn("calendar", "google-calendar", { signsIn: true, status: "reconnect_required" }),
@@ -37,16 +49,7 @@ const CONNECTIONS: ConnectionRow[] = [
   }),
   conn("github", "github"),
   conn("stripe", "http", { holdsKey: true, status: "reconnect_required" }),
-  conn("granola", "mcp:granola", {
-    signsIn: true,
-    server: {
-      transport: "http",
-      url: "https://mcp.granola.ai/mcp",
-      auth: "oauth",
-      clientId: "1b2f0c6e-7a4d-4e8b-9f13-5c2d8a7e41b0",
-      signedInAs: { email: "avi@example.com", at: new Date("2026-12-18T16:42:00Z") },
-    },
-  }),
+  GRANOLA,
 ];
 
 const connections = (
@@ -72,7 +75,54 @@ const connections = (
     }),
   );
 
+const MANAGE = {
+  csrfToken: "preview",
+  people: ["alice", "bo"],
+  admin: true,
+  callbackUrl: PREVIEW_CALLBACK,
+};
+
+/** One account's own page (`/connections/<name>`). */
+const account = (
+  state: string,
+  label: string,
+  row: ConnectionRow,
+  outcome: Parameters<typeof accountPage>[0]["outcome"] = { kind: "none" },
+) =>
+  pageStory("connections", state, label, row.alias, "connections", () =>
+    accountPage({
+      row,
+      outcome,
+      signInForm: form("/connections/sign-in"),
+      now: NOW,
+      manage: MANAGE,
+    }),
+  );
+
 export const CONNECTION_STORIES: readonly Story[] = [
+  account("account-mcp", "An MCP server's own page: signed in, with its email", GRANOLA),
+  account(
+    "account-own-client",
+    "An MCP server signed in through the owner's own OAuth app, which the server refused",
+    conn("copilot", "mcp:copilot", {
+      signsIn: true,
+      status: "sign_in_needed",
+      signInStuck: "client_refused",
+      server: {
+        transport: "http",
+        url: "https://api.githubcopilot.com/mcp/",
+        auth: "oauth",
+        clientId: "Iv23liP3e8Rk2YqZb1xA",
+        ownClient: true,
+        clientSecretStored: true,
+      },
+    }),
+  ),
+  account(
+    "account-key",
+    "A key account's own page, its key refused",
+    conn("stripe", "http", { holdsKey: true, status: "reconnect_required" }),
+  ),
   connections("long-alias", "A 64-character alias", [
     conn(LONG_ALIAS, "github"),
     ...CONNECTIONS.slice(0, 2),
