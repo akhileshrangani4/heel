@@ -12,9 +12,9 @@ import {
 import { confirmDialog } from "./dialog.ts";
 import { formatRelative } from "./format.ts";
 import { hideGapNote } from "./hide-gap-note.ts";
-import { type Child, type Html, html, trusted } from "./html.ts";
+import { type Html, html, trusted } from "./html.ts";
 import { CHEVRON_LEFT } from "./icons.ts";
-import { type FormTarget, notice, postForm, time } from "./layout.ts";
+import { type FormTarget, notice, postForm } from "./layout.ts";
 import { serviceLogo } from "./logos.ts";
 import { btn } from "./shadcn/button.ts";
 import { stuckLine } from "./sign-in-failure.ts";
@@ -27,51 +27,25 @@ import { stuckLine } from "./sign-in-failure.ts";
  * don't apply to the account aren't shown.
  */
 
-type HttpServer = Extract<ServerDetails, { transport: "http" }>;
-
-const SERVER_AUTH: Record<HttpServer["auth"], string> = {
-  oauth: "OAuth: you sign in on the server's page",
-  key: "A key heel holds",
-  none: "None",
-};
-
 /** A value to read and copy: a URL, a client id, a command. */
 function copyField(id: string, value: string): Html {
   return html`<span class="set-copy"><code id="${id}" class="mono">${value}</code><button type="button" class="${btn("ghost", "sm")}" data-heel-copy="${id}">Copy</button></span>`;
 }
 
-/** One label and its value on the details grid. */
-function fact(label: string, value: Child): Html {
-  return html`<dt>${label}</dt><dd>${value}</dd>`;
+/** Pure: a remote server's URL, or the command a local one runs. */
+function serverValue(server: ServerDetails): Html {
+  if (server.transport === "http") return copyField("acct-url", server.url);
+  return copyField("acct-command", [server.command, ...server.args].join(" "));
 }
 
-/** Who it's signed in as, the server and how heel gets in: what heel stored, never a secret. */
-function detailsCard(row: ConnectionRow, now: Date): Html {
+/** Where the account's server is. */
+function serverCard(row: ConnectionRow): Html | "" {
   const server = row.server;
-  let used: Child = "Not used yet";
-  if (row.lastUsedAt != null) {
-    used = html`${formatRelative(row.lastUsedAt, now)} <span class="muted">(${time(row.lastUsedAt)})</span>`;
-  }
-  let facts: Html = html`${fact("Service", providerLabel(row.provider))}`;
-  if (server?.transport === "stdio") {
-    facts = html`${fact("Runs", copyField("acct-command", [server.command, ...server.args].join(" ")))}
-      ${fact("Where", "On heel's host, in a sandbox")}`;
-  }
-  if (server?.transport === "http") {
-    let clientLabel = "Registered as";
-    if (server.ownClient === true) clientLabel = "Your OAuth app";
-    facts = html`${
-      server.signedInAs !== undefined &&
-      html`${fact("Signed in as", server.signedInAs.email)}${fact("Signed in", time(server.signedInAs.at))}`
-    }
-      ${fact("Server", copyField("acct-url", server.url))}
-      ${fact("Sign-in", SERVER_AUTH[server.auth])}
-      ${server.clientId !== undefined && fact(clientLabel, copyField("acct-client", server.clientId))}`;
-  }
+  if (server === undefined) return "";
   return html`<section class="set-card">
     <div class="set-body">
-      <h2>Details</h2>
-      <dl class="set-facts">${facts}${fact("Last used", used)}</dl>
+      <h2>Server</h2>
+      <div class="set-field">${serverValue(server)}</div>
     </div>
   </section>`;
 }
@@ -195,12 +169,14 @@ function headerAction(row: ConnectionRow, signInForm: FormTarget): Html | "" {
 }
 
 /** Pure: the line under the account's name: its service, and whose it is when the server said. */
-function subtitle(row: ConnectionRow): string {
-  const service = providerLabel(row.provider);
+function subtitle(row: ConnectionRow, now: Date): string {
+  const parts = [providerLabel(row.provider)];
   if (row.server?.transport === "http" && row.server.signedInAs !== undefined) {
-    return `${service} · ${row.server.signedInAs.email}`;
+    parts.push(row.server.signedInAs.email);
   }
-  return service;
+  if (row.lastUsedAt == null) parts.push("Not used yet");
+  else parts.push(`Used ${formatRelative(row.lastUsedAt, now)}`);
+  return parts.join(" · ");
 }
 
 export interface AccountPageProps {
@@ -219,14 +195,14 @@ export function accountPage(props: AccountPageProps): Html {
       <span class="conn-icon acct-logo">${serviceLogo(row.provider, row.alias, row.icon)}</span>
       <div class="acct-id">
         <h1 class="mono">${row.alias}</h1>
-        <p class="muted">${subtitle(row)}</p>
+        <p class="muted">${subtitle(row, props.now)}</p>
       </div>
       <div class="acct-side">${statusPill(row)}${headerAction(row, props.signInForm)}</div>
     </header>
     ${outcomeNotice(props.outcome)}
     ${stuckNotice(row)}
     ${hideGapNote(row.unhideable ?? [])}
-    ${detailsCard(row, props.now)}
+    ${serverCard(row)}
     ${keyCard(row)}
     ${oauthAppCard(row, manage)}
     ${accessCard(row, manage, "acct")}
@@ -234,10 +210,9 @@ export function accountPage(props: AccountPageProps): Html {
     <section class="set-card set-danger">
       <div class="set-body">
         <h2>Remove</h2>
-        <p class="set-desc">Deletes what heel holds for ${row.alias}. Agents can't use it after, and its rules stop matching anything.</p>
+        <p class="set-desc">Deletes its key. Agents can't use it after.</p>
       </div>
       <div class="set-foot">
-        <p class="muted">This can't be undone.</p>
         ${confirmDialog({
           id: "remove-acct-dialog",
           label: `Remove ${row.alias}`,

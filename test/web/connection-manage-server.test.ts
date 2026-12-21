@@ -56,11 +56,9 @@ describe("signing in again, and an MCP server's details", () => {
     }
   });
 
-  it("shows a remote server's URL, how heel signs in and the client it registered as", () => {
+  it("shows a remote server's URL", () => {
     const page = pageOf(granola("active"));
     expect(page).toContain("https://mcp.granola.ai/mcp");
-    expect(page).toContain("OAuth: you sign in on the server");
-    expect(page).toContain("client-1");
   });
 
   it("shows a local server's command", () => {

@@ -158,7 +158,7 @@ describe("a server that signs in only apps registered ahead of time, with the ow
 
     // Not in the page, heel's logs or what the console was told.
     const page = await (await setup.h.fetch("/connections/copilot", { as: owner })).text();
-    expect(page).toContain("Your OAuth app");
+    expect(page).toContain(`value="${CLIENT_ID}"`);
     expect(page).toContain(CLIENT_ID);
     expect(page).not.toContain(SECRET);
     expect(setup.h.logs()).not.toContain(SECRET);

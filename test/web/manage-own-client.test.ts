@@ -112,7 +112,7 @@ describe("an MCP account's own OAuth app, from its Manage panel", () => {
     expect(await signIn(set, owner)).toMatch(/connected=1/);
     expect(set.account().status).toBe("active");
     const after = await rowOf(set.h, owner);
-    expect(after).toContain("Your OAuth app");
+    expect(after).toContain(`value="${CLIENT_ID}"`);
     expect(after).toContain("Use heel&#39;s registration");
   });
 

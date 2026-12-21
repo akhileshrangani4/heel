@@ -39,7 +39,6 @@ export function accessCard(row: ConnectionRow, manage: Manage, key: string): Htm
   return html`<section class="set-card">
     <div class="set-body">
       <h2>Who can use it</h2>
-      <p class="set-desc">People it's shared with can have their agents use it. Their calls follow the same rules.</p>
       <ul class="set-rows">
         <li class="set-row"><span>You</span><span class="muted">Owner</span></li>
         ${sharing.sharedWith.map(
@@ -84,7 +83,6 @@ export function approversCard(row: ConnectionRow, manage: Manage, key: string): 
   return html`<section class="set-card">
     <div class="set-body">
       <h2>Who approves</h2>
-      <p class="set-desc">Who decides this account's asks when a rule says to ask.</p>
     </div>
     ${approverForms(row, manage, key, general, byRepo, repos)}
   </section>`;

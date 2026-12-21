@@ -146,7 +146,6 @@ describe("remote MCP servers that want OAuth sign-in", () => {
     const own = await (await h.fetch("/connections/linear", { as: owner })).text();
     expect(own).toContain("Sign in again");
     expect(own).toContain(UPSTREAM_MCP_URL);
-    expect(own).toContain("client-1");
     // What the page shows is the server, never what heel signs in with.
     expect(own).not.toMatch(/upstream-access|upstream-refresh/);
   });

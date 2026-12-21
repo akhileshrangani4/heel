@@ -50,7 +50,6 @@ export const CONNECTIONS_CSS = `
 .set-desc{margin:.35rem 0 0;color:var(--muted);font-size:.875rem;max-width:40rem}
 .set-foot{display:flex;align-items:center;justify-content:flex-end;gap:.75rem;min-height:3.25rem;padding:.65rem 1.5rem;border-top:1px solid var(--line);background:var(--surface);font-size:.8125rem}
 .set-foot > p{margin:0 auto 0 0}
-.set-foot > .btn:first-child,.set-foot > button:first-child{margin-right:auto}
 .set-foot form{margin:0}
 .set-foot-form{justify-content:flex-start}
 .set-foot-form select,.set-foot-form input{width:auto;min-width:10rem}
