@@ -3,7 +3,6 @@ import { isLoopbackUrl } from "../../config/schema.ts";
 import { upstreamSettings } from "../../definitions/mcp/settings.ts";
 import {
   finishUpstreamSignIn,
-  startUpstreamSignIn,
   UPSTREAM_CALLBACK_PATH,
 } from "../../definitions/mcp/upstream-oauth.ts";
 import { failedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
@@ -26,6 +25,7 @@ import { stuckNotice } from "../ui/sign-in-failure.ts";
 import { signInFinishedPage } from "../ui/sign-in-tab.ts";
 import { back, type FailureNotes } from "./connection-notices.ts";
 import { pasteRefusal, withScheme } from "./google-paste.ts";
+import { upstreamSignInLocation } from "./upstream-sign-in-start.ts";
 
 /** Where heel's built-in Google client finishes a sign-in, and where a pasted address goes. */
 export const GOOGLE_LOOPBACK_PATH = "/connections/google/return";
@@ -95,6 +95,7 @@ export function connectionSignInRoutes(
     ...(oauth.fetch !== undefined && { fetch: oauth.fetch }),
     ...(deps.resolveHost !== undefined && { resolveHost: deps.resolveHost }),
   };
+  const startDeps = { ...oauthDeps, signIns: oauth.signIns };
 
   app.post("/connections/sign-in", signedIn, requireCsrfField(), async (c) => {
     const session = c.get("session");
@@ -137,24 +138,8 @@ export function connectionSignInRoutes(
     if (account === undefined || !isOAuthUpstream(account.settings)) {
       return c.text("Refused: no such account that signs in.", 404);
     }
-    try {
-      const url = await startUpstreamSignIn(
-        { ...oauthDeps, signIns: oauth.signIns },
-        account,
-        session.userId,
-      );
-      return c.redirect(url.toString(), 303);
-    } catch (error) {
-      deps.log.warn(
-        { account: alias, error: errorShape(error) },
-        "upstream sign-in couldn't start",
-      );
-      const failure = failedSignIn(error);
-      oauth.signIns.failed(account.id, failure);
-      let message = "heel couldn't reach the server's sign-in.";
-      if (!failure.retryHelps) message = stuckNotice(failure.reason);
-      return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
-    }
+    const start = { account, userId: session.userId };
+    return c.redirect(await upstreamSignInLocation(deps, startDeps, failures, start), 303);
   });
 
   app.get(UPSTREAM_CALLBACK_PATH, signedIn, async (c) => {
@@ -173,6 +158,15 @@ export function connectionSignInRoutes(
       (a) => a.id === pending.accountId,
     );
     const alias = account?.alias ?? "";
+    // It asked whose account this is and the server refused those scopes: ask again without.
+    if (
+      params.get("error") === "invalid_scope" &&
+      pending.identity === true &&
+      account !== undefined
+    ) {
+      const start = { account, userId: session.userId, identity: false };
+      return c.redirect(await upstreamSignInLocation(deps, startDeps, failures, start), 303);
+    }
     try {
       await finishUpstreamSignIn(oauthDeps, { state, pending }, params);
     } catch (error) {

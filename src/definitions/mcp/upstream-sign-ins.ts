@@ -26,6 +26,11 @@ export interface PendingSignIn {
    * redeemed at the server that issued it (the MCP SDK's SEP-2352 binding).
    */
   discovery?: OAuthDiscoveryState;
+  /**
+   * The sign-in also asked for `openid email`, to learn whose account it is.
+   * A server that refuses them is asked again without (`./upstream-identity.ts`).
+   */
+  identity?: boolean;
   expiresAt: number;
 }
 

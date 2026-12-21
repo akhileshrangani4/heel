@@ -102,6 +102,8 @@ heel asks the server how it signs in and says what it found. One that signs in w
 
 In the web app, **Add connection**, then **MCP server**, asks the server the same way before your passkey. A server that takes a token is connected from the command line, as above. Some servers sign in only apps they registered ahead of time (Render's does), so heel can't sign in to them; heel says so on **Connections**, and you connect them with an API key and `--credential-stdin`.
 
+When a server supports OpenID Connect, its consent screen also asks for your email: heel asks for it so the server's **Manage** panel can say "Signed in as" which account you used. Agents never see it.
+
 **A local server** (a command heel starts) runs in heel's sandbox, on Linux or macOS; elsewhere `heel connect` refuses it. Name the hosts it talks to, and it gets a placeholder instead of the credential:
 
 ```sh

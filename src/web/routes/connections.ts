@@ -3,7 +3,7 @@ import { GOOGLE_CALLBACK_PATH, MICROSOFT_CALLBACK_PATH } from "../../config/inte
 import { hideGaps } from "../../core/rules/hide-gaps.ts";
 import { CALENDAR_PROFILE, GMAIL_PROFILE, googleSignIn } from "../../definitions/google/oauth.ts";
 import { unhideableOperations } from "../../definitions/http/unhideable.ts";
-import { upstreamSettings } from "../../definitions/mcp/settings.ts";
+import { type HttpUpstream, upstreamSettings } from "../../definitions/mcp/settings.ts";
 import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
@@ -40,6 +40,14 @@ function stuck(failure: LastFailedSignIn | null): { signInStuck?: string } {
   return { signInStuck: failure.reason };
 }
 
+/** Whose account the last sign-in was, when the server said, with a time that parses. */
+function signedInAs(upstream: HttpUpstream): { signedInAs?: { email: string; at: Date } } {
+  if (upstream.signedInAs === undefined || upstream.signedInAt === undefined) return {};
+  const at = new Date(upstream.signedInAt);
+  if (Number.isNaN(at.getTime())) return {};
+  return { signedInAs: { email: upstream.signedInAs, at } };
+}
+
 /** Where an MCP account's server is and how heel gets in, from its settings and the vault; never a secret. */
 function serverDetails(db: HeelDb, account: AccountRecord): { server?: ServerDetails } {
   if (!isMcpProvider(account.provider)) return {};
@@ -57,6 +65,7 @@ function serverDetails(db: HeelDb, account: AccountRecord): { server?: ServerDet
       url: upstream.url,
       auth,
       ...(upstream.oauthClient !== undefined && { clientId: upstream.oauthClient.client_id }),
+      ...signedInAs(upstream),
     },
   };
 }

@@ -40,6 +40,7 @@ const CONNECTIONS: ConnectionRow[] = [
       url: "https://mcp.granola.ai/mcp",
       auth: "oauth",
       clientId: "1b2f0c6e-7a4d-4e8b-9f13-5c2d8a7e41b0",
+      signedInAs: { email: "avi@example.com", at: new Date("2026-12-18T16:42:00Z") },
     },
   }),
 ];

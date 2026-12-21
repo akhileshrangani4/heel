@@ -47,6 +47,8 @@ export type ServerDetails =
       auth: "oauth" | "key" | "none";
       /** The client id the server registered heel as; absent until the first sign-in. */
       clientId?: string;
+      /** Whose account the last sign-in was, when the server said (OpenID Connect), and when. */
+      signedInAs?: { email: string; at: Date };
     }
   | { transport: "stdio"; command: string; args: readonly string[] };
 

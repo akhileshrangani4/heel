@@ -45,6 +45,15 @@ const HttpSettings = z.object({
   publicOnly: z.boolean().default(false),
   /** What the server registered heel as (dynamic client registration); public, never a secret. */
   oauthClient: z.looseObject({ client_id: z.string() }).optional(),
+  /**
+   * The email the last sign-in belongs to, from the server's OpenID Connect
+   * answer, and when (ISO). Display only, for the owner's Manage panel:
+   * never sent to an agent. Absent when the server didn't say.
+   */
+  signedInAs: z.string().optional(),
+  signedInAt: z.string().optional(),
+  /** The registered client a sign-in last asked for identity with, and got through. */
+  identityClientId: z.string().optional(),
 });
 
 const StdioSettings = z.object({
