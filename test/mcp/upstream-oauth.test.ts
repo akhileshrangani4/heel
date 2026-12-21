@@ -134,6 +134,25 @@ describe("remote MCP servers that want OAuth sign-in", () => {
     expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("active");
   });
 
+  it("shows a signed-in server's details and Sign in again in its Manage panel only", async () => {
+    const { h, upstream } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    const first = await signIn(h, upstream, owner);
+    await h.fetch(first.pathname + first.search, { as: owner });
+
+    const page = await (await h.fetch("/connections", { as: owner })).text();
+    const start = page.indexOf('data-alias="linear"');
+    const row = page.slice(start, page.indexOf("</li>", start));
+    const panelAt = row.indexOf('<details class="conn-manage"');
+    expect(row.slice(0, panelAt)).not.toContain("Sign in");
+    const panel = row.slice(panelAt);
+    expect(panel).toContain("Sign in again");
+    expect(panel).toContain(UPSTREAM_MCP_URL);
+    expect(panel).toContain("client-1");
+    // What the panel shows is the server, never what heel signs in with.
+    expect(page).not.toMatch(/upstream-access|upstream-refresh/);
+  });
+
   it("signs in again after the server revoked heel's tokens", async () => {
     const { h, upstream } = setUp();
     const owner = await h.signIn(await h.enroll());

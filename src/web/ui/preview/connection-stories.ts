@@ -33,6 +33,15 @@ const CONNECTIONS: ConnectionRow[] = [
   }),
   conn("github", "github"),
   conn("stripe", "http", { holdsKey: true, status: "reconnect_required" }),
+  conn("granola", "mcp:granola", {
+    signsIn: true,
+    server: {
+      transport: "http",
+      url: "https://mcp.granola.ai/mcp",
+      auth: "oauth",
+      clientId: "1b2f0c6e-7a4d-4e8b-9f13-5c2d8a7e41b0",
+    },
+  }),
 ];
 
 const connections = (

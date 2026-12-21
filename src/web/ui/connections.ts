@@ -34,7 +34,21 @@ export interface ConnectionRow {
   };
   /** Operations the owner's hide entries can't reach into (I-46). */
   unhideable?: readonly string[];
+  /** For an MCP server: where it is and how heel signs in to it. Never a secret. */
+  server?: ServerDetails;
 }
+
+/** What heel stored when an MCP server was connected, shown in its Manage panel. */
+export type ServerDetails =
+  | {
+      transport: "http";
+      url: string;
+      /** How heel gets in: the owner signs in (OAuth), a key heel holds, or nothing. */
+      auth: "oauth" | "key" | "none";
+      /** The client id the server registered heel as; absent until the first sign-in. */
+      clientId?: string;
+    }
+  | { transport: "stdio"; command: string; args: readonly string[] };
 
 /** Why the last sign-in failed for good, as the row's own line, while the account still needs signing in. */
 function stuckRow(row: ConnectionRow): Html | "" {
@@ -150,17 +164,12 @@ function keySaved(kind: string, alias: string): Html {
   return html`Replaced <strong>${alias}</strong>'s key.`;
 }
 
-function signInButton(ready: boolean): Html {
-  if (ready) {
-    return html`<button type="submit" class="${btn("outline", "sm")}">Sign in again</button>`;
-  }
-  return html`<button type="submit" class="${btn("default", "sm")}">Sign in</button>`;
-}
-
 /**
  * The one next step a row shows, or nothing when the account is ready and
  * needs none: a sign-in button (on the right of the row) or a hint to set
- * something up first (a muted line under the name).
+ * something up first (a muted line under the name). A ready account signs
+ * in again from its Manage panel instead: on the row, the button would
+ * read as something to do.
  */
 function nextStep(
   row: ConnectionRow,
@@ -169,10 +178,14 @@ function nextStep(
   const ready = row.status === "active";
   // A client to configure matters only to an account that still has to sign in.
   if (row.setup !== null && !ready) return { kind: "hint", html: setupNeeded(row.setup) };
-  if (row.signsIn && row.setup === null) {
+  if (row.signsIn && row.setup === null && !ready) {
     return {
       kind: "action",
-      html: postForm(signInForm, { alias: row.alias }, signInButton(ready)),
+      html: postForm(
+        signInForm,
+        { alias: row.alias },
+        html`<button type="submit" class="${btn("default", "sm")}">Sign in</button>`,
+      ),
     };
   }
   if (!ready) {
@@ -251,7 +264,7 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
                     <div class="conn-status">${statusPill(row)}</div>
                     <div class="conn-actions">
                       ${step?.kind === "action" && html`<div class="conn-step">${step.html}</div>`}
-                      ${props.manage !== undefined && rowControls(row, props.manage, index)}
+                      ${props.manage !== undefined && rowControls(row, props.manage, index, props.signInForm)}
                     </div>
                   </div>
                 </li>`;

@@ -3,7 +3,7 @@
 // Written by hand, unlike /changelog: update an item's state (and this date)
 // in the same PR as the roadmap work it describes. The site deploys on
 // release, so it shows what that release ships.
-export const UPDATED = 'december 19, 2026';
+export const UPDATED = 'december 20, 2026';
 
 export type Status = 'done' | 'now' | 'next' | 'later';
 
@@ -228,6 +228,11 @@ export const PHASES: Phase[] = [
         'sensible defaults for each built-in service: reads allowed, sends and merges ask, deletes counted.',
       ],
       ['more mcp servers', 'more third-party servers tested, and the odd ones handled.'],
+      [
+        'managing mcp servers',
+        'each server shows where it is and how heel signs in, signs in again from its own panel, and reads ready only while it works.',
+        'started',
+      ],
       ['teams', 'organizations, roles and org-wide rules.'],
       [
         'mcp elicitation and events',

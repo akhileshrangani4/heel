@@ -3,20 +3,24 @@ import { GOOGLE_CALLBACK_PATH, MICROSOFT_CALLBACK_PATH } from "../../config/inte
 import { hideGaps } from "../../core/rules/hide-gaps.ts";
 import { CALENDAR_PROFILE, GMAIL_PROFILE, googleSignIn } from "../../definitions/google/oauth.ts";
 import { unhideableOperations } from "../../definitions/http/unhideable.ts";
+import { upstreamSettings } from "../../definitions/mcp/settings.ts";
 import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.ts";
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
 import { needsKey } from "../../requests/connection.ts";
 import { lastUsedByAccount } from "../../store/activity.ts";
-import { accountsOwnedBy } from "../../store/directory.ts";
+import { hasCredential } from "../../store/credentials.ts";
+import type { HeelDb } from "../../store/db.ts";
+import { type AccountRecord, accountsOwnedBy } from "../../store/directory.ts";
 import { activePeople } from "../../store/people.ts";
 import { sharingById } from "../../store/sharing.ts";
+import { isMcpProvider } from "../../vault/providers.ts";
 import { accountNotes } from "../account-notes.ts";
 import type { HumanPlaneDeps } from "../deps.ts";
 import { renderPage, requireSession, type SignedInEnv, viewerOf } from "../http.ts";
 import { clientScript } from "../ui/client.ts";
-import { connectionsPage } from "../ui/connections.ts";
+import { connectionsPage, type ServerDetails } from "../ui/connections.ts";
 import { FailureNotes, outcomeFrom } from "./connection-notices.ts";
 import {
   connectionSignInRoutes,
@@ -34,6 +38,27 @@ import {
 function stuck(failure: LastFailedSignIn | null): { signInStuck?: string } {
   if (failure === null || failure.retryHelps) return {};
   return { signInStuck: failure.reason };
+}
+
+/** Where an MCP account's server is and how heel gets in, from its settings and the vault; never a secret. */
+function serverDetails(db: HeelDb, account: AccountRecord): { server?: ServerDetails } {
+  if (!isMcpProvider(account.provider)) return {};
+  const upstream = upstreamSettings(account.settings);
+  if (upstream === null) return {};
+  if (upstream.transport === "stdio") {
+    return { server: { transport: "stdio", command: upstream.command, args: upstream.args } };
+  }
+  let auth: "oauth" | "key" | "none" = "none";
+  if (upstream.oauth) auth = "oauth";
+  else if (hasCredential(db, account.id)) auth = "key";
+  return {
+    server: {
+      transport: "http",
+      url: upstream.url,
+      auth,
+      ...(upstream.oauthClient !== undefined && { clientId: upstream.oauthClient.client_id }),
+    },
+  };
 }
 
 export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
@@ -100,6 +125,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
       // From the config, not `providers`: that's also empty when the vault is closed.
       holdsKey: needsKey(account.provider),
       sharing: sharingById(deps.db, session.orgId, account.id),
+      ...serverDetails(deps.db, account),
       setup: missingSignInSetup(account.provider, {
         google: deps.providerClients.google !== null || builtIn != null,
         microsoft: deps.providerClients.microsoft !== null,
