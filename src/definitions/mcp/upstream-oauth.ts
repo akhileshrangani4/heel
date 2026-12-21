@@ -207,8 +207,12 @@ export async function startUpstreamSignIn(
   if (pending === null) throw new Error("the sign-in expired before it started");
   const provider = new UpstreamOAuthProvider(deps, account.id, { state, pending });
   const fetchFn = signInFetch(deps, upstream);
+  // A person asked to sign in, so always send them to the server, even when
+  // the tokens heel holds would refresh: that's how they switch accounts or
+  // replace a sign-in. Without this, the SDK refreshes and never redirects.
   const result = await auth(provider, {
     serverUrl: upstream.url,
+    forceReauthorization: true,
     ...(fetchFn !== undefined && { fetchFn }),
   });
   if (result !== "REDIRECT" || provider.authorizationUrl === null) {

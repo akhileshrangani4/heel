@@ -120,6 +120,20 @@ describe("remote MCP servers that want OAuth sign-in", () => {
     expect(JSON.stringify(result)).not.toMatch(/upstream-access/);
   });
 
+  it("signs in again when its owner asks, even while its tokens still work", async () => {
+    const { h, upstream } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    const first = await signIn(h, upstream, owner);
+    await h.fetch(first.pathname + first.search, { as: owner });
+    expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("active");
+
+    // Sign in again: a refresh would work, but the person asked for the server's sign-in page.
+    const again = await signIn(h, upstream, owner);
+    const landed = await h.fetch(again.pathname + again.search, { as: owner });
+    expect(landed.headers.get("location")).toMatch(/connected=1/);
+    expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("active");
+  });
+
   it("lets only the person who started a sign-in finish it, once", async () => {
     const { h, upstream } = setUp();
     const owner = await h.signIn(await h.enroll());
