@@ -3,6 +3,8 @@ import {
   AuthorizationServerMismatchError,
   IssuerMismatchError,
   type OAuthDiscoveryState,
+  OAuthError,
+  OAuthErrorCode,
 } from "@modelcontextprotocol/client";
 
 /**
@@ -34,15 +36,22 @@ export interface FailedSignIn {
   /** A code or an error's class name, never what the server or callback sent. */
   reason: string;
   /**
-   * False when trying again gets the same answer until the server changes:
-   * it failed a check of who the authorization server is, or the server
-   * signs in only apps it registered ahead of time.
+   * False when trying again gets the same answer until something changes:
+   * it failed a check of who the authorization server is, the server signs
+   * in only apps registered ahead of time, or it refused the client.
    */
   retryHelps: boolean;
 }
 
 /** The server has no registration endpoint, so heel can't sign in to it at all. */
 export const NO_CLIENT_REGISTRATION = "no_client_registration";
+
+/**
+ * The server refused the OAuth client heel signed in as, even after heel
+ * registered afresh, or the owner's own client, which heel keeps: its owner
+ * fixes it at the service, or brings another.
+ */
+export const CLIENT_REFUSED = "client_refused";
 
 /** Pure: how a sign-in that threw failed. Its message is matched, never passed on. */
 export function failedSignIn(error: unknown): FailedSignIn {
@@ -51,6 +60,13 @@ export function failedSignIn(error: unknown): FailedSignIn {
     error.message.includes("does not support dynamic client registration")
   ) {
     return { reason: NO_CLIENT_REGISTRATION, retryHelps: false };
+  }
+  if (
+    OAuthError.isInstance(error) &&
+    (error.code === OAuthErrorCode.InvalidClient ||
+      error.code === OAuthErrorCode.UnauthorizedClient)
+  ) {
+    return { reason: CLIENT_REFUSED, retryHelps: false };
   }
   if (IssuerMismatchError.isInstance(error)) {
     return { reason: "IssuerMismatchError", retryHelps: false };

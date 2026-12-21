@@ -144,6 +144,13 @@ export function connectAccount(
     };
   }
   const passthrough = passthroughFor(input.provider);
+  if (input.oauthClient !== undefined && passthrough !== PASSTHROUGHS.mcp) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: "--client-id is only for remote mcp servers",
+    };
+  }
   for (const other of Object.values(PASSTHROUGHS)) {
     if (other !== passthrough && other.hasFlags(input)) {
       return { ok: false, code: "invalid_settings", message: other.flagsError };
@@ -167,7 +174,7 @@ export function connectAccount(
       message: `${input.provider} signs in from the Connections page; give no credential`,
     };
   }
-  if (input.credential && !vault) {
+  if ((input.credential || input.oauthClient?.clientSecret !== undefined) && !vault) {
     return {
       ok: false,
       code: "vault_unavailable",
@@ -192,9 +199,11 @@ export function connectAccount(
       message: `an account named "${input.alias}" already exists`,
     };
   }
-  if (input.credential && vault) {
+  const clientSecret = input.oauthClient?.clientSecret;
+  if ((input.credential || clientSecret !== undefined) && vault) {
     try {
-      vault.put(accountId, input.credential);
+      if (clientSecret !== undefined) vault.putClientSecret(accountId, clientSecret);
+      if (input.credential) vault.put(accountId, input.credential);
     } catch (error) {
       // Do not leave an alias behind that looks connected but has no credential.
       unregisterAccount(db, accountId);

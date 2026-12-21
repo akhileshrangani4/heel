@@ -100,7 +100,26 @@ heel connect mcp --as notes --url https://mcp.example.com/mcp
 
 heel asks the server how it signs in and says what it found. One that signs in with OAuth is connected for you to sign in from **Connections**; one that needs no sign-in works at once. A server that takes a token is refused with the command to use instead: pipe the token in with `--credential-stdin`. If heel can't reach the server, it connects nothing. `--oauth` or `--credential-stdin` says how it signs in, and heel doesn't ask.
 
-In the web app, **Add connection**, then **MCP server**, asks the server the same way before your passkey. A server that takes a token is connected from the command line, as above. Some servers sign in only apps they registered ahead of time (Render's does), so heel can't sign in to them; heel says so on **Connections**, and you connect them with an API key and `--credential-stdin`.
+In the web app, **Add connection**, then **MCP server**, asks the server the same way before your passkey. A server that takes a token is connected from the command line, as above.
+
+### Servers that need you to register an app
+
+Some servers sign in only apps registered with them ahead of time, so heel can't register itself: GitHub's (`https://api.githubcopilot.com/mcp/`), Slack's, Asana's, HubSpot's, Box's, Azure DevOps and Microsoft 365. heel says so on **Connections**. Register an OAuth app with the service yourself, with this redirect URI:
+
+```text
+<public_url>/oauth/upstream/callback
+```
+
+Then connect the server with the app's client id. If the app has a client secret, pipe it in:
+
+```sh
+printf %s "$CLIENT_SECRET" | heel connect mcp --as github \
+  --url https://api.githubcopilot.com/mcp/ --client-id <client id> --client-secret-stdin
+```
+
+`--client-id` means the server signs in with OAuth, so heel doesn't ask it. heel prints the redirect URI to register, and you sign in from **Connections** as usual. The client id is shown in the account's **Manage** panel as **Your OAuth app**. The secret is sealed in heel's vault, sent only to the server's token endpoint, and deleted with the account. To change the app, remove the account and connect it again. If the server refuses the app, heel keeps it and says to check its client id, secret and redirect URI at the service.
+
+Without an app, connect the server with an API key and `--credential-stdin`, if the service has one.
 
 **A local server** (a command heel starts) runs in heel's sandbox, on Linux or macOS; elsewhere `heel connect` refuses it. Name the hosts it talks to, and it gets a placeholder instead of the credential:
 

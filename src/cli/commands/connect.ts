@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { type Detected, detectAuth } from "../../definitions/mcp/detect-auth.ts";
+import { UPSTREAM_CALLBACK_PATH } from "../../definitions/mcp/upstream-oauth.ts";
 import { signInSetupFor } from "../../definitions/sign-in-setup.ts";
 import type { KeyCheck } from "../../vault/key-check.ts";
 import {
@@ -72,12 +73,20 @@ function detectedNote(p: Paint, detected: Detected | null, publicUrl: string | U
  */
 async function signInOf(
   io: CliIo,
-  values: { url?: string; oauth?: boolean; "credential-stdin"?: boolean; command?: string },
+  values: {
+    url?: string;
+    oauth?: boolean;
+    "credential-stdin"?: boolean;
+    command?: string;
+    "client-id"?: string;
+  },
   provider: string,
 ): Promise<Detected | null> {
   const { url } = values;
   if (provider !== "mcp" || url === undefined || !URL.canParse(url)) return null;
   if (values.oauth === true || values["credential-stdin"] === true) return null;
+  // An OAuth app of the owner's own says how it signs in.
+  if (values["client-id"] !== undefined) return null;
   if (values.command !== undefined) return null;
   const detected = await detectAuth(url, io.fetch ?? fetch);
   if (detected.kind === "key") {
@@ -93,6 +102,44 @@ async function signInOf(
   return detected;
 }
 
+/**
+ * The OAuth app the owner registered with a remote MCP server's service
+ * (`--client-id`, and `--client-secret-stdin` for one with a secret), or
+ * null without one. The secret comes from stdin, like a key, never argv.
+ */
+async function ownClient(
+  io: CliIo,
+  values: {
+    url?: string;
+    command?: string;
+    "client-id"?: string;
+    "client-secret-stdin"?: boolean;
+    "credential-stdin"?: boolean;
+  },
+): Promise<{ clientId: string; clientSecret?: string } | null> {
+  const clientId = values["client-id"];
+  const withSecret = values["client-secret-stdin"] === true;
+  if (clientId === undefined) {
+    if (withSecret) throw new UsageError("--client-secret-stdin needs --client-id <id>");
+    return null;
+  }
+  if (clientId === "") throw new UsageError("--client-id needs the app's client id");
+  if (values.url === undefined || values.command !== undefined) {
+    throw new UsageError("--client-id is for remote MCP servers (--url)");
+  }
+  if (values["credential-stdin"] === true) {
+    throw new UsageError(
+      "--client-id signs in with OAuth; give no --credential-stdin, and pass a client secret with --client-secret-stdin",
+    );
+  }
+  if (!withSecret) return { clientId };
+  const clientSecret = await readCredential(io, {
+    name: "client secret",
+    flag: "--client-secret-stdin",
+  });
+  return { clientId, clientSecret };
+}
+
 export async function connectCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseOrUsage(() =>
     parseArgs({
@@ -103,6 +150,8 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
         owner: { type: "string" },
         url: { type: "string" },
         oauth: { type: "boolean" },
+        "client-id": { type: "string" },
+        "client-secret-stdin": { type: "boolean" },
         command: { type: "string" },
         arg: { type: "string", multiple: true },
         egress: { type: "string", multiple: true },
@@ -149,6 +198,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
     credentialAuth: values["credential-auth"] ?? null,
     ...(delivery !== null && { credentialDelivery: delivery }),
   };
+  const oauthClient = await ownClient(io, values);
   const detected = await signInOf(io, values, provider);
   let credential: { type: "static"; value: string } | undefined;
   if (values["credential-stdin"]) {
@@ -163,7 +213,10 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
     alias: values.as,
     ...(values.owner !== undefined && { owner: values.owner }),
     ...(values.url !== undefined && { url: values.url }),
-    ...((values.oauth === true || detected?.kind === "oauth") && { oauth: true }),
+    ...((values.oauth === true || detected?.kind === "oauth" || oauthClient !== null) && {
+      oauth: true,
+    }),
+    ...(oauthClient !== null && { oauthClient }),
     ...(provider === "cli" && {
       cli: {
         command: cliCommand as string,
@@ -200,6 +253,12 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
     `${done(p, `Connected ${account.provider} as ${account.alias}${stateNote(p, account)}`)}\n${detectedNote(p, detected, config.publicUrl)}${changedHeel(p, config)}\n`,
   );
   if (checked?.status === "unchecked") io.stderr.write(`${warn(p, checked.message)}\n`);
+  if (oauthClient !== null) {
+    const callback = new URL(UPSTREAM_CALLBACK_PATH, config.publicUrl);
+    io.stdout.write(
+      `${hint(p, "Redirect URI", `${callback}: list it in your OAuth app's settings at the service`)}\n`,
+    );
+  }
   const setup = signInSetupFor(account.provider);
   if (account.signIn === "needs_setup" && setup !== null) {
     io.stdout.write(

@@ -84,6 +84,13 @@ export function mcpSettings(input: ConnectInput): CheckedSettings {
     };
   }
   if (input.url !== undefined) return remoteMcpSettings(input, input.url);
+  if (input.oauthClient !== undefined) {
+    return {
+      ok: false,
+      code: "invalid_settings",
+      message: "--client-id is for remote servers (--url)",
+    };
+  }
   if (input.oauth === true) {
     return {
       ok: false,
@@ -143,7 +150,8 @@ export function mcpSettings(input: ConnectInput): CheckedSettings {
 function remoteMcpSettings(input: ConnectInput, url: string): CheckedSettings {
   const problem = upstreamUrlProblem(url);
   if (problem !== null) return { ok: false, code: "invalid_settings", message: problem };
-  if (input.oauth === true && input.credential !== undefined) {
+  const oauth = input.oauth === true || input.oauthClient !== undefined;
+  if (oauth && input.credential !== undefined) {
     return {
       ok: false,
       code: "invalid_settings",
@@ -155,8 +163,12 @@ function remoteMcpSettings(input: ConnectInput, url: string): CheckedSettings {
     settings: {
       transport: "http",
       url,
-      oauth: input.oauth === true,
+      oauth,
       ...(input.publicOnly === true && { publicOnly: true }),
+      // The owner's own client: public, so it goes here; its secret goes to the vault.
+      ...(input.oauthClient !== undefined && {
+        oauthClient: { client_id: input.oauthClient.clientId, source: "owner" },
+      }),
     },
   };
 }

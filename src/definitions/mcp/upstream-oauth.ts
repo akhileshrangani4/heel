@@ -1,4 +1,5 @@
 import {
+  type AuthorizationServerMetadata,
   auth,
   type FetchLike,
   type OAuthClientMetadata,
@@ -12,8 +13,9 @@ import type { HeelDb } from "../../store/db.ts";
 import type { AccountRecord } from "../../store/directory.ts";
 import type { Vault } from "../../vault/vault.ts";
 import { VaultError } from "../../vault/vault-error.ts";
+import { authenticateClient } from "./client-auth.ts";
 import { publicOnlyFetch } from "./public-only.ts";
-import { type HttpUpstream, upstreamSettings } from "./settings.ts";
+import { type HttpUpstream, hasOwnClient, upstreamSettings } from "./settings.ts";
 import type { PendingSignIn, UpstreamSignIns } from "./upstream-sign-ins.ts";
 
 /**
@@ -28,6 +30,12 @@ import type { PendingSignIn, UpstreamSignIns } from "./upstream-sign-ins.ts";
  *
  * A server that answers registration with a client secret is refused, so no
  * secret ever lands in settings: heel registers as a public client.
+ *
+ * A server without registration signs in only clients registered ahead of
+ * time. For one of those the owner brings their own client: its id is in
+ * the settings, marked as the owner's, and its secret, if it has one, is
+ * sealed in the vault. heel never registers over that client, never
+ * forgets it, and sends its secret only to the token endpoint.
  */
 
 /** Where every upstream sends the person back after they sign in. */
@@ -91,10 +99,22 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
     return this.#signIn.state;
   }
 
+  /**
+   * The client heel signs in as. An owner's client is its id and the issuer
+   * its first sign-in found, never its secret (that goes through
+   * `addClientAuthentication`). Should the server later name another
+   * issuer, the SDK sets the client aside and tries to register, which
+   * `saveClientInformation` refuses: the secret never reaches a token
+   * endpoint of another authorization server.
+   */
   clientInformation(): StoredOAuthClientInformation | undefined {
-    return httpUpstream(this.#deps.db, this.#accountId).oauthClient as
-      | StoredOAuthClientInformation
-      | undefined;
+    const upstream = httpUpstream(this.#deps.db, this.#accountId);
+    const client = upstream.oauthClient;
+    if (client !== undefined && hasOwnClient(upstream)) {
+      const { issuer } = client;
+      return { client_id: client.client_id, ...(typeof issuer === "string" && { issuer }) };
+    }
+    return client as StoredOAuthClientInformation | undefined;
   }
 
   saveClientInformation(info: StoredOAuthClientInformation): void {
@@ -104,8 +124,44 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
       );
     }
     const upstream = httpUpstream(this.#deps.db, this.#accountId);
-    setAccountSettings(this.#deps.db, this.#accountId, { ...upstream, oauthClient: info });
+    if (hasOwnClient(upstream)) {
+      if (info.client_id !== upstream.oauthClient?.client_id) {
+        throw new Error(
+          "this account signs in with its owner's own OAuth client; heel won't register",
+        );
+      }
+      // The SDK stamping the issuer it found on the owner's client: only that is kept.
+      const oauthClient = {
+        client_id: info.client_id,
+        source: "owner",
+        ...(info.issuer !== undefined && { issuer: info.issuer }),
+      };
+      setAccountSettings(this.#deps.db, this.#accountId, { ...upstream, oauthClient });
+      return;
+    }
+    // Only heel marks a client as the owner's, never a server's registration answer.
+    const registered = Object.fromEntries(
+      Object.entries(info).filter(([key]) => key !== "source"),
+    ) as StoredOAuthClientInformation;
+    setAccountSettings(this.#deps.db, this.#accountId, { ...upstream, oauthClient: registered });
   }
+
+  /**
+   * Says who heel is on every request to the token endpoint, and nowhere
+   * else: the SDK calls this only there (`./client-auth.ts`). An arrow,
+   * since the SDK calls it detached from the provider.
+   */
+  readonly addClientAuthentication = (
+    headers: Headers,
+    params: URLSearchParams,
+    _url: string | URL,
+    metadata?: AuthorizationServerMetadata,
+  ): void => {
+    const client = this.clientInformation();
+    if (client === undefined) throw new Error("no OAuth client for this account");
+    const secret = this.#deps.vault.clientSecret(this.#accountId);
+    authenticateClient({ headers, params }, client.client_id, secret, metadata);
+  };
 
   tokens(): StoredOAuthTokens | undefined {
     let credential: ReturnType<Vault["get"]>;
@@ -166,19 +222,24 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
    * The server said something heel holds is no longer good. Tokens: the
    * account needs a new sign-in (outside one; a sign-in replaces them
    * anyway). The registered client: forgotten, so the next sign-in
-   * registers heel again instead of failing with the old one forever.
+   * registers heel again instead of failing with the old one forever. An
+   * owner's own client is kept: heel can't register another, and a server
+   * refusing it is for its owner to fix at the service.
    */
   invalidateCredentials(scope: "all" | "client" | "tokens" | "verifier" | "discovery"): void {
-    if (scope === "client" || scope === "all") {
-      const upstream = httpUpstream(this.#deps.db, this.#accountId);
-      const kept = Object.fromEntries(
-        Object.entries(upstream).filter(([key]) => key !== "oauthClient"),
-      );
-      setAccountSettings(this.#deps.db, this.#accountId, kept);
-    }
+    if (scope === "client" || scope === "all") this.#forgetRegisteredClient();
     if ((scope === "tokens" || scope === "all") && this.#signIn === null) {
       this.#deps.vault.requireReconnect(this.#accountId);
     }
+  }
+
+  #forgetRegisteredClient(): void {
+    const upstream = httpUpstream(this.#deps.db, this.#accountId);
+    if (hasOwnClient(upstream)) return;
+    const kept = Object.fromEntries(
+      Object.entries(upstream).filter(([key]) => key !== "oauthClient"),
+    );
+    setAccountSettings(this.#deps.db, this.#accountId, kept);
   }
 
   saveCodeVerifier(verifier: string): void {

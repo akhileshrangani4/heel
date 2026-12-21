@@ -211,6 +211,12 @@ const SERVER_AUTH: Record<Extract<ServerDetails, { transport: "http" }>["auth"],
   none: "None",
 };
 
+/** Pure: what the client heel signs in as is called, by who registered it. */
+function clientLabel(ownClient: boolean | undefined): string {
+  if (ownClient === true) return "Your OAuth app";
+  return "Registered as";
+}
+
 /** Where an MCP server is and how heel reaches it: what was stored when it was connected. */
 function serverDetails(row: ConnectionRow): Html | "" {
   const server = row.server;
@@ -226,7 +232,7 @@ function serverDetails(row: ConnectionRow): Html | "" {
     <dl class="facts">
       <dt>URL</dt><dd><code class="mono">${server.url}</code></dd>
       <dt>Sign-in</dt><dd>${SERVER_AUTH[server.auth]}</dd>
-      ${server.clientId !== undefined && html`<dt>Registered as</dt><dd><code class="mono">${server.clientId}</code></dd>`}
+      ${server.clientId !== undefined && html`<dt>${clientLabel(server.ownClient)}</dt><dd><code class="mono">${server.clientId}</code></dd>`}
     </dl>`;
 }
 

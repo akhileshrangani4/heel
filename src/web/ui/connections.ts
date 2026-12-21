@@ -45,8 +45,13 @@ export type ServerDetails =
       url: string;
       /** How heel gets in: the owner signs in (OAuth), a key heel holds, or nothing. */
       auth: "oauth" | "key" | "none";
-      /** The client id the server registered heel as; absent until the first sign-in. */
+      /**
+       * The client id heel signs in as: what the server registered heel as
+       * (absent until the first sign-in), or an OAuth app the owner
+       * registered with the service themselves (`ownClient`).
+       */
       clientId?: string;
+      ownClient?: boolean;
     }
   | { transport: "stdio"; command: string; args: readonly string[] };
 

@@ -244,17 +244,20 @@ export function printList<T>(
  * The key `--credential-stdin` takes: asked for with hidden input in a
  * terminal, else read from the pipe. Never echoed, logged or put in an error.
  */
-export async function readCredential(io: CliIo): Promise<string> {
+export async function readCredential(
+  io: CliIo,
+  what: { name: string; flag: string } = { name: "key", flag: "--credential-stdin" },
+): Promise<string> {
   let text: string;
   if (io.askSecret === undefined) {
     text = await readAll(io.stdin);
   } else {
-    const answer = await io.askSecret("Paste the key (it won't show), then press Enter: ");
+    const answer = await io.askSecret(`Paste the ${what.name} (it won't show), then press Enter: `);
     if (!answer.ok) throw new RefusedError(answer.message);
     text = answer.value;
   }
   const value = text.replace(/\r?\n$/, "");
-  if (value === "") throw new UsageError("--credential-stdin read nothing from stdin");
+  if (value === "") throw new UsageError(`${what.flag} read nothing from stdin`);
   return value;
 }
 

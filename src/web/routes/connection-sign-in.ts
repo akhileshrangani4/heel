@@ -87,6 +87,8 @@ export function connectionSignInRoutes(
   const app = new Hono<SignedInEnv>();
   const signedIn = requireSession(deps);
   const loopbacks = new LoopbackRedirects(new URL(GOOGLE_LOOPBACK_PATH, deps.publicUrl));
+  // The redirect URI an OAuth app the owner registers for a server must list.
+  const callbackUrl = new URL(UPSTREAM_CALLBACK_PATH, deps.publicUrl).toString();
   const oauthDeps = {
     db: deps.db,
     vault: oauth.vault,
@@ -152,7 +154,7 @@ export function connectionSignInRoutes(
       const failure = failedSignIn(error);
       oauth.signIns.failed(account.id, failure);
       let message = "heel couldn't reach the server's sign-in.";
-      if (!failure.retryHelps) message = stuckNotice(failure.reason);
+      if (!failure.retryHelps) message = stuckNotice(failure.reason, callbackUrl);
       return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
     }
   });
@@ -181,7 +183,7 @@ export function connectionSignInRoutes(
       const failure = failedSignIn(error);
       oauth.signIns.failed(pending.accountId, failure);
       let message = "The server didn't accept the sign-in.";
-      if (!failure.retryHelps) message = stuckNotice(failure.reason);
+      if (!failure.retryHelps) message = stuckNotice(failure.reason, callbackUrl);
       return c.redirect(back({ account: alias, failed: failures.add(alias, message) }), 303);
     }
     oauth.signIns.succeeded(pending.accountId);

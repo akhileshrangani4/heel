@@ -184,6 +184,21 @@ export const credentials = sqliteTable(
 );
 
 /**
+ * The secret of an OAuth client an account's owner registered with a remote
+ * MCP server themselves (I-02). The client's id is public and lives in the
+ * account's settings; its secret is sealed here with the master key, bound
+ * to the account, and only ever sent to the server's token endpoint.
+ */
+export const clientSecrets = sqliteTable("client_secrets", {
+  accountId: text("account_id")
+    .primaryKey()
+    .references(() => accounts.id),
+  sealed: blob("sealed", { mode: "buffer" }).notNull(),
+  createdAt: createdAt(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+/**
  * One row per master key version: a known value sealed with that key. Boot
  * opens it to prove the configured key is the one the credentials were
  * written with; a mismatch keeps the agent plane down.

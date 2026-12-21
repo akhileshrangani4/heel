@@ -2,6 +2,11 @@ import { createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { accountNeed } from "../core/account-needs.ts";
 import { accountState, markReconnectRequired } from "../store/accounts.ts";
 import {
+  deleteClientSecret,
+  sealedClientSecret,
+  storeClientSecret,
+} from "../store/client-secrets.ts";
+import {
   type SealedCredential,
   sealedCredential,
   storeSealedCredential,
@@ -46,6 +51,11 @@ function payloadContext(credentialId: string, accountId: string, keyVersion: num
 /** Pure: the associated data that binds a wrapped data key to its row. */
 function dataKeyContext(credentialId: string, keyVersion: number): string {
   return `heel/data-key/v1\0${credentialId}\0${keyVersion}`;
+}
+
+/** Pure: what a client secret's seal is bound to, so it opens only for its own account. */
+function clientSecretContext(accountId: string): string {
+  return `client-secret\0${accountId}`;
 }
 
 function expiryOf(payload: CredentialPayload): Date | null {
@@ -134,6 +144,34 @@ export class Vault {
       { activate: options.activate ?? true },
     );
     if (!stored) throw new VaultError("no_credential", `account ${accountId} does not exist`);
+  }
+
+  /**
+   * Stores (or replaces) the secret of an OAuth client the account's owner
+   * registered themselves, sealed and bound to the account (I-02). It never
+   * goes in settings; heel sends it only to the server's token endpoint.
+   */
+  putClientSecret(accountId: string, secret: string): void {
+    if (secret === "") throw new TypeError("a client secret can't be empty");
+    const plaintext = Buffer.from(secret, "utf8");
+    try {
+      const sealed = this.sealBytes(clientSecretContext(accountId), plaintext);
+      storeClientSecret(this.#db, accountId, sealed, this.#now());
+    } finally {
+      plaintext.fill(0);
+    }
+  }
+
+  /** The account's own OAuth client's secret, or null when its client has none. */
+  clientSecret(accountId: string): Secret | null {
+    const sealed = sealedClientSecret(this.#db, accountId);
+    if (sealed === null) return null;
+    return new Secret(this.openBytes(clientSecretContext(accountId), sealed).toString("utf8"));
+  }
+
+  /** Forgets the account's client secret: its client is now a public one. */
+  deleteClientSecret(accountId: string): void {
+    deleteClientSecret(this.#db, accountId);
   }
 
   /** Decrypts an account's credential. */

@@ -43,8 +43,14 @@ const HttpSettings = z.object({
    * redirects and its sign-in endpoints only on public https hosts.
    */
   publicOnly: z.boolean().default(false),
-  /** What the server registered heel as (dynamic client registration); public, never a secret. */
-  oauthClient: z.looseObject({ client_id: z.string() }).optional(),
+  /**
+   * The OAuth client heel signs in as; public, never a secret. Either what
+   * the server registered heel as (dynamic client registration), or, with
+   * `source: "owner"`, a client the account's owner registered with the
+   * service themselves. heel never registers over an owner's client and
+   * never forgets it; its secret, if it has one, is in the vault.
+   */
+  oauthClient: z.looseObject({ client_id: z.string(), source: z.string().optional() }).optional(),
 });
 
 const StdioSettings = z.object({
@@ -84,6 +90,11 @@ export function upstreamSettings(settings: Record<string, unknown>): UpstreamSet
   const parsed = UpstreamSettingsSchema.safeParse(settings);
   if (parsed.success) return parsed.data;
   return null;
+}
+
+/** Whether the account signs in with a client its owner registered, not one heel registered. */
+export function hasOwnClient(upstream: HttpUpstream): boolean {
+  return upstream.oauthClient?.source === "owner";
 }
 
 export function isEnvName(name: string): boolean {

@@ -85,7 +85,8 @@ export function accountMethods(deps: AdminDeps, now: Date) {
   const { db, orgId } = deps;
   return {
     "account.connect": (request) => {
-      const { provider, alias, owner, credential, url, stdio, oauth, http, cli } = request.params;
+      const { provider, alias, owner, credential, url, stdio, oauth, oauthClient, http, cli } =
+        request.params;
       const resolved = resolveOwner(db, orgId, owner);
       if (!resolved.ok) return resolved;
       const unsandboxed = sandboxRefusal(deps, cli !== undefined || stdio !== undefined);
@@ -103,6 +104,7 @@ export function accountMethods(deps: AdminDeps, now: Date) {
         ...(url !== undefined && { url }),
         ...(stdio !== undefined && { stdio }),
         ...(oauth !== undefined && { oauth }),
+        ...(oauthClient !== undefined && { oauthClient }),
         ...(http !== undefined && { http }),
         ...(cli !== undefined && { cli }),
       };
