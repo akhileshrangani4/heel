@@ -35,7 +35,6 @@ function unshareTarget(row: ConnectionRow, manage: Manage) {
 export function accessCard(row: ConnectionRow, manage: Manage, key: string): Html {
   const people = manage.people ?? [];
   const sharing = row.sharing ?? { sharedWith: [], approvers: [] };
-  const canShare = people.length > 0 || manage.groups === true;
   return html`<section class="set-card">
     <div class="set-body">
       <h2>Who can use it</h2>
@@ -52,14 +51,15 @@ export function accessCard(row: ConnectionRow, manage: Manage, key: string): Htm
       </ul>
     </div>
     ${
-      canShare &&
+      people.length > 0 &&
       html`<div id="share-${key}" class="set-foot set-foot-form">
+        <span class="muted">Share with a person</span>
         <input type="hidden" name="op" value="share" />
-        ${shareKind(key, manage.groups === true)}
+        <input type="hidden" name="kind" value="user" />
         <label class="visually-hidden" for="share-${key}-person">Person</label>
-        <select id="share-${key}-person" name="person">
+        <span class="set-foot-field"><select id="share-${key}-person" name="person">
           ${people.map((name) => html`<option value="${name}">${name}</option>`)}
-        </select>
+        </select></span>
         ${ceremonyButton({
           callback: { handler: "manageAccount" },
           intent: "manage-account",
@@ -67,6 +67,24 @@ export function accessCard(row: ConnectionRow, manage: Manage, key: string): Htm
           tone: "secondary",
           binding: { alias: row.alias },
           optionsFrom: `share-${key}`,
+        })}
+      </div>`
+    }
+    ${
+      manage.groups === true &&
+      html`<div id="share-${key}-g" class="set-foot set-foot-form">
+        <span class="muted">Share with a group</span>
+        <input type="hidden" name="op" value="share" />
+        <input type="hidden" name="kind" value="group" />
+        <label class="visually-hidden" for="share-${key}-group">Group</label>
+        <span class="set-foot-field"><input id="share-${key}-group" name="group" maxlength="256" autocomplete="off" placeholder="Group name" /></span>
+        ${ceremonyButton({
+          callback: { handler: "manageAccount" },
+          intent: "manage-account",
+          label: "Share",
+          tone: "secondary",
+          binding: { alias: row.alias },
+          optionsFrom: `share-${key}-g`,
         })}
       </div>`
     }
@@ -88,18 +106,6 @@ export function approversCard(row: ConnectionRow, manage: Manage, key: string): 
   </section>`;
 }
 
-/** With groups on, a person or a group; otherwise always a person. */
-function shareKind(key: string, groups: boolean): Html {
-  if (!groups) return html`<input type="hidden" name="kind" value="user" />`;
-  return html`<label class="visually-hidden" for="share-${key}-kind">Share with</label>
-    <select id="share-${key}-kind" name="kind">
-      <option value="user">A person</option>
-      <option value="group">A group</option>
-    </select>
-    <label class="visually-hidden" for="share-${key}-group">Group</label>
-    <input id="share-${key}-group" name="group" maxlength="256" autocomplete="off" placeholder="Group name" />`;
-}
-
 /** Admins name approvers for every call, each repo, and a new repo on GitHub; owners only see them. */
 function approverForms(
   row: ConnectionRow,
@@ -110,7 +116,7 @@ function approverForms(
   repos: readonly string[],
 ): Html {
   if (manage.admin !== true) {
-    return html`<div class="set-foot"><p class="muted">An admin sets approvers.</p></div>`;
+    return html`<div class="set-scope"><p class="muted">An admin sets approvers.</p></div>`;
   }
   const isGitHub = row.provider === "github" || row.provider === "cli:gh";
   return html`${approversForm(row, manage, `${key}-all`, null, general)}
@@ -123,7 +129,13 @@ function approverForms(
               byRepo.filter((a) => a.repo === repo),
             ),
           )}
-          ${isGitHub && approversForm(row, manage, `${key}-new`, "", [])}`;
+          ${
+            isGitHub &&
+            html`<details class="set-add">
+              <summary>Add approvers for one repo</summary>
+              ${approversForm(row, manage, `${key}-new`, "", [])}
+            </details>`
+          }`;
 }
 
 /** What one approvers form covers, and what naming nobody there means. */
@@ -171,32 +183,32 @@ function approversForm(
   const groups = current.flatMap((a) => a.group ?? []);
   const words = scopeWords(repo);
   return html`<div id="approvers-${id}" class="set-scope">
-    <div class="set-body">
+    <div class="set-scope-head">
       <h3>${words.title}</h3>
-      <input type="hidden" name="op" value="approvers" />
-      ${repoField(id, repo)}
-      <ul class="set-rows">
-        ${people.map(
-          (name, i) => html`<li class="set-row">
-            <label for="approvers-${id}-${String(i)}">${name}</label>
-            <input id="approvers-${id}-${String(i)}" class="ui-toggle" type="checkbox" role="switch" name="user:${name}"${flag(
-              "checked",
-              current.some((a) => a.user === name),
-            )} />
-          </li>`,
-        )}
-      </ul>
-      ${
-        manage.groups === true &&
-        html`<div class="set-field">
-              <label for="approvers-${id}-groups">Groups, one per line</label>
-              <textarea id="approvers-${id}-groups" name="groups" rows="2" spellcheck="false">
-${groups.join("\n")}</textarea>
-            </div>`
-      }
-    </div>
-    <div class="set-foot">
       <p class="muted">${words.note}</p>
+    </div>
+    <input type="hidden" name="op" value="approvers" />
+    ${repoField(id, repo)}
+    <ul class="set-rows">
+      ${people.map(
+        (name, i) => html`<li class="set-row">
+          <label for="approvers-${id}-${String(i)}">${name}</label>
+          <input id="approvers-${id}-${String(i)}" class="ui-toggle" type="checkbox" role="switch" name="user:${name}"${flag(
+            "checked",
+            current.some((a) => a.user === name),
+          )} />
+        </li>`,
+      )}
+    </ul>
+    ${
+      manage.groups === true &&
+      html`<div class="set-field">
+            <label class="set-label" for="approvers-${id}-groups">Groups</label>
+            <textarea id="approvers-${id}-groups" name="groups" rows="1" spellcheck="false" placeholder="One group per line">
+${groups.join("\n")}</textarea>
+          </div>`
+    }
+    <div class="set-scope-foot">
       ${ceremonyButton({
         callback: { handler: "manageAccount" },
         intent: "manage-account",

@@ -130,6 +130,7 @@ export const ACCOUNT_STORIES: readonly Story[] = [
     "account-mcp-key",
     "MCP server that takes a key",
     conn("exa", "mcp:exa", {
+      holdsKey: true,
       server: { transport: "http", url: "https://mcp.exa.ai/mcp", auth: "key" },
     }),
   ),

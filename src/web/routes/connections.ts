@@ -13,7 +13,6 @@ import type { LastFailedSignIn } from "../../definitions/mcp/upstream-sign-ins.t
 import { microsoftSignIn } from "../../definitions/microsoft/oauth.ts";
 import type { ProviderSignIn } from "../../definitions/sign-in.ts";
 import { missingSignInSetup } from "../../definitions/sign-in-setup.ts";
-import { needsKey } from "../../requests/connection.ts";
 import { type IconState, iconStates } from "../../store/account-icons.ts";
 import { lastUsedByAccount } from "../../store/activity.ts";
 import { sealedClientSecret } from "../../store/client-secrets.ts";
@@ -30,6 +29,7 @@ import type { SessionView } from "../sessions.ts";
 import { accountPage } from "../ui/account-page.ts";
 import { clientScript } from "../ui/client.ts";
 import { connectionsPage, type ServerDetails } from "../ui/connections.ts";
+import { holdsReplaceableKey } from "./account-key.ts";
 import { connectionIconRoutes, iconPath } from "./connection-icon.ts";
 import { FailureNotes, outcomeFrom } from "./connection-notices.ts";
 import {
@@ -157,7 +157,7 @@ export function connectionRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         providers.has(account.provider) || (oauth !== null && isOAuthUpstream(account.settings)),
       ...stuck(oauth?.signIns.lastFailure(account.id) ?? null),
       // From the config, not `providers`: that's also empty when the vault is closed.
-      holdsKey: needsKey(account.provider),
+      holdsKey: holdsReplaceableKey(deps.db, account),
       sharing: sharingById(deps.db, session.orgId, account.id),
       ...serverDetails(deps.db, account),
       setup: missingSignInSetup(account.provider, {

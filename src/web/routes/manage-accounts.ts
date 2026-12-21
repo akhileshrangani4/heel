@@ -26,6 +26,7 @@ import {
 } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
 import { applySharing, intentOf, owned, SERVICES, withSignIn } from "./account-changes.ts";
+import { holdsReplaceableKey } from "./account-key.ts";
 
 /**
  * Accounts from the web app, as `heel connect`, `heel account
@@ -197,7 +198,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     }
     if (op === "rekey") {
       const current = owned(deps, session, alias);
-      if (current !== null && current.id === account && needsKey(current.provider)) {
+      if (current !== null && current.id === account && holdsReplaceableKey(deps.db, current)) {
         const set = setAccountCredential(
           deps.db,
           deps.upstreamOAuth?.vault ?? null,

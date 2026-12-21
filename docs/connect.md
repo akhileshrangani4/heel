@@ -100,7 +100,7 @@ heel connect mcp --as notes --url https://mcp.example.com/mcp
 
 heel asks the server how it signs in and says what it found. One that signs in with OAuth is connected for you to sign in from **Connections**; one that needs no sign-in works at once. A server that takes a token is refused with the command to use instead: pipe the token in with `--credential-stdin`. If heel can't reach the server, it connects nothing. `--oauth` or `--credential-stdin` says how it signs in, and heel doesn't ask.
 
-In the web app, **Add connection**, then **MCP server**, asks the server the same way before your passkey. A server that takes a token is connected from the command line, as above.
+In the web app, **Add connection**, then **MCP server**, asks the server the same way before your passkey. A server that takes a token is connected from the command line, as above. After that, its page on **Connections** replaces the token with your passkey; heel never shows it.
 
 ### Servers that need you to register an app
 

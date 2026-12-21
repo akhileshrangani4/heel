@@ -154,13 +154,17 @@ describe("a server that signs in only apps it registered ahead of time, like Ren
       count: 1,
     });
     const page = await (await h.fetch(landed, { as: owner })).text();
-    expect(page).toContain("signs in only apps registered ahead of time");
-    expect(page).toContain("--client-id");
+    expect(page).toContain("only signs in apps registered with it");
     expect(page).toContain(new URL(UPSTREAM_CALLBACK_PATH, PUBLIC_URL).toString());
-    expect(page).toContain("--credential-stdin");
+    expect(page).toContain("under OAuth app");
     expect(page).not.toContain("security check");
+    // Its page says the same, with a prompt to copy for an agent that helps register one.
     const later = await (await h.fetch("/connections/railway", { as: owner })).text();
-    expect(later).toContain("only apps registered ahead of time");
-    expect(later).toContain("--client-id");
+    expect(later).toContain("only signs in apps registered with it");
+    expect(later).toContain('data-heel-copy="acct-agent-prompt"');
+    expect(later).toContain(
+      `set the redirect (callback) URL to exactly ${new URL(UPSTREAM_CALLBACK_PATH, PUBLIC_URL).toString()}`,
+    );
+    expect(later).toContain("Don&#39;t ask me to paste the client secret to you");
   });
 });

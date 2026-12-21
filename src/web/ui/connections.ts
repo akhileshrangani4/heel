@@ -249,14 +249,9 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
           </section>`;
 }
 
-function firstAccountHint(canAdd: boolean): Html {
-  if (canAdd) {
-    return dialogTrigger({
-      dialogId: "connect-another",
-      label: "Add connection",
-      className: btn("outline", "sm"),
-    });
-  }
+function firstAccountHint(canAdd: boolean): Html | "" {
+  // The page's own Add connection button is the one way in.
+  if (canAdd) return "";
   return html`<p class="muted">From the command line: <code>heel connect &lt;service&gt; --as &lt;name&gt;</code></p>`;
 }
 
