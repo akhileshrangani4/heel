@@ -230,8 +230,8 @@ export const PHASES: Phase[] = [
       ['more mcp servers', 'more third-party servers tested, and the odd ones handled.'],
       [
         'managing mcp servers',
-        'each server shows where it is and how heel signs in, signs in again from its own panel, and reads ready only while it works.',
-        'started',
+        'each account has its own page: its server and logo, who it’s signed in as, sign in again, and your own oauth app for servers that won’t register heel.',
+        'shipped',
       ],
       ['teams', 'organizations, roles and org-wide rules.'],
       [
