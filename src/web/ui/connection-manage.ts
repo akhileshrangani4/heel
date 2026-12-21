@@ -1,9 +1,9 @@
 import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
-import type { ConnectionRow, ConnectionsProps } from "./connections.ts";
+import type { ConnectionRow, ConnectionsProps, ServerDetails } from "./connections.ts";
 import { sentenceCase } from "./format.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
-import { postForm } from "./layout.ts";
+import { type FormTarget, postForm } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
 
 type Manage = NonNullable<ConnectionsProps["manage"]>;
@@ -204,7 +204,53 @@ ${groups.join("\n")}</textarea>
   </div>`;
 }
 
-export function rowControls(row: ConnectionRow, manage: Manage, index: number): Html {
+const SERVER_AUTH: Record<Extract<ServerDetails, { transport: "http" }>["auth"], string> = {
+  oauth: "You sign in to it (OAuth)",
+  key: "A key heel holds",
+  none: "None",
+};
+
+/** Where an MCP server is and how heel reaches it: what was stored when it was connected. */
+function serverDetails(row: ConnectionRow): Html | "" {
+  const server = row.server;
+  if (server === undefined) return "";
+  if (server.transport === "stdio") {
+    return html`<h3>Server</h3>
+      <dl class="facts">
+        <dt>Runs</dt><dd><code class="mono">${[server.command, ...server.args].join(" ")}</code></dd>
+        <dt>Where</dt><dd>On heel's host, in a sandbox</dd>
+      </dl>`;
+  }
+  return html`<h3>Server</h3>
+    <dl class="facts">
+      <dt>URL</dt><dd><code class="mono">${server.url}</code></dd>
+      <dt>Sign-in</dt><dd>${SERVER_AUTH[server.auth]}</dd>
+      ${server.clientId !== undefined && html`<dt>Registered as</dt><dd><code class="mono">${server.clientId}</code></dd>`}
+    </dl>`;
+}
+
+/**
+ * Signing a ready account in again: to switch the account it uses, or to
+ * replace a sign-in. An account that isn't ready has its Sign in button on
+ * its row instead.
+ */
+function signInAgain(row: ConnectionRow, signInForm: FormTarget): Html | "" {
+  if (!row.signsIn || row.status !== "active") return "";
+  return html`<h3>Sign in</h3>
+    <p class="muted">Sign in again to use another account, or to renew access.</p>
+    ${postForm(
+      signInForm,
+      { alias: row.alias },
+      html`<button type="submit" class="${btn("outline", "sm")}">Sign in again</button>`,
+    )}`;
+}
+
+export function rowControls(
+  row: ConnectionRow,
+  manage: Manage,
+  index: number,
+  signInForm: FormTarget,
+): Html {
   const { csrfToken } = manage;
   // By row, not by name: no two names can make the same id.
   const key = `row${String(index)}`;
@@ -212,6 +258,8 @@ export function rowControls(row: ConnectionRow, manage: Manage, index: number): 
     <summary class="${btn("ghost", "icon-sm")}" title="Manage ${row.alias}"><span class="visually-hidden">Manage ${row.alias}</span>${trusted(ELLIPSIS)}</summary>
     <div class="conn-manage-panel">
     <p class="conn-manage-title">Manage <span class="mono">${row.alias}</span></p>
+    ${serverDetails(row)}
+    ${signInAgain(row, signInForm)}
     ${
       row.holdsKey === true &&
       html`<div id="rekey-${key}" class="stack-form">
