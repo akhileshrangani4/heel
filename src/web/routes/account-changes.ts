@@ -102,7 +102,7 @@ export function intentOf(
       const url = (stringField(body, "url") ?? "").trim();
       const problem = agentUrlProblem(url);
       if (problem !== null) return { problem };
-      // Whether it signs in with OAuth (most do); one that doesn't connects as it is.
+      // Whether it signs in with OAuth; one that doesn't connects as it is.
       if (stringField(body, "oauth") === "no") {
         return { binding: { op, service, alias, url, oauth: "no" } };
       }

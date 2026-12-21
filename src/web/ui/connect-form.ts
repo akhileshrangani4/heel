@@ -189,7 +189,7 @@ export function connectForm(
       <div class="connect-field" data-for="mcp">
         <label for="connect-oauth">Signs in with OAuth?</label>
         <select id="connect-oauth" name="oauth">
-          <option value="yes">Yes (most do)</option>
+          <option value="yes">Yes</option>
           <option value="no">No</option>
         </select>
       </div>
