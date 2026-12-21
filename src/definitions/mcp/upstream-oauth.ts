@@ -128,10 +128,14 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
     } as StoredOAuthTokens;
   }
 
-  /** Stores new tokens in the vault, which also marks the account usable. */
+  /**
+   * Stores new tokens in the vault, which also marks the account usable. A
+   * refresh that rotates no refresh token keeps the old one; a sign-in
+   * never does, since the person may have signed in as someone else.
+   */
   saveTokens(tokens: StoredOAuthTokens): void {
-    const previous = this.tokens();
-    const refreshToken = tokens.refresh_token ?? previous?.refresh_token;
+    let refreshToken = tokens.refresh_token;
+    if (this.#signIn === null) refreshToken ??= this.tokens()?.refresh_token;
     this.#deps.vault.put(this.#accountId, {
       type: "oauth",
       accessToken: tokens.access_token,
@@ -207,8 +211,12 @@ export async function startUpstreamSignIn(
   if (pending === null) throw new Error("the sign-in expired before it started");
   const provider = new UpstreamOAuthProvider(deps, account.id, { state, pending });
   const fetchFn = signInFetch(deps, upstream);
+  // A person asked to sign in, so always send them to the server, even when
+  // the tokens heel holds would refresh: that's how they switch accounts or
+  // replace a sign-in. Without this, the SDK refreshes and never redirects.
   const result = await auth(provider, {
     serverUrl: upstream.url,
+    forceReauthorization: true,
     ...(fetchFn !== undefined && { fetchFn }),
   });
   if (result !== "REDIRECT" || provider.authorizationUrl === null) {

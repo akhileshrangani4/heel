@@ -31,18 +31,30 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
   const refreshTokens = new Set<string>();
   const issued: string[] = [];
 
-  const issuePair = () => {
+  /** Set to issue codes' tokens without a refresh token, as some servers do. */
+  const behaviour = { refreshTokensOnSignIn: true };
+
+  const issuePair = (withRefresh = true) => {
     const access = `upstream-access-${randomBytes(6).toString("hex")}`;
-    const refresh = `upstream-refresh-${randomBytes(6).toString("hex")}`;
     accessTokens.add(access);
-    refreshTokens.add(refresh);
     issued.push(access);
+    if (!withRefresh) {
+      return Response.json({ access_token: access, token_type: "Bearer", expires_in: 3_600 });
+    }
+    const refresh = `upstream-refresh-${randomBytes(6).toString("hex")}`;
+    refreshTokens.add(refresh);
     return Response.json({
       access_token: access,
       token_type: "Bearer",
       expires_in: 3_600,
       refresh_token: refresh,
     });
+  };
+
+  /** The person revoked heel's access at the server: every token it holds stops working. */
+  const revokeAll = () => {
+    accessTokens.clear();
+    refreshTokens.clear();
   };
 
   const mcp = createMcpHandler(({ requestInfo }) => {
@@ -135,12 +147,12 @@ export function oauthUpstream(options: { iss?: string | null; registers?: boolea
           return Response.json({ error: "invalid_grant" }, { status: 400 });
         }
         codes.delete(form.get("code") ?? "");
-        return issuePair();
+        return issuePair(behaviour.refreshTokensOnSignIn);
       }
       default:
         return new Response("not found", { status: 404 });
     }
   }
 
-  return { fetch, issued, clients };
+  return { fetch, issued, clients, behaviour, revokeAll };
 }
