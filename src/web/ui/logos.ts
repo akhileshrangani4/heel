@@ -4,7 +4,8 @@ import { type Html, html, trusted } from "./html.ts";
  * Small inline marks for the services heel connects to, so a row reads
  * "Gmail" at a glance. They are simple drawings of each service's mark,
  * used only to say "this account is on X"; no image is fetched from
- * anywhere. Services without a mark here get a letter tile.
+ * anywhere. Services without a mark here get a letter tile, or, for an MCP
+ * server, the logo heel stored for it, served by heel itself.
  */
 
 const MARKS: Record<string, string> = {
@@ -32,9 +33,15 @@ function markFor(provider: string): string | null {
 /**
  * A service's mark in a small tile. `letterFrom` names the tile's letter when
  * the service has no mark (the alias or provider); decorative, since the row
- * names the service in words.
+ * names the service in words. `image` is a stored logo's same-origin URL,
+ * shown in place of the letter.
  */
-export function serviceLogo(provider: string, letterFrom: string = provider): Html {
+export function serviceLogo(provider: string, letterFrom: string = provider, image?: string): Html {
+  if (image !== undefined) {
+    return html`<span class="svc-logo svc-image" data-provider="${provider}" aria-hidden="true"
+      ><img src="${image}" alt="" width="24" height="24" decoding="async"
+    /></span>`;
+  }
   const mark = markFor(provider);
   if (mark === null) {
     const letter = (letterFrom.match(/[a-z0-9]/i)?.[0] ?? "?").toUpperCase();

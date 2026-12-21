@@ -3,6 +3,7 @@ import type { RulesHolder } from "../config/rules-reload.ts";
 import { humanPlaneUrlProblem } from "../config/schema.ts";
 import { heelStatePaths } from "../config/state-paths.ts";
 import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
+import type { IconRefresher } from "../definitions/mcp/icon-refresh.ts";
 import type { UpstreamSignIns } from "../definitions/mcp/upstream-sign-ins.ts";
 import { agentMcpUrl } from "../gateway/mcp-url.ts";
 import type { ApprovalAdapter } from "../gateway/pipeline/ports.ts";
@@ -38,6 +39,7 @@ export interface HumanPlaneInput {
   vapidPublicKey: string;
   agentPlane: AgentPlaneHandles;
   closers: Closer[];
+  icons: IconRefresher;
 }
 
 /** Signing in to an MCP server's OAuth stores its tokens, so it needs the vault. */
@@ -84,6 +86,7 @@ export async function startHumanPlane(input: HumanPlaneInput): Promise<PlaneStat
     agentPublicUrl: config.agentPublicUrl,
     agentMcpUrl: agentMcpUrl(config.listen.agent, config.agentPublicUrl),
     onAccountConfigured: (accountId) => agentPlane.evictLocalServer(accountId),
+    icons: input.icons,
     listedTools: (accountId) => agentPlane.listedTools(accountId),
     upstreamOAuth: upstreamOAuth(upstreamSignIns, vault),
     checkKey: (provider, key) => checkKey(provider, key, fetch),

@@ -110,6 +110,7 @@ export function accountMethods(deps: AdminDeps, now: Date) {
       };
       const connected = connectAccount(db, deps.vault, input, now);
       if (!connected.ok) return refusalOf(connected);
+      deps.onAccountConnected?.(connected.account.accountId);
       return { ...connected.account, signIn: signInState(deps, provider) };
     },
     "account.list": () => listAccounts(db, orgId).map(withBinaryState),

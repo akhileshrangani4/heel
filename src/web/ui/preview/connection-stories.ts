@@ -1,6 +1,7 @@
 import { type ConnectionRow, connectionsPage } from "../connections.ts";
 import { stuckNotice, WONT_WORK_ON_RETRY } from "../sign-in-failure.ts";
 import { connectChoices, NOW } from "./fixtures.ts";
+import { SAMPLE_LOGO_DARK, SAMPLE_LOGO_LIGHT } from "./sample-logos.ts";
 
 import { ago, form, LONG_ALIAS, pageStory, type Story } from "./story.ts";
 
@@ -73,6 +74,16 @@ export const CONNECTION_STORIES: readonly Story[] = [
   ]),
 
   connections("mixed", "Ready, sign-in expired, set up first, needs a new key", CONNECTIONS),
+  connections(
+    "server-logos",
+    "MCP servers' own logos, stored by heel; one without keeps its letter",
+    [
+      conn("granola", "mcp:granola", { icon: SAMPLE_LOGO_LIGHT }),
+      conn("railway", "mcp:railway", { icon: SAMPLE_LOGO_DARK }),
+      conn("notes", "mcp:notes"),
+      conn("github", "github"),
+    ],
+  ),
   connections("hide-gap", "Hide entries can't reach into some of an HTTP account's responses", [
     conn("my-api", "http", {
       holdsKey: true,

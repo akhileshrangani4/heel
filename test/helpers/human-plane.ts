@@ -124,6 +124,8 @@ export function humanPlaneHarness(
     hiddenFetch?: FetchLike;
     /** The tool names each MCP account's server listed last (#395), as the agent plane hands them over. */
     listedTools?: HumanPlaneDeps["listedTools"];
+    /** MCP accounts' logos, as serve.ts hands them over; none looked for when absent. */
+    icons?: HumanPlaneDeps["icons"];
   } = {},
 ): HumanPlaneHarness {
   const h = approvalHarness(options);
@@ -166,6 +168,7 @@ export function humanPlaneHarness(
     ...(options.background !== undefined && { background: options.background }),
     ...(options.learning !== undefined && { learning: options.learning }),
     ...(options.listedTools !== undefined && { listedTools: options.listedTools }),
+    ...(options.icons !== undefined && { icons: options.icons }),
     ...(options.hiddenFetch !== undefined && {
       hiddenLookup: { vault, fetch: options.hiddenFetch },
     }),

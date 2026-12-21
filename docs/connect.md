@@ -123,6 +123,8 @@ Without an app, connect the server with an API key and `--credential-stdin`, if 
 
 When a server supports OpenID Connect, its consent screen also asks for your email: heel asks for it so the server's **Manage** panel can say "Signed in as" which account you used. Agents never see it. For a server you connected before heel asked, **Sign in again** from **Manage** picks it up: heel registers with the server once more, and keeps its old registration if you don't finish signing in.
 
+On **Connections**, a remote server shows its own logo: the one the server lists once you've signed in, or else its website's icon. heel keeps a copy and serves it to you itself, so your browser never loads it from another site, and looks again once a week. Until it finds one, the row shows a letter.
+
 **A local server** (a command heel starts) runs in heel's sandbox, on Linux or macOS; elsewhere `heel connect` refuses it. Name the hosts it talks to, and it gets a placeholder instead of the credential:
 
 ```sh

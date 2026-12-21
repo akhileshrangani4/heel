@@ -10,6 +10,7 @@ import { rulesPaths } from "./config/rules.ts";
 import type { RulesHolder } from "./config/rules-reload.ts";
 import { heelStatePaths } from "./config/state-paths.ts";
 import { builtInGoogleClient } from "./definitions/google/builtin.ts";
+import { IconRefresher } from "./definitions/mcp/icon-refresh.ts";
 import { UpstreamSignIns } from "./definitions/mcp/upstream-sign-ins.ts";
 import { superviseTunnel } from "./gateway/tunnel.ts";
 import type { Logger } from "./log.ts";
@@ -141,6 +142,8 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
     const opening = openVault(store.db, options, now, refreshers);
     const vault = openedVault(opening);
 
+    // MCP accounts' logos, looked for in the background when connected and by the pool.
+    const icons = new IconRefresher({ db: store.db, log, now });
     // The agent plane starts later; the admin socket and the human plane reach it through these.
     const agentPlane: AgentPlaneHandles = {
       evictLocalServer: () => {},
@@ -165,6 +168,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
         now,
         // The pool exists only once the agent plane is up; until then nothing is running to stop.
         onAccountConfigured: (accountId) => agentPlane.evictLocalServer(accountId),
+        onAccountConnected: (accountId) => icons.connected(accountId),
         listedTools: (accountId) => agentPlane.listedTools(accountId),
         backgroundScripts: {
           list: () => agentPlane.backgroundRunner?.list(orgId, null) ?? [],
@@ -207,7 +211,7 @@ export async function startHeel(options: StartOptions): Promise<RunningHeel> {
     const portProblem = publicUrlPortProblem(config);
     if (portProblem !== null) log.warn({ code: "public_url_port" }, portProblem);
 
-    const boot = { config, db: store.db, orgId, log, now, rules, watch, closers };
+    const boot = { config, db: store.db, orgId, log, now, rules, watch, closers, icons };
     const human = await startHumanPlane({
       ...boot,
       env: options.env,

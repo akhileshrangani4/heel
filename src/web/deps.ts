@@ -4,6 +4,7 @@ import type { LearningThreshold } from "../core/learning.ts";
 import type { ApiDeps } from "../definitions/api-deps.ts";
 import type { BuiltInGoogleClient } from "../definitions/google/builtin.ts";
 import type { GoogleClient } from "../definitions/google/oauth.ts";
+import type { IconRefresher } from "../definitions/mcp/icon-refresh.ts";
 import type { UpstreamSignIns } from "../definitions/mcp/upstream-sign-ins.ts";
 import type { MicrosoftClient } from "../definitions/microsoft/oauth.ts";
 import type { RulesSource } from "../gateway/pipeline/context.ts";
@@ -48,6 +49,8 @@ export interface HumanPlaneDeps {
   agentPublicUrl: URL | null;
   /** After an account's key changes or it goes: a running local MCP server for it restarts. */
   onAccountConfigured?: (accountId: string) => void;
+  /** MCP accounts' logos: looked for when one is connected or shown, served from Connections. */
+  icons?: Pick<IconRefresher, "connected" | "refresh">;
   /** The tool names an MCP account's server listed last; null before heel has listed them. */
   listedTools?: (accountId: string) => readonly string[] | null;
   /** The MCP address a new agent is given, as `heel agent add` prints it. */

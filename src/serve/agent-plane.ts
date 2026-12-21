@@ -3,6 +3,7 @@ import type { CodeModeCheck } from "../codemode/self-test.ts";
 import type { HeelConfig } from "../config/resolve.ts";
 import type { RulesHolder } from "../config/rules-reload.ts";
 import { heelStatePaths } from "../config/state-paths.ts";
+import type { IconRefresher } from "../definitions/mcp/icon-refresh.ts";
 import { sandboxLauncher } from "../definitions/mcp/launch.ts";
 import { UpstreamPool } from "../definitions/mcp/upstream.ts";
 import type { SignInOutcomes } from "../definitions/mcp/upstream-sign-ins.ts";
@@ -65,6 +66,8 @@ export interface AgentPlaneInput {
   /** How owners' sign-ins ended, from the Connections page: heel_accounts reports a failed one. */
   signIns: SignInOutcomes;
   closers: Closer[];
+  /** Told when the pool connects to a server, to keep its logo. */
+  icons: IconRefresher;
 }
 
 /** The agent plane, with an open vault: what agents call through MCP, the HTTP proxy and `heel run`. */
@@ -116,6 +119,7 @@ export async function startAgentPlane(input: AgentPlaneInput): Promise<PlaneStat
         provider: account.provider,
       }) !== null,
     oauth: { db, vault, publicUrl: config.publicUrl, now },
+    onConnected: (account, server) => input.icons.serverConnected(account, server?.icons),
     ...(sandbox.ok && {
       launchStdio: sandboxLauncher({
         host: sandbox.host,

@@ -34,6 +34,8 @@ export interface ConnectionRow {
   };
   /** Operations the owner's hide entries can't reach into (I-46). */
   unhideable?: readonly string[];
+  /** The logo heel stored for it, as a same-origin URL; the letter square without one. */
+  icon?: string;
   /** For an MCP server: where it is and how heel signs in to it. Never a secret. */
   server?: ServerDetails;
 }
@@ -260,7 +262,7 @@ function accountList(props: ConnectionsProps, now: Date, canAdd: boolean): Html 
                 const step = nextStep(row, props.signInForm);
                 return html`<li class="conn" data-alias="${row.alias}" data-status="${row.status}">
                   <div class="conn-main">
-                    <span class="conn-icon">${serviceLogo(row.provider, row.alias)}</span>
+                    <span class="conn-icon">${serviceLogo(row.provider, row.alias, row.icon)}</span>
                     <div class="conn-id">
                       <h2 class="conn-name mono" title="${row.alias}">${middle(row.alias)}</h2>
                       <p class="muted conn-kind">${providerLabel(row.provider)} · ${lastUsed(row, now)}</p>

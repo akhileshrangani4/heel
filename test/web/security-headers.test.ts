@@ -14,6 +14,8 @@ describe("security headers on the human plane", () => {
     ]) {
       expect(response.headers.get("x-frame-options")).toBe("DENY");
       expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+      // No page loads an image from another site; MCP servers' logos come from heel's copy.
+      expect(response.headers.get("content-security-policy")).toContain("img-src 'self' data:");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
       expect(response.headers.get("referrer-policy")).toBe("same-origin");
       // A popup another site opens gets no handle on heel's window.

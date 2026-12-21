@@ -130,6 +130,7 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
         deps.now(),
       );
       if (!connected.ok) return c.json({ ok: false, message: connected.message }, 409);
+      deps.icons?.connected(connected.account.accountId);
       deps.log.warn(
         { account: alias, provider: service, by: session.userId },
         "account connected from the web app",

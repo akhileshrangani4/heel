@@ -24,6 +24,8 @@ export interface AdminDeps {
   statePaths?: readonly string[];
   /** `heel account set` changed how an account's server runs: stop the one running now. */
   onAccountConfigured?: (accountId: string) => void;
+  /** An account was connected: heel looks for its logo in the background. */
+  onAccountConnected?: (accountId: string) => void;
   /** The tool names an MCP account's server listed last; null before heel has listed them. */
   listedTools?: (accountId: string) => readonly string[] | null;
   /**
