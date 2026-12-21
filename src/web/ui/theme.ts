@@ -57,7 +57,7 @@ const DARK: Palette = {
   surface: "#1a1a1a",
   text: "#ededed",
   muted: "#a1a1a1",
-  border: "#707070",
+  border: "#5f5f5f",
   line: "#2e2e2e",
   accent: "#ededed",
   "accent-text": "#0a0a0a",

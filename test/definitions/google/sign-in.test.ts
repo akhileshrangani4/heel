@@ -183,17 +183,18 @@ describe("Connections without providers.google", () => {
     }
     const owner = await h.signIn(await h.enroll());
 
-    const page = await (await h.fetch("/connections", { as: owner })).text();
+    // The account's own page says what to set up; the list shows only its state.
+    const pageOf = async (a: string) => (await h.fetch(`/connections/${a}`, { as: owner })).text();
 
     for (const alias of ["gmail-home", "cal-home"]) {
-      const row = rowOf(page, alias);
+      const row = await pageOf(alias);
       expect(row).toContain("Needs Google sign-in set up");
       expect(row).toContain("<code>providers.google</code>");
       expect(row).toContain('href="https://useheel.dev/docs/connect#google-sign-in"');
       expect(row).not.toContain("Set up with <code>heel connect</code>");
       expect(row).not.toContain('action="/connections/sign-in"');
     }
-    const outlook = rowOf(page, "outlook-home");
+    const outlook = await pageOf("outlook-home");
     expect(outlook).toContain("<code>providers.microsoft</code>");
     expect(outlook).toContain('href="https://useheel.dev/docs/configuration"');
   });
@@ -202,12 +203,12 @@ describe("Connections without providers.google", () => {
     const { h } = setUp();
     const owner = await h.signIn(await h.enroll());
 
-    const page = await (await h.fetch("/connections", { as: owner })).text();
+    const page = await (await h.fetch("/connections/gmail-home", { as: owner })).text();
 
     expect(page).not.toContain("providers.google");
-    // An account that hasn't signed in yet: Sign in is the card's primary button.
+    // An account that hasn't signed in yet: Sign in is its page's primary button.
     // shadcn's Button in its default (primary) variant.
-    expect(rowOf(page, "gmail-home")).toMatch(/type="submit" class="btn [^"]*\bbg-primary\b/);
+    expect(page).toMatch(/type="submit" class="btn [^"]*\bbg-primary\b/);
   });
 
   it("keys off the config, so a configured client gets no setup hint even while sign-in is off", async () => {

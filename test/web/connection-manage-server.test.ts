@@ -47,9 +47,9 @@ describe("signing in again, and an MCP server's details", () => {
     expect(pageOf(granola("active"))).toContain("Sign in again");
   });
 
-  it("keeps Sign in on the row while the account needs it, and on its page", () => {
+  it("shows only the state on the row while the account needs signing in; Sign in is on its page", () => {
     for (const status of ["sign_in_needed", "reconnect_required"] as const) {
-      expect(rowOf([granola(status)], "granola")).toContain(">Sign in</button>");
+      expect(rowOf([granola(status)], "granola")).not.toContain("<button");
       const page = pageOf(granola(status));
       expect(page).toContain(">Sign in</button>");
       expect(page).not.toContain("Sign in again");
@@ -59,7 +59,7 @@ describe("signing in again, and an MCP server's details", () => {
   it("shows a remote server's URL, how heel signs in and the client it registered as", () => {
     const page = pageOf(granola("active"));
     expect(page).toContain("https://mcp.granola.ai/mcp");
-    expect(page).toContain("You sign in to it (OAuth)");
+    expect(page).toContain("OAuth: you sign in on the server");
     expect(page).toContain("client-1");
   });
 

@@ -215,7 +215,9 @@ describe("sharing accounts in the web app (2.9)", () => {
       "user:sam": "on",
     });
     const page = await (await h.fetch("/connections/gh-web", { as: owner })).text();
-    expect(page).toMatch(/id="approvers-acct-all-0" type="checkbox" name="user:sam" checked/);
+    expect(page).toMatch(
+      /id="approvers-acct-all-0" class="ui-toggle" type="checkbox" role="switch" name="user:sam" checked/,
+    );
     expect(page).toContain("For acme/prod only");
   });
 

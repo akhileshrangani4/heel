@@ -93,7 +93,7 @@ describe("an MCP account's own OAuth app, from its Manage panel", () => {
     const panel = await rowOf(set.h, owner);
     expect(panel).toContain("OAuth app");
     expect(panel).toContain(CALLBACK);
-    expect(panel).not.toContain("Let heel register itself");
+    expect(panel).not.toContain("Use heel&#39;s registration");
 
     const saved = await manage(
       set.h,
@@ -113,7 +113,7 @@ describe("an MCP account's own OAuth app, from its Manage panel", () => {
     expect(set.account().status).toBe("active");
     const after = await rowOf(set.h, owner);
     expect(after).toContain("Your OAuth app");
-    expect(after).toContain("Let heel register itself");
+    expect(after).toContain("Use heel&#39;s registration");
   });
 
   it("asks for a new sign-in when the app changes, and goes back to heel registering itself", async () => {
@@ -138,7 +138,7 @@ describe("an MCP account's own OAuth app, from its Manage panel", () => {
     await manage(set.h, owner, { op: "client", alias: "copilot", clientId: CLIENT_ID }, SECRET);
     expect(await signIn(set, owner)).toMatch(/connected=1/);
     // The form comes back with the id filled in and the secret blank: saving it changes nothing.
-    expect(await rowOf(set.h, owner)).toContain("Stored; leave empty to keep it");
+    expect(await rowOf(set.h, owner)).toContain("Stored. Leave empty to keep it");
     const unchanged = await manage(set.h, owner, {
       op: "client",
       alias: "copilot",

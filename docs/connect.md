@@ -117,7 +117,7 @@ printf %s "$CLIENT_SECRET" | heel connect mcp --as github \
   --url https://api.githubcopilot.com/mcp/ --client-id <client id> --client-secret-stdin
 ```
 
-`--client-id` means the server signs in with OAuth, so heel doesn't ask it. heel prints the redirect URI to register, and you sign in from **Connections** as usual. The client id is shown on the account's own page (**Manage** on Connections) as **Your OAuth app**. The secret is sealed in heel's vault, sent only to the server's token endpoint, and deleted with the account. You can also set, change or clear the app on that page, under **OAuth app**: enter the client id and, for an app with one, the secret, and confirm with your passkey. A new app needs signing in again, since the account's tokens came from the old one; **Let heel register itself** goes back to heel registering with the server. If the server refuses the app, heel keeps it and says to check its client id, secret and redirect URI at the service.
+`--client-id` means the server signs in with OAuth, so heel doesn't ask it. heel prints the redirect URI to register, and you sign in from **Connections** as usual. The client id is shown on the account's own page (select it on Connections) as **Your OAuth app**. The secret is sealed in heel's vault, sent only to the server's token endpoint, and deleted with the account. You can also set, change or clear the app on that page, under **OAuth app**: enter the client id and, for an app with one, the secret, and confirm with your passkey. A new app needs signing in again, since the account's tokens came from the old one; **Use heel's registration** goes back to heel registering with the server. If the server refuses the app, heel keeps it and says to check its client id, secret and redirect URI at the service.
 
 Without an app, connect the server with an API key and `--credential-stdin`, if the service has one.
 
@@ -220,7 +220,7 @@ Then run the setup through `docker exec -i heel heel …`, with `--bin /usr/loca
 
 ## From the web app
 
-On **Connections**, **Add connection** opens a grid of services. Pick one, give it a name (and a key, for services that use one), and confirm with your passkey. Each account's **Manage** opens its own page: who it's signed in as, the server it connects to, a new key or a new sign-in, who can use it, and removing it.
+On **Connections**, **Add connection** opens a grid of services. Pick one, give it a name (and a key, for services that use one), and confirm with your passkey. Select an account to open its own page: who it's signed in as, the server it connects to, a new key or a new sign-in, who can use it, and removing it.
 
 ## Your agent can ask
 

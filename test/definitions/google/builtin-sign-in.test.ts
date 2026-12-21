@@ -59,7 +59,7 @@ describe("Gmail with heel's built-in Google client", () => {
   it("is ready to sign in with no providers.google", async () => {
     const { h } = setUp();
     const owner = await h.signIn(await h.enroll());
-    const page = await (await h.fetch("/connections", { as: owner })).text();
+    const page = await (await h.fetch("/connections/gmail-home", { as: owner })).text();
     expect(page).not.toContain("providers.google");
     expect(page).toContain("Sign in");
   });
