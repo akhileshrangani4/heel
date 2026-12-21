@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.2.31](https://github.com/akhileshrangani4/heel/compare/v0.2.30...v0.2.31) (2026-12-21)
+
+
+### Features
+
+* **mcp:** detect how a server signs in when it's added ([#461](https://github.com/akhileshrangani4/heel/issues/461)) ([ea89e59](https://github.com/akhileshrangani4/heel/commit/ea89e593586d3803b11d35de2d9f7e4e9168fc92))
+* **mcp:** show which account an MCP server sign-in belongs to ([#465](https://github.com/akhileshrangani4/heel/issues/465)) ([73c6bd2](https://github.com/akhileshrangani4/heel/commit/73c6bd25273219e109556a7320c3f4f379ace115))
+* **mcp:** Sign in again learns whose account it is, for servers connected before ([#466](https://github.com/akhileshrangani4/heel/issues/466)) ([e6b1db7](https://github.com/akhileshrangani4/heel/commit/e6b1db71d403aef2a0ef835579aef735a1eca5eb))
+* **mcp:** sign in to MCP servers with the owner's own OAuth client ([#464](https://github.com/akhileshrangani4/heel/issues/464)) ([0d452b1](https://github.com/akhileshrangani4/heel/commit/0d452b114540725b7d6a3f3f4f7371d14b8fe6d3))
+* **web:** an MCP server's details, and Sign in again, in its Manage panel ([#459](https://github.com/akhileshrangani4/heel/issues/459)) ([fa5210c](https://github.com/akhileshrangani4/heel/commit/fa5210c38681ef0f62fcbc79498cb550a4798af0))
+* **web:** each account gets its own page, and Connections becomes a calm list ([#468](https://github.com/akhileshrangani4/heel/issues/468)) ([efbff7d](https://github.com/akhileshrangani4/heel/commit/efbff7db0064d690b95bc3c952e2fd22bf5eb638))
+* **web:** set an MCP account's own OAuth app from its Manage panel ([#467](https://github.com/akhileshrangani4/heel/issues/467)) ([3fad2f1](https://github.com/akhileshrangani4/heel/commit/3fad2f1e03a1d5d0e47ac8d01a955fb4b3496d1f))
+* **web:** show MCP servers' own logos on Connections ([#469](https://github.com/akhileshrangani4/heel/issues/469)) ([a4858e4](https://github.com/akhileshrangani4/heel/commit/a4858e4170a759d4b17c19fc362c2a5eda1b0430))
+
+
+### Bug Fixes
+
+* **mcp:** an MCP account whose server refuses heel's tokens needs a new sign-in ([#457](https://github.com/akhileshrangani4/heel/issues/457)) ([7996352](https://github.com/akhileshrangani4/heel/commit/799635228e852266ed058e4302759ef8ac8dc193))
+* **mcp:** sign in again to a remote MCP server whose tokens still work ([#455](https://github.com/akhileshrangani4/heel/issues/455)) ([aa4d274](https://github.com/akhileshrangani4/heel/commit/aa4d2748ec8be3d62ceaad72dd88e40456753718))
+* **web:** an account's Manage panel stays inside a phone screen ([#463](https://github.com/akhileshrangani4/heel/issues/463)) ([f3f28f4](https://github.com/akhileshrangani4/heel/commit/f3f28f4a59e2947d2e93e646621b1c2ace018242))
+* **web:** ask in heel's own dialog before removing an account ([#458](https://github.com/akhileshrangani4/heel/issues/458)) ([e74ac40](https://github.com/akhileshrangani4/heel/commit/e74ac4081afeeaa5594bd02958d22dde6af45d9c))
+
+
+### Documentation
+
+* **site:** roadmap: managing mcp servers, shipped ([#470](https://github.com/akhileshrangani4/heel/issues/470)) ([85f5cf9](https://github.com/akhileshrangani4/heel/commit/85f5cf97702497fc7c860b0a5e4cbfef7536f7e3))
+
 ## [0.2.30](https://github.com/akhileshrangani4/heel/compare/v0.2.29...v0.2.30) (2026-12-20)
 
 
