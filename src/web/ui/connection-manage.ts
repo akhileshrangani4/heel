@@ -1,5 +1,6 @@
 import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
 import type { ConnectionRow, ConnectionsProps, ServerDetails } from "./connections.ts";
+import { confirmDialog } from "./dialog.ts";
 import { sentenceCase } from "./format.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
@@ -280,11 +281,14 @@ export function rowControls(
     }
     ${sharingControls(row, manage, key)}
     <h3>Remove</h3>
-    ${postForm(
-      { action: `/connections/${encodeURIComponent(row.alias)}/remove`, csrfToken },
-      {},
-      html`<button type="submit" class="${btn("danger")}" onclick="return confirm('Remove ${row.alias}? Its key is deleted and agents can\\'t use it.')">Remove ${row.alias}</button>`,
-    )}
+    ${confirmDialog({
+      id: `remove-${key}-dialog`,
+      label: `Remove ${row.alias}`,
+      title: `Remove ${row.alias}?`,
+      description: "Its key is deleted and agents can't use it.",
+      target: { action: `/connections/${encodeURIComponent(row.alias)}/remove`, csrfToken },
+      confirmLabel: "Remove",
+    })}
     </div>
   </details>`;
 }

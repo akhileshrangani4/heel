@@ -8,6 +8,7 @@ import { shellBrowser } from "./shell-browser.ts";
  */
 
 const shell = shellBrowser();
+const OPEN = `document.getElementById("remove-row0-dialog").open`;
 
 describe("the passkey status and dialogs in a browser", () => {
   it("shows the passkey status above the phone tab bar", async () => {
@@ -46,6 +47,39 @@ describe("the passkey status and dialogs in a browser", () => {
     expect(await page.evaluate<string>("getComputedStyle(document.documentElement).overflow")).toBe(
       "visible",
     );
+    await context.close();
+  });
+  it("asks before removing an account in heel's own dialog, which Escape and Cancel close", async () => {
+    const origin = await shell.preview();
+    const context = await shell.browser().newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    let nativeDialogs = 0;
+    page.on("dialog", async (d) => {
+      nativeDialogs += 1;
+      await d.dismiss();
+    });
+    await page.goto(`${origin}/connections/mixed?theme=light`);
+    const trigger = page.locator("button[aria-controls=remove-row0-dialog]");
+    await page
+      .locator(".conn-manage:has(button[aria-controls=remove-row0-dialog]) > summary")
+      .click();
+    await trigger.click();
+    const dialog = page.locator("#remove-row0-dialog");
+    expect(await page.evaluate<boolean>(OPEN)).toBe(true);
+    // Cancel has focus, so a stray Enter keeps the account.
+    expect(await page.evaluate<string>("document.activeElement.textContent")).toBe("Cancel");
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate<boolean>(OPEN)).toBe(false);
+    await trigger.click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect(await page.evaluate<boolean>(OPEN)).toBe(false);
+    expect(
+      await page.evaluate<string>("document.activeElement.getAttribute('aria-controls')"),
+    ).toBe("remove-row0-dialog");
+    expect(
+      await dialog.locator('form[action="/connections/gmail-work/remove"] button').textContent(),
+    ).toBe("Remove");
+    expect(nativeDialogs).toBe(0);
     await context.close();
   });
 });

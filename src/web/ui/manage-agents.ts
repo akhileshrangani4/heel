@@ -1,7 +1,7 @@
 import { TOKEN_WARNING_DAYS } from "../../gateway/agents.ts";
 import type { AgentActivity } from "../../store/activity.ts";
 import { ceremonyButton, KEY_ICON } from "./ceremony.ts";
-import { dialog, dialogTrigger } from "./dialog.ts";
+import { confirmDialog, dialog, dialogTrigger } from "./dialog.ts";
 import { formatUtc, plural, relativeLabel } from "./format.ts";
 import { type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
@@ -66,7 +66,12 @@ interface AgentControlsProps {
 
 /** One live agent's controls: a new token, a rename, workdirs, revoke. */
 export function agentControls(props: AgentControlsProps): Html {
-  const key = props.name.replace(/[^A-Za-z0-9_-]/g, "-");
+  // One-to-one, so "a.b" and "a-b" never share an id: a shared id would open
+  // the other agent's revoke dialog.
+  const key = props.name.replace(/[._]/g, (c) => {
+    if (c === ".") return "_d";
+    return "__";
+  });
   return html`<details class="row-manage">
     <summary class="${btn("ghost", "icon-sm")}" title="Manage ${props.name}"><span class="visually-hidden">Manage ${props.name}</span>${trusted(ELLIPSIS)}</summary>
     <div class="row-manage-panel">
@@ -105,11 +110,17 @@ export function agentControls(props: AgentControlsProps): Html {
       })}
     </form>`
     }
-    ${postForm(
-      { action: `/agents/${encodeURIComponent(props.name)}/revoke`, csrfToken: props.csrfToken },
-      {},
-      html`<button type="submit" class="${btn("danger")}" onclick="return confirm('Revoke ${props.name}? Its tokens stop working and its name can\\'t be reused.')">Revoke ${props.name}</button>`,
-    )}
+    ${confirmDialog({
+      id: `revoke-${key}-dialog`,
+      label: `Revoke ${props.name}`,
+      title: `Revoke ${props.name}?`,
+      description: "Its tokens stop working and its name can't be reused.",
+      target: {
+        action: `/agents/${encodeURIComponent(props.name)}/revoke`,
+        csrfToken: props.csrfToken,
+      },
+      confirmLabel: "Revoke",
+    })}
     </div>
   </details>`;
 }

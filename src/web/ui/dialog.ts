@@ -1,5 +1,6 @@
 import { type Child, type Html, html, trusted } from "./html.ts";
 import { X_ICON } from "./icons.ts";
+import { type FormTarget, postForm } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
 
 /**
@@ -31,4 +32,32 @@ export function dialog(props: {
       ${props.body}
     </div>
   </dialog>`;
+}
+
+/**
+ * A destructive button that asks first, in heel's own dialog rather than the
+ * browser's confirm(). The dialog posts the same form the button did. Cancel
+ * is a `method="dialog"` form, so it closes with no script, and it has focus
+ * when the dialog opens, so Enter or a slip doesn't delete anything.
+ */
+export function confirmDialog(props: {
+  id: string;
+  /** The button that opens the dialog. */
+  label: Child;
+  title: string;
+  description: Child;
+  target: FormTarget;
+  /** The destructive button inside the dialog. */
+  confirmLabel: Child;
+}): Html {
+  return html`${dialogTrigger({ dialogId: props.id, label: props.label, className: btn("danger") })}
+    ${dialog({
+      id: props.id,
+      title: props.title,
+      description: props.description,
+      body: html`<div class="ui-dialog-actions">
+        <form method="dialog"><button type="submit" class="${btn("outline")}" autofocus>Cancel</button></form>
+        ${postForm(props.target, {}, html`<button type="submit" class="${btn("danger")}">${props.confirmLabel}</button>`)}
+      </div>`,
+    })}`;
 }
