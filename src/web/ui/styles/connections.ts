@@ -98,7 +98,8 @@ export const CONNECTIONS_CSS = `
   .conn-status{grid-column:2;grid-row:2;justify-self:start}
   .conn-actions{grid-column:2;grid-row:3;justify-self:start}
   .conn-actions:empty{display:none}
-  .conn-manage-panel{right:auto;left:0}
+  /* A sheet above the tab bar, as Activity's filters: anchored to its button, it ran off the right edge and under the bar. */
+  .conn-manage-panel{position:fixed;left:calc(.75rem + var(--safe-l));right:calc(.75rem + var(--safe-r));top:auto;bottom:calc(5.4rem + var(--safe-b));width:auto;max-height:70dvh;overflow-y:auto}
   .conn-page-head .btn{width:100%}
   .connect-form[data-layout="grid"] .svc-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
   .connect-form[data-layout="grid"] .svc-tile{gap:.5rem;padding:.5rem .55rem}

@@ -49,6 +49,39 @@ describe("the passkey status and dialogs in a browser", () => {
     );
     await context.close();
   });
+  it("opens an account's Manage panel as a sheet inside a phone screen, above the tab bar", async () => {
+    const origin = await shell.preview();
+    const page = await shell.phone(390);
+    await page.goto(`${origin}/connections/mixed?theme=light`);
+    await page
+      .locator(".conn-manage:has(button[aria-controls=remove-row0-dialog]) > summary")
+      .click();
+    const box = await page.evaluate<{
+      left: number;
+      right: number;
+      bottom: number;
+      nav: number;
+      scroll: number;
+    }>(`(() => {
+      const panel = document.querySelector(".conn-manage[open] .conn-manage-panel").getBoundingClientRect();
+      return {
+        left: panel.left,
+        right: panel.right,
+        bottom: panel.bottom,
+        nav: document.querySelector(".site nav").getBoundingClientRect().top,
+        scroll: document.documentElement.scrollWidth,
+      };
+    })()`);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(390);
+    expect(box.bottom).toBeLessThanOrEqual(box.nav);
+    // Nothing runs off the side: the page doesn't scroll sideways.
+    expect(box.scroll).toBe(390);
+    // Remove, at the panel's end, is reachable and asks first.
+    await page.locator("button[aria-controls=remove-row0-dialog]").click();
+    expect(await page.evaluate<boolean>(OPEN)).toBe(true);
+  });
+
   it("asks before removing an account in heel's own dialog, which Escape and Cancel close", async () => {
     const origin = await shell.preview();
     const context = await shell.browser().newContext({ viewport: { width: 1280, height: 900 } });
