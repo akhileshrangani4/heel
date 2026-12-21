@@ -51,6 +51,15 @@ const HttpSettings = z.object({
    * never forgets it; its secret, if it has one, is in the vault.
    */
   oauthClient: z.looseObject({ client_id: z.string(), source: z.string().optional() }).optional(),
+  /**
+   * The email the last sign-in belongs to, from the server's OpenID Connect
+   * answer, and when (ISO). Display only, for the owner's Manage panel:
+   * never sent to an agent. Absent when the server didn't say.
+   */
+  signedInAs: z.string().optional(),
+  signedInAt: z.string().optional(),
+  /** The registered client a sign-in last asked for identity with, and got through. */
+  identityClientId: z.string().optional(),
 });
 
 const StdioSettings = z.object({

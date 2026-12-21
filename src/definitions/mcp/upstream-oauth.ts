@@ -16,6 +16,7 @@ import { VaultError } from "../../vault/vault-error.ts";
 import { authenticateClient } from "./client-auth.ts";
 import { publicOnlyFetch } from "./public-only.ts";
 import { type HttpUpstream, hasOwnClient, upstreamSettings } from "./settings.ts";
+import { learnSignedInAs, startWithIdentity } from "./upstream-identity.ts";
 import type { PendingSignIn, UpstreamSignIns } from "./upstream-sign-ins.ts";
 
 /**
@@ -69,6 +70,8 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
   readonly #signIn: { state: string; pending: PendingSignIn } | null;
   /** Where to send the person's browser, once `auth` asks to redirect. */
   authorizationUrl: URL | null = null;
+  /** A sign-in's `id_token`, in memory only, to read whose account it was (`./upstream-identity.ts`). */
+  idToken: string | null = null;
 
   constructor(
     deps: UpstreamOAuthDeps,
@@ -205,6 +208,7 @@ export class UpstreamOAuthProvider implements OAuthClientProvider {
       ...(tokens.scope !== undefined && { scope: tokens.scope }),
     } as const;
     this.#deps.vault.put(this.#accountId, payload, { activate: signingIn });
+    if (signingIn) this.idToken = tokens.id_token ?? null;
   }
 
   /**
@@ -295,6 +299,7 @@ export async function startUpstreamSignIn(
   },
   account: AccountRecord,
   userId: string,
+  options: { identity?: boolean } = {},
 ): Promise<URL> {
   const upstream = httpUpstream(deps.db, account.id);
   const state = deps.signIns.open({ accountId: account.id, userId }, deps.now());
@@ -305,11 +310,15 @@ export async function startUpstreamSignIn(
   // A person asked to sign in, so always send them to the server, even when
   // the tokens heel holds would refresh: that's how they switch accounts or
   // replace a sign-in. Without this, the SDK refreshes and never redirects.
-  const result = await auth(provider, {
-    serverUrl: upstream.url,
-    forceReauthorization: true,
-    ...(fetchFn !== undefined && { fetchFn }),
-  });
+  const asking = { pending, upstream, fetchFn, identity: options.identity !== false };
+  const result = await startWithIdentity(asking, (asked) =>
+    auth(provider, {
+      serverUrl: upstream.url,
+      forceReauthorization: true,
+      ...(asked !== undefined && { scope: asked }),
+      ...(fetchFn !== undefined && { fetchFn }),
+    }),
+  );
   if (result !== "REDIRECT" || provider.authorizationUrl === null) {
     throw new Error("the server didn't ask for sign-in");
   }
@@ -341,4 +350,5 @@ export async function finishUpstreamSignIn(
     ...(fetchFn !== undefined && { fetchFn }),
   });
   if (result !== "AUTHORIZED") throw new Error("the server didn't accept the sign-in");
+  await learnSignedInAs(deps, signIn.pending, provider, fetchFn ?? fetch);
 }

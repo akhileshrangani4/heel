@@ -4,7 +4,7 @@ import { confirmDialog } from "./dialog.ts";
 import { sentenceCase } from "./format.ts";
 import { flag, type Html, html, trusted } from "./html.ts";
 import { ELLIPSIS } from "./icons.ts";
-import { type FormTarget, postForm } from "./layout.ts";
+import { type FormTarget, postForm, time } from "./layout.ts";
 import { btn } from "./shadcn/button.ts";
 
 type Manage = NonNullable<ConnectionsProps["manage"]>;
@@ -233,6 +233,7 @@ function serverDetails(row: ConnectionRow): Html | "" {
       <dt>URL</dt><dd><code class="mono">${server.url}</code></dd>
       <dt>Sign-in</dt><dd>${SERVER_AUTH[server.auth]}</dd>
       ${server.clientId !== undefined && html`<dt>${clientLabel(server.ownClient)}</dt><dd><code class="mono">${server.clientId}</code></dd>`}
+      ${server.signedInAs !== undefined && html`<dt>Signed in as</dt><dd>${server.signedInAs.email}</dd><dt>Signed in</dt><dd>${time(server.signedInAs.at)}</dd>`}
     </dl>`;
 }
 

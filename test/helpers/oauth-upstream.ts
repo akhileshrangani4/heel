@@ -1,5 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createMcpHandler, Server } from "@modelcontextprotocol/server";
+import { type Oidc, oidcIdToken } from "./oauth-upstream-oidc.ts";
+
+export type { Oidc } from "./oauth-upstream-oidc.ts";
 
 /**
  * A remote MCP server that wants OAuth sign-in, with its own authorization
@@ -22,6 +25,9 @@ import { createMcpHandler, Server } from "@modelcontextprotocol/server";
  * time; with a `secret`, its token requests must carry it (HTTP Basic or the
  * form). `authMethods` is what the metadata lists for the token endpoint.
  * Every request is kept in `requests`, so a test can see where a secret went.
+ * `behaviour.oidc` makes the authorization server offer OpenID Connect like
+ * Granola's and Railway's: it lists `openid` and `email`, and the resource
+ * lists its own scopes. See `Oidc` for what it can be told to do.
  */
 
 /** The authorization server's issuer: another host than the MCP server, like Railway's. */
@@ -82,20 +88,44 @@ export function oauthUpstream(
   const tokenAuth: ("basic" | "post" | "none")[] = [];
   /** Counts every registration, so a forgotten client's id is never handed out again. */
   let registrations = 0;
-  const codes = new Map<string, { challenge: string; clientId: string }>();
+  const codes = new Map<string, { challenge: string; clientId: string; scope: string }>();
+  /** Whose account each access token is, for userinfo. */
+  const emails = new Map<string, string>();
+  /** What each `/register` and `/authorize` asked for, and every `id_token` sent. */
+  const seen = { registered: [] as (string | null)[], authorized: [] as (string | null)[] };
+  const idTokens: string[] = [];
   const accessTokens = new Set<string>();
   const refreshTokens = new Set<string>();
   const issued: string[] = [];
 
   /** Set to issue codes' tokens without a refresh token, as some servers do. */
-  const behaviour = { refreshTokensOnSignIn: true };
+  const behaviour = {
+    refreshTokensOnSignIn: true,
+    oidc: null as Oidc | null,
+    /** Who the person signs in as. */
+    email: "avi@example.com",
+  };
 
-  const issuePair = (withRefresh = true) => {
+  /** The `id_token` for a code's sign-in, when it asked for `openid` and the fake sends one. */
+  const idTokenFor = (code: { clientId: string; scope: string }) => {
+    const token = oidcIdToken(behaviour.oidc, code, { issuer: AUTH, email: behaviour.email });
+    if (token === null) return {};
+    idTokens.push(token);
+    return { id_token: token };
+  };
+
+  const issuePair = (withRefresh = true, extra: Record<string, unknown> = {}) => {
     const access = `upstream-access-${randomBytes(6).toString("hex")}`;
     accessTokens.add(access);
+    emails.set(access, behaviour.email);
     issued.push(access);
     if (!withRefresh) {
-      return Response.json({ access_token: access, token_type: "Bearer", expires_in: 3_600 });
+      return Response.json({
+        access_token: access,
+        token_type: "Bearer",
+        expires_in: 3_600,
+        ...extra,
+      });
     }
     const refresh = `upstream-refresh-${randomBytes(6).toString("hex")}`;
     refreshTokens.add(refresh);
@@ -104,6 +134,7 @@ export function oauthUpstream(
       token_type: "Bearer",
       expires_in: 3_600,
       refresh_token: refresh,
+      ...extra,
     });
   };
 
@@ -145,7 +176,11 @@ export function oauthUpstream(
     });
     if (url.origin === "https://mcp.upstream.test") {
       if (url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
-        return Response.json({ resource: UPSTREAM_MCP_URL, authorization_servers: [AUTH] });
+        return Response.json({
+          resource: UPSTREAM_MCP_URL,
+          authorization_servers: [AUTH],
+          ...(behaviour.oidc !== null && { scopes_supported: ["mcp"] }),
+        });
       }
       const token = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
       if (!accessTokens.has(token)) {
@@ -173,27 +208,55 @@ export function oauthUpstream(
           ...(options.iss !== undefined && {
             authorization_response_iss_parameter_supported: true,
           }),
+          ...(behaviour.oidc !== null && {
+            scopes_supported: ["openid", "email", "profile", "offline_access"],
+          }),
         });
+      case "/.well-known/openid-configuration":
+        if (behaviour.oidc?.userinfo !== true) return new Response("not found", { status: 404 });
+        return Response.json({ issuer: AUTH, userinfo_endpoint: `${AUTH}/userinfo` });
+      case "/userinfo": {
+        const token = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+        const email = emails.get(token);
+        if (behaviour.oidc?.userinfo !== true || !accessTokens.has(token) || email === undefined) {
+          return Response.json({ error: "invalid_token" }, { status: 401 });
+        }
+        return Response.json({ sub: "user-1", email });
+      }
       case "/register": {
-        const body = (await request.json()) as { redirect_uris: string[] };
+        const body = (await request.json()) as { redirect_uris: string[]; scope?: string };
+        seen.registered.push(body.scope ?? null);
+        if (behaviour.oidc?.refuseAtRegister === true && body.scope?.includes("openid") === true) {
+          return Response.json({ error: "invalid_client_metadata" }, { status: 400 });
+        }
         registrations += 1;
         const clientId = `client-${registrations}`;
         clients.set(clientId, body.redirect_uris);
-        return Response.json(
-          { ...body, ...options.registrationExtra, client_id: clientId },
-          { status: 201 },
-        );
+        const answer: Record<string, unknown> = {
+          ...body,
+          ...options.registrationExtra,
+          client_id: clientId,
+        };
+        if (behaviour.oidc?.registersWithoutScope === true) delete answer["scope"];
+        return Response.json(answer, { status: 201 });
       }
       case "/authorize": {
         const clientId = url.searchParams.get("client_id") ?? "";
         const redirect = url.searchParams.get("redirect_uri") ?? "";
         if (!clients.get(clientId)?.includes(redirect))
           return new Response("bad redirect", { status: 400 });
-        const code = `code-${randomBytes(6).toString("hex")}`;
-        codes.set(code, { challenge: url.searchParams.get("code_challenge") ?? "", clientId });
+        const scope = url.searchParams.get("scope");
+        seen.authorized.push(scope);
         const back = new URL(redirect);
-        back.searchParams.set("code", code);
         back.searchParams.set("state", url.searchParams.get("state") ?? "");
+        if (behaviour.oidc?.refuseAtAuthorize === true && scope?.includes("openid") === true) {
+          back.searchParams.set("error", "invalid_scope");
+          return Response.redirect(back.toString(), 302);
+        }
+        const code = `code-${randomBytes(6).toString("hex")}`;
+        const challenge = url.searchParams.get("code_challenge") ?? "";
+        codes.set(code, { challenge, clientId, scope: scope ?? "" });
+        back.searchParams.set("code", code);
         if (typeof options.iss === "string") back.searchParams.set("iss", options.iss);
         return Response.redirect(back.toString(), 302);
       }
@@ -221,7 +284,7 @@ export function oauthUpstream(
           return Response.json({ error: "invalid_grant" }, { status: 400 });
         }
         codes.delete(form.get("code") ?? "");
-        return issuePair(behaviour.refreshTokensOnSignIn);
+        return issuePair(behaviour.refreshTokensOnSignIn, idTokenFor(entry));
       }
       default:
         return new Response("not found", { status: 404 });
@@ -237,6 +300,8 @@ export function oauthUpstream(
   return {
     fetch,
     issued,
+    idTokens,
+    seen,
     clients,
     behaviour,
     revokeAll,
