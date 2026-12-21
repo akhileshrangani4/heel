@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { storeAccountIcon } from "../../src/store/account-icons.ts";
 import { shareAccount } from "../../src/store/sharing.ts";
+import { serviceLogo } from "../../src/web/ui/logos.ts";
 import { connected } from "../helpers/connect.ts";
 import { humanPlaneHarness } from "../helpers/human-plane.ts";
 import { PNG } from "../mcp/icon-fixtures.ts";
@@ -67,6 +68,13 @@ describe("an MCP account's logo", () => {
     expect(page).not.toMatch(/<img src="https?:/);
     expect(refreshed.sort()).toEqual(["granola", "railway"]);
     expect((await h.fetch("/connections/railway/icon", { as: owner })).status).toBe(404);
+  });
+
+  it("keeps a built-in service's own mark even when given an image", () => {
+    const logo = String(serviceLogo("github", "github", "/connections/github/icon?v=0"));
+    expect(logo).toContain('data-mark="github"');
+    expect(logo).not.toContain("<img");
+    expect(String(serviceLogo("mcp:granola", "granola", "/x"))).toContain('<img src="/x" alt=""');
   });
 
   it("needs a session, and access to the account", async () => {

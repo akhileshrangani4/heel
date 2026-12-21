@@ -1,12 +1,13 @@
 import type { Icon } from "@modelcontextprotocol/client";
 import type { Logger } from "../../log.ts";
 import { iconStates, markIconChecked, storeAccountIcon } from "../../store/account-icons.ts";
-import { accountSettings } from "../../store/accounts.ts";
+import { accountSettings, accountState } from "../../store/accounts.ts";
 import type { HeelDb } from "../../store/db.ts";
+import { isMcpProvider } from "../../vault/providers.ts";
 import type { IconImage } from "./icon-bytes.ts";
 import { fetchIcon, type IconFetchDeps } from "./icon-fetch.ts";
 import { upstreamSettings } from "./settings.ts";
-import { siteIcon } from "./site-icon.ts";
+import { largestSquare, siteIcon } from "./site-icon.ts";
 
 /**
  * Keeps each remote MCP account's logo, for the Connections page.
@@ -44,14 +45,7 @@ export interface IconAccount {
  * (the page is light first), not SVG, largest square first.
  */
 export function serverIconOrder(icons: readonly Icon[]): Icon[] {
-  const size = (icon: Icon) => {
-    let best = 0;
-    for (const token of icon.sizes ?? []) {
-      const m = /^(\d+)x(\d+)$/i.exec(token);
-      if (m !== null && m[1] === m[2]) best = Math.max(best, Number(m[1]));
-    }
-    return best;
-  };
+  const size = (icon: Icon) => largestSquare((icon.sizes ?? []).join(" "));
   return icons
     .filter((icon) => icon.theme !== "dark")
     .filter((icon) => !(icon.mimeType ?? "").includes("svg"))
@@ -64,6 +58,8 @@ export class IconRefresher {
   readonly #running = new Map<string, Promise<void>>();
   /** When the server's own icons were last tried, per account: the pool reconnects often. */
   readonly #serverTried = new Map<string, number>();
+  /** Server icons that arrived while a look was running: they get a look of their own after it. */
+  readonly #queued = new Map<string, { account: IconAccount; icons: readonly Icon[] }>();
 
   constructor(deps: IconRefreshDeps) {
     this.#deps = deps;
@@ -79,6 +75,8 @@ export class IconRefresher {
 
   /** An account was just connected, by id (from `heel connect` or the web app). */
   connected(accountId: string): void {
+    // Only MCP servers: a built-in service keeps its own mark.
+    if (!isMcpProvider(accountState(this.#deps.db, accountId)?.provider ?? "")) return;
     const settings = accountSettings(this.#deps.db, accountId);
     if (settings !== null) this.refresh({ id: accountId, alias: accountId, settings });
   }
@@ -96,12 +94,21 @@ export class IconRefresher {
   #start(account: IconAccount, serverIcons: readonly Icon[] | null): void {
     const upstream = upstreamSettings(account.settings);
     if (upstream?.transport !== "http") return;
-    if (this.#running.has(account.id)) return;
+    if (this.#running.has(account.id)) {
+      // A website look is running (the account was just connected): the server's own icons go next.
+      if (serverIcons !== null) this.#queued.set(account.id, { account, icons: serverIcons });
+      return;
+    }
     const run = this.#run(account, upstream.url, serverIcons)
       .catch((error: unknown) =>
         this.#deps.log.warn({ account: account.alias, err: error }, "looking for a logo failed"),
       )
-      .finally(() => this.#running.delete(account.id));
+      .finally(() => {
+        this.#running.delete(account.id);
+        const queued = this.#queued.get(account.id);
+        this.#queued.delete(account.id);
+        if (queued !== undefined) this.#start(queued.account, queued.icons);
+      });
     this.#running.set(account.id, run);
   }
 

@@ -34,15 +34,15 @@ function markFor(provider: string): string | null {
  * A service's mark in a small tile. `letterFrom` names the tile's letter when
  * the service has no mark (the alias or provider); decorative, since the row
  * names the service in words. `image` is a stored logo's same-origin URL,
- * shown in place of the letter.
+ * shown in place of the letter; a service with a mark keeps its mark.
  */
 export function serviceLogo(provider: string, letterFrom: string = provider, image?: string): Html {
-  if (image !== undefined) {
+  const mark = markFor(provider);
+  if (mark === null && image !== undefined) {
     return html`<span class="svc-logo svc-image" data-provider="${provider}" aria-hidden="true"
       ><img src="${image}" alt="" width="24" height="24" decoding="async"
     /></span>`;
   }
-  const mark = markFor(provider);
   if (mark === null) {
     const letter = (letterFrom.match(/[a-z0-9]/i)?.[0] ?? "?").toUpperCase();
     return html`<span class="svc-logo svc-letter" data-provider="${provider}" aria-hidden="true">${letter}</span>`;

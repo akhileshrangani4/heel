@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import type { IconType } from "../../definitions/mcp/icon-bytes.ts";
 import { mayUseAccount } from "../../store/account-access.ts";
 import { accountIcon } from "../../store/account-icons.ts";
 import { findAccount } from "../../store/directory.ts";
@@ -16,15 +15,6 @@ import { requireSession, type SignedInEnv } from "../http.ts";
 
 /** How long a browser keeps a logo before asking again; the page's URL changes when it does. */
 const MAX_AGE_S = 24 * 60 * 60;
-
-/** The `Content-Type` each stored type is served as. */
-const SERVED_AS: Record<IconType, string> = {
-  "image/png": "image/png",
-  "image/jpeg": "image/jpeg",
-  "image/gif": "image/gif",
-  "image/webp": "image/webp",
-  "image/x-icon": "image/x-icon",
-};
 
 /** Where the Connections page loads an account's logo; the digest changes the URL when the logo does. */
 export function iconPath(alias: string, digest: string): string {
@@ -56,7 +46,8 @@ export function connectionIconRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     if (c.req.header("if-none-match") === etag) return c.body(null, 304, headers);
     return c.body(new Uint8Array(icon.bytes), 200, {
       ...headers,
-      "Content-Type": SERVED_AS[icon.mime],
+      // The type heel told from the bytes when it stored them, never what the server said.
+      "Content-Type": icon.mime,
     });
   });
   return app;

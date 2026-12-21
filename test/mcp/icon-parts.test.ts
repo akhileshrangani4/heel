@@ -67,6 +67,8 @@ describe("which icon to fetch", () => {
     expect(siteHost("https://mcp.railway.com/")).toBe("railway.com");
     expect(siteHost("https://linear.app/mcp")).toBe("linear.app");
     expect(siteHost("https://localhost/mcp")).toBeNull();
+    expect(siteHost("https://192.168.1.10/mcp")).toBeNull();
+    expect(siteHost("https://[::1]/mcp")).toBeNull();
     expect(siteHost("not a url")).toBeNull();
   });
 

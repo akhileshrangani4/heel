@@ -151,6 +151,41 @@ describe("MCP servers' own logos", () => {
     expect(stored(set)).toMatchObject({ mime: "image/png" });
   });
 
+  it("keeps a server's icons that arrive while the website look runs, and uses them next", async () => {
+    const set = setUp({
+      "https://upstream.test/favicon.ico": ICO,
+      "https://cdn.upstream.test/logo.png": PNG,
+    });
+    set.refresher.connected(set.accountId);
+    const account = findAccount(set.h.t.db, set.h.t.orgId, "linear");
+    if (account === null) throw new Error("no account");
+    // The agent's first call connects while the website look is still out.
+    set.refresher.serverConnected(account, [{ src: "https://cdn.upstream.test/logo.png" }]);
+    await set.refresher.settled();
+    expect(stored(set)).toMatchObject({ mime: "image/png" });
+    expect(iconStates(set.h.t.db, [set.accountId]).get(set.accountId)?.source).toBe("server");
+  });
+
+  it("never looks for a logo for a built-in service", async () => {
+    const set = setUp({});
+    const github = connected(
+      set.h.t.db,
+      set.h.vault,
+      {
+        orgId: set.h.t.orgId,
+        ownerId: set.h.t.ownerId,
+        provider: "github",
+        alias: "gh-icons",
+        credential: { type: "static", value: "ghp_x" },
+      },
+      new Date(),
+    );
+    set.refresher.connected(github.accountId);
+    await set.refresher.settled();
+    expect(set.site.seen).toEqual([]);
+    expect(iconStates(set.h.t.db, [github.accountId]).size).toBe(0);
+  });
+
   it("falls back to the letter when nothing works, and looks again only a week later", async () => {
     const set = setUp({});
     set.refresher.connected(set.accountId);

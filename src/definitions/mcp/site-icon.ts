@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import type { IconImage } from "./icon-bytes.ts";
 import { fetchCapped, fetchIcon, type IconFetchDeps } from "./icon-fetch.ts";
 
@@ -20,7 +21,10 @@ const MAX_TRIES = 3;
  */
 export function siteHost(serverUrl: string): string | null {
   if (!URL.canParse(serverUrl)) return null;
-  const labels = new URL(serverUrl).hostname.replace(/\.$/, "").split(".");
+  const host = new URL(serverUrl).hostname.replace(/\.$/, "");
+  // An address has no website to name; dropping a "label" of one would make a different address.
+  if (isIP(host.replace(/^\[|\]$/g, "")) !== 0) return null;
+  const labels = host.split(".");
   if (labels.length < 2) return null;
   if (labels.length >= 3) return labels.slice(1).join(".");
   return labels.join(".");
@@ -42,7 +46,7 @@ function attributes(tag: string): Map<string, string> {
 }
 
 /** Pure: the largest square size in a `sizes` attribute ("32x32 180x180"); 0 for none or `any`. */
-function largestSquare(sizes: string): number {
+export function largestSquare(sizes: string): number {
   let best = 0;
   for (const token of sizes.toLowerCase().split(/\s+/)) {
     const m = /^(\d+)x(\d+)$/.exec(token);
