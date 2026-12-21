@@ -213,6 +213,7 @@ export function accountPage(props: AccountPageProps): Html {
         <p class="set-desc">Deletes its key. Agents can't use it after.</p>
       </div>
       <div class="set-foot">
+        <p class="muted">This can't be undone.</p>
         ${confirmDialog({
           id: "remove-acct-dialog",
           label: `Remove ${row.alias}`,
