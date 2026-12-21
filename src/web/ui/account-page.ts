@@ -216,7 +216,7 @@ export function accountPage(props: AccountPageProps): Html {
   return html`<div class="acct">
     <a class="acct-back" href="/connections">${trusted(CHEVRON_LEFT)}Connections</a>
     <header class="acct-head">
-      <span class="conn-icon acct-logo">${serviceLogo(row.provider, row.alias)}</span>
+      <span class="conn-icon acct-logo">${serviceLogo(row.provider, row.alias, row.icon)}</span>
       <div class="acct-id">
         <h1 class="mono">${row.alias}</h1>
         <p class="muted">${subtitle(row)}</p>
