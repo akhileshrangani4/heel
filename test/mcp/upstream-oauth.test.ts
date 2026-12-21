@@ -134,6 +134,39 @@ describe("remote MCP servers that want OAuth sign-in", () => {
     expect(findAccount(h.t.db, h.t.orgId, "linear")?.status).toBe("active");
   });
 
+  it("signs in again after the server revoked heel's tokens", async () => {
+    const { h, upstream } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    const first = await signIn(h, upstream, owner);
+    await h.fetch(first.pathname + first.search, { as: owner });
+
+    // The refresh token heel holds is now refused (invalid_grant); sign-in must still reach the server.
+    upstream.revokeAll();
+    const again = await signIn(h, upstream, owner);
+    const landed = await h.fetch(again.pathname + again.search, { as: owner });
+    expect(landed.headers.get("location")).toMatch(/connected=1/);
+  });
+
+  it("I-02: a new sign-in never keeps the last sign-in's refresh token", async () => {
+    const { h, upstream } = setUp();
+    const owner = await h.signIn(await h.enroll());
+    const first = await signIn(h, upstream, owner);
+    await h.fetch(first.pathname + first.search, { as: owner });
+    const account = findAccount(h.t.db, h.t.orgId, "linear");
+    if (account === null) throw new Error("no account");
+    const before = h.vault.get(account.id);
+    if (before.type !== "oauth") throw new Error("not oauth");
+    expect(before.refreshToken).not.toBeNull();
+
+    // Signed in again, perhaps as someone else, from a server that sends no refresh token this time.
+    upstream.behaviour.refreshTokensOnSignIn = false;
+    const again = await signIn(h, upstream, owner);
+    await h.fetch(again.pathname + again.search, { as: owner });
+    const after = h.vault.get(account.id);
+    if (after.type !== "oauth") throw new Error("not oauth");
+    expect(after.refreshToken).toBeNull();
+  });
+
   it("lets only the person who started a sign-in finish it, once", async () => {
     const { h, upstream } = setUp();
     const owner = await h.signIn(await h.enroll());
