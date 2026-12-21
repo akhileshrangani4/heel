@@ -19,7 +19,7 @@ import {
   verifiedBinding,
 } from "../http.ts";
 import type { SessionView } from "../sessions.ts";
-import { applySharing, intentOf, owned, SERVICES } from "./account-changes.ts";
+import { applySharing, intentOf, owned, SERVICES, withSignIn } from "./account-changes.ts";
 
 /**
  * Accounts from the web app, as `heel connect`, `heel account
@@ -74,7 +74,9 @@ export function manageAccountRoutes(deps: HumanPlaneDeps): Hono<SignedInEnv> {
     const session = c.get("session");
     const intent = intentOf(deps, session, await jsonBody(c));
     if ("problem" in intent) return c.json({ ok: false, message: intent.problem }, 400);
-    return passkeyChallenge(c, deps, "account", intent.binding);
+    const signed = await withSignIn(deps, intent.binding);
+    if ("problem" in signed) return c.json({ ok: false, message: signed.problem }, 400);
+    return passkeyChallenge(c, deps, "account", signed.binding);
   });
 
   app.post("/connections/manage/confirm", signedIn, requireCsrfHeader(), async (c) => {

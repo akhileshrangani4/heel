@@ -27,14 +27,17 @@ export const ACCOUNT_COMMANDS: Readonly<Record<string, CommandHelp>> = {
     examples: [
       ["gh auth token | heel connect github --as github --credential-stdin", "Connect GitHub"],
       ["heel connect gmail --as gmail-work", "Sign in with Google from heel"],
-      ["heel connect mcp --as notes --url https://mcp.example.com/mcp --oauth", ""],
+      [
+        "heel connect mcp --as notes --url https://mcp.example.com/mcp",
+        "heel asks how it signs in",
+      ],
       ["gh auth token | heel connect cli gh --as gh --bin /usr/bin/gh --credential-stdin", ""],
     ],
     flags: [
       ["--as <alias>", "Always: the account's name in rules and calls"],
       ["--owner <user>", "Whose account it is"],
       ["--url <url>", "The remote MCP server"],
-      ["--oauth", "Its owner signs in, no token"],
+      ["--oauth", "It signs in with OAuth; skips asking the server"],
       ["--base-url <url>", "The API's address"],
       ["--openapi <file>", "The API's OpenAPI file"],
       ["--auth <how>", "bearer, basic, header:<name> or query:<name>"],

@@ -95,10 +95,12 @@ An External app in **Testing** signs you out after 7 days. Sign in again each we
 **A remote server:**
 
 ```sh
-heel connect mcp --as notes --url https://mcp.example.com/mcp --oauth
+heel connect mcp --as notes --url https://mcp.example.com/mcp
 ```
 
-With `--oauth`, sign in from **Connections**. For a server that takes a token, use `--credential-stdin` instead. Some servers sign in only apps they registered ahead of time (Render's does), so heel can't sign in to them; heel says so on **Connections**, and you connect them with an API key and `--credential-stdin`.
+heel asks the server how it signs in and says what it found. One that signs in with OAuth is connected for you to sign in from **Connections**; one that needs no sign-in works at once. A server that takes a token is refused with the command to use instead: pipe the token in with `--credential-stdin`. If heel can't reach the server, it connects nothing. `--oauth` or `--credential-stdin` says how it signs in, and heel doesn't ask.
+
+In the web app, **Add connection**, then **MCP server**, asks the server the same way before your passkey. A server that takes a token is connected from the command line, as above. Some servers sign in only apps they registered ahead of time (Render's does), so heel can't sign in to them; heel says so on **Connections**, and you connect them with an API key and `--credential-stdin`.
 
 **A local server** (a command heel starts) runs in heel's sandbox, on Linux or macOS; elsewhere `heel connect` refuses it. Name the hosts it talks to, and it gets a placeholder instead of the credential:
 

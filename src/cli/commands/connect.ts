@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { type Detected, detectAuth } from "../../definitions/mcp/detect-auth.ts";
 import { signInSetupFor } from "../../definitions/sign-in-setup.ts";
 import type { KeyCheck } from "../../vault/key-check.ts";
 import {
@@ -51,6 +52,45 @@ function stateNote(p: Paint, account: { status: string; signIn: string | null })
 function openapiText(path: string | undefined): string {
   if (path === undefined) return "";
   return readFileSync(path, "utf8");
+}
+
+/** Pure: what heel found out about a server's sign-in, as one line; empty when it wasn't asked. */
+function detectedNote(p: Paint, detected: Detected | null, publicUrl: string | URL): string {
+  if (detected?.kind === "oauth") {
+    const connections = new URL("/connections", publicUrl);
+    return `${hint(p, "Found", `the server signs in with OAuth: sign in at ${connections}`)}\n`;
+  }
+  if (detected?.kind === "none") return `${hint(p, "Found", "the server needs no sign-in")}\n`;
+  return "";
+}
+
+/**
+ * Asks a remote MCP server how it signs in, when the command doesn't say
+ * (`--oauth` or `--credential-stdin`). A server that takes a key, or one heel
+ * couldn't reach, is refused: "couldn't tell" never becomes "no sign-in". The
+ * operator may name a local server here, so this fetch isn't held to public hosts.
+ */
+async function signInOf(
+  io: CliIo,
+  values: { url?: string; oauth?: boolean; "credential-stdin"?: boolean; command?: string },
+  provider: string,
+): Promise<Detected | null> {
+  const { url } = values;
+  if (provider !== "mcp" || url === undefined || !URL.canParse(url)) return null;
+  if (values.oauth === true || values["credential-stdin"] === true) return null;
+  if (values.command !== undefined) return null;
+  const detected = await detectAuth(url, io.fetch ?? fetch);
+  if (detected.kind === "key") {
+    throw new RefusedError(
+      `${url} takes a key or token: pipe it in with --credential-stdin. Nothing was connected.`,
+    );
+  }
+  if (detected.kind === "unknown") {
+    throw new RefusedError(
+      `heel couldn't reach ${url} to see how it signs in. Check the URL, or say how with --oauth or --credential-stdin. Nothing was connected.`,
+    );
+  }
+  return detected;
 }
 
 export async function connectCommand(args: string[], io: CliIo): Promise<number> {
@@ -109,6 +149,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
     credentialAuth: values["credential-auth"] ?? null,
     ...(delivery !== null && { credentialDelivery: delivery }),
   };
+  const detected = await signInOf(io, values, provider);
   let credential: { type: "static"; value: string } | undefined;
   if (values["credential-stdin"]) {
     const value = await readCredential(io);
@@ -122,7 +163,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
     alias: values.as,
     ...(values.owner !== undefined && { owner: values.owner }),
     ...(values.url !== undefined && { url: values.url }),
-    ...(values.oauth === true && { oauth: true }),
+    ...((values.oauth === true || detected?.kind === "oauth") && { oauth: true }),
     ...(provider === "cli" && {
       cli: {
         command: cliCommand as string,
@@ -156,7 +197,7 @@ export async function connectCommand(args: string[], io: CliIo): Promise<number>
   );
   const p = paint(io.color === true);
   io.stdout.write(
-    `${done(p, `Connected ${account.provider} as ${account.alias}${stateNote(p, account)}`)}\n${changedHeel(p, config)}\n`,
+    `${done(p, `Connected ${account.provider} as ${account.alias}${stateNote(p, account)}`)}\n${detectedNote(p, detected, config.publicUrl)}${changedHeel(p, config)}\n`,
   );
   if (checked?.status === "unchecked") io.stderr.write(`${warn(p, checked.message)}\n`);
   const setup = signInSetupFor(account.provider);
